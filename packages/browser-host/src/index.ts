@@ -1,3 +1,4 @@
+import { BrowserStorageError } from './storage/open-database'
 import { createBrowserGit } from './git'
 import { createBrowserAgent } from './agent'
 import { createBrowserSkillResourceReader } from '@tylina/agent-tools/skill-assets'
@@ -53,6 +54,9 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const lifecycle = createBrowserLifecycle(reportPersistenceError)
   const skills = createBrowserSkillResourceReader(new URL('.', document.baseURI))
   const store = new BrowserWorkspaceStore(database, storageName, lifecycle.acceptSaved)
+  let initialSession: Awaited<ReturnType<typeof store.loadSession>>
+  try { initialSession = await store.loadSession() }
+  catch (error) { store.dispose(); lifecycle.dispose(); skills.dispose(); throw new BrowserStorageError('unavailable', error) }
   const compiler = options.runtime?.compiler ?? createBrowserCompiler()
   const sourceCommands = options.runtime?.sourceCommands ?? createBrowserCompiler()
   const languageService = options.runtime?.languageService ?? createBrowserLanguageService()
@@ -84,6 +88,15 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const history = createBrowserHistory(options.database ? createMemoryHistoryStorage() : createHistoryStorage(`${storageName}-history`))
   history.api.storage = options.database ? 'session' : 'browser'
   const persistence = createBrowserWorkspacePersistence(store, surface, (files) => validateFontFiles(sourceCommands, files))
+  const loadSession = persistence.loadSession
+  let initialSessionPending = true
+  persistence.loadSession = async () => {
+    if (!initialSessionPending) return loadSession()
+    initialSessionPending = false
+    const session = initialSession
+    initialSession = null
+    return session
+  }
   const host: EditorHost = {
     workspaceAgent: options.agentNavigation ? undefined : agent.api,
     agentNavigation: options.agentNavigation,
@@ -143,3 +156,5 @@ function reportAsyncErrors<T extends object>(api: T, onError: (error: Error) => 
     }
   } })
 }
+
+export { BrowserStorageError } from './storage/open-database'

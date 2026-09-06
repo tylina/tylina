@@ -1,3 +1,4 @@
+import { openBrowserDatabase } from '../storage/open-database'
 import type { GitObject, GitRepositoryState } from '@tylina/repository'
 import type { WorkspaceAddressRecord } from '@tylina/editor-host/workspace-address'
 import type { PersistedWorkspaceRecord, WorkspaceSessionSaveRequest } from '@tylina/editor-host/workspace-persistence'
@@ -38,15 +39,13 @@ export interface WorkspaceTransaction extends GitTransaction {
 
 /** One transaction owns source/resource changes and their session reference. */
 export async function openWorkspaceDatabase(name = 'tylina-workspaces'): Promise<BrowserWorkspaceDatabase> {
-  const opening = indexedDB.open(name, 4)
-  opening.onupgradeneeded = (event) => {
-    const db = opening.result
+  const db = await openBrowserDatabase(name, 4, { upgrade(db, transaction, event) {
     if (!db.objectStoreNames.contains('workspaces')) db.createObjectStore('workspaces', { keyPath: 'workspace.rootPath' })
     if (!db.objectStoreNames.contains('session')) db.createObjectStore('session')
     if (!db.objectStoreNames.contains('git')) db.createObjectStore('git', { keyPath: 'rootPath' })
     if (!db.objectStoreNames.contains('gitObjects')) db.createObjectStore('gitObjects', { keyPath: ['rootPath', 'oid'] })
     if (event.oldVersion < 4) {
-      const cursor = opening.transaction!.objectStore('git').openCursor()
+      const cursor = transaction.objectStore('git').openCursor()
       cursor.onsuccess = () => {
         const entry = cursor.result
         if (!entry) return
@@ -65,7 +64,7 @@ export async function openWorkspaceDatabase(name = 'tylina-workspaces'): Promise
       const addresses = db.createObjectStore('addresses', { keyPath: 'rootPath' })
       addresses.createIndex('id', 'id', { unique: true })
       addresses.createIndex('remoteKey', 'remoteKey', { unique: true })
-      const cursor = opening.transaction!.objectStore('workspaces').openCursor()
+      const cursor = transaction.objectStore('workspaces').openCursor()
       cursor.onsuccess = () => {
         const entry = cursor.result
         if (!entry) return
@@ -73,9 +72,7 @@ export async function openWorkspaceDatabase(name = 'tylina-workspaces'): Promise
         entry.continue()
       }
     }
-  }
-  const db = await request(opening)
-  db.onversionchange = () => db.close()
+  } })
   const access = (transaction: IDBTransaction): WorkspaceTransaction => ({
     async readGit(rootPath) { return await request<GitRepositoryState | undefined>(transaction.objectStore('git').get(rootPath)) ?? null },
     writeGit(state) { transaction.objectStore('git').put(state) },

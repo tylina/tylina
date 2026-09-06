@@ -6,7 +6,9 @@
   max-height: none;
 }
 
-.workspaceHistoryHeader { flex: none; }
+.workspaceHistoryHeader { flex: none; grid-template-columns: 24px minmax(0, 1fr) auto; }
+.workspaceHistoryActions { display: flex; gap: 4px; }
+.workspaceHistoryActions button:disabled { opacity: .4; }
 
 .workspaceHistoryBody {
   display: grid;

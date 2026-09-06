@@ -72,7 +72,12 @@ remain server-owned, and the editor uses portable workspace identities.
   Verify refresh recovery, multiple files, binary preservation, and concurrent tab conflicts.
 - [ ] Complete browser workspace recovery, resource management, history and templates.
   Fault-injected write failures preserve current source for ZIP recovery.
-  Verify initial storage denial and history persistence/recovery.
+  Verify storage eviction and reinitialization without overwriting working copies.
+- [x] Gate browser editor mounting on a successful initial workspace/session read.
+  Recover initial storage denial and blocked upgrades through localized, keyboard-accessible retry,
+  preserving existing source and URL. Bound hung opens and dispose abandoned upgrades/connections.
+  Retry failed history connections and writes in the shared History window; never label read failure
+  as empty history. Verify actual IndexedDB transactions, production WASM and Electron history.
 - [x] Reconcile Agent write receipts with canonical mixed-line-ending admission.
   Share the editor's per-file line-ending rule before transaction writes; return the admitted bytes'
   SHA-256 and a normalization flag. Preserve exact stale/concurrent-write checks and binary resources.

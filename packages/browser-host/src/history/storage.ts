@@ -1,3 +1,5 @@
+import { translateBrowser } from '../locale'
+import { openBrowserDatabase } from '../storage/open-database'
 import { historyObjects, type HistoryIndex, type HistoryLimits } from './model'
 
 export interface HistoryStorage {
@@ -11,23 +13,23 @@ export interface HistoryStorage {
 export function createHistoryStorage(name: string): HistoryStorage {
   let database: Promise<IDBDatabase> | undefined
   let disposed = false
+  const lifetime = new AbortController()
   const open = () => {
     if (disposed) return Promise.reject(new Error('Version history is closed'))
-    return database ??= new Promise<IDBDatabase>((resolve, reject) => {
-      const opening = indexedDB.open(name, 1)
-      opening.onupgradeneeded = () => {
-        opening.result.createObjectStore('indexes', { keyPath: 'rootPath' })
-        opening.result.createObjectStore('objects')
-      }
-      opening.onerror = () => { database = undefined; reject(opening.error) }
-      opening.onsuccess = () => {
-        const db = opening.result
-        db.onversionchange = () => db.close()
-        if (disposed) { db.close(); reject(new Error('Version history is closed')) }
-        else resolve(db)
-      }
+    if (database) return database
+    const attempt = openBrowserDatabase(name, 1, {
+      signal: lifetime.signal,
+      upgrade(db) {
+        db.createObjectStore('indexes', { keyPath: 'rootPath' })
+        db.createObjectStore('objects')
+      },
+      onVersionChange() { if (database === attempt) database = undefined }
     })
+    database = attempt
+    void attempt.catch(() => { if (database === attempt) database = undefined })
+    return attempt
   }
+
   const removeObjects = (transaction: IDBTransaction, root: string, hashes: Iterable<string>) => {
     for (const hash of hashes) transaction.objectStore('objects').delete([root, hash])
   }
@@ -68,10 +70,15 @@ export function createHistoryStorage(name: string): HistoryStorage {
       } catch (error) {
         try { transaction.abort() } catch { /* It may already have aborted. */ }
         await done.catch(() => undefined)
+        if (error instanceof DOMException && ['AbortError', 'QuotaExceededError'].includes(error.name)) {
+          const failure = new Error(translateBrowser(error.name === 'QuotaExceededError' ? 'historyStorageFull' : 'historySaveFailed'), { cause: error })
+          failure.name = error.name
+          throw failure
+        }
         throw error
       }
     },
-    dispose() { disposed = true; void database?.then((db) => db.close()).catch(() => undefined) }
+    dispose() { disposed = true; lifetime.abort(); void database?.then((db) => db.close()).catch(() => undefined) }
   }
 }
 

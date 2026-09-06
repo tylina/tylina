@@ -5,6 +5,7 @@ import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
 import IconEye from '@tabler/icons-react/dist/esm/icons/IconEye.mjs'
 import IconFileDescription from '@tabler/icons-react/dist/esm/icons/IconFileDescription.mjs'
 import IconFocus2 from '@tabler/icons-react/dist/esm/icons/IconFocus2.mjs'
+import IconRefresh from '@tabler/icons-react/dist/esm/icons/IconRefresh.mjs'
 import IconRestore from '@tabler/icons-react/dist/esm/icons/IconRestore.mjs'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 
@@ -41,7 +42,8 @@ export function WorkspaceHistoryModal({
   onSelectEntry,
   onSelectFile,
   onSelectDiffView,
-  onRestore
+  onRestore,
+  onRetry
 }: {
   git?: WorkspaceGitApi
   historyView?: 'edits' | 'git'
@@ -64,6 +66,7 @@ export function WorkspaceHistoryModal({
   onSelectFile(path: string): void
   onSelectDiffView(view: 'visual' | 'source'): void
   onRestore(): void
+  onRetry(): void
 }): JSX.Element {
   const { t, locale } = useI18n()
   const gitText = useGitLocale()
@@ -111,9 +114,15 @@ export function WorkspaceHistoryModal({
           <span><IconClock size={18} stroke={1.7} aria-hidden="true" /></span>
           <div><h2>{t('history.title')}</h2><p>{storage ? t(storage === 'session'
             ? 'history.sessionStorage' : 'history.browserStorage') : workspaceRootPath}</p></div>
+          <div className="workspaceHistoryActions">
+          {historyView === 'edits' ? <button type="button" aria-label={t('common.refresh')}
+            title={t('common.refresh')} disabled={stage !== 'idle'} onClick={onRetry}>
+            <IconRefresh size={17} stroke={1.8} />
+          </button> : null}
           <button type="button" aria-label={t('common.close')} onClick={onClose}>
             <IconX size={17} stroke={1.8} />
           </button>
+          </div>
         </header>
         {git?.history && onHistoryViewChange ? <div className="workspaceHistoryTabs" role="tablist" aria-label={gitText.historySource}>
           {(['edits', 'git'] as const).map((view) => <button key={view} type="button" role="tab"
@@ -135,7 +144,7 @@ export function WorkspaceHistoryModal({
         {historyView !== 'git' || !git?.history ? <>
         <div className="workspaceHistoryBody">
           <aside className="workspaceHistoryVersions">
-            {entries.length === 0 && stage !== 'loading' ? (
+            {entries.length === 0 && stage !== 'loading' && !message ? (
               <p className="editorToolState">{t('history.empty')}</p>
             ) : entries.map((entry, index) => (
               <button

@@ -77,3 +77,17 @@ body { display: flex; flex-direction: column; overflow: hidden; }
 #web-notice:not([hidden]) { display: flex; align-items: center; gap: 12px; }
 #web-notice span { flex: 1; }
 #web-notice button { border: 0; background: transparent; color: inherit; font-size: 18px; cursor: pointer; }
+
+.web-startup { height: 100%; overflow: auto; display: grid; place-items: center; padding: 24px;
+  color: var(--tylina-text); background: var(--tylina-surface); font: 13px/1.6 var(--tylina-font-ui); }
+.web-startup-content { width: min(100%, 380px); padding-block: 36px; }
+.web-startup-content > svg { color: var(--tylina-text-muted); }
+.web-startup h1 { font-size: 20px; font-weight: 600; margin: 16px 0 12px; }
+.web-startup p { color: var(--tylina-text-muted); margin: 8px 0; overflow-wrap: anywhere; }
+.web-startup button { display: inline-flex; align-items: center; gap: 7px; margin-top: 16px; padding: 7px 12px;
+  border: 1px solid var(--tylina-border); border-radius: 5px; background: var(--tylina-surface-raised);
+  color: var(--tylina-text); font: inherit; cursor: pointer; }
+.web-startup button:hover { background: var(--tylina-surface-active); }
+.web-startup button:focus-visible, .web-startup summary:focus-visible { outline: 2px solid var(--tylina-border-focus); outline-offset: 2px; }
+.web-startup details { margin-top: 20px; color: var(--tylina-text-muted); }
+.web-startup summary { cursor: pointer; }

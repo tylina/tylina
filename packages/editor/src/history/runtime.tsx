@@ -339,6 +339,7 @@ export function WorkspaceHistoryRuntime({
       }}
       onSelectDiffView={setDiffView}
       onRestore={restore}
+      onRetry={() => loadEntries(true)}
     />
   )
 }

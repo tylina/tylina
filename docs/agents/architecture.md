@@ -1473,6 +1473,13 @@ Electron 产品对象分为:
 - Workspace: 用户选择的目录，可有多个 source/resource 和可空 main。
 
 浏览器的 Draft 与导入工作区保存在 IndexedDB，source、resource bytes 与 session 引用在同一事务中提交。
+Web 在挂载编辑器之前读取当前工作区会话；打开或读取失败时不能用默认空草稿继续初始化和保存。
+恢复页保留地址与已有数据，允许原地重试；失败的打开不启动编译器或语言服务。
+IndexedDB 打开被其他连接阻塞时立即返回可操作提示，无回执的打开最多等待 10 秒。
+已放弃请求的迟到 upgrade 必须中止，迟到连接必须关闭，不能继续占用或升级数据库。
+Version History 的打开失败不能永久缓存 rejected promise；刷新重新记录当前快照并读取持久版本。
+历史读取失败与空历史分别呈现，重试和查看旧版本不修改 canonical source。
+
 工作区分组属于共享 editor 的 app-local library metadata，Web 与 Electron 使用同一 IndexedDB 适配器。
 分组与归属在单一 transaction 中修改；窗口间通过 BroadcastChannel 通知后重新读取持久状态，
 不能把通知 payload 当成权威数据。归属绑定 recent-entry kind 与 root identity，切换 main 不改变分组。
