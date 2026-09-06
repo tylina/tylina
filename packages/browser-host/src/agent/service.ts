@@ -1,20 +1,13 @@
 import type { WorkspaceAgentApi, WorkspaceAgentEvent, WorkspaceAgentSessionDescriptor } from '@tylina/editor-host/workspace-agent'
 import type { TylinaMcpRendererRequest, TylinaMcpRendererResult } from '@tylina/editor-host/tylina-mcp-control'
-import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
-import { createTylinaMcpToolService } from '@tylina/agent-tools/tools'
-import { createMemoryMcpWorkspaceSnapshot } from '@tylina/agent-tools/memory-snapshot'
-import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
 import { createTylinaMcpSessionInstructions } from '@tylina/agent-tools/instructions'
 import { loadCoreSkillInstructions } from '@tylina/agent-tools/skills'
-import { sha256 } from '@tylina/agent-tools/crypto'
 import { createAgentConnections } from './connections'
 import { createAgentSessionStorage, repairInterruptedSession, type StoredAgentSession } from './storage'
 import { appendJournal, journalEvent, type JournalEntry } from './journal'
 import { createAgentWorkspace } from './workspace'
+import { createBrowserWorkspaceTools } from './tools'
 import { createBrowserAgentPrompt } from './prompt'
-import { registerAgentFileTools } from './files'
-import { createAgentExport } from './export'
-import { createAgentTemplateTools } from './templates'
 import { createModelHttp, ModelHttpError } from './http'
 import { runAgentTurn } from './turn'
 import type { BrowserAgentOptions } from './index'
@@ -114,31 +107,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       }
       await save(session)
       let modified = false
-      const rootPath = session.data.rootPath
-      const documentTools = createTylinaMcpToolService({ rootPath, mainFilePath: files.snapshot().mainFilePath,
-        intelligence: options.intelligence, sha256, readSkillResource: options.readSkillResource,
-        loadSnapshot: (request) => createMemoryMcpWorkspaceSnapshot(files.snapshot(), request),
-        appControl: {
-          ...createAgentTemplateTools(options.templates, files, signal, () => { modified = true }),
-          async getCurrentMainFile() {
-            const current = files.snapshot()
-            return { kind: 'get-current-main-file', mainFile: current.mainFilePath ? createWorkspacePathRelative({ rootPath, path: current.mainFilePath }) : null }
-          },
-          async setMainFile({ mainFile }) {
-            signal.throwIfAborted()
-            const result = await options.control({ kind: 'set-main-file', requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath, mainFileRelativePath: mainFile })
-            if (result.kind !== 'set-main-file') throw new Error('The editor returned an invalid main-file result')
-            return result
-          },
-          async exportDocument(request) {
-            const result = await createAgentExport(files, options.control, signal)(request)
-            modified = true
-            return result
-          }
-        }
-      })
-      const registry = createTylinaToolRegistry(documentTools)
-      registerAgentFileTools(registry, files, () => { modified = true })
+      const { documentTools, registry } = createBrowserWorkspaceTools(options, session.data.rootPath, signal, () => { modified = true })
       const toolIds = new WeakMap<ChatToolCall, string>()
       try {
         await runAgentTurn({ http, connection, request: { model: session.data.model,

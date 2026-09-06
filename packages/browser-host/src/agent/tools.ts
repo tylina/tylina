@@ -1,0 +1,44 @@
+import type { TylinaMcpRendererRequest, TylinaMcpRendererResult } from '@tylina/editor-host/tylina-mcp-control'
+import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
+import { createTylinaMcpToolService } from '@tylina/agent-tools/tools'
+import { createMemoryMcpWorkspaceSnapshot } from '@tylina/agent-tools/memory-snapshot'
+import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
+import { sha256 } from '@tylina/agent-tools/crypto'
+import { createAgentWorkspace } from './workspace'
+import { registerAgentFileTools } from './files'
+import { createAgentExport } from './export'
+import { createAgentTemplateTools } from './templates'
+import type { BrowserAgentOptions } from './index'
+
+/** The HTTP Agent and embedding hosts operate on the same current source and transactions. */
+export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
+  control(request: TylinaMcpRendererRequest): Promise<TylinaMcpRendererResult>
+}, rootPath: string, signal: AbortSignal, mutated: () => void = () => undefined) {
+  signal.throwIfAborted()
+  const files = createAgentWorkspace(rootPath, options.store, options.lifecycle)
+  const documentTools = createTylinaMcpToolService({ rootPath, mainFilePath: files.snapshot().mainFilePath,
+    intelligence: options.intelligence, sha256, readSkillResource: options.readSkillResource,
+    loadSnapshot: (request) => createMemoryMcpWorkspaceSnapshot(files.snapshot(), request),
+    appControl: {
+      ...createAgentTemplateTools(options.templates, files, signal, mutated),
+      async getCurrentMainFile() {
+        const current = files.snapshot()
+        return { kind: 'get-current-main-file', mainFile: current.mainFilePath ? createWorkspacePathRelative({ rootPath, path: current.mainFilePath }) : null }
+      },
+      async setMainFile({ mainFile }) {
+        signal.throwIfAborted()
+        const result = await options.control({ kind: 'set-main-file', requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath, mainFileRelativePath: mainFile })
+        if (result.kind !== 'set-main-file') throw new Error('The editor returned an invalid main-file result')
+        return result
+      },
+      async exportDocument(request) {
+        const result = await createAgentExport(files, options.control, signal)(request)
+        mutated()
+        return result
+      }
+    }
+  })
+  const registry = createTylinaToolRegistry(documentTools)
+  registerAgentFileTools(registry, files, mutated)
+  return { registry, documentTools, files, dispose: () => documentTools.dispose() }
+}

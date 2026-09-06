@@ -22,12 +22,16 @@ export function createBrowserAgent(options: BrowserAgentOptions) {
   let control: ((request: TylinaMcpRendererRequest) => Promise<TylinaMcpRendererResult>) | null = null
   let loaded: Promise<ReturnType<typeof import('./service')['createBrowserAgentService']>> | null = null
   let disposed = false
+  const controlRequest = async (request: TylinaMcpRendererRequest) => {
+    if (disposed || !control) throw new Error('The editor is not ready for this action')
+    return control(request)
+  }
   const load = () => {
     if (disposed) return Promise.reject(new Error('The Agent was closed'))
     return loaded ??= import('./service').then(({ createBrowserAgentService }) => {
       if (disposed) throw new Error('The Agent was closed')
       return createBrowserAgentService({ ...options, emit: events.emit, changed: catalog.emit,
-        control: async (request) => { if (!control) throw new Error('The editor is not ready for this action'); return control(request) } })
+        control: controlRequest })
     }).catch((error) => { loaded = null; throw error })
   }
   const api: WorkspaceAgentApi = {
@@ -61,6 +65,11 @@ export function createBrowserAgent(options: BrowserAgentOptions) {
     onSetPanelOpen: panel.subscribe, onShow: show.subscribe
   }
   return { api, show: show.emit, setPanelOpen: panel.emit,
+    async openTools(rootPath: string, signal: AbortSignal) {
+      const { createBrowserWorkspaceTools } = await import('./tools')
+      if (disposed) throw new Error('The editor was closed')
+      return createBrowserWorkspaceTools({ ...options, control: controlRequest }, rootPath, signal)
+    },
     dispose() { disposed = true; control = null; void loaded?.then((service) => service.dispose()).catch(() => undefined); events.clear(); catalog.clear(); show.clear(); panel.clear() } }
 }
 async function unavailable(): Promise<never> { throw new Error('This browser does not run local Agent or MCP processes') }

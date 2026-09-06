@@ -20,6 +20,7 @@ let disposers: (() => void)[] = []
 let stopped = false
 let mutations = Promise.resolve()
 let persistenceFailure = false
+const toolCalls = new Map<string, AbortController>()
 
 function report(error: unknown, context?: 'workspace-persistence') {
   persistenceFailure = context === 'workspace-persistence'
@@ -30,6 +31,7 @@ function report(error: unknown, context?: 'workspace-persistence') {
 }
 
 function releaseEditor() {
+  for (const controller of toolCalls.values()) controller.abort(new Error('The editor workspace was closed'))
   disposers.splice(0).forEach((dispose) => dispose())
   editor?.dispose(); browser?.dispose()
   editor = undefined; browser = undefined; remote = undefined
@@ -91,6 +93,25 @@ function connect(event: MessageEvent) {
         return serialize(() => openWorkspace(config!.workspace))
       }
       if (!config || !browser) throw new Error('The editor has not opened a workspace')
+      if (method === 'listTools' || method === 'callTool') {
+        if (config.tools !== true) throw new Error('This host did not enable document tools')
+        const current = browser.lifecycle.snapshot()
+        if (!current) throw new Error('No workspace is open')
+        if (method === 'listTools') {
+          const tools = await browser.agent.openTools(current.rootPath, new AbortController().signal)
+          try { return tools.registry.definitions() } finally { tools.dispose() }
+        }
+        const call = params as { id: string; name: string; input: unknown }
+        if (!call || typeof call.id !== 'string' || call.id.length > 128 || typeof call.name !== 'string' ||
+          toolCalls.has(call.id) || toolCalls.size >= 16) throw new Error('Invalid document tool call')
+        const controller = new AbortController()
+        toolCalls.set(call.id, controller)
+        try {
+          const tools = await browser.agent.openTools(current.rootPath, controller.signal)
+          try { return await tools.registry.call(call.name, call.input, { signal: controller.signal }) }
+          finally { tools.dispose() }
+        } finally { toolCalls.delete(call.id) }
+      }
       if (method === 'loadWorkspace') return serialize(() => openWorkspace(params as EmbeddedWorkspace))
       if (method === 'snapshot') {
         const snapshot = browser.lifecycle.snapshot()
@@ -110,6 +131,7 @@ function connect(event: MessageEvent) {
       throw new Error(`Unknown editor command: ${method}`)
     },
     event(method, params) {
+      if (method === 'cancelTool' && typeof params === 'string') toolCalls.get(params)?.abort(new Error('The document tool call was cancelled'))
       if (method === 'languageNotification') remote?.acceptNotification(params as SourceEditorLanguageServiceServerNotification)
     },
     close() { stopped = true; releaseEditor() }

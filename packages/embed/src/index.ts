@@ -1,5 +1,6 @@
 import { createRpcPeer, type RpcPeer } from '@tylina/editor-host/message-port-rpc'
 import type { EmbeddedWorkspace, EmbeddingInitialization, EmbeddingOptions, RuntimeRequest, TylinaEditor } from './types'
+import type { ToolResult } from '@tylina/agent-tools/registry'
 export type { EmbeddedWorkspace, EmbeddedRuntime, EmbeddingOptions, RuntimeRequest, TylinaEditor } from './types'
 
 /** Mount in any page without sharing its DOM, styles, Monaco globals, or storage. */
@@ -55,7 +56,7 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
       container.append(frame)
     })
     await peer!.request('initialize', { workspace: options.workspace, runtime: runtime ? 'remote' : 'wasm',
-      toolbar: options.toolbar, theme: options.theme, locale: options.locale } satisfies EmbeddingInitialization)
+      toolbar: options.toolbar, theme: options.theme, locale: options.locale, tools: options.tools } satisfies EmbeddingInitialization)
     frame.addEventListener('load', () => { if (!disposed) peer?.close(new Error('The Tylina editor page navigated away')) }, { once: true })
     return {
       element: frame,
@@ -64,6 +65,17 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
       loadWorkspace: (workspace) => peer!.request<void>('loadWorkspace', workspace, { timeoutMs: 0 }),
       setMode: (mode) => peer!.request<void>('setMode', mode),
       setTheme: (theme) => peer!.request<void>('setTheme', theme),
+      listTools: () => peer!.request('listTools'),
+      async callTool(name, input, { signal } = {}) {
+        signal?.throwIfAborted()
+        const id = crypto.randomUUID()
+        const cancel = () => { if (!disposed) peer!.emit('cancelTool', id) }
+        // Cancellation is cooperative: wait for the actual operation to settle before returning.
+        const result = peer!.request<ToolResult>('callTool', { id, name, input }, { timeoutMs: 0 })
+        signal?.addEventListener('abort', cancel, { once: true })
+        try { const value = await result; signal?.throwIfAborted(); return value }
+        finally { signal?.removeEventListener('abort', cancel) }
+      },
       dispose
     }
   } catch (error) { dispose(); throw error }

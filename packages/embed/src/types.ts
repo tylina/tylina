@@ -1,5 +1,6 @@
 import type { SidecarRequest } from '@tylina/document-intelligence/protocol'
 import type { SourceEditorLanguageServiceServerNotification } from '@tylina/editor-host/source-editor-language-service'
+import type { ToolRegistry, ToolResult } from '@tylina/agent-tools/registry'
 
 import type { EmbeddedWorkspace } from '@tylina/editor-host/embedded-workspace'
 export type { EmbeddedWorkspace } from '@tylina/editor-host/embedded-workspace'
@@ -24,6 +25,8 @@ export interface EmbeddingOptions {
   onChange?(): void
   onError?(error: Error): void
   createRuntime?(): EmbeddedRuntime
+  /** Explicitly grant this host access to the current document tools and canonical edits. */
+  tools?: boolean
   toolbar?: boolean
   theme?: 'light' | 'dark' | 'system'
   locale?: 'en' | 'zh-CN' | 'system'
@@ -38,9 +41,12 @@ export interface TylinaEditor {
   loadWorkspace(workspace: EmbeddedWorkspace): Promise<void>
   setMode(mode: 'document' | 'split'): Promise<void>
   setTheme(theme: NonNullable<EmbeddingOptions['theme']>): Promise<void>
+  /** Available only when tools: true was granted during initialization. */
+  listTools(): Promise<ReturnType<ToolRegistry['definitions']>>
+  callTool(name: string, input: unknown, options?: { signal?: AbortSignal }): Promise<ToolResult>
   dispose(): void
 }
 
-export type EmbeddingInitialization = Pick<EmbeddingOptions, 'workspace' | 'toolbar' | 'theme' | 'locale'> & {
+export type EmbeddingInitialization = Pick<EmbeddingOptions, 'workspace' | 'toolbar' | 'theme' | 'locale' | 'tools'> & {
   runtime: 'wasm' | 'remote'
 }

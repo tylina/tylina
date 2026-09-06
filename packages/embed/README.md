@@ -58,6 +58,16 @@ session and its undo history; it rejects if the current work cannot be saved.
 Workspace switching and deletion belong to the embedding host, so the iframe
 shows file management without the standalone app's workspace picker.
 
+Enable `tools: true` at initialization to let your application's Agent use
+`editor.listTools()` and `editor.callTool(name, input, { signal })`. These are
+the same document, template, resource and workspace tools used by Tylina's Agent.
+Read `tylina_read_file` before writing and pass its exact `sha256` as
+`expectedSha256` to `tylina_write_file`; use `null` only to create a missing file.
+Reads include current unsaved source, stale writes fail, and changes enter the
+normal editor history. After edits, call `tylina_validate_document` and inspect
+its result before claiming success. Cancellation waits for the operation to
+settle; the iframe cancels outstanding calls when its workspace closes.
+
 `dispose()` releases the iframe, listeners, requests, and runtime, and aborts the
 host callback signal. Call `save()` first when the owning view needs a successful
 save before closing. Unexpected frame navigation closes the connection as well.
