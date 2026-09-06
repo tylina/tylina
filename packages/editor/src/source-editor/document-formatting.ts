@@ -5,7 +5,7 @@ import type { MonacoWorkspaceSourceRepository } from '../editor/source-repositor
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import { validateDocumentSourceCommandCandidate } from '../editor/source-repository/document-source-candidate'
 import { applySourceCommandEdits, transformSelectionForSourceCommand } from '../editor/source-repository/document-source-command-plan'
-import { detectSourceLineEnding, normalizeSourceLineEndings } from '../editor/source-line-endings'
+import { detectSourceLineEnding, normalizeSourceLineEndings } from '@tylina/editor-host/source-line-endings'
 import { normalizeWorkspaceTextEdits } from '../editor/source-repository/workspace-text-edits'
 import { applySelectedSourceRange, createSourceRangeForSelection, type EditorState } from '../editor/state'
 import { createSourceEditorDocument, lspPositionToSourceOffset, sourceOffsetToLspPosition } from './model'

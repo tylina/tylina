@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 
 /** A detached editor keeps its real workspace and tools when its original launcher disappears. */
@@ -58,11 +59,14 @@ export async function verifyWindowRecovery({ page, context, root, mode, sessionI
   } finally { await popup.evaluate(() => { window.open = window.__tylinaWindowOpen; delete window.__tylinaWindowOpen }) }
   const read = (await probe(popup, { name: 'tylina_read_file', input: { file: 'Plugin.typ' } })).value.structuredContent
   const changed = original + '\r\n\r\nThe detached workspace survives its launcher.\r\n'
+  const requested = original + '\n\nThe detached workspace survives its launcher.\n'
   const written = await probe(popup, { name: 'tylina_write_file', input: {
-    file: 'Plugin.typ', contents: changed, expectedSha256: read.sha256
+    file: 'Plugin.typ', contents: requested, expectedSha256: read.sha256
   } })
-  assert.equal(written.isError, false, JSON.stringify({ written, requested: changed, stored: await readMain(),
+  assert.equal(written.isError, false, JSON.stringify({ written, requested, stored: await readMain(),
     current: await probe(popup, { name: 'tylina_read_file', input: { file: 'Plugin.typ' } }) }))
+  assert.deepEqual(written.value.structuredContent.files, [{ file: 'Plugin.typ',
+    sha256: createHash('sha256').update(changed).digest('hex'), lineEndingsNormalized: true }])
   await expect.poll(readMain).toBe(changed)
   const reopened = context.waitForEvent('page')
   await popup.getByRole('button', { name: /^(聚焦此会话|Focus this conversation)$/u }).click()

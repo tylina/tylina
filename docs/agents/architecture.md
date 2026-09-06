@@ -502,6 +502,9 @@ Tool loop 由宿主验证最终文档，最多允许两次验证续轮，不把�
 Browser Agent 的文件适配器通过 lifecycle 同步读取当前 canonical snapshot，
 不依赖 React effect 中滞后的观察通知。写入以读取时的 SHA-256 校验目标文件，
 先保存用户编辑，再在 IndexedDB transaction 中重新检查当前与持久化 bytes 和输入门控。
+可编辑文本在写入事务前使用共用的整文件换行规则；二进制资源保留原 bytes。
+回执的 SHA-256 对应实际接收与保存的 bytes；发生换行归一化时返回 `lineEndingsNormalized: true`。
+即使归一化后与当前内容相同，也必须先通过原有 SHA-256 和并发修改检查。
 外部写入不提前推进编辑器保存基准；它经过已有 watcher、reconcile、History 与冲突边界，
 并等待编辑器接收目标 bytes 后才返回成功。已持久化但尚未接收的修改明确报告需要复核，不能自动重放。
 Browser Agent 通过既有 typed session API 使用同一 Dock、附件、Skill Picker 和 History。
@@ -1599,6 +1602,8 @@ UTF-8 解码保留 BOM 与原有换行；导入不能因文本分类而改写文
 Monaco 的初始内容通过 text buffer 写入，BOM 保持为 canonical UTF-16 字符，
 不进入独立 model metadata；源码、selection offset 与后续 edit 使用同一位置空间。
 外部整文件替换同时接收文件的 LF 或 CRLF 格式。
+可编辑文本进入 canonical model 时使用共用规则：输入含 CRLF 则统一成 CRLF，否则统一成 LF，
+保留 BOM 与其它字符。归一化后内容相同的外部刷新不创建额外 History action。
 EOL 变化通过同一个 Monaco undo element 记录精确前后文本，
 不能沿用中间换行格式下的 inverse offsets；一次 Undo/Redo 恢复完整内容与换行。
 可安全解码且不含二进制控制字节的 UTF-8 路径进入 text file index，已知二进制格式或无法安全解码的内容进入 resource index。Renderer/Monaco 按需 materialize text；

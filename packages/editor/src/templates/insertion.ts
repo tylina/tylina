@@ -9,7 +9,7 @@ import type { MonacoWorkspaceSourceRepository } from '../editor/source-repositor
 import { readActiveMonacoCommandSelection } from '../source-editor/monaco/active-editor-command'
 import { prepareDocumentPasteSource } from '../clipboard/document-paste-plan'
 import { captureDocumentContentImportTarget } from '../content-import/source-model'
-import { detectSourceLineEnding, normalizeSourceLineEndings } from '../editor/source-line-endings'
+import { detectSourceLineEnding, normalizeSourceLineEndings } from '@tylina/editor-host/source-line-endings'
 
 export function captureTemplateInsertion(options: {
   repository(): MonacoWorkspaceSourceRepository

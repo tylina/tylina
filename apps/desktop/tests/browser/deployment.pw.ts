@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { createServer } from 'node:http'
 import { savedMain, downloadMain, webMenuAction } from './helpers'
 import { exerciseDocumentNavigation } from './fixtures/document-navigation'
+import { verifyEmbeddedLineEndings } from './fixtures/embedded-line-endings'
 
 const appUrl = process.env.TYLINA_DEPLOYMENT_URL ?? 'https://tylina.github.io/app/'
 test.beforeEach(async ({ page }) => {
@@ -196,7 +197,7 @@ test('a plain external host page can use the deployed SDK, save canonical source
     await page.evaluate(async (baseUrl) => {
       const { createTylinaEditor } = await import(/* @vite-ignore */ new URL('tylina-embed.js', baseUrl).href)
       const editor = await createTylinaEditor(document.getElementById('editor'), { editorUrl: new URL('embed.html', baseUrl).href,
-        theme: 'light', locale: 'en', workspace: { name: 'Published embedding', mainFile: 'main.typ', files: { 'main.typ': 'A host-owned document.' } },
+        theme: 'light', locale: 'en', tools: true, workspace: { name: 'Published embedding', mainFile: 'main.typ', files: { 'main.typ': 'A host-owned document.' } },
         async onSave(workspace: { files: Record<string, string> }) { sessionStorage.setItem('host-source', workspace.files['main.typ']) },
         onOpenAgent() { sessionStorage.setItem('host-agent-opened', 'yes') } })
       Object.assign(window, { editor }); await editor.setMode('split')
@@ -210,6 +211,7 @@ test('a plain external host page can use the deployed SDK, save canonical source
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
     await page.keyboard.insertText('\n\nSaved to the embedding host. 中文。')
     await expect.poll(() => page.evaluate(() => sessionStorage.getItem('host-source'))).toContain('Saved to the embedding host. 中文。')
+    await verifyEmbeddedLineEndings(page, editor, 'editor', 'A host-owned document.\n\nSaved to the embedding host. 中文。')
     await page.evaluate(async () => {
       const editor = (window as unknown as { editor: { save(): Promise<boolean>; dispose(): void } }).editor
       if (!await editor.save()) throw new Error('The embedding host did not receive the saved source')

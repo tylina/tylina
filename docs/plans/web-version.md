@@ -69,10 +69,11 @@ remain server-owned, and the editor uses portable workspace identities.
 - [ ] Complete browser workspace recovery, resource management, history and templates.
   Fault-injected write failures preserve current source for ZIP recovery.
   Verify initial storage denial and history persistence/recovery.
-- [ ] Reconcile Agent write receipts with canonical mixed-line-ending admission.
-  An installed Harness write combining existing CRLF with newly appended LF reaches disk as CRLF,
-  but the browser's external-change acknowledgment still waits for the original mixed bytes and
-  incorrectly reports an uncertain edit. Keep a separate real-editor regression for this boundary.
+- [x] Reconcile Agent write receipts with canonical mixed-line-ending admission.
+  Share the editor's per-file line-ending rule before transaction writes; return the admitted bytes'
+  SHA-256 and a normalization flag. Preserve exact stale/concurrent-write checks and binary resources.
+  Real WASM and Electron verify BOM, mixed CR/LF/CRLF, canonical receipts, equivalent refresh and Undo/Redo;
+  both installed Harness bundles verify the original mixed-ending write after detaching their editor.
 - [x] Share Version History, actual compiled Visual Diff and atomic restore with Desktop.
   Browser versions use a bounded, deduplicated IndexedDB store; callback embeddings keep
   instance-local history. Verify concurrent writes/pruning, aborted transactions, reload,

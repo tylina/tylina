@@ -35,7 +35,7 @@ function registerFileTools(registry: ToolRegistry, workspace: () => WorkspaceFil
     return result({ file, sha256: read.sha256, bytes: read.bytes.length, text: read.text?.slice(offset, offset + limit) ?? null,
       offset, totalCodeUnits: read.text?.length ?? null, truncated: read.text !== null && offset + limit < read.text.length })
   })
-  registry.registerTool('tylina_write_file', { description: 'Create or replace a UTF-8 file in the current workspace. Read the current file first and pass its exact SHA-256; null means create a missing file. Stale writes are rejected. Changes enter normal editor History and must be verified by real Typst compilation.',
+  registry.registerTool('tylina_write_file', { description: 'Create or replace a UTF-8 file in the current workspace. Read the current file first and pass its exact SHA-256; null means create a missing file. Stale writes are rejected. Text uses the editor’s per-file line endings; receipts return the admitted bytes’ SHA-256 and flag any line-ending normalization. Changes enter normal editor History and must be verified by real Typst compilation.',
     inputSchema: z.object({ file, contents: z.string().max(384 * 1024), expectedSha256: hash }),
     annotations: annotations('Write workspace file', false) }, async ({ file, contents, expectedSha256 }, context) => {
     const written = await workspace().writeText(file, contents, expectedSha256, context.signal ?? new AbortController().signal)

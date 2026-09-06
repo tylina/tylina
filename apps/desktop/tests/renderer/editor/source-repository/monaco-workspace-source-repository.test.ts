@@ -63,6 +63,25 @@ function createTwoFileCommand(repository: MonacoWorkspaceSourceRepository) {
   }
 }
 
+test('external mixed endings share canonical admission and an equivalent refresh creates no extra history step', async () => {
+  const repository = createRepository()
+  const before = repository.getSnapshot()
+  const file = before.mainFilePath
+  const mixed = '\ufeff= Title\r\n\n中文.\rEnd.\n'
+  const canonical = '\ufeff= Title\r\n\r\n中文.\r\nEnd.\r\n'
+  const baseline = { rootPath: before.rootPath, mainFilePath: file,
+    files: { [file]: mixed, [`${before.rootPath}/chapter.typ`]: 'Chapter' } }
+  repository.applyExternalSnapshot(baseline)
+  const admitted = repository.getSnapshot()
+  expect(admitted.files.get(file)?.text.getText()).toBe(canonical)
+  repository.applyExternalSnapshot(baseline)
+  expect(repository.getSnapshot().revision).toBe(admitted.revision)
+  expect(await repository.undo(file)).toMatchObject({ status: 'applied' })
+  expect(repository.getSnapshot().files.get(file)?.text.getText()).toBe('Main')
+  expect(await repository.redo(file)).toMatchObject({ status: 'applied' })
+  expect(repository.getSnapshot().files.get(file)?.text.getText()).toBe(canonical)
+})
+
 describe('MonacoWorkspaceSourceRepository', () => {
   test('keeps non-Typst language modes independent from the Typst language', () => {
     monaco.languages.register({ id: 'test-typst-initial' })

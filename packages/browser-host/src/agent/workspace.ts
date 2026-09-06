@@ -1,6 +1,7 @@
 import { sha256 } from '@tylina/agent-tools/crypto'
 import { createWorkspacePathChild, createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
 import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
+import { normalizeSourceFileLineEndings } from '@tylina/editor-host/source-line-endings'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import type { BrowserWorkspaceStore } from '../workspace/store'
 import type { createBrowserLifecycle } from '../lifecycle'
@@ -38,7 +39,14 @@ export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceSt
     if (!changes.length || changes.length > 2048) throw new Error('A workspace edit requires between 1 and 2048 file changes')
     const before = snapshot(), paths = changes.map((change) => absolute(change.file))
     if (new Set(paths).size !== paths.length) throw new Error('The workspace edit repeats a file path')
-    const prepared = changes.map((change) => ({ ...change, bytes: change.bytes?.slice() ?? null }))
+    const prepared = changes.map((change, index) => {
+      const bytes = change.bytes?.slice() ?? null
+      const text = bytes === null ? null : decodeEditableUtf8Text(bytes, paths[index])
+      const canonical = text === null ? null : normalizeSourceFileLineEndings(text)
+      const lineEndingsNormalized = canonical !== text
+      return { ...change, bytes: lineEndingsNormalized ? new TextEncoder().encode(canonical!) : bytes,
+        ...(lineEndingsNormalized ? { lineEndingsNormalized: true } : {}) }
+    })
     for (const [index, change] of prepared.entries()) {
       const bytes = bytesAt(before, paths[index])
       const actual = bytes === null ? null : await sha256(bytes)
@@ -84,7 +92,8 @@ export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceSt
       ...(currentMain && paths.includes(currentMain) && !next.files[currentMain] ? { mainFilePath: null } : {}) })
     await applied
     return { files: await Promise.all(prepared.map(async (change) => ({ file: change.file,
-      sha256: change.bytes === null ? null : await sha256(change.bytes) }))) }
+      sha256: change.bytes === null ? null : await sha256(change.bytes),
+      ...(change.lineEndingsNormalized ? { lineEndingsNormalized: true } : {}) }))) }
   }
   return { snapshot, apply,
     async read(file: string) {

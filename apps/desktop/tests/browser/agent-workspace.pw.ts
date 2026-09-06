@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
+import { createHash } from 'node:crypto'
 import { savedMain } from './helpers'
 
 const fixture = `/@fs/${fileURLToPath(new URL('./fixtures/agent-workspace.ts', import.meta.url))}`
@@ -15,6 +16,57 @@ async function replace(page: Page, text: string) {
   await page.getByTestId('monaco-source-editor').click({ position: { x: 100, y: 12 } })
   await page.keyboard.press('ControlOrMeta+A'); await page.keyboard.insertText(text)
 }
+
+test('Agent mixed line endings are admitted as canonical source and return the actual stored hash', async ({ page }) => {
+  await open(page)
+  await replace(page, 'Before the Agent edit.')
+  const before = await read(page)
+  const mixed = '\ufeff= Mixed endings\r\n\n中文 source.\rMore text.\n'
+  const canonical = '\ufeff= Mixed endings\r\n\r\n中文 source.\r\nMore text.\r\n'
+  const receipt = await page.evaluate(async ({ path, hash, text }) => (await import(path)).write(text, hash),
+    { path: fixture, hash: before.sha256, text: mixed })
+  const after = await read(page)
+  expect(after.text).toBe(canonical)
+  expect(after.bytes).toEqual([...Buffer.from(canonical)])
+  expect(receipt).toEqual({ files: [{ file: 'main.typ', sha256: createHash('sha256').update(canonical).digest('hex'),
+    lineEndingsNormalized: true }] })
+  await expect.poll(() => savedMain(page)).toBe(canonical)
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+  await page.getByTestId('monaco-source-editor').click({ position: { x: 100, y: 12 } })
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect.poll(() => savedMain(page)).toBe(before.text)
+  await page.keyboard.press('ControlOrMeta+Shift+Z')
+  await expect.poll(() => savedMain(page)).toBe(canonical)
+  const repeated = await page.evaluate(async ({ path, hash, text }) => (await import(path)).write(text, hash),
+    { path: fixture, hash: after.sha256, text: mixed })
+  expect(repeated).toEqual(receipt)
+  const stale = await page.evaluate(async ({ path, hash, text }) => {
+    try { await (await import(path)).write(text, hash); return '' } catch (error) { return String(error) }
+  }, { path: fixture, hash: before.sha256, text: mixed })
+  expect(stale).toContain('changed after the Agent read')
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect.poll(() => savedMain(page)).toBe(before.text)
+})
+
+test('Agent file creation normalizes editable text while preserving binary resource bytes in the same transaction', async ({ page }) => {
+  await open(page)
+  const resource = [...Buffer.from('Image bytes\r\nkeep\ntheir\ridentity.')]
+  const mixed = '\ufeff= Chapter\n\rText.\n'
+  const canonical = '\ufeff= Chapter\n\nText.\n'
+  const receipt = await page.evaluate(async ({ path, mixed, resource }) => (await import(path)).apply([
+    { file: 'chapter.typ', expectedSha256: null, bytes: [...new TextEncoder().encode(mixed)] },
+    { file: 'bytes.png', expectedSha256: null, bytes: resource }
+  ]), { path: fixture, mixed, resource })
+  expect(receipt.files).toEqual([
+    { file: 'chapter.typ', sha256: createHash('sha256').update(canonical).digest('hex'), lineEndingsNormalized: true },
+    { file: 'bytes.png', sha256: createHash('sha256').update(Buffer.from(resource)).digest('hex') }
+  ])
+  const text = await page.evaluate(async (path) => (await import(path)).read('chapter.typ'), fixture)
+  expect(text.text).toBe(canonical)
+  const binary = await page.evaluate(async (path) => (await import(path)).read('bytes.png'), fixture)
+  expect(binary.text).toBeNull()
+  expect(binary.bytes).toEqual(resource)
+})
 
 test('Agent writes reconcile into the actual editor, preserve exact UTF-8 bytes and participate in Undo and History', async ({ page }) => {
   await open(page)

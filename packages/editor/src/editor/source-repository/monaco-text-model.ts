@@ -1,5 +1,6 @@
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 import { MonacoUndoAdapter } from './monaco-undo-adapter'
+import { detectSourceLineEnding, normalizeSourceFileLineEndings } from '@tylina/editor-host/source-line-endings'
 
 import type {
   Disposable,
@@ -184,7 +185,7 @@ export class MonacoWorkspaceTextModelFactory implements WorkspaceTextModelFactor
     setMonacoTextModelEolFromContents(model, contents)
     // Constructor string loading removes a leading BOM into private model metadata.
     // Seed through the text buffer so every canonical UTF-16 offset remains a model offset.
-    if (contents) model.applyEdits([{ range: model.getFullModelRange(), text: contents }])
+    if (contents) model.applyEdits([{ range: model.getFullModelRange(), text: normalizeSourceFileLineEndings(contents) }])
     return new MonacoWorkspaceTextModel(model)
   }
 }
@@ -193,7 +194,7 @@ export function setMonacoTextModelEolFromContents(
   model: monaco.editor.ITextModel,
   contents: string
 ): void {
-  const sequence = contents.includes('\r\n')
+  const sequence = detectSourceLineEnding(contents) === '\r\n'
     ? monaco.editor.EndOfLineSequence.CRLF
     : monaco.editor.EndOfLineSequence.LF
   const eol = sequence === monaco.editor.EndOfLineSequence.CRLF ? '\r\n' : '\n'

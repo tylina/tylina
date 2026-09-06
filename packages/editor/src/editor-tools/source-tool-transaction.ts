@@ -1,11 +1,8 @@
 import type { SourceEditPlan, WorkspaceState } from '@tylina/document-intelligence'
 
 import type { SourceInsertionTarget } from '../editor/source-insertion-target'
-import {
-  detectSourceLineEnding,
-  normalizeSourceInsertionLineEndings,
-  normalizeSourceLineEndings
-} from '../editor/source-line-endings'
+import { normalizeSourceInsertionLineEndings } from '../editor/source-line-endings'
+import { detectSourceLineEnding, normalizeSourceLineEndings } from '@tylina/editor-host/source-line-endings'
 
 export interface SourceToolInsertionSession {
   activeSurface: 'document' | 'source' | 'preamble'

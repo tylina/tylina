@@ -1,16 +1,5 @@
 import type { SourceSelection } from './source-pane'
-
-export function detectSourceLineEnding(text: string): '\n' | '\r\n' {
-  return text.includes('\r\n') ? '\r\n' : '\n'
-}
-
-export function normalizeSourceLineEndings(
-  text: string,
-  lineEnding: string
-): string {
-  const normalizedLineEnding = lineEnding === '\r\n' ? '\r\n' : '\n'
-  return text.replace(/\r\n|\r|\n/g, normalizedLineEnding)
-}
+import { normalizeSourceLineEndings } from '@tylina/editor-host/source-line-endings'
 
 export function normalizeSourceInsertionLineEndings({
   insert,

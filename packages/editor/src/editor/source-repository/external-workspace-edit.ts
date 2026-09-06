@@ -1,4 +1,5 @@
 import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
+import { detectSourceLineEnding, normalizeSourceFileLineEndings } from '@tylina/editor-host/source-line-endings'
 import type { MonacoAtomicModelEdit, MonacoUndoAdapter } from './monaco-undo-adapter'
 import { requireMonacoTextModel } from './monaco-text-model'
 import type { WorkspaceSourceRepository } from './workspace-source-repository'
@@ -18,8 +19,13 @@ export function applyExternalWorkspaceEdit(
   const created = Object.entries(baseline.files).filter(([path]) => !before.files.has(path))
     .map(([filePath, contents]) => ({ filePath, contents }))
   const deleted = [...before.files.keys()].filter((path) => baseline.files[path] === undefined)
-  const changedText = [...before.files].filter(([path, file]) =>
-    baseline.files[path] !== undefined && baseline.files[path] !== file.text.getText())
+  const changedText = [...before.files].flatMap(([path, file]) => {
+    const incoming = baseline.files[path]
+    const previous = file.text.getText()
+    if (incoming === undefined || incoming === previous) return []
+    const contents = normalizeSourceFileLineEndings(incoming)
+    return contents === previous ? [] : [{ path, file, contents }]
+  })
   const beforeResources = new Map<string, WorkspaceSourceResource | null>()
   const afterResources = new Map<string, WorkspaceSourceResource | null>()
   for (const path of new Set([...before.resources.keys(), ...Object.keys(baseline.resources ?? {})])) {
@@ -37,10 +43,10 @@ export function applyExternalWorkspaceEdit(
     const prepared = changesFiles ? repository.prepareTextFileLifecycle({ createFiles: created,
       deleteFilePaths: deleted, nextMainFilePath: baseline.mainFilePath }) : null
     try {
-      const models: MonacoAtomicModelEdit[] = changedText.map(([path, file]) => ({
+      const models: MonacoAtomicModelEdit[] = changedText.map(({ path, file, contents }) => ({
         model: requireMonacoTextModel(repository.getModel(path)),
-        edits: [{ start: 0, end: file.text.getText().length, insert: baseline.files[path] }],
-        eol: baseline.files[path].includes('\r\n') ? '\r\n' : '\n'
+        edits: [{ start: 0, end: file.text.getText().length, insert: contents }],
+        eol: detectSourceLineEnding(contents)
       }))
       const included = new Set(models.map(({ model }) => model.uri.toString()))
       const addHistory = (model: MonacoAtomicModelEdit['model']) => {

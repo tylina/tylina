@@ -26,6 +26,7 @@ import {
 import { formatElectronFailureOutput } from './failure-output.mjs'
 import { createElectronViteCommand } from './preview-command.mjs'
 import { stopChildProcess } from './process-lifecycle.mjs'
+import { verifyMixedLineEndings } from '../../apps/desktop/tests/integrations/electron-mixed-line-endings.mjs'
 
 const repoRootPath = getBenchmarkRepoRootPath()
 const sidecarPath = process.env.TYLINA_TINYMIST_SIDECAR?.trim() || resolve(
@@ -73,6 +74,7 @@ try {
 
   const physicalMainFilePath = await waitForDraftMainFile(userDataPath)
   const webTypstPaste = await verifyWebTypstPaste(client, physicalMainFilePath)
+  await verifyMixedLineEndings(client, physicalMainFilePath)
   const draftPathMenu = await verifyDraftPathMenu(client, physicalMainFilePath)
   const draftAutosave = await verifyDraftAutosave(client, physicalMainFilePath)
   const missingFileRecovery = await verifyMissingFileRecovery(
@@ -170,7 +172,7 @@ try {
   }, null, 2))
 } catch (error) {
   throw new Error(
-    `${error instanceof Error ? error.message : String(error)}\n` +
+    `${error instanceof Error ? error.stack ?? error.message : String(error)}\n` +
     `Electron output:\n${formatElectronFailureOutput(child.readLog())}`
   )
 } finally {
