@@ -3,6 +3,7 @@ import type { ChatMessage } from './protocol'
 import { journalSchema } from './journal'
 import { browserAgentUsageSchema } from './usage'
 import { reasoningEfforts } from './session-config'
+import { openAgentDatabase } from './database'
 
 const text = z.string().max(4 * 1024 * 1024)
 const messageSchema = z.discriminatedUnion('role', [
@@ -69,28 +70,22 @@ export function createAgentSessionStorage(name: string) {
   const open = async () => {
     if (disposed) throw new Error('Agent session storage was closed')
     if (!opening) {
-      const value = indexedDB.open(`${name}-agent-sessions`, 1)
-      value.onupgradeneeded = () => {
-        value.result.createObjectStore('sessions', { keyPath: 'id' })
-        const summaries = value.result.createObjectStore('summaries', { keyPath: 'id' })
-        summaries.createIndex('workspace', ['rootPath', 'connectionId'])
-      }
-      opening = request(value).then((db) => {
-        db.onversionchange = () => db.close()
+      opening = openAgentDatabase(name).then((db) => {
+        db.onversionchange = () => { db.close(); opening = null }
         if (disposed) { db.close(); throw new Error('Agent session storage was closed') }
         return db
       }).catch((error) => { opening = null; throw error })
     }
     return opening
   }
-  const write = async (operation: (store: IDBObjectStore, summaries: IDBObjectStore) => void | Promise<void>) => {
+  const write = async (operation: (store: IDBObjectStore, summaries: IDBObjectStore, tx: IDBTransaction) => void | Promise<void>) => {
     const db = await open()
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(['sessions', 'summaries'], 'readwrite')
+      const tx = db.transaction(['sessions', 'summaries', 'piFiles', 'piChunks', 'piUsage'], 'readwrite')
       tx.oncomplete = () => resolve(); tx.onabort = () => reject(tx.error ?? new Error('The conversation could not be saved'))
       tx.onerror = () => undefined
       try {
-        Promise.resolve(operation(tx.objectStore('sessions'), tx.objectStore('summaries'))).catch((error) => { tx.abort(); reject(error) })
+        Promise.resolve(operation(tx.objectStore('sessions'), tx.objectStore('summaries'), tx)).catch((error) => { tx.abort(); reject(error) })
       } catch (error) { tx.abort(); reject(error) }
     })
   }
@@ -155,7 +150,15 @@ export function createAgentSessionStorage(name: string) {
       })
       return values.sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))
     },
-    async remove(id: string) { await write((store, summaries) => { store.delete(id); summaries.delete(id) }) },
+    async remove(id: string) { await write(async (store, summaries, tx) => {
+      const files: { path: string; content: string | null }[] = await request(tx.objectStore('piFiles').index('scope').getAll(id))
+      for (const file of files) {
+        if (file.content) tx.objectStore('piChunks').delete(IDBKeyRange.bound([file.content, 0], [file.content, Number.MAX_SAFE_INTEGER]))
+        tx.objectStore('piFiles').delete([id, file.path])
+      }
+      tx.objectStore('piUsage').delete(id)
+      store.delete(id); summaries.delete(id)
+    }) },
     dispose() { disposed = true; void opening?.then((db) => db.close()).catch(() => undefined) }
   }
 }
