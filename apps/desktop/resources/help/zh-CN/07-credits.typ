@@ -47,6 +47,12 @@ Tylina 使用了以下软件。感谢它们的作者与贡献者。
 
 == Agent Skills 与演示资源
 
+=== #link("https://github.com/vercel/ai")[AI SDK 7.0.93]
+
+由 Vercel 与其他贡献者开发。浏览器 Agent 使用 ToolLoopAgent 调度模型与工具；会话管理和文档工具在浏览器内执行。
+
+*许可证：* #link("https://github.com/vercel/ai/blob/main/LICENSE")[Apache-2.0]
+
 === #link("https://github.com/touying-typ/seaslides")[SeaSlides]
 
 Tylina 的复杂幻灯片 Skill 与内置主题资源派生自 SeaSlides。当前同步基线为

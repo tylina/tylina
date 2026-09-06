@@ -47,6 +47,12 @@ Created by David Tolnay and contributors. These libraries handle data serializat
 
 == Agent Skills and presentation resources
 
+=== #link("https://github.com/vercel/ai")[AI SDK 7.0.93]
+
+Created by Vercel and contributors. The browser Agent uses ToolLoopAgent for model and tool orchestration; conversations and document tools run in the browser.
+
+*License:* #link("https://github.com/vercel/ai/blob/main/LICENSE")[Apache-2.0]
+
 === #link("https://github.com/touying-typ/seaslides")[SeaSlides]
 
 Tylina's complex slides Skill and bundled theme resources are derived from SeaSlides. The
