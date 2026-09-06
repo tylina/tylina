@@ -91,6 +91,55 @@ describe('external edit transition controller', () => {
     expect(provider.renderedSelectionBoxesForSourceRange).toHaveBeenCalled()
   })
 
+  test('releases the preview when semantic planning times out, including late results', async () => {
+    const planning = deferred<DocumentNode[]>()
+    const provider = createProvider()
+    provider.documentNodes.mockImplementation(() => planning.promise)
+    const harness = renderHarness({ root, initialState: createRenderedState('Old.'), provider, mode: 'nodes' })
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      await act(async () => {
+        harness.controller().applyExternalRefresh(harness.state(), createRefreshedState(harness.state(), 'New.'))
+        await flushMicrotasks()
+      })
+      expect(harness.state().externalEditTransition?.phase).toBe('preparing')
+      await act(async () => { await vi.advanceTimersByTimeAsync(1_501) })
+      expect(harness.state().externalEditTransition).toBeNull()
+      expect(harness.state().workspace.files[filePath]?.contents).toBe('New.')
+      await act(async () => { planning.resolve([]); await flushMicrotasks() })
+      expect(harness.state().externalEditTransition).toBeNull()
+    } finally { error.mockRestore() }
+  })
+
+  test('keeps an already planned source animation across a resource-only refresh', async () => {
+    const harness = renderHarness({ root,
+      initialState: createRenderedState('= Title\n\nOld first.\n\nOld second.\n'),
+      provider: createProvider(), mode: 'nodes' })
+    await act(async () => {
+      harness.controller().applyExternalRefresh(harness.state(),
+        createRefreshedState(harness.state(), '= Title\n\nNew first.\n\nNew second.\n'))
+      await flushMicrotasks()
+    })
+    const patch = harness.state().externalEditTransition!
+    const refreshed = { ...harness.state(), workspace: { ...harness.state().workspace,
+      sourceRevision: harness.state().workspace.sourceRevision + 1,
+      resources: { '/untitled/export.pdf': { path: '/untitled/export.pdf', contentsBase64: 'JVBERi0=', kind: 'other' as const } } } }
+    await act(async () => {
+      harness.controller().applyExternalRefresh(harness.state(), refreshed, ['/untitled/export.pdf'])
+      await flushMicrotasks()
+    })
+    expect(harness.state().externalEditTransition).toEqual({ ...patch, draftRevision: patch.draftRevision + 1 })
+    expect(harness.state().workspace.resources).toEqual(refreshed.workspace.resources)
+    for (let frame = 0; frame < patch.phaseCount; frame++) {
+      await act(async () => {
+        harness.controller().handleCompileSettled(createEditorCompileQueueRequest(harness.state()), 'presented')
+        await vi.runAllTimersAsync()
+      })
+    }
+    expect(harness.state().externalEditTransition).toBeNull()
+    expect(harness.state().workspace.files[filePath]?.contents).toBe('= Title\n\nNew first.\n\nNew second.\n')
+  })
+
   test('finishes immediately before an explicit workspace navigation', async () => {
     const beforeSource = '= Title\n\nOld.\n'
     const afterSource = '= Title\n\nNew.\n'
@@ -378,7 +427,7 @@ describe('external edit transition controller', () => {
     )
   })
 
-  test('cancels an active transition when a later refresh has no text change', async () => {
+  test('preserves an active transition when a later refresh only confirms the disk revision', async () => {
     const provider = createProvider()
     const harness = renderHarness({
       root,
@@ -408,7 +457,8 @@ describe('external edit transition controller', () => {
       )
     })
 
-    expect(harness.state().externalEditTransition).toBeNull()
+    expect(harness.state().externalEditTransition?.phase).toBe('remove')
+    expect(harness.state().workspace.diskRevision).toBe('confirmed')
   })
 
   test('widens adaptive typing batches when a rendered frame is slow', async () => {

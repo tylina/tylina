@@ -115,8 +115,9 @@ export function useExternalEditTransition({
   }, [])
 
   const finishTransition = useCallback((sessionId?: number): void => {
-    const active = activeTransitionRef.current
-    if (sessionId !== undefined && active?.id !== sessionId) return
+    // Planning owns a session before it has produced an ActiveTransition.
+    if (sessionId !== undefined && nextSessionIdRef.current !== sessionId) return
+    nextSessionIdRef.current += 1
     cancelAdvanceTimer()
     activeTransitionRef.current = null
     setPresentedFeedback(EMPTY_PRESENTED_TRANSITION_FEEDBACK)
@@ -217,6 +218,22 @@ export function useExternalEditTransition({
     refreshedState: EditorState,
     changedPaths: readonly string[] | null = null
   ): void => {
+    const active = activeTransitionRef.current
+    const patch = currentState.externalEditTransition
+    if (active && patch?.sessionId === active.id && mode !== 'off' &&
+      currentState.mode === refreshedState.mode &&
+      currentState.activeSourceFilePath === refreshedState.activeSourceFilePath &&
+      hasIdenticalTransitionSources(currentState.workspace, refreshedState.workspace)) {
+      // An export or resource update is a separate canonical transaction. Keep the
+      // planned source frames, compiling them against the newly published resources.
+      cancelAdvanceTimer()
+      active.baseWorkspace = refreshedState.workspace
+      replaceEditorState(discardExternalRefreshTransientPreviews(refreshedState), { history: 'external' })
+      setEditorState((current) => ({ ...current, externalEditTransition: {
+        ...patch, draftRevision: patch.draftRevision + 1
+      } }))
+      return
+    }
     cancelAdvanceTimer()
     nextSessionIdRef.current += 1
     const sessionId = nextSessionIdRef.current
@@ -523,6 +540,12 @@ function discardExternalRefreshTransientPreviews(state: EditorState): EditorStat
     externalEditTransition: null,
     compileError: null
   }
+}
+
+function hasIdenticalTransitionSources(before: WorkspaceState, after: WorkspaceState): boolean {
+  return before.rootPath === after.rootPath && before.mainFilePath === after.mainFilePath &&
+    Object.keys(before.files).length === Object.keys(after.files).length &&
+    Object.entries(before.files).every(([path, file]) => after.files[path]?.contents === file.contents)
 }
 
 function hasBlockingExternalEditTransientPreview(state: EditorState): boolean {
