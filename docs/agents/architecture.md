@@ -250,6 +250,8 @@ Node 仅接受 Agent 文件系统 provider 明确映射到宿主的目录，不�
 读取包括未保存编辑，工具修改进入 canonical source 与 Undo；图片经过 Harness AttachmentStore。
 脚本运行环境使用 Harness 项目和完整 Skill 目录，优先系统 uv，缺失时按需准备受管理的 uv。
 共享创作说明进入 Agent 待处理上下文，打开文档本身不启动模型推理。
+是否需要补充说明以 Session 当前模型可见的 message surface 为准，
+不能把压缩后只留在原始日志中的说明视为仍然有效；同一次模型请求不得重复加入。
 断开时拒绝结果不明的调用，不自动重放；隐藏文档保留工具，卸载等待注册与会话销毁。
 应用资源与 socket 使用 Harness Connection 的认证和 Host/Origin 检查。
 同源编译资源请求携带宿主会话，跨源 package registry 请求不携带登录凭据。

@@ -1,4 +1,4 @@
-import { createUserMessage, type UserMessage } from '@deepseek-ai/dsh-llm/message'
+import { createUserMessage, type Message } from '@deepseek-ai/dsh-llm/message'
 import { createTylinaMcpSessionInstructions } from '@tylina/agent-tools/instructions'
 import { loadTylinaMcpCoreSkillInstructions } from '@tylina/agent-tools/node/skills'
 import { registerTylinaEditorTools, type EditorToolCaller } from './tools'
@@ -6,7 +6,7 @@ import type { createHarnessWorkspaces } from './workspaces'
 import type { TylinaToolRuntime } from '@tylina/node-runtime/tool-runtime'
 import { withHarnessToolRuntime } from './tool-runtime'
 
-const isCore = (message: UserMessage) => message.source.kind === 'plugin' &&
+const isCore = (message: Message) => message.source.kind === 'plugin' &&
   message.source.plugin === 'tylina' && message.source.form === 'instructions'
 
 /** The ordinary Harness Agent owns chat/model/keys; Tylina contributes its live document and authoring contract. */
@@ -17,14 +17,15 @@ export function createSessionBinder(workspaces: ReturnType<typeof createHarnessW
     const instructions = await (core ??= loadTylinaMcpCoreSkillInstructions({ skillsRootPath }))
     const coreMessage = () => createUserMessage({ source: { kind: 'plugin', plugin: 'tylina', form: 'instructions' },
       content: [{ type: 'text', text: createTylinaMcpSessionInstructions(instructions, 'memory') }] })
-    const recordedCore = () => agent.session.snapshotEvents().some((event) => event.type === 'user/message' && isCore(event.data))
+    // Compaction retains the original log while replacing its model-visible surface.
+    const retainedCore = () => agent.session.deriveMessages().some(isCore)
     signal.throwIfAborted()
     let unregister: (() => void) | undefined
     const owner = agent.ctx.inject(['tools', 'attachments'], (context) => {
       unregister = registerTylinaEditorTools(context, sessionId, withHarnessToolRuntime(call, runtime, store.rootPath, skillsRootPath))
       context.on('agent/pre-step', async (_payload, next) => {
         const decision = await next()
-        if (decision.kind !== 'enter' || recordedCore() || decision.messages.some(isCore)) return decision
+        if (decision.kind !== 'enter' || retainedCore() || decision.messages.some(isCore)) return decision
         return { ...decision, messages: [coreMessage(), ...decision.messages] }
       })
     })
@@ -33,7 +34,7 @@ export function createSessionBinder(workspaces: ReturnType<typeof createHarnessW
       await owner
       signal.throwIfAborted()
       if (!unregister) throw new Error('The Harness Agent tool services are unavailable')
-      if (!recordedCore() && !agent.inbox.nextStep.some(isCore)) agent.inject(coreMessage())
+      if (!retainedCore() && !agent.inbox.nextStep.some(isCore)) agent.inject(coreMessage())
       agent.inject(createUserMessage({ source: { kind: 'plugin', plugin: 'tylina', form: 'notice',
         summary: 'Tylina document tools connected' }, content: [{ type: 'text', text:
         `Tylina is connected to this session's document project at ${store.rootPath}. Its file tools use paths relative to that project. ` +

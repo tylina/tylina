@@ -173,8 +173,13 @@ remain server-owned, and the editor uses portable workspace identities.
   exact Undo/Redo, scoped document/file tools and real image attachments while the editor is hidden.
   Share native filesystem publication, Skill resources, executable discovery and uv management
   with Desktop. Verify real system uv, pending authoring instructions, reload and process disposal.
-  The installed acceptance invokes the real Agent tool runtime directly without starting inference;
-  full model turns, context lifecycle and host export delivery remain part of the unchecked milestone.
+  Opening alone does not start inference; broader session recovery remains part of the unchecked milestone.
+- [x] Exercise the installed Harness Agent loop through a deterministic streaming model adapter.
+  Verify six actual model requests carrying the shared catalog, version-checked source edits,
+  real compilation, workspace PDF publication and durable image receipts in both bundles.
+  Replace the real Session message surface as compaction does, then repeat the complete turn;
+  authoring instructions must be present exactly once in the current model context.
+  This verifies the actual loop and tools, not live provider inference or a summarizer's output.
 - [x] Verify the Harness adapter's shared tool schemas, scoped registration, image attachment
   admission and authenticated editor transport against the released registry and real sockets.
   Check exclusive session ownership, cancellation, late disposal and disconnection without replay.

@@ -31,10 +31,13 @@ for (const mode of modes) {
   const probe = join(home, 'probe')
   await mkdir(probe)
   await cp(join(root, 'apps/desktop/tests/integrations/dsh-probe.mjs'), join(probe, 'index.mjs'))
+  await cp(join(root, 'apps/desktop/tests/integrations/dsh-model-fixture.mjs'), join(probe, 'dsh-model-fixture.mjs'))
   await writeFile(join(probe, 'package.json'), JSON.stringify({ name: 'tylina-acceptance-probe', version: '1.0.0', type: 'module',
+    dependencies: { '@deepseek-ai/dsh-llm': '0.1.2-rc.1' },
     exports: './index.mjs', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
   await writeFile(join(probe, 'cordis.patch.yml'), '- insert:\n    - id: tylina-acceptance\n      name: tylina-acceptance-probe\n')
-  await run('dsh', ['plugin', '--profile', 'tylina', 'add', probe, ...installOptions], { env, maxBuffer: 2 ** 20 })
+  await run('pnpm', ['pack', '--pack-destination', home], { cwd: probe, env, maxBuffer: 2 ** 20 })
+  await run('dsh', ['plugin', '--profile', 'tylina', 'add', join(home, 'tylina-acceptance-probe-1.0.0.tgz'), ...installOptions], { env, maxBuffer: 2 ** 20 })
   const profile = join(home, 'profiles/tylina/package.json')
   const manifest = JSON.parse(await readFile(profile, 'utf8'))
   manifest.dsh.profile.bundles = ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', `@tylina/dsh-${mode}`, 'tylina-acceptance-probe']
@@ -164,7 +167,21 @@ for (const mode of modes) {
     const instructions = await probeRequest({ action: 'instructions' })
     assert.equal([...instructions.pending, ...instructions.recorded].filter((message) => message.source.form === 'instructions').length, 1)
     assert.equal(instructions.status, 'idle', 'opening a document does not start an inference task')
-    console.log(`PASS ${mode}: packed install, actual Harness project/Agent tools, real compile/format, disk saves, external Undo, hide/reopen, reload and disposal`)
+    for (const marker of ['Agent loop verified.', 'Continued after compaction.']) {
+      if (marker.startsWith('Continued')) await probeRequest({ action: 'compact' })
+      await probeRequest({ action: 'turn', marker })
+      await expect.poll(async () => {
+        const state = await probeRequest({ action: 'model' })
+        if (state.error) throw new Error(state.error)
+        return state.complete && state.status === 'idle'
+      }, { timeout: 60_000 }).toBe(true)
+      const state = await probeRequest({ action: 'model' })
+      assert.equal(state.requests.length, 6)
+      await expect.poll(readMain).toBe(state.expected)
+      const pdf = await readFile(join(project, 'output/Agent.pdf'))
+      assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
+    }
+    console.log(`PASS ${mode}: packed install, actual Agent loop and projects, compile/format, disk saves, external Undo, PDF export, image receipts, context replacement, hide/reopen, reload and disposal`)
   } catch (error) {
     await page?.screenshot({ path: join(root, `.benchmarks/dsh-${mode}-failure.png`) }).catch(() => undefined)
     throw error

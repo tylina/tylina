@@ -90,8 +90,12 @@ pnpm test:dsh
 This installs the tarballs into isolated profiles, launches the real Harness, and opens Chromium.
 It verifies authentication, actual project and Agent instances, compilation and formatting, CRLF preservation,
 Source input, disk saves, external edits and exact Undo/Redo, hidden-editor image attachments, real system uv,
-pending instructions, reload and native process cleanup. It uses a test-only authenticated probe to invoke the
-real Harness tool runtime; the probe is not distributed. No model API key or live inference is involved.
+pending instructions, reload and native process cleanup. A deterministic streaming model adapter then drives
+the actual Agent loop through reading, editing, validation, PDF export to the project and image rendering.
+The next model request must receive each real tool result. The suite replaces the actual Session message surface
+as compaction does and repeats the turn, verifying that authoring instructions remain present exactly once.
+The model fixture and authenticated test probe are not distributed. No model API key or live provider inference
+is involved; the test controls model output and the summary text, while Harness owns its actual loop and history.
 Screenshots and isolated profile logs live under `.benchmarks`. Set `TYLINA_DSH_OFFLINE=1` only when all exact
 dependencies are already in the local pnpm store; ordinary acceptance allows dependency downloads.
 `node --test apps/desktop/tests/integrations/dsh-skills.mjs` also checks discovery, exact bodies and disposal
@@ -105,5 +109,5 @@ tests do not invoke a model or prove the installed Agent loop.
 checks actual filesystem snapshots and publication, lost acknowledgments, rollback, path boundaries, provider
 mapping and authenticated HTTP project access against the released Harness filesystem.
 
-The remaining integration work is tracked in `docs/plans/web-version.md`: full model turns and context lifecycle,
-host export delivery, additional project recovery cases and the broader product acceptance matrix.
+The remaining integration work is tracked in `docs/plans/web-version.md`: additional project and session recovery
+cases, live-provider acceptance when configured and the broader product acceptance matrix.
