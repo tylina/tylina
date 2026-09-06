@@ -29,9 +29,12 @@ export class ToolRegistry {
   }
   tools(): RegisteredTool[] { return [...this.entries.values()] }
   definitions() {
-    return this.tools().map(({ name, description, inputSchema, annotations }) => ({
-      name, description, inputSchema: z.toJSONSchema(inputSchema, { io: 'input' }), annotations
-    }))
+    return this.tools().map(({ name, description, inputSchema, annotations }) => {
+      const schema = z.toJSONSchema(inputSchema, { io: 'input' })
+      // Zod attaches non-enumerable Standard Schema functions. Transports receive only the JSON Schema data.
+      const portable = JSON.parse(JSON.stringify(schema)) as typeof schema
+      return { name, description, inputSchema: portable, annotations }
+    })
   }
   async call(name: string, input: unknown, context?: ToolInvocationContext): Promise<ToolResult> {
     const tool = this.entries.get(name)

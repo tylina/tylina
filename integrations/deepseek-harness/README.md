@@ -71,6 +71,10 @@ Source input, Undo/Redo, saving, hide/reopen, refresh restoration and native pro
 It uses no model API key. Screenshots and isolated profile logs live under `.benchmarks`.
 `node --test apps/desktop/tests/integrations/dsh-skills.mjs` also checks discovery, exact bodies and disposal
 against the real released Cordis and Skill registry.
+`node --test apps/desktop/tests/integrations/dsh-tools.mjs apps/desktop/tests/integrations/dsh-editor-connection.mjs`
+checks the shared 18-tool catalog against the released Harness registry and the authenticated editor
+connection over real sockets, including session isolation, cancellation and teardown. These boundary
+tests do not invoke a model or prove the installed Agent loop.
 
 The remaining integration work is tracked in `docs/plans/web-version.md`: Harness workspace/session binding,
 Agent tools and canonical edits, shared external-change handling, and the broader product acceptance matrix.

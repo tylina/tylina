@@ -168,6 +168,10 @@ remain server-owned, and the editor uses portable workspace identities.
   Reuse the editor embedding and runtime protocols; verify loading, editing, saves, AI
   integration, session isolation, and disposal in the actual harness. Both bundles must include
   the Electron document Skills and MCP capabilities through the shared tool implementation.
+- [x] Verify the Harness adapter's shared tool schemas, scoped registration, image attachment
+  admission and authenticated editor transport against the released registry and real sockets.
+  Check exclusive session ownership, cancellation, late disposal and disconnection without replay.
+  This is a transport boundary check; installed workspace and Agent acceptance remains above.
 
 Complete required product flows before the optimization pass. Then benchmark cold/warm Web
 startup, package/font loading, Worker compilation, large-document editing and navigation.
