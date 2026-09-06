@@ -1,7 +1,7 @@
 import { createPiFileSystem } from '../../../../../packages/browser-host/src/agent/pi/files'
 import { createAgentSessionStorage, type StoredAgentSession } from '../../../../../packages/browser-host/src/agent/storage'
 
-const context = { value: () => undefined }
+const context = { abortSignal: undefined, value: () => undefined }
 const unwrap = <T>(result: { ok: true; value: T } | { ok: false; error: Error }): T => {
   if (!result.ok) throw result.error
   return result.value
