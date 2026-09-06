@@ -11,6 +11,7 @@ import { promisify } from 'node:util'
 import { verifyDock } from './dsh-dock.mjs'
 import { verifySessionFollowing } from './dsh-session-follow.mjs'
 import { verifyInstalledMcp } from './dsh-mcp-installed.mjs'
+import { verifyWindowRecovery } from './dsh-window-recovery.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const require = createRequire(join(root, 'apps/web/package.json'))
@@ -200,6 +201,7 @@ for (const mode of modes) {
       const pdf = await readFile(join(project, 'output/Agent.pdf'))
       assert.equal(pdf.subarray(0, 5).toString(), '%PDF-')
     }
+    page = await verifyWindowRecovery({ page, context, root, mode, sessionId, readMain, expect })
     console.log(`PASS ${mode}: packed install, actual Agent loop and projects, compile/format, disk saves, external Undo, PDF export, image receipts, context replacement, host Agent navigation, hide/reopen, reload and disposal`)
   } catch (error) {
     await page?.screenshot({ path: join(root, `.benchmarks/dsh-${mode}-failure.png`) }).catch(() => undefined)

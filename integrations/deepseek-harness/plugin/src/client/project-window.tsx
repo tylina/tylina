@@ -5,27 +5,19 @@ import { openHarnessDocument, prepareHarnessProject, type HarnessDocument } from
 import { en, zh } from './locale'
 import { css } from './styles'
 import { McpConnectionButton } from './mcp-connection'
+import { createProjectContact } from './window-contact'
 
 const params = new URL(location.href).searchParams
 const strings = params.get('locale') === 'zh' ? zh : en
 const t = (key: keyof typeof en) => strings[key]
-const token = params.get('bridge')
-function contact(kind: 'canDock' | 'chat' | 'dock'): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (!window.opener || window.opener.closed) { reject(new Error(t('disconnected'))); return }
-    const parent = window.opener
-    const expected = kind === 'dock' ? 'docked' : kind
-    const cleanup = () => { clearTimeout(timer); window.removeEventListener('message', message) }
-    const message = (event: MessageEvent) => {
-      if (event.source !== parent || event.origin !== location.origin || event.data?.token !== token ||
-        event.data?.kind !== `tylina/${expected}`) return
-      cleanup(); resolve()
-    }
-    const timer = setTimeout(() => { cleanup(); reject(new Error(t('disconnected'))) }, 3000)
-    window.addEventListener('message', message)
-    parent.postMessage({ kind: `tylina/${kind}`, token }, location.origin)
-  })
+const record = { token: params.get('bridge') ?? crypto.randomUUID(),
+  project: { sessionId: params.get('session') ?? '', project: params.get('project') ?? '' } }
+if (!params.has('bridge')) {
+  const url = new URL(location.href); url.searchParams.set('bridge', record.token); history.replaceState(history.state, '', url)
 }
+const bridge = createProjectContact(record, t)
+const contact = bridge.contact
+window.addEventListener('pagehide', () => bridge.dispose(), { once: true })
 
 function ProjectWindow() {
   const container = useRef<HTMLDivElement>(null), current = useRef<HarnessDocument>()

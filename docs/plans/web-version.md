@@ -69,6 +69,10 @@ remain server-owned, and the editor uses portable workspace identities.
 - [ ] Complete browser workspace recovery, resource management, history and templates.
   Fault-injected write failures preserve current source for ZIP recovery.
   Verify initial storage denial and history persistence/recovery.
+- [ ] Reconcile Agent write receipts with canonical mixed-line-ending admission.
+  An installed Harness write combining existing CRLF with newly appended LF reaches disk as CRLF,
+  but the browser's external-change acknowledgment still waits for the original mixed bytes and
+  incorrectly reports an uncertain edit. Keep a separate real-editor regression for this boundary.
 - [x] Share Version History, actual compiled Visual Diff and atomic restore with Desktop.
   Browser versions use a bounded, deduplicated IndexedDB store; callback embeddings keep
   instance-local history. Verify concurrent writes/pruning, aborted transactions, reload,
@@ -251,8 +255,12 @@ remain server-owned, and the editor uses portable workspace identities.
   and session changes against both installed bundles. Share each current session's actual workspace,
   retain each project's main selection and transfer exclusive tools without cross-project writes.
   Window handoff recreates the editor; in-memory Undo remains specific to each editor instance.
-- [ ] Complete detached-window recovery after the original Harness tab closes or reloads, and test
-  explicit tool reconnection during active calls.
+- [x] Recover detached windows after the original Harness tab closes or reloads.
+  Keep the document and its tools alive, return to the same conversation, preserve the chat draft
+  when either window reloads, and recover the sidebar when the detached window closes.
+  Blocked replacement tabs and rejected saves preserve the current editor and its unsaved source.
+  Verify both actual installed bundles with real compilation, disk writes and exclusive tool registration.
+- [ ] Test explicit tool reconnection during active calls.
 - [x] Expose an editor-scoped MCP connection without duplicating the ordinary Harness tool catalog.
   Verify both installed bundles through copied configuration: live reads/writes, real compilation, images,
   Skills, templates and endpoint revocation. Test both SDK protocol eras, cancellation and schema validation.

@@ -14,6 +14,8 @@ import { css } from './styles'
 import { en, zh } from './locale'
 import { DockResize, useDocumentDock } from './dock'
 import { createProjectWindow, type ProjectWindow } from './popout'
+import { attachProjectLauncher, type ProjectLauncherOptions } from './window-launcher'
+import { readProjectWindow } from './window-record'
 import { ensureHarnessWorkspace } from './workspace'
 import { McpConnectionButton } from './mcp-connection'
 
@@ -38,7 +40,7 @@ function EditorAction({ ctx, wide, t }: Props) {
   useEffect(() => { alive.current = true; return () => { alive.current = false; currentDocument.current?.dispose(); floating.current?.dispose() } }, [])
   const report = (error: Error) => { if (alive.current) setError(error.message) }
   const show = () => {
-    if (floating.current) { floating.current.focus(); return }
+    if (floating.current) { try { floating.current.focus() } catch (error) { report(error as Error) } return }
     void ctx.sessions.refresh().catch(report)
     if (!selection) setSelectedId(sessions.current ?? sessions.ids[0] ?? '')
     setVisible(true)
@@ -47,7 +49,7 @@ function EditorAction({ ctx, wide, t }: Props) {
   const hide = () => { setVisible(false); requestAnimationFrame(() => launcher.current?.focus()) }
   const focusChat = (id: SessionId) => { ctx.sessions.open(id); if (window.innerWidth < 900) hide() }
   const open = async (next: Project = { sessionId: selectedId as SessionId, project: project.trim() }, selectConversation = true) => {
-    if (opening.current || !container.current || !next.sessionId || !sessions.byId[next.sessionId]) return
+    if (opening.current || !container.current || !next.sessionId || !ctx.sessions.list.getSnapshot().byId[next.sessionId]) return new Error(t('noSession'))
     opening.current = true; setBusy(true); setError(undefined)
     try {
       if (currentDocument.current && !await currentDocument.current.editor.save()) throw new Error(t('saveFailed'))
@@ -64,7 +66,10 @@ function EditorAction({ ctx, wide, t }: Props) {
       if (!alive.current) { editor.dispose(); return }
       currentDocument.current = editor; setSelection(next); setChanging(false)
       if (selectConversation) ctx.sessions.open(next.sessionId)
-    } catch (error) { report(error instanceof Error ? error : new Error(String(error))) }
+    } catch (error) {
+      const failure = error instanceof Error ? error : new Error(String(error))
+      report(failure); return failure
+    }
     finally { opening.current = false; if (alive.current) setBusy(false) }
   }
   useEffect(() => {
@@ -76,26 +81,44 @@ function EditorAction({ ctx, wide, t }: Props) {
     setSelectedId(id); setProject(''); setChanging(true)
     void open({ sessionId: id, project: '' }, false)
   }, [sessions.current, selection, busy, changing])
+  const launcherOptions: ProjectLauncherOptions = { t, onError: report,
+    async restore(project) {
+      await ctx.sessions.refresh()
+      if (!alive.current) throw new Error(t('disconnected'))
+      setVisible(true); setChanging(true)
+      const error = await open({ ...project, sessionId: project.sessionId as SessionId })
+      if (error) { setVisible(false); throw error }
+      floating.current = undefined
+    },
+    async chat(project) {
+      await ctx.sessions.refresh()
+      if (!alive.current || !ctx.sessions.list.getSnapshot().byId[project.sessionId as SessionId]) throw new Error(t('noSession'))
+      focusChat(project.sessionId as SessionId)
+    }
+  }
+  const latestLauncherOptions = useRef(launcherOptions)
+  latestLauncherOptions.current = launcherOptions
+  useEffect(() => {
+    const record = readProjectWindow()
+    if (record) floating.current = attachProjectLauncher(record, { t,
+      restore: (project) => latestLauncherOptions.current.restore(project),
+      chat: (project) => latestLauncherOptions.current.chat(project), onError: report })
+  }, [])
   const popout = () => {
     if (!selection || busy || floating.current) return
     const bound = selection
     try {
-      floating.current = createProjectWindow({ project: bound, t,
-        async release() {
+      floating.current = createProjectWindow({ ...launcherOptions, project: bound,
+        async release(remember) {
           setBusy(true)
           try {
             if (!await currentDocument.current?.editor.save()) throw new Error(t('saveFailed'))
+            remember()
             currentDocument.current?.dispose(); currentDocument.current = undefined
             setVisible(false)
           } catch (error) { floating.current = undefined; report(error as Error); throw error }
           finally { if (alive.current) setBusy(false) }
-        },
-        restore() {
-          floating.current = undefined
-          if (!alive.current) return
-          setVisible(true); setChanging(true); void open(bound)
-        },
-        chat() { if (alive.current) focusChat(bound.sessionId) }
+        }
       })
     } catch (error) { report(error as Error) }
   }

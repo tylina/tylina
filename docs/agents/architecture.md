@@ -274,6 +274,12 @@ WASM bundle 使用浏览器 Worker；native bundle 携带当前平台的 Tinymis
 独立窗口按钮先同步保留浏览器窗口，再保存并交接编辑器与工具连接；窗口被阻止或保存失败时保留原编辑器。
 弹出与返回侧栏会重建编译和编辑会话，保留已保存的源码、资源、main 与 active file；
 内存中的 Undo 不跨窗口交接。独立窗口保持绑定原会话，不跟随其他聊天的导航。
+原 Harness 标签页刷新后，从 sessionStorage 中的会话、项目与窗口 identity 恢复交接监听，
+不创建第二个编辑器或工具 owner。独立窗口在原标签页关闭后继续拥有文档与工具；
+仅在用户点击返回侧栏或聚焦会话时打开替代 Harness 标签页。
+窗口发现只建立联系；交接消息仍校验同源、WindowProxy、窗口 identity 与请求 identity。
+重复使用已打开的 Harness 标签页不触发导航，不丢失聊天草稿；保存失败则保留原编辑器与未保存内容。
+恢复联系后的独立窗口关闭时，原标签页重新打开绑定项目；恢复失败允许用户再次打开独立窗口。
 项目名称来自宿主 metadata，文件列表与主文件切换不得显示内部虚拟目录 identity。
 两种 bundle 均以浏览器当前 source/resources 为编辑状态，通过版本化保存回调写入实际项目。
 Node 仅接受 Agent 文件系统 provider 明确映射到宿主的目录，不从 provider key 猜测路径。
