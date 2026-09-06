@@ -7,9 +7,11 @@
 .gitRepository > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gitRepository > button, .gitChangeGroup button, .gitLocalCommits button, .gitAccountEntry button, .gitAuthor { display: flex; align-items: center; gap: 5px; border: 0; background: transparent; padding: 4px; border-radius: 4px; }
 .gitPanel button:hover:not(:disabled) { background: var(--tylina-surface-hover); }
-.gitCommit { display: grid; gap: 6px; padding: 3px 10px 12px; }
+.gitCommit { display: grid; gap: 6px; padding: 3px 10px 8px; }
 .gitPanel textarea, .gitPanel input, .gitAccount input { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid var(--tylina-border); border-radius: 5px; background: var(--tylina-surface); color: var(--tylina-text); padding: 7px 8px; font: inherit; font-size: 11px; }
-.gitPanel textarea { resize: vertical; min-height: 48px; max-height: 160px; line-height: 1.5; }
+.gitPanel textarea { resize: none; min-height: 30px; max-height: 144px; overflow-y: auto;
+  border-radius: 3px; padding: 5px 8px; font-size: 12px; line-height: 18px; }
+.gitPanel textarea:focus { border-color: var(--tylina-border-focus); outline: none; box-shadow: none; }
 .gitCommitActions { display: flex; align-items: stretch; gap: 5px; }
 .gitPanel .gitCommitButton, .gitInitialize > button { display: flex; flex: 1; justify-content: center; align-items: center; gap: 6px; border: 1px solid var(--tylina-border); border-radius: 5px; padding: 5px 8px; background: var(--tylina-surface); text-align: center; font-size: 11px; }
 .gitPanel .gitCommitButton:not(:disabled) { color: var(--tylina-surface); background: var(--tylina-text); }

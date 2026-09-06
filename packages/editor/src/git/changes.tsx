@@ -15,6 +15,7 @@ export function GitChanges({ area, changes, busy, onCompare, onStage }: {
 }) {
   const t = useGitLocale(), id = useId(), [expanded, setExpanded] = useState(true)
   const ActionIcon = area === 'staged' ? IconMinus : IconPlus
+  if (!changes.length) return null
   return <section className="gitChangeGroup" aria-label={t[area]}>
     <header><button type="button" className="gitGroupToggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
       {expanded ? <IconChevronDown size={13} /> : <IconChevronRight size={13} />}<span>{t[area]}</span><small>{changes.length}</small></button>

@@ -9,6 +9,7 @@ import { useGitHistoryNavigation } from '../history/navigation'
 import { useGitLocale } from './locale'
 import { useGitPanel } from './use-panel'
 import { GitChanges } from './changes'
+import { GitCommitMessage } from './commit-message'
 import { GitDiff } from './diff'
 import { GitAccount } from './account'
 import { GitSync } from './sync'
@@ -56,8 +57,7 @@ export function GitPanel({ api, rootPath, headerActions }: { api: WorkspaceGitAp
     {!status ? <p className="gitHint">{t.loading}</p> : !status.repository ? <div className="gitInitialize"><p>{t.initializeHint}</p>
       <button type="button" disabled={busy} onClick={() => void run(() => api.initialize(rootPath))}>{t.initialize}</button></div> : <>
       <form className="gitCommit" onSubmit={(event) => { event.preventDefault(); commit() }}>
-        <textarea aria-label={t.message} placeholder={t.message} value={message} rows={2} maxLength={65536} onChange={(event) => setMessage(event.currentTarget.value)}
-          onKeyDown={(event) => { if ((event.metaKey || event.ctrlKey) && event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); commit() } }} />
+        <GitCommitMessage label={t.message} value={message} onChange={setMessage} onCommit={commit} />
         {editingAuthor ? <fieldset><legend>{t.author}</legend>
           <label>{t.name}<input autoFocus aria-label={t.name} autoComplete="name" value={author.name} onChange={(event) => setAuthor({ ...author, name: event.currentTarget.value })} /></label>
           <label>{t.email}<input aria-label={t.email} autoComplete="email" type="email" value={author.email} onChange={(event) => setAuthor({ ...author, email: event.currentTarget.value })} /></label>
