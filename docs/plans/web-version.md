@@ -211,6 +211,12 @@ remain server-owned, and the editor uses portable workspace identities.
   [WebLLM](https://webllm.mlc.ai/docs/) instead runs model inference through browser hardware acceleration.
   Its model downloads and device requirements make it a separate optional direction, rather than
   a prerequisite for the default API-connected editor.
+- [ ] Add Pi as a selectable browser harness with durable session migration and recovery.
+  The isolated `apps/desktop/tests/integrations/pi-harness` acceptance passes with Pi 0.85.1:
+  its own OPFS-backed JSONL sessions, real embedded reads/writes/WASM validation/PNG rendering,
+  transcript/name/effort restoration without replay, and persistence failure before model invocation.
+  The model is controlled; live provider acceptance, multi-tab ownership, bounded storage,
+  interrupted-mutation recovery and product session migration remain admission requirements.
 - [x] Connect Agent template discovery, exact-version inspection and complete materialization
   to the same browser Gallery catalog and resolver. Share paths, UTF-8 evidence and conflict
   placement with Electron. Verify real bundled Slides and Universe archives, multi-turn use,

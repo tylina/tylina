@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { spawnSync } from 'node:child_process'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { gzipSync } from 'node:zlib'
+import { chromium } from '@playwright/test'
+
+const root = fileURLToPath(new URL('../../../../../', import.meta.url))
+const source = dirname(fileURLToPath(import.meta.url))
+const output = join(root, '.benchmarks/pi-harness-probe')
+const dependencies = join(root, '.benchmarks/pi-harness-deps')
+const modules = join(dependencies, 'node_modules')
+await mkdir(output, { recursive: true })
+if (process.argv.includes('--install')) {
+  const result = spawnSync('npm', ['install', '--prefix', dependencies, '--ignore-scripts', '--no-audit', '--no-fund',
+    '--package-lock=false', '--save-exact', '@earendil-works/pi-agent-core@0.85.1', '@earendil-works/pi-ai@0.85.1',
+    'pathe@2.0.3', 'esbuild@0.25.12'], { stdio: 'inherit' })
+  if (result.status !== 0) process.exit(result.status ?? 1)
+}
+for (const name of ['pi-agent-core', 'pi-ai']) {
+  const pkg = JSON.parse(await readFile(join(modules, '@earendil-works', name, 'package.json')))
+  assert.equal(pkg.version, '0.85.1', 'Run this probe with --install to prepare its isolated pinned dependencies')
+}
+const { build } = await import(pathToFileURL(join(modules, 'esbuild/lib/main.js')).href)
+await build({ entryPoints: [join(source, 'probe.mjs')], bundle: true, platform: 'browser', format: 'esm',
+  target: 'es2022', outfile: join(output, 'probe.js'), nodePaths: [modules], minify: true })
+const script = await readFile(join(output, 'probe.js'))
+const appRoot = join(root, 'apps/web/dist')
+const types = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json' }
+const server = createServer(async (request, response) => {
+  try {
+    const url = new URL(request.url, 'http://localhost')
+    if (url.pathname === '/') {
+      response.setHeader('content-type', 'text/html')
+      response.end('<!doctype html><title>Pi browser acceptance</title><p id="status">Pi browser harness</p><div id="editor" style="height:700px"></div>')
+    } else if (url.pathname === '/probe.js') {
+      response.setHeader('content-type', 'text/javascript'); response.end(script)
+    } else {
+      assert.ok(url.pathname.startsWith('/app/'))
+      const path = resolve(appRoot, decodeURIComponent(url.pathname.slice('/app/'.length)))
+      const within = relative(appRoot, path)
+      assert.ok(!isAbsolute(within) && within !== '..' && !within.startsWith(`..${sep}`))
+      response.setHeader('content-type', types[extname(path)] ?? 'application/octet-stream')
+      response.end(await readFile(path))
+    }
+  } catch { response.writeHead(404); response.end('Not found') }
+})
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+const browser = await chromium.launch({ headless: Boolean(process.env.CI) })
+try {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 850 } })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto(`http://127.0.0.1:${server.address().port}`)
+  const fresh = await page.evaluate(async () => (await import('/probe.js')).probe())
+  assert.equal(fresh.toolCount, 18)
+  assert.equal(fresh.modelCalls, 5)
+  assert.equal(fresh.toolCalls, 4)
+  assert.equal(fresh.rendered, true)
+  assert.equal(fresh.validation.valid, true)
+  await page.reload()
+  const restored = await page.evaluate(async () => (await import('/probe.js')).probe(true))
+  assert.equal(restored.name, 'Browser session')
+  assert.equal(restored.effort, 'max')
+  assert.deepEqual(restored.entries, fresh.entries)
+  assert.equal(restored.source, fresh.source)
+  assert.equal(restored.modelCalls, 0)
+  assert.equal(restored.toolCalls, 0)
+  assert.equal(restored.appends, 0)
+  assert.deepEqual(restored.open, [])
+  const failedCheckpoint = await page.evaluate(async () => (await import('/probe.js')).verifyFailedCheckpoint())
+  assert.match(failedCheckpoint.failure, /write|fault|commit/i)
+  assert.equal(failedCheckpoint.modelCalls, 0)
+  assert.deepEqual(errors, [])
+  const report = { version: '0.85.1', bytes: script.length, gzipBytes: gzipSync(script).length,
+    fresh: { ...fresh, entries: fresh.entries.length }, restored: { ...restored, entries: restored.entries.length }, failedCheckpoint }
+  await writeFile(join(output, 'result.json'), JSON.stringify(report, null, 2) + '\n')
+  console.log(JSON.stringify(report, null, 2))
+} finally { await browser.close(); await new Promise((resolve) => server.close(resolve)) }
