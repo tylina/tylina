@@ -42,6 +42,7 @@
 | D13 | Presenter Mode | 独立于 Slides 编辑视图采纳 | 已采纳基础版 |
 | D14 | HTML/PDFPC/PPTX 导出组合 | 分阶段采纳 | 待决定 |
 | D15 | Profiling 与性能解释工具 | 分阶段采纳 | 已采纳 Tinymist trace，解释层待决定 |
+| D16 | Web/WASM 与宿主集成 | 共用编辑器、按宿主提供能力 | 已采纳并上线，完整验收继续推进 |
 
 ## 写作与文档工具
 
@@ -502,6 +503,23 @@ package test coverage 和 power-saving/syntax-only mode 放在 Advanced/Develope
 
 待决定: 是否在首次性能异常时主动提示，还是只允许用户手动打开。
 
+## Web 与宿主集成
+
+### D16: Web/WASM 产品线
+
+已按用户要求采纳独立 Web 应用、可嵌入编辑器和 deepseek-harness 的 WASM/native 两种 bundle。
+官网根目录作为介绍与下载入口，`/app/` 承载静态部署的编辑器。
+Web 与 Electron 共用 canonical source、Document 编辑状态、工具和界面，
+进程、文件系统、浏览器持久化与远程连接由明确的 host capability 提供。
+
+默认 Web 编译和文档工具在浏览器中运行，Agent 通过用户配置的模型 API 请求推理，
+不要求 Tylina 提供应用服务器或用户安装本地服务。
+嵌入 dsh 时复用宿主会话、工作区与 Agent；native bundle 的编译进程归 Node 宿主管理。
+共享工具面不能把宿主尚未实现的功能显示为可用操作。
+
+当前已发布的能力与剩余验收以 [Web 实施计划](../plans/web-version.md) 为准。
+GitLab 认证同步、完整交互与恢复矩阵、性能验收仍须逐项完成，不能因页面上线就宣称全部完成。
+
 ## 当前默认不纳入
 
 以下能力在参考产品中真实存在，但目前与 Tylina 主线的收益/成本不匹配。它们不是永久否决；如果要重新讨论，应先把它们提升为新的决策项。
@@ -512,7 +530,6 @@ package test coverage 和 power-saving/syntax-only mode 放在 Advanced/Develope
 | Google Drive/WebDAV/cloud sync | 当前 local-first 文件生命周期尚未完整，先不引入远端冲突模型 |
 | 只导出 PNG/SVG 的 whiteboard | 不能继续编辑为清楚的 Typst source，不作为核心 visual builder |
 | 为每个 Typst package 定制基础编辑器 | 会破坏通用 provider/lens 路线，只接受后置、隔离的专业工具 |
-| browser-only/WASM 产品线 | 桌面主线尚未完成，不同时维护第二套 provider 与文件模型 |
 | AI 作为主要写作入口 | 不能替代可预测的 Document editing；按需 ACP Agent 只作为可审计外部工具，不改变默认写作入口 |
 
 ## 建议决策顺序
