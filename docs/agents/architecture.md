@@ -276,10 +276,24 @@ main 只镜像原生菜单、native theme 等系统层需要的值。
 使所有已挂载 surface 收到权威值，而不是各自维护临时副本。
 打开或关闭 Settings 不改变 workspace、canonical source、history、Terminal、Agent 或编译生命周期。
 
-内置帮助文档遵守同一边界：发行包把 English 与简体中文 `.typ` 工作区作为 Electron resources 打包；开发与发行路径都只由 main 根据固定 catalog id 和当前 locale 解析。
-Main 用正常 workspace scanner 读取完整帮助工作区，再通过受限 IPC 发送普通 `PersistedWorkspaceOpenResult`；
-renderer 只复用既有 workspace apply 边界，不接收 resources root、任意路径打开或专用帮助文档状态。
-Help 中的网站与反馈也只由 main 打开编译期固定的项目 URL，renderer 不接收通用 external-open IPC。
+内置帮助文档遵守同一边界：发行包把 English 与简体中文 `.typ` 工作区作为 Electron resources 打包；
+开发与发行路径都只由 main 根据固定 catalog id 和当前 locale 解析。
+Main 用正常 workspace scanner 读取完整帮助工作区，
+再通过受限 IPC 发送普通 `PersistedWorkspaceOpenResult`。
+Renderer 通过共用 workspace opening 检查当前输入并保存最新内容；
+保存失败时保留当前文档，不能直接 apply 帮助快照绕过保护。
+同一帮助工作区中的切页明确选择 main 与 active file，并保留已有 model/history。
+Help 中的网站与反馈只使用编译期固定的项目 URL，Native 不接收通用 external-open IPC。
+
+Web 按语言发布同一 catalog 的完整 Typst 帮助，正文位于含 SHA-256 的惰性资源中；
+普通编辑启动只读取轻量 metadata，不下载帮助正文。
+首次打开校验字节数与 hash，建立该语言、该版本的普通本地 Draft；
+后续切页直接读取本地副本并保留试改，新版帮助不覆盖旧副本。
+下载 loader 在第一次异步等待前交给共用 opening controller，
+较新的新建、打开或导航必须使旧结果失效；下载不能阻塞输入或绕过保存门控。
+离线副本与普通 workspace 一样依赖浏览器持久化，不能等同于整个应用可离线启动。
+嵌入宿主拥有项目选择，因此帮助在解除 opener 的独立应用窗口打开，不写入宿主项目。
+`help` 与可选 `help-locale` query 选择固定 catalog 文档，打开后转为普通本地工作区地址。
 
 应用更新也保持窄 main/preload 边界。
 Main 在首个 renderer 完成加载后延迟执行一次 stable manifest 请求；
@@ -1181,8 +1195,13 @@ Main path 与 Focus path 是独立维度。默认 `template.typ` / `lib.typ` Ign
 - Document command 的 target file 来自当前 provider-backed source range，不默认写 main file；
   workspace 内 imported/include source 的 text、selection、clipboard、IME、Lens 与 undo 都沿该 file identity 执行。
   Canonical revision 变化统一使旧 anchor/composition/lens transient state 失效。
-- Source 获焦时使用 Monaco 原生 caret/selection/IME、文本编辑与自然 undo grouping；Document mirror 是 decoration，不参与 Source 编辑状态。
-  Active IME composition 是唯一允许 model 暂时显示未发布 preedit 的 overlay，end/cancel 后必须重新满足 model/repository 一致性。
+- Source 获焦时使用 Monaco 原生 caret/selection/IME、文本编辑与自然 undo grouping；
+  Document mirror 是 decoration，不参与 Source 编辑状态。
+  Mirror 结果同时绑定 workspace、main、active Source、source/render revision 与 exact selection request；
+  每次 render 同步检查身份，不能等 passive effect 清理后才使旧坐标失效，
+  否则新主文件的首次 layout 会错误跟随旧光标滚动。
+  Active IME composition 是唯一允许 model 暂时显示未发布 preedit 的 overlay，
+  end/cancel 后必须重新满足 model/repository 一致性。
 - 同一 root 的 workspace refresh 通过 repository baseline reconcile 更新；内容未变的 materialized model 保持对象身份与 history。
   外部真正变化或删除的 resource 才建立 history barrier，并级联失效与其 atomic element 耦合的 branches。
   只有 workspace root 切换才整体 dispose repository。

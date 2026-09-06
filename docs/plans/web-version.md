@@ -94,9 +94,16 @@ remain server-owned, and the editor uses portable workspace identities.
   Preserve exact paste-event representations without a second browser permission request;
   native hosts retain their system clipboard formats. Verify narrow/dark layout, invalid-source
   feedback, focus containment and cancellation, plus real Electron clipboard, compilation and autosave.
-- [ ] Complete browser offline Help and profiling tools.
-  Verify each through the real provider and UI;
-  a menu entry alone does not establish feature parity.
+- [x] Publish the shared English and Chinese Help catalog as bounded, immutable, lazy assets.
+  Open editable local editions through shared workspace loading and save protection; preserve
+  notes, offline page changes and reload. Verify all twenty guides with real WASM PDF exports,
+  narrow/dark menus, delayed and corrupt downloads, latest-navigation ordering, and isolated
+  Help windows in embeddings. Correct the native Help entry to retain unsaved files after a
+  real filesystem failure. Keep both Split surfaces visible across narrow/wide layouts, and
+  prevent a new main file from scrolling to a stale Source mirror position during its first
+  layout. Whole-application offline startup remains a separate milestone.
+- [ ] Complete browser profiling tools through the real provider and UI.
+  A menu entry alone does not establish feature parity.
 - [ ] Match the desktop product menus and contextual controls, including template browsing,
   bundled Slides, template insertion, history, presentation and help. Keep the compact toolbar
   and preserve caret, selection, keyboard access and focus restoration across menu actions.

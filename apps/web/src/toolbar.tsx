@@ -5,6 +5,8 @@ import { IconSettings, IconLayoutSidebar, IconColumns2, IconFilePlus,
   IconPresentation, IconHistory } from '@tabler/icons-react'
 import { translateBrowser as t, type createBrowserHost } from '@tylina/browser-host'
 import { createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
+import { HELP_GUIDE_DOCUMENTS, HELP_PRODUCT_DOCUMENTS, HELP_EXTERNAL_URLS } from '@tylina/editor-host/help-documents'
+import { translate } from '@tylina/editor-host/locale'
 import { Menu, type MenuItem } from './menu'
 import { createMenuFocus } from './menu-focus'
 import { mountShortcuts } from './shortcuts'
@@ -66,8 +68,14 @@ function Toolbar({ browser, onError, restoreEditor }: Props & { restoreEditor():
     library.recentTemplates.filter((item) => !library.favoriteTemplateSpecs.includes(item.spec))
       .map((item) => action(item.name, () => browser.templates.show({ spec: item.spec })))
   ]
-  const help = [[{ label: t('about'), action: () => tools.commands.about.emit({ version: manifest.version }) }],
-    [{ label: t('website'), action: () => { window.open('https://tylina.github.io/', '_blank', 'noopener,noreferrer') } }]]
+  const locale = document.documentElement.lang.startsWith('zh') ? 'zh-CN' : 'en'
+  const help = [
+    ...(browser.help ? [HELP_GUIDE_DOCUMENTS, HELP_PRODUCT_DOCUMENTS].map((documents) => documents.map((document) =>
+      action(translate(locale, document.menuLabelKey), () => { void browser.help!.open(document.id, locale).catch(onError) }))) : []),
+    [{ label: t('about'), action: () => tools.commands.about.emit({ version: manifest.version }) }],
+    [{ label: t('website'), action: () => { window.open(HELP_EXTERNAL_URLS.website, '_blank', 'noopener,noreferrer') } },
+      { label: translate(locale, 'help.feedback'), action: () => { window.open(HELP_EXTERNAL_URLS.feedback, '_blank', 'noopener,noreferrer') } }]
+  ]
   const toolButton = (label: string, child: ReactNode, callback: () => void, pressed?: boolean, secondary = false) =>
     <button type="button" className={`web-icon-button${secondary ? ' web-secondary-control' : ''}`} aria-label={label} title={label} disabled={!ready}
       aria-pressed={pressed} onClick={callback}>{child}</button>

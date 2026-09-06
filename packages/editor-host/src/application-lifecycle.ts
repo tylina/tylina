@@ -1,4 +1,4 @@
-import type { PersistedWorkspaceRecord } from './workspace-persistence'
+import type { PersistedWorkspaceRecord, PersistedWorkspaceOpenResult } from './workspace-persistence'
 import type { WorkspaceOpenRequest } from './workspace-navigation'
 
 export const APPLICATION_LIFECYCLE_CHANNELS = {
@@ -8,10 +8,12 @@ export const APPLICATION_LIFECYCLE_CHANNELS = {
   readyForOpenTypstPaths: 'tylina:application-lifecycle:ready-for-open-typst-paths'
 } as const
 
+export type WorkspaceOpenLoader = () => Promise<PersistedWorkspaceOpenResult | null>
+
 export interface ApplicationLifecycleApi {
   onReadWorkspace?(handler: () => PersistedWorkspaceRecord | null): () => void
   onCanChangeWorkspace?(handler: () => boolean): () => void
-  onOpenWorkspace?(handler: (request: WorkspaceOpenRequest) => Promise<boolean>): () => void
+  onOpenWorkspace?(handler: (request: WorkspaceOpenRequest, load?: WorkspaceOpenLoader) => Promise<boolean>): () => void
   onCancelWorkspaceOpen?(handler: () => void): () => void
   onSave?(handler: () => Promise<boolean>): () => void
   onBeforeClose(handler: () => Promise<boolean>): () => void

@@ -1,6 +1,6 @@
 import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
 import type { WorkspaceOpenRequest } from '@tylina/editor-host/workspace-navigation'
-import type { ApplicationLifecycleApi } from '@tylina/editor-host/application-lifecycle'
+import type { ApplicationLifecycleApi, WorkspaceOpenLoader } from '@tylina/editor-host/application-lifecycle'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { conflictingPaths } from './workspace/model'
 import { createEvent } from './events'
@@ -8,7 +8,7 @@ import { createEvent } from './events'
 export function createBrowserLifecycle(onError: (error: Error) => void) {
   let readWorkspace: (() => PersistedWorkspaceRecord | null) | null = null
   let canChangeWorkspace: (() => boolean) | null = null
-  let openWorkspace: ((request: WorkspaceOpenRequest) => Promise<boolean>) | null = null
+  let openWorkspace: ((request: WorkspaceOpenRequest, load?: WorkspaceOpenLoader) => Promise<boolean>) | null = null
   let cancelWorkspaceOpen: (() => void) | null = null
   let prepare: (() => Promise<boolean>) | null = null
   let save: (() => Promise<boolean>) | null = null
@@ -65,14 +65,14 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
     isReady: () => ready && current !== null,
     location: () => { const workspace = canonical(); return workspace === null ? null : { rootPath: workspace.rootPath, mainFilePath: workspace.mainFilePath, activeSourceFilePath: workspace.activeSourceFilePath } },
     identity: () => { const workspace = canonical(); return workspace === null ? null : { rootPath: workspace.rootPath, mainFilePath: workspace.mainFilePath } },
-    async openWorkspace(request: WorkspaceOpenRequest, signal?: AbortSignal) {
+    async openWorkspace(request: WorkspaceOpenRequest, signal?: AbortSignal, load?: WorkspaceOpenLoader) {
       if (disposed) throw new Error('The editor was closed')
       if (!ready || !openWorkspace) throw new Error('The editor is still opening')
       signal?.throwIfAborted()
       const cancel = () => cancelWorkspaceOpen?.()
       signal?.addEventListener('abort', cancel, { once: true })
       let opened: boolean
-      try { opened = await openWorkspace(request) }
+      try { opened = await openWorkspace(request, load) }
       finally { signal?.removeEventListener('abort', cancel) }
       if (!opened) return false
       if (disposed) throw new Error('The editor was closed')

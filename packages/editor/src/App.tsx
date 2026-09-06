@@ -73,7 +73,8 @@ import { useWorkspaceHistoryRequests } from './history/use-requests'
 import { ConnectedEditorToolsRuntime } from './app/editor-tools-runtime'
 import { useVisualSourceTools, VisualSourceToolModals } from './editor-tools/visual-source-tools'
 import { useBibliographyController } from './bibliography/use-controller'
-import { useDocumentRenderedFeedbackMapping, useSourceDocumentMirrorFeedback } from './document/use-rendered-source-feedback'
+import { useDocumentRenderedFeedbackMapping } from './document/use-rendered-source-feedback'
+import { useSourceDocumentMirrorFeedback } from './document/source-document-mirror'
 import { useDocumentResolvedTarget } from './document/use-document-resolved-target'
 import { useImagePasteController } from './images/use-image-paste-controller'
 import { ImagePasteNotice } from './images/notice'
@@ -162,6 +163,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     hasUnsavedChanges,
     workspaceSaveIssue,
     applyPersistedWorkspaceOpenResult,
+    handleOpenPreparedWorkspace,
     prepareApplicationClose,
     prepareWorkspaceSave,
     handleOpenTypstPath,
@@ -244,7 +246,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     onSave: handleSaveWorkspace,
     onSaveAs: handleSaveWorkspaceAs
   })
-  useHelpDocumentOpen(helpDocuments, hasLoadedWorkspaceSession, applyPersistedWorkspaceOpenResult)
+  useHelpDocumentOpen(helpDocuments, hasLoadedWorkspaceSession, handleOpenPreparedWorkspace)
   const workspaceSessionSurfaceKind = resolveWorkspaceSessionSurfaceKind({
     hasLoadedWorkspaceSession,
     isBrowsingWorkspaceWithoutMain

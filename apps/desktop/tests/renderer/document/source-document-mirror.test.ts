@@ -8,7 +8,7 @@ import {
   canResolveSourceDocumentMirror,
   createSourceDocumentMirrorRequest,
   resolveSourceDocumentMirrorFeedback
-} from '../../../../../packages/editor/src/document/use-rendered-source-feedback'
+} from '../../../../../packages/editor/src/document/source-document-mirror'
 
 describe('Source to Document rendered feedback mirror', () => {
   test('maps a Source caret to a real rendered text caret without accepting element fallbacks', async () => {

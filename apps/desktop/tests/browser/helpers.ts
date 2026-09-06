@@ -38,7 +38,7 @@ export async function downloadMain(page: Page): Promise<string> {
 
 export async function webMenuAction(page: Page, menu: string, item: string) {
   const top = page.getByRole('button', { name: menu, exact: true })
-  const compact = page.getByRole('button', { name: 'Main menu', exact: true })
+  const compact = page.getByRole('button', { name: /^(Main menu|主菜单)$/u })
   await expect.poll(async () => await top.isVisible() || await compact.isVisible()).toBe(true)
   if (await top.isVisible()) await top.click()
   else {

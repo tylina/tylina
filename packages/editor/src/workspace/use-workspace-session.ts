@@ -908,6 +908,7 @@ export function useWorkspaceSession({
     hasUnsavedChanges: workspaceDurability.hasUnsavedChanges,
     workspaceSaveIssue: workspaceDurability.issue,
     applyPersistedWorkspaceOpenResult,
+    handleOpenPreparedWorkspace: opening.handleOpenPreparedWorkspace,
     prepareApplicationClose,
     prepareWorkspaceSave,
     handleOpenTypstPath,

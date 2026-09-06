@@ -22,7 +22,7 @@ import { routeDocumentKeyboardEvent } from '../document/keyboard-controller'
 import { createKeyboardShortcutPlatform } from '../document/keyboard-shortcuts'
 import type { DocumentPlannedInputController } from '../document/use-document-planned-input'
 import type { DocumentTargetResolutionController } from '../document/use-document-target-resolution'
-import type { useSourceDocumentMirrorFeedback } from '../document/use-rendered-source-feedback'
+import type { useSourceDocumentMirrorFeedback } from '../document/source-document-mirror'
 import {
   clearDocumentInlineMarkupSourceProjection,
   type EditorState,

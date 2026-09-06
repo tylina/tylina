@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ApplicationLifecycleApi } from '@tylina/editor-host/application-lifecycle'
-import type { WorkspacePersistenceApi, PersistedRecentEntry } from '@tylina/editor-host/workspace-persistence'
+import type { WorkspacePersistenceApi, PersistedRecentEntry, PersistedWorkspaceOpenResult } from '@tylina/editor-host/workspace-persistence'
 import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
 import { createDraftWorkspaceOpenResult } from './open-result'
 import { createWorkspaceOpening, type WorkspaceOpeningOptions } from './workspace-opening'
@@ -13,8 +13,8 @@ export function useWorkspaceOpening(options: WorkspaceOpeningOptions & {
   latest.current = options
   const [opening] = useState(() => createWorkspaceOpening(() => latest.current))
   useEffect(() => () => { opening.invalidate() }, [opening])
-  useEffect(() => options.lifecycle?.onOpenWorkspace?.((request) =>
-    opening.open(() => latest.current.persistence?.openRecentEntry(request.entry) ?? null, request)
+  useEffect(() => options.lifecycle?.onOpenWorkspace?.((request, load) =>
+    opening.open(load ?? (() => latest.current.persistence?.openRecentEntry(request.entry) ?? null), request)
   ), [options.lifecycle, opening])
   useEffect(() => options.lifecycle?.onCancelWorkspaceOpen?.(opening.invalidate), [options.lifecycle, opening])
   useEffect(() => options.lifecycle?.onCanChangeWorkspace?.(() => latest.current.canNavigate()), [options.lifecycle])
@@ -22,6 +22,13 @@ export function useWorkspaceOpening(options: WorkspaceOpeningOptions & {
   const report = (error: unknown) => console.error('Open workspace failed', error)
   return {
     invalidate: opening.invalidate,
+    handleOpenPreparedWorkspace(result: PersistedWorkspaceOpenResult) {
+      const { workspace } = result
+      const relative = (path: string | null | undefined) => path == null ? path
+        : createWorkspacePathRelative({ rootPath: workspace.rootPath, path })
+      void opening.open(() => result, { main: relative(workspace.mainFilePath),
+        file: relative(workspace.activeSourceFilePath) }).catch(report)
+    },
     async handleRequestOpenItem(kind: 'file' | 'workspace' = 'file'): Promise<'file' | 'workspace' | null> {
       const persistence = latest.current.persistence
       if (!persistence) return null

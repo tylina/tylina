@@ -12,7 +12,7 @@ Thank you for trying Tylina. This guide covers the basics of writing, opening fi
 
 == Create or open a document
 
-Choose *File → New* for a draft. To work with an existing project, choose *File → Open* and select either a `.typ` file or a folder.
+Choose *File → New* for a draft. On Desktop, use *File → Open* for a `.typ` file or a folder. In Web, use *Open…* for files or ZIP archives and *Import folder…* for a complete project. Web keeps an editable copy in this browser; *Download ZIP* backs it up to your computer.
 
 Tylina opens in Document view. Click the page and start typing, or switch to Split view to edit the complete source.
 
@@ -51,15 +51,15 @@ A blank line starts a new paragraph. Add more `=` characters for lower-level hea
   table.header([*Shortcut*], [*Action*]),
   [`Cmd/Ctrl + Shift + I`], [Open Quick Insert],
   [`Cmd/Ctrl + P`], [Show or hide the Preamble Area],
-  [`Cmd/Ctrl + Enter`], [Add a paragraph below the current block],
-  [`Cmd/Ctrl + Shift + Enter`], [Insert a page break],
+  [`Cmd/Ctrl + Enter`], [Apply the Document Enter preference at the end of the line],
+  [`Cmd/Ctrl + Shift + Enter`], [Insert a newline at the end of the line],
   [`Cmd/Ctrl + F5`], [Turn Slides Mode on or off],
   [`F5`], [Open Presenter Mode],
 )
 
 == Export
 
-Choose *File → Export → Export as PDF* to create a PDF. Open *Export Tool* when you need another format or more options.
+Choose *Export as PDF* in the File menu to create a PDF. Open *Export Tool* when you need another format or more options. Desktop lets you choose a destination; Web downloads the result.
 
 #block(width: 100%, fill: rgb("#fff5dc"), inset: 8pt, radius: 4pt)[
   *Tip:* Open Split whenever you need to see or change every line of the document.

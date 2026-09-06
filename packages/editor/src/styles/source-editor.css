@@ -118,7 +118,7 @@
 @media (max-width: 760px) {
   .splitSurface {
     grid-template-columns: 1fr;
-    grid-template-rows: 45% 0 55%;
+    grid-template-rows: 45% minmax(0, 1fr);
   }
 
   .splitResizeHandle {

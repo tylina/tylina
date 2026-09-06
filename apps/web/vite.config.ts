@@ -4,6 +4,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { bundledTemplateAssets } from './config/template-assets'
 import { bundledSkillAssets } from './config/skill-assets'
+import { bundledHelpAssets } from './config/help-assets'
 
 const runtime = JSON.parse(readFileSync(new URL('../../packages/wasm-runtime/generated/runtime.json', import.meta.url), 'utf8'))
 export default defineConfig({
@@ -11,7 +12,7 @@ export default defineConfig({
   publicDir: fileURLToPath(new URL('../../packages/editor/public', import.meta.url)),
   assetsInclude: ['**/*.onnx'],
   define: { __TYLINA_TYPST_VERSION__: JSON.stringify(runtime.typst) },
-  plugins: [react(), bundledTemplateAssets(), bundledSkillAssets()],
+  plugins: [react(), bundledTemplateAssets(), bundledSkillAssets(), bundledHelpAssets()],
   optimizeDeps: { include: ['fflate', 'zod'], exclude: ['detypify-service', 'onnxruntime-web', 'eventsource-parser'] },
   worker: { format: 'es' },
   build: { target: 'es2022', rollupOptions: { preserveEntrySignatures: 'strict', input: {

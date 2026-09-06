@@ -1,4 +1,5 @@
 import type { TranslationKey } from './locale'
+import type { AppLocale } from './locale'
 import type { PersistedWorkspaceOpenResult } from './workspace-persistence'
 
 export const HELP_DOCUMENT_CHANNELS = {
@@ -81,6 +82,14 @@ export const HELP_EXTERNAL_URLS = {
 } as const
 
 export type HelpDocumentId = (typeof HELP_DOCUMENTS)[number]['id']
+
+/** Build-owned, immutable language bundle; file contents stay in the lazy asset. */
+export interface HelpDocumentAsset {
+  locale: AppLocale
+  asset: string
+  sha256: string
+  bytes: number
+}
 
 export interface HelpDocumentsApi {
   onOpen(handler: (result: PersistedWorkspaceOpenResult) => void): () => void

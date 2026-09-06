@@ -27,7 +27,7 @@ import {
   type PreviewPagePoint,
   type PreviewPagePointerPoint
 } from './preview-pane'
-import type { SourceDocumentMirrorFeedback } from './use-rendered-source-feedback'
+import type { SourceDocumentMirrorFeedback } from './source-document-mirror'
 import type {
   ContentInputFormat,
   ContentPasteSession

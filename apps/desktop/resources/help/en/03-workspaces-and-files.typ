@@ -17,7 +17,7 @@ You can use Tylina for a quick draft, a single Typst file, or a folder containin
   inset: 7pt,
   stroke: 0.5pt + rgb("#c8d5df"),
   table.header([*Type*], [*Best for*]),
-  [Draft], [A new untitled document. Tylina saves it in the application's data folder.],
+  [Draft], [A new untitled document, saved in Desktop application data or Web browser storage.],
   [File], [One `.typ` file and resources stored beside it.],
   [Workspace], [A folder with several source files, images, fonts, data files, and other resources.],
 )
@@ -48,7 +48,17 @@ Relative paths also work for images, bibliography files, CSV data, and other pro
 
 == File operations
 
-Use the file sidebar to create, rename, move, import, or delete items in the current workspace. Version History is saved in Tylina's application-data folder. The integrated terminal starts in the workspace folder.
+Use the file sidebar to create, rename, move, import, or delete items in the current workspace. Desktop stores Version History in application data and can start a terminal in the workspace folder. Web keeps documents and history in this browser; imported folders are copies, and exports use browser downloads.
+
+== Web addresses and GitHub
+
+*Open from URL…* opens a public GitHub repository or a repository you can access through your connected GitHub account. Choose the main file explicitly when the project has several documents. *Workspace links…* distinguishes this browser's editable copy from a remote commit that other people can open.
+
+The Git sidebar stages exact file versions, creates local commits, and pulls or pushes through a connected GitHub account. A remote link contains published content; edits that have not been pushed stay in your local working copy. Download a ZIP before clearing browser storage.
+
+== Embedded editors
+
+The containing application chooses where an embedded editor saves. Tylina in Harness edits the selected Harness project. Hiding its document window preserves the session; changing chats does not automatically change the document project.
 
 #block(width: 100%, fill: rgb("#fff5dc"), inset: 8pt, radius: 4pt)[
   *Moving a project?* Keep its `.typ` files and resources together, and use relative paths whenever possible.

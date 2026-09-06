@@ -20,9 +20,16 @@ Turn on *View → Slides Mode* to show one page at a time while editing. Press `
 
 == Where files are stored
 
-- Files and folders stay in the locations you opened.
-- Drafts, preferences, recent items, and local version history are kept in Tylina's application-data folder.
-- Removing an item from Recents does not delete the original file or folder.
+- Desktop files and folders stay in the locations you opened. Desktop drafts, preferences and history use Tylina's application-data folder.
+- Web documents, imported project copies and history use this browser's local storage. Clearing site data removes these copies. Use *Download ZIP* for an independent backup.
+- Embedded editors save through their containing application; Harness uses the selected project directory.
+- Removing a Desktop file or folder from Recents does not delete the original. Deleting a draft removes its local copy.
+
+== Offline Help
+
+Web downloads the selected language's Help documents when you first open Help. They become a local workspace you can read and edit without another Help download. Switching Help pages preserves your edits. An updated Help edition creates a separate copy, so it does not overwrite earlier notes.
+
+An embedded editor opens Help in a separate window, preserving the host project. Initial application loading, uncached fonts and packages can still require a connection.
 
 == Learn Typst
 
@@ -40,7 +47,7 @@ Turn on *View → Slides Mode* to show one page at a time while editing. Press `
 
 - If no document appears, check the main file in the file sidebar.
 - If an image or data file is missing, check its path and letter case.
-- If text uses the wrong font, open *Tools → Fonts…* and confirm that the font is installed.
+- If text uses the wrong font, open *Tools → Fonts…* and confirm that the font is available. Import font files into a Web workspace when needed.
 - If a package cannot be found, check the package name, version, and network connection.
 - If a section is difficult to edit on the page, open Source Lens or Split and edit its source.
 

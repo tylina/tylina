@@ -14,6 +14,8 @@ import { createBrowserSettings } from './settings'
 import { createBrowserTools } from './tools'
 import { createBrowserTemplates } from './templates'
 import { createBrowserHistory } from './history'
+import { createBrowserHelp } from './help'
+import type { HelpDocumentAsset } from '@tylina/editor-host/help-documents'
 import { createBrowserPresenter } from './presenter'
 import { createBrowserEditorCommands } from './editor-commands'
 import './context-menu.css'
@@ -29,6 +31,7 @@ import type { TinymistClient } from '@tylina/document-intelligence/protocol'
 import type { SourceEditorLanguageServiceApi } from '@tylina/editor-host/source-editor-language-service'
 
 export interface BrowserHostOptions {
+  helpAssets?: readonly HelpDocumentAsset[]
   storageName?: string
   database?: BrowserWorkspaceDatabase
   runtime?: {
@@ -72,6 +75,8 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   })
   const exports = createBrowserExports(surface)
   const templates = createBrowserTemplates({ store, surface, lifecycle, canCreateWorkspace: options.workspaceNavigation !== false })
+  const help = options.helpAssets ? createBrowserHelp({ store, lifecycle, assets: options.helpAssets,
+    canNavigate: options.workspaceNavigation !== false }) : undefined
   const agent = createBrowserAgent({ storageName, store, lifecycle, templates, intelligence: sourceCommands,
     readSkillResource: skills.read, showSettings: () => { void settings.api.showSettings('agent') },
     workspaceLabel: (rootPath) => menus.getState().fileState.recentEntries.find((entry) => entry.rootPath === rootPath)?.label ?? 'Tylina' })
@@ -97,7 +102,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     applicationMenu: menus.api, editorSettings: settings.api, editorTools: tools.api, applicationLifecycle: lifecycle.api
   }
   return {
-    host, menus, links, git, skills, tools, settings, editor, templates, history, presenter, exports, lifecycle, agent,
+    host, menus, links, git, skills, tools, settings, editor, templates, history, presenter, exports, lifecycle, agent, help,
     notifyExternalWorkspaceChange: (event: Parameters<BrowserWorkspaceStore['notifyExternalChange']>[0]) => store.notifyExternalChange(event),
     async agentWorkspace(rootPath: string) {
       const { createAgentWorkspace } = await import('./agent/workspace')
@@ -110,7 +115,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
       const name = entry?.label ?? createWorkspacePathBasename(snapshot.mainFilePath ?? snapshot.rootPath)
       surface.download(`${name}.zip`, await packWorkspace(snapshot), 'application/zip')
     },
-    dispose() { agent.dispose(); skills.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
+    dispose() { help?.dispose(); agent.dispose(); skills.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
   }
 }
 

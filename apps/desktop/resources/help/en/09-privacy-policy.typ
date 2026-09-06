@@ -10,13 +10,15 @@
 
 _Applies to Tylina 0.3.1._
 
-Tylina is proprietary desktop software developed by OrangeX4. This policy covers the Tylina desktop application. Websites and services opened from Tylina have their own privacy policies.
+Tylina is proprietary software developed by OrangeX4. This document describes the Desktop application and standalone Web editor. Embedded editors also use the storage and services supplied by their containing application; those applications and external services have their own privacy policies.
 
 == Documents and application data
 
-Tylina does not require an account. It does not upload your documents or workspace files to a Tylina service.
+The standalone editor does not require a Tylina account or upload documents to a Tylina document-storage service. Connecting an Agent or GitHub account explicitly enables the data transfers described below.
 
-Files and folders stay in the locations you open. Drafts, preferences, recent items, local version history, and template settings are stored in Tylina's application-data folder on your device.
+Desktop files stay in the locations you open; drafts, preferences and history use Tylina's application-data folder. Web documents, imported project copies and history use the current browser's local storage. Web compilation normally runs locally in a Worker.
+
+An embedded editor sends saves to its containing application. The Harness plugin saves to the selected project; its native variant also sends compilation snapshots to the Harness server.
 
 Tylina 0.3.1 does not include advertising, usage analytics, or automatic crash-report uploads.
 
@@ -25,25 +27,29 @@ Tylina 0.3.1 does not include advertising, usage analytics, or automatic crash-r
 Tylina may use the network in the following situations:
 
 - Template Gallery loads public package information and thumbnails from `packages.typst.org`.
-- Tylina periodically reads its public update manifest and also checks it when you request an update check.
+- Desktop periodically reads its public update manifest and also checks it when you request an update check.
 - Typst and Tinymist may download a package used by your document.
 - Import Content may download an image from a public `http` or `https` address found in content you choose to import.
-- Profiling may open a Tinymist trace in Perfetto after you start profiling.
-- Website, Feedback, and links in documents open in your default browser.
+- Desktop profiling may open a Tinymist trace in Perfetto after you start profiling.
+- Web downloads its application, fonts, Help and other packaged assets as needed; verified derived assets may be cached locally.
+- Web GitHub operations exchange repository contents and commits with GitHub. Pushing sends the selected local commits to the remote repository.
+- Website, Feedback, and document links open in a browser.
 
 Requests sent to third-party services are covered by the privacy policy of that service.
 
 == Agent tools
 
-Tylina starts an ACP Agent only after you explicitly choose one. The selected local Agent may read or modify workspace
+Desktop starts an ACP Agent only after you explicitly choose one. The selected local Agent may read or modify workspace
 files through its granted tools and may send prompts or document content to its configured provider. Its network and data
 handling follow that Agent and provider's terms; Tylina does not proxy those requests through a Tylina service.
 
+The Web Agent sends messages, selected document context and tool receipts to the model API you configure when you start a turn. Its API key is separate from document files, exported ZIP archives, workspace URLs and version history. Disconnect the model connection to remove its saved credential. Harness conversations use the Harness Agent and its configured provider.
+
 == Files, export, and terminal
 
-Tylina reads files and folders that you choose to open or import. Export writes to a destination you choose.
+Tylina reads files and folders that you choose to open or import. Desktop exports to your chosen destination; Web uses browser downloads.
 
-The integrated terminal runs your local shell in the workspace folder. Commands entered in the terminal may read files, start programs, or access the network. Their behavior is outside Tylina's control.
+The Desktop integrated terminal runs your local shell in the workspace folder. Commands entered in the terminal may read files, start programs, or access the network. Their behavior is outside Tylina's control.
 
 == Feedback
 
@@ -52,6 +58,8 @@ The Feedback menu opens a GitHub issue form in your browser. Do not attach confi
 == Removing data
 
 Removing an item from Recents does not delete the original file or folder. Deleting a draft removes that draft from Tylina. You may remove preferences, draft recovery data, and local version history by closing Tylina and deleting its application-data folder.
+
+Clearing Tylina site data removes browser workspaces, local history, settings and caches. Download a ZIP backup before clearing it. It does not delete a remote GitHub repository or the project managed by an embedding host.
 
 == Changes and contact
 

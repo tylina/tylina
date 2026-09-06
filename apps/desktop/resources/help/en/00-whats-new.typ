@@ -24,7 +24,7 @@ This development preview includes Tylina's document-first writing, project, pres
 - Start with a draft, open one `.typ` file, or open a folder as a workspace.
 - Browse source files, images, fonts, data, and other resources in the file sidebar.
 - Choose a main file for compilation while keeping another file open in the source editor.
-- Reopen recent work, browse local version history, and use the terminal in the current workspace.
+- Reopen recent work, browse local version history, and use the Desktop terminal in the current workspace.
 
 == Tools
 
@@ -33,7 +33,14 @@ This development preview includes Tylina's document-first writing, project, pres
 - Import text, Markdown, HTML, TeX, MathML, and images.
 - Export to PDF and other formats supported by Tinymist.
 
-== Agents and updates
+== Web and Harness
+
+- The Web editor runs Typst in a browser Worker and shares Document, Split, tools, history and presentations with Desktop.
+- Open GitHub projects, keep local working copies, or use the editor inside another Web application.
+- Configure a browser model connection, such as DeepSeek, before starting its Agent.
+- Harness offers browser WASM and server-native compilation with the same document tools and Skills.
+
+== Desktop Agents and updates
 
 - Tylina now uses an installed system Codex instead of bundling a separate Codex runtime.
 - Choose a detected ACP Agent or configure your own command before starting a conversation.

@@ -3,6 +3,7 @@ import { mountEditorWindow } from '@tylina/editor'
 import { readHostRuntime } from './runtime'
 import { mountToolbar } from './toolbar'
 import { mountWorkspaceRouter } from './workspace-router'
+import helpAssets from 'virtual:tylina-help'
 import './web.css'
 
 const root = document.getElementById('root')!
@@ -22,7 +23,7 @@ function showError(error: unknown, context?: 'workspace-persistence') {
 }
 
 try {
-  const browser = await createBrowserHost({ ...await readHostRuntime(showError), onError: showError })
+  const browser = await createBrowserHost({ ...await readHostRuntime(showError), helpAssets, onError: showError })
   browser.host.chrome = 'host'
   const editor = mountEditorWindow(root, browser.host)
   const disposeRouter = mountWorkspaceRouter(browser, showError)

@@ -6,6 +6,7 @@ import type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSav
 import type { SourceEditorLanguageServiceServerNotification } from '@tylina/editor-host/source-editor-language-service'
 import { createEmbeddedRemoteRuntime } from './embedded-runtime'
 import { mountToolbar } from './toolbar'
+import helpAssets from 'virtual:tylina-help'
 import './web.css'
 
 const root = document.getElementById('root')!
@@ -49,7 +50,7 @@ async function openWorkspace(workspace: EmbeddedWorkspace, revision?: string) {
   notice.hidden = true
   if (stopped) throw new Error('The embedding was disposed')
   remote = config!.runtime === 'remote' ? createEmbeddedRemoteRuntime(peer!) : undefined
-  const next = await createBrowserHost({ database: nextDatabase, storageName: `tylina-embed-${crypto.randomUUID()}`, workspaceNavigation: false, runtime: remote, onError: report })
+  const next = await createBrowserHost({ database: nextDatabase, storageName: `tylina-embed-${crypto.randomUUID()}`, workspaceNavigation: false, runtime: remote, helpAssets, onError: report })
   if (stopped) { next.dispose(); throw new Error('The embedding was disposed') }
   browser = next
   database = nextDatabase
