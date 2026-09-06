@@ -223,7 +223,9 @@ remain server-owned, and the editor uses portable workspace identities.
 - [x] Verify live Pi vision and model changes: rendered PNG input reaches DeepSeek V4 Flash Vision;
   after reload, the same conversation switches to V4 Flash for a read-only follow-up without
   sending retained images to the text model or changing the source.
-- [ ] Publish the integrated Pi Web build and refreshed dsh bundles.
+- [x] Publish the integrated Pi Web build and both refreshed dsh bundles at revision `b17eeafe7fc4`.
+  The public `/app/` passes the deployment suite and the Pi dock workflow, including offline history,
+  model/effort changes and model retirement. Both retained prior releases pass upgrade checks.
   Keep compaction and background lanes disabled until their product recovery contracts are verified.
 - [x] Connect Agent template discovery, exact-version inspection and complete materialization
   to the same browser Gallery catalog and resolver. Share paths, UTF-8 evidence and conflict

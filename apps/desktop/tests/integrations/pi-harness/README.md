@@ -68,8 +68,9 @@ cover harness selection and reconstruction of the durable transcript in the shar
 The integrated production build also passes live DeepSeek V4 Flash: real edits, WASM compilation,
 PDF export, exact Undo/Redo and restored follow-up conversation. A second live run sends real PNG
 input to V4 Flash Vision, then reloads and switches the same conversation to V4 Flash without
-forwarding retained images to the text model or changing the source. Deployment remains a separate
-release check.
+forwarding retained images to the text model or changing the source. The integrated adapter is
+published at [Tylina Web](https://tylina.github.io/app/) with Web artifact revision `b17eeafe7fc4`;
+the public deployment suite and controlled-model Pi dock acceptance both pass.
 
 The inspected upstream commit is `9767ba275f3e9a5ee0f5c5342249b629ab1b2282` in
 [earendil-works/pi](https://github.com/earendil-works/pi).
