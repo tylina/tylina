@@ -1,3 +1,24 @@
+# Web 实施计划的历史快照
+
+状态：历史快照，非当前契约或发布清单。
+整理日期：2026-09-08；原计划首次提交于 2026-09-05（`f7516ab2`）。
+来源：主仓库提交 `04c303fa` 的 `docs/plans/web-version.md`。
+
+## 归档原因与去向
+
+原计划同时承担架构约定、实施进度、验证历史与发布说明，已出现过时的依赖版本引用。
+下文原样保留整理时的内容；勾选项与版本号仅代表旧记录，没有在本次整理中重新验收。
+这次归档不表示 Web 工作完成，也不将未勾选项目判定为尚未实现。
+
+14 项未勾选里程碑的剩余范围已归入 [当前任务](../../agents/todos.md)：
+交互、恢复、导出、语言工具、菜单、构建、Git、缓存与宿主验收见“Web 与宿主验收”；
+浏览器 AI 和 DSH 的剩余工作合并到“当前已授权：统一 Agent 接口”。
+当前行为以 [架构契约](../../agents/architecture.md)、
+[产品契约](../../agents/product-design.md) 和 [MCP 契约](../../agents/mcp-tools.md) 为准。
+实际发布能力必须核对对应版本的 release 与产物，不能从任务勾选状态推断。
+
+## 原始记录
+
 # Web version
 
 The web product shares Tylina's Document-first renderer, canonical source repository,

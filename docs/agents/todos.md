@@ -12,6 +12,9 @@
 
 - [ ] 完成 one MCP/function tool + SDK command client 的三宿主真实验收；
       覆盖选区移焦、精确编辑、能力发现、图片结果、取消和会话切换。
+      Web 继续验收真实模型请求、凭据隔离、工具活动与失败恢复；
+      DSH 的 WASM/native bundle 使用同一工具和 Skills，在实际宿主验收加载、编辑、保存、
+      会话隔离和销毁，不把已存在的基础接入重新列为未实现。
 - [ ] 统一 Electron 与 Web/DSH 的 canonical 文件编辑入口，消除只能全文件写入和持久化版本差异。
 - [ ] 在已接入的 `view.state` / `view.set` 上补齐侧栏子视图、History、缩放、Presenter、窗口、
       受支持设置与粘贴；读取真实状态，保留焦点、IME、History 和用户手势限制。
@@ -100,6 +103,36 @@
 - [ ] 补 fonts、bib、data、images 与 package cache 的用户可见管理和错误体验。
 - [ ] 重启验收 settings/recent/templates/drafts、sidebar、split ratio、active/main file 与 first render；
       不持久化 SVG 或 transient draft。
+
+## P1: Web 与宿主验收
+
+本节接收 [旧 Web 计划](../notes/archived/2026-09-08-web-plan-snapshot.md) 的剩余验收范围。
+跨宿主编辑、语言工具、Agent 和发布分别复用本文对应任务；不维护第二份完成清单。
+已有功能仍须完成剩余矩阵，本节未勾选不表示整个功能尚未实现。
+
+- [ ] 完成交互验收中的 Web/Electron Lens、selection、Undo/Redo、IME 与 stale preview 矩阵；
+      追踪反复 Document 导航后的间歇性输入缺失，保留 receipt-delay 和有界焦点、输入 trace，
+      不能只靠重跑通过判定修复。与前文 Document 可靠性任务共用证据。
+- [ ] 为浏览器工作区恢复补写入故障、storage eviction 和重新初始化验收；
+      保留当前 source 供 ZIP 恢复，不覆盖工作副本，覆盖资源、History 和模板流程。
+- [ ] 完成自包含导出的关联资源与转换产物收集；用真实 HTML/Markdown/TeX 输出核对资源保真。
+      其余导出、语言工具与恢复流程沿下文 Source、Split 与 Tinymist 工具任务验收。
+- [ ] 验收浏览器 profiling 的真实 provider 与 UI 闭环；菜单入口存在不代表功能对齐。
+- [ ] 对照 Electron 验收 Web 菜单与上下文操作：模板浏览、内置 Slides、插入模板、History、
+      Presenter 和 Help；保持紧凑工具栏、caret、selection、键盘访问与焦点恢复。
+- [ ] 收口可复现 WASM 构建、按需加载、缓存策略和体积审计；
+      测量原始与压缩 chunk、真实浏览器冷暖启动和持续编辑，覆盖内置字体、中英文与数学、
+      导入字体、缓存失效、离线复用和下载错误反馈。跨平台 CI 仍只在最终统一验收时运行。
+- [ ] 完成对应 Native Rust/provider/UI 与 Electron 交互回归，核对运行、构建和部署说明；
+      第二宿主不能改变桌面行为，发布与跨平台状态沿现有 Native 任务跟踪。
+- [ ] 完成物理页 URL 导航、远程 provider 扩展及 symlink、submodule、LFS 的加载策略；
+      未支持或超过预算时明确返回错误，私有仓库路径纳入认证流程验收。
+- [ ] 完成 GitLab 账户与认证同步，保留精确本地 Git 历史并在应用远端修改前供用户审阅；
+      各 provider 独立验收，尚未支持的账户、pull、push 由 host capability 隐藏。
+- [ ] 通过共享 host contract 接入 Native Git、本地分支创建与新仓库发布；
+      用实际 GitHub 仓库和 Electron 本地仓库验收同步，HTTP fixture 不代替线上验收。
+- [ ] 完成离线缓存升级与未版本化静态资源的命名空间策略；
+      验收跨部署更新和离线复用期间按需加载的工具与资源。
 
 ## P1: 增量性能
 

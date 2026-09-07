@@ -517,7 +517,9 @@ Web 与 Electron 共用 canonical source、Document 编辑状态、工具和界�
 嵌入 dsh 时复用宿主会话、工作区与 Agent；native bundle 的编译进程归 Node 宿主管理。
 共享工具面不能把宿主尚未实现的功能显示为可用操作。
 
-当前已发布的能力与剩余验收以 [Web 实施计划](../plans/web-version.md) 为准。
+当前行为见 [架构契约](architecture.md)，剩余验收见 [当前任务](todos.md)。
+发布能力需核对对应版本的 release 与产物；
+[旧 Web 计划](../notes/archived/2026-09-08-web-plan-snapshot.md) 只用于回顾历史。
 GitLab 认证同步、完整交互与恢复矩阵、性能验收仍须逐项完成，不能因页面上线就宣称全部完成。
 
 ## 当前默认不纳入
