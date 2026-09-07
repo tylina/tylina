@@ -19,7 +19,7 @@ if (rootPackage.version !== desktopPackage.version) {
     `Package versions differ: root=${rootPackage.version}, desktop=${desktopPackage.version}`
   )
 }
-for (const directory of ['apps', 'packages', 'integrations/deepseek-harness']) {
+for (const directory of ['apps', 'packages']) {
   for (const entry of readdirSync(join(repoRoot, directory), { withFileTypes: true })) {
     if (!entry.isDirectory()) continue
     const manifestPath = join(repoRoot, directory, entry.name, 'package.json')

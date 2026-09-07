@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { after, test } from 'node:test'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
-const require = createRequire(join(root, 'integrations/deepseek-harness/plugin/package.json'))
+const require = createRequire(join(root, 'package.json'))
 const temporary = await mkdtemp(join(root, '.benchmarks/node-workspace-'))
 after(() => rm(temporary, { recursive: true, force: true }))
 await require('esbuild').build({ entryPoints: [join(root, 'packages/node-runtime/src/workspace/index.ts')],

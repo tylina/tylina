@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 
 if (process.env.TYLINA_GITLAB_LIVE !== '1') throw new Error('Set TYLINA_GITLAB_LIVE=1 for read-only public GitLab acceptance')
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
-const require = createRequire(join(root, 'integrations/deepseek-harness/plugin/package.json'))
+const require = createRequire(join(root, 'package.json'))
 const { chromium } = createRequire(join(root, 'apps/web/package.json'))('@playwright/test')
 const bundle = await require('esbuild').build({ entryPoints: [join(root, 'packages/repository/src/gitlab.ts')],
   bundle: true, platform: 'browser', format: 'iife', globalName: 'TylinaGitLabAcceptance', write: false, target: 'es2022' })

@@ -70,7 +70,7 @@ packages/browser-host/          Browser storage, file workflows, menus, and life
 packages/repository/            Portable GitHub client and verified repository downloads
 packages/node-runtime/          Shared native compiler/LSP sessions outside Electron
 packages/embed/                 Lightweight editor embedding SDK
-integrations/deepseek-harness/   Self-contained native and WASM plugin bundles
+integrations/deepseek-harness/   Independent dsh-tylina submodule (native and WASM bundles)
 packages/document-intelligence/ TypeScript provider contracts and editing boundary
 crates/tylina-tinymist/         Native Typst/Tinymist sidecar
 packages/wasm-runtime/          Browser WASM build and real-runtime tests
@@ -79,6 +79,11 @@ scripts/                        Runtime preparation and benchmarks
 docs/agents/                    Product, architecture, roadmap, and acceptance contracts
 local/                          Optional local reference checkouts (not runtime dependencies)
 ```
+
+DeepSeek Harness integration is maintained in [tylina/dsh-tylina](https://github.com/tylina/dsh-tylina).
+It has its own lockfile, tests, release artifacts, and a pinned Tylina source revision, so it also builds
+from a standalone clone. From this repository, `pnpm build:dsh` prepares and builds that checkout;
+`pnpm pack:dsh` creates its two bundle archives. See its README for installation and future npm distribution.
 
 The bundled Help menu documents live in `apps/desktop/resources/help/`. They are ordinary localized `.typ` workspaces and are packaged beside the native runtime resources.
 

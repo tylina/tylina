@@ -77,14 +77,16 @@
     "build:web": "pnpm --filter @tylina/web build",
     "test:web:browser": "pnpm --filter @tylina/web exec playwright test",
     "test:web:live-agent": "node apps/desktop/tests/integrations/web-live-agent.mjs",
-    "build:dsh": "pnpm build:web && pnpm prepare:desktop-runtime && pnpm --filter @tylina/dsh-wasm bundle && pnpm --filter @tylina/dsh-native bundle",
+    "build:dsh": "pnpm prepare:dsh && pnpm --dir integrations/deepseek-harness build",
     "package:web-site": "node integrations/github-pages/package.mjs",
-    "pack:dsh": "node integrations/deepseek-harness/pack.mjs",
-    "test:dsh": "node apps/desktop/tests/integrations/dsh-bundles.mjs",
-    "test:web:live-git": "node apps/desktop/tests/integrations/web-live-git.mjs"
+    "pack:dsh": "pnpm --dir integrations/deepseek-harness pack:bundles",
+    "test:dsh": "pnpm --dir integrations/deepseek-harness test:installed",
+    "test:web:live-git": "node apps/desktop/tests/integrations/web-live-git.mjs",
+    "prepare:dsh": "pnpm --dir integrations/deepseek-harness prepare:source && pnpm --dir integrations/deepseek-harness install --frozen-lockfile"
   },
   "devDependencies": {
     "@electron/asar": "3.4.1",
-    "cross-spawn": "7.0.6"
+    "cross-spawn": "7.0.6",
+    "esbuild": "0.28.1"
   }
 }

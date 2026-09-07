@@ -281,7 +281,12 @@ Electron 只注入其网络和路径适配，宿主销毁必须等待自己启�
 
 ### DeepSeek Harness
 
-`integrations/deepseek-harness` 以两个独立 profile bundle 分发相同 Web 应用。
+`integrations/deepseek-harness` 是 `tylina/dsh-tylina` 的独立 submodule，
+以两个 profile bundle 分发相同 Web 应用。
+集成仓库拥有自己的 lockfile、测试和打包流程，通过 `tylina-source.json` 固定共用源码 revision，
+可独立 clone 和构建，不依赖父仓库目录或未发布的 workspace 包。
+Tylina 主仓库不再把集成包纳入自己的 pnpm workspace 或版本一致性检查；
+其 npm 发布和 native 平台分发由集成仓库单独管理。
 WASM bundle 使用浏览器 Worker；native bundle 携带当前平台的 Tinymist binary，
 通过宿主注入的同源 endpoint 连接共用 Node 运行时。
 每条连接独立拥有 preview、command 与 LSP 会话；关闭连接或卸载插件时销毁进程并拒绝 pending requests。
