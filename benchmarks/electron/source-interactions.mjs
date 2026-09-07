@@ -532,9 +532,9 @@ export async function verifySelectionEnterActivation(client) {
   await waitForCdpValue(
     client,
     `(() => {
-      const surface = document.querySelector('[data-testid="document-preview"]')
+      const bridge = document.querySelector('[data-testid="document-input-bridge"]')
       return !document.querySelector('[data-testid="source-lens"]') &&
-        document.activeElement === surface
+        document.activeElement === bridge
     })()`,
     { description: 'Document selection focus after Lens cancellation' }
   )

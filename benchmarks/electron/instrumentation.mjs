@@ -1,6 +1,6 @@
 import { evaluateCdp, waitForCdpValue } from './cdp-client.mjs'
 
-export async function waitForEditorReady(client) {
+export async function waitForEditorReady(client, { mainFilePath } = {}) {
   try {
     await waitForCdpValue(
       client,
@@ -14,6 +14,18 @@ export async function waitForEditorReady(client) {
       })()`,
       { timeoutMs: 60_000, description: 'the real Electron document preview' }
     )
+    if (mainFilePath) {
+      // The initial Draft may paint successfully before the CLI workspace opens.
+      await waitForCdpValue(client, `(async () => {
+        const detail = await new Promise((resolve) => {
+          window.addEventListener('tylina:rendered', (event) => resolve(event.detail), { once: true })
+          window.dispatchEvent(new Event('tylina:request-rendered-snapshot'))
+        })
+        return detail.mainFilePath === ${JSON.stringify(mainFilePath)} &&
+          detail.compileStatus === 'success' &&
+          detail.previewSourceRevision === detail.sourceRevision
+      })()`, { timeoutMs: 15_000, description: 'the requested workspace preview' })
+    }
   } catch (error) {
     const rendererState = await evaluateCdp(client, `(() => {
       const root = document.querySelector('[data-testid="tylina-root"]')

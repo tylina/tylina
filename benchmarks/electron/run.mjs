@@ -280,7 +280,7 @@ async function measureFixture(fixture) {
     })
     await client.send('Page.reload', { ignoreCache: true })
     const browserVersion = await client.send('Browser.getVersion')
-    await waitForEditorReady(client)
+    await waitForEditorReady(client, { mainFilePath })
     console.log(`[electron:${fixture.id}] editor ready`)
     const documentCursors = await verifyDocumentCursorSemantics(client)
     console.log(

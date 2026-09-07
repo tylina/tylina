@@ -83,7 +83,7 @@ try {
     ).join(' ')
     process.stderr.write(`[renderer:${type}] ${message}\n`)
   })
-  await waitForEditorReady(client)
+  await waitForEditorReady(client, { mainFilePath })
   const landscapeSuggestion = fixture.id === 'touying'
     ? await waitForCdpValue(
         client,
