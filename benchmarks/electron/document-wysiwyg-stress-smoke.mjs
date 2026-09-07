@@ -35,6 +35,7 @@ import { focusFixtureEditTarget } from './edit-target.mjs'
 import { formatElectronFailureOutput } from './failure-output.mjs'
 import {
   installInstrumentation,
+  requestCurrentRenderedSnapshot,
   waitForEditorReady
 } from './instrumentation.mjs'
 import { launchBenchmarkElectron } from './launch-electron.mjs'
@@ -121,8 +122,17 @@ async function runMode(mode) {
       mobile: false
     })
     await waitForEditorReady(client)
-    if (mode === 'split-right') await activateSplitRight(client)
     await installInstrumentation(client)
+    await requestCurrentRenderedSnapshot(client)
+    // Startup can briefly render the initial Draft before opening the CLI file.
+    // Its successful frame must not authorize a mode change for another workspace.
+    await waitForCdpValue(client, `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      return detail?.mainFilePath === ${JSON.stringify(mainFilePath)} &&
+        detail.compileStatus === 'success' &&
+        detail.previewSourceRevision === detail.sourceRevision
+    })()`, { timeoutMs: 15_000, description: 'the requested stress workspace preview' })
+    if (mode === 'split-right') await activateSplitRight(client)
     await installDocumentStressLedger(client)
     await bootstrapDocumentFeedback({
       client,
