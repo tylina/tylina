@@ -135,7 +135,7 @@ async function resolvePrecomputedClientPoint(client, point) {
       const initialRect = element.getBoundingClientRect()
       const surfaceRect = surface.getBoundingClientRect()
       surface.scrollTop +=
-        initialRect.top + initialRect.height / 2 -
+        initialRect.top + (${point.pagePoint.y} / page.pageSize.height) * initialRect.height -
         (surfaceRect.top + surface.clientHeight / 2)
       await new Promise((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(resolve))
