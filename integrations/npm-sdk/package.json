@@ -5,6 +5,7 @@
   "type": "module",
   "devDependencies": {
     "@modelcontextprotocol/client": "2.0.0",
+    "@modelcontextprotocol/server": "2.0.0",
     "@tylina/agent-tools": "workspace:*",
     "@tylina/editor-host": "workspace:*",
     "@tylina/embed": "workspace:*",

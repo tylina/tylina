@@ -271,6 +271,9 @@ importers:
       '@modelcontextprotocol/client':
         specifier: 2.0.0
         version: 2.0.0
+      '@modelcontextprotocol/server':
+        specifier: 2.0.0
+        version: 2.0.0
       '@tylina/agent-tools':
         specifier: workspace:*
         version: link:../../packages/agent-tools

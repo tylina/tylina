@@ -120,6 +120,8 @@
     }
   },
   "include": [
-    "entries/*.ts"
+    "entries/*.ts",
+    "cli.ts",
+    "stdio.ts"
   ]
 }

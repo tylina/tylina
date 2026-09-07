@@ -1,10 +1,12 @@
 import { parseArgs } from 'node:util'
 import { connectTylinaCommands } from './entries/commands'
+import { serveTylinaStdio } from './stdio'
 
 const help = `Tylina — shared document commands for scripts and Agents
 
 Usage: tylina <command> [--args '{"key":"value"}']
        echo '{"key":"value"}' | tylina <command> --stdin
+       tylina mcp                  Start an MCP stdio bridge to that same editor
 
 Commands: help, editor.state, workspace.info, file.read, file.edit,
           document.validate, document.export, template.list, skill.read, ...
@@ -24,6 +26,8 @@ async function run() {
   if (values.help || positionals.length === 0) { process.stdout.write(help); return }
   if (positionals.length !== 1) throw new Error('Supply one command; use --help for usage')
   if (values.stdin && values.args !== undefined) throw new Error('Choose --stdin or --args')
+  const mcp = positionals[0] === 'mcp'
+  if (mcp && (values.stdin || values.args !== undefined)) throw new Error('MCP owns stdin; command arguments are sent by the MCP client')
   let json = values.args ?? ''
   if (values.stdin) {
     const parts: Buffer[] = []
@@ -47,6 +51,7 @@ async function run() {
   try {
     const commands = await connectTylinaCommands({ url, headers: token ? { Authorization: `Bearer ${token}` } : undefined, signal: abort.signal })
     try {
+      if (mcp) { await serveTylinaStdio(commands, abort); return }
       const result = await commands.execute(positionals[0]!, args as Record<string, unknown>, { signal: abort.signal })
       process.stdout.write(JSON.stringify(result) + '\n')
       if (result.isError) process.exitCode = 1

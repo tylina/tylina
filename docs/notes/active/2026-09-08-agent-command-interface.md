@@ -86,10 +86,21 @@ SHA-256 的乐观并发检查在最终 workspace mutation boundary 再执行，�
 精确编辑、真实 validation 和受影响页面检查组成最小闭环。
 
 独立仓库 `tylina/tylina-skill` 对应 `integrations/tylina-skill` submodule。
-它发布外部 Agent 的入口 Skill、安装说明、命令示例和必要接入脚本，依赖公开 npm SDK。
+已建立入口 Skill、中英文安装说明和按需连接/文档工作流，领域正文继续由编辑器提供。
+Skill 内容无需编译或克隆核心仓库；运行时依赖匹配的公开 npm SDK，当前命令版本尚未发布。
 仓库不能要求克隆 Tylina 主仓库或读取未公开核心源码。
 已安装 Skill 应能发现连接、检查能力、选择工作区、读取选区并完成编辑/验证/导出闭环。
 CLI、外部 Skill、应用操作和字体覆盖仍须各自实现与真实验收，不能仅凭接口设计声明完成。
+
+CLI 的 `tylina mcp` 已接入官方 stdio transport，仅桥接显式授予的编辑器端点。
+与直接配置 HTTP 相比，它适用于只启动本地 MCP 子进程的客户端，并保留同一协议的图像和取消。
+不在 adapter 中重建命令目录、加载第二份领域指导或启动另一个模型。
+真实协议测试覆盖新旧客户端、取消、端点过期、stdin EOF 与 SIGTERM；
+真实 DSH/WASM 窗口覆盖 stdio 移焦后的选区读取、精确编辑、编译、页面图像、
+PDF/PNG/SVG 落盘、领域 Skill 和模板发现。
+传输与窗口验收分别见 `integrations/dsh-tylina/tests/dsh-mcp.mjs` 和 `tests/dsh-mcp-installed.mjs`；
+SDK tarball 独立安装与类型检查、Skill 的 Skills CLI 安装均已本地验证。
+这些证据不等同于真实外部 Agent 的完整任务验收；独立工作区启动和 headless 编译仍未实现。
 
 ## 验收
 

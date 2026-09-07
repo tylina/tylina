@@ -308,6 +308,23 @@ CLI stdout is a JSON tool receipt; errors use a nonzero exit status. `--stdin` i
 Agent-spawned process cannot accidentally wait forever on an unused input pipe. The CLI connects to
 an existing endpoint; it does not yet launch a standalone editor or provide headless compilation.
 
+For an Agent that launches MCP servers over stdio, configure the executable `tylina` with arguments
+`["mcp"]` and provide the same environment variables to that process. The bridge discovers the granted
+editor's `tylina` gateway and forwards only that tool, its instructions, images and structured results.
+It does not advertise a second command catalog or expose unrelated tools from the endpoint.
+Stdout carries only MCP protocol messages; diagnostics go to stderr without reflecting credentials.
+MCP request cancellation reaches the editor. EOF, SIGINT and SIGTERM close the upstream connection;
+closing the bridge does not close the editor or roll back a command already applied there.
+Shutdown terminates this client's legacy HTTP session before closing its transport, releasing pending
+server work and its session slot. An unreachable endpoint has a bounded shutdown deadline.
+The adapter accepts at most 16 concurrent calls and 512 KiB of arguments per call. It never retries
+mutations automatically or retargets a client when the original editor connection expires.
+
+`tylina mcp` and the command interface above are currently local development capabilities awaiting
+the next SDK release; published SDK 0.4.2 does not include them.
+The editor must likewise expose the new gateway. The external
+[Tylina Skill](https://github.com/tylina/tylina-skill) provides progressive workflows for compatible builds.
+
 Reuse one authenticated connection for a script:
 
 ```ts

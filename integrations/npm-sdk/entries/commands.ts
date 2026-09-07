@@ -1,8 +1,13 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import { createTylinaCommandClient } from '@tylina/agent-tools/commands'
-import type { ToolResult } from '@tylina/agent-tools/registry'
+import type { ToolAnnotations, ToolResult } from '@tylina/agent-tools/registry'
 
 export { createTylinaCommandClient } from '@tylina/agent-tools/commands'
+
+export interface TylinaCommandEndpoint {
+  tool: { name: 'tylina'; description?: string; inputSchema: Record<string, unknown>; annotations?: Partial<ToolAnnotations> }
+  instructions?: string
+}
 
 /** Connect to an explicitly granted live-editor endpoint; never discover or retarget another window silently. */
 export async function connectTylinaCommands(options: {
@@ -17,7 +22,21 @@ export async function connectTylinaCommands(options: {
   }
   const client = new Client({ name: 'tylina-sdk', version: '1' })
   const transport = new StreamableHTTPClientTransport(url, { requestInit: { headers: options.headers } })
-  const close = () => { options.signal?.removeEventListener('abort', abort); return client.close() }
+  let closing: Promise<void> | undefined
+  const close = () => {
+    if (closing) return closing
+    options.signal?.removeEventListener('abort', abort)
+    // Legacy HTTP sessions outlive an individual fetch. End this client's session before closing
+    // its transport, so pending server work and the session slot are released as well.
+    // Modern, sessionless transports implement terminateSession as a no-op.
+    closing = (async () => {
+      const deadline = setTimeout(() => { void client.close().catch(() => undefined) }, 2000)
+      try { await transport.terminateSession() }
+      catch { /* A dead endpoint cannot acknowledge shutdown; never retry its work. */ }
+      finally { clearTimeout(deadline); await client.close() }
+    })()
+    return closing
+  }
   const abort = () => { void close().catch(() => undefined) }
   options.signal?.addEventListener('abort', abort, { once: true })
   try {
@@ -34,6 +53,16 @@ export async function connectTylinaCommands(options: {
       }
       return result as ToolResult
     })
-    return { ...commands, close }
+    return { ...commands, close,
+      /** Read only this endpoint's gateway definition; unrelated MCP tools are never forwarded. */
+      async describe(): Promise<TylinaCommandEndpoint> {
+        options.signal?.throwIfAborted()
+        const result = await client.listTools({}, { signal: options.signal })
+        const tool = result.tools.find((tool) => tool.name === 'tylina')
+        if (!tool) throw new Error('This endpoint does not expose the Tylina command gateway')
+        return { tool: { name: 'tylina', description: tool.description, inputSchema: tool.inputSchema,
+          annotations: tool.annotations }, instructions: client.getInstructions() }
+      }
+    }
   } catch (error) { await close().catch(() => undefined); throw error }
 }

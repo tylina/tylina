@@ -9,6 +9,14 @@
 不再逐个注册到模型上下文。新增能力增加子命令，不增加对外 MCP 工具。
 聚合入口不能声明为只读；单个操作的只读、写入及外部资源属性在 help 中独立说明。
 
+SDK CLI 的 `tylina mcp` 使用官方 MCP stdio transport 连接显式授权的 HTTP 编辑器端点。
+只转发该端点的单一 `tylina` 定义、session instructions、图像与结构化结果，不生成第二份能力目录。
+请求取消传递到编辑器；stdin EOF 或进程停止关闭连接，不能重试修改或自动绑定别的工作区。
+关闭时先终止该客户端的 legacy HTTP session，释放服务端未结束操作和会话名额，再关闭 transport；
+端点失联时使用有界关闭期限，不能无限等待清理回执。
+stdout 只输出协议；连接错误使用不反射凭据的诊断。最多允许 16 个并发调用和 512 KiB 参数。
+该桥接仍要求已存在的编辑器端点；独立工作区启动与 headless 编译不是已实现能力。
+
 `view.state`（内部 `tylina_view_state`）读取当前已提交的界面状态，不触发编译或文件读取。
 `view.set`（内部 `tylina_set_view`）使用 `{target, value}` 显式设置视图：
 `mode` 接受 `document` 或 `split`，`slides`、`workspace`、`agent`、`terminal`、`templates` 接受布尔值。

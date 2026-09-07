@@ -5,3 +5,6 @@
 [submodule "integrations/dsh-tylina"]
 	path = integrations/dsh-tylina
 	url = https://github.com/tylina/dsh-tylina.git
+[submodule "integrations/tylina-skill"]
+	path = integrations/tylina-skill
+	url = https://github.com/tylina/tylina-skill.git
