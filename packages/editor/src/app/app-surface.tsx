@@ -25,6 +25,7 @@ import { useCallback, type JSX } from 'react'
 import { HistoryNavigationContext } from '../history/navigation'
 import type { useAppViewModel } from '../App'
 import { useEditorHost } from './editor-host'
+import { GettingStarted } from './getting-started'
 
 export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Element {
   const host = useEditorHost()
@@ -140,6 +141,13 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
           imagePasteController.handlePasteCapture(event) || clipboardController.handlePasteCapture(event)
         }}
       >
+        {workspaceSessionSurfaceKind === 'editor' ? <GettingStarted locale={locale}
+          onTemplates={templateGallery ? () => {
+            setTemplateGalleryInitialSelectedSpec(null)
+            setIsTemplateGalleryOpen(true)
+          } : undefined}
+          onAgent={workspaceAgent ? workspaceAgentSelection.requestOpen : undefined}
+        /> : null}
         <EditorAvailabilityNotices
           compileError={shouldShowCompileNotice ? editorState.compileError : null}
           providerUnavailable={isProviderUnavailable}
