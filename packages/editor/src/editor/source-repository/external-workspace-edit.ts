@@ -26,20 +26,30 @@ export function applyExternalWorkspaceEdit(
     const contents = normalizeSourceFileLineEndings(incoming)
     return contents === previous ? [] : [{ path, file, contents }]
   })
+  const discoveredResources = new Map<string, WorkspaceSourceResource>()
   const beforeResources = new Map<string, WorkspaceSourceResource | null>()
   const afterResources = new Map<string, WorkspaceSourceResource | null>()
   for (const path of new Set([...before.resources.keys(), ...Object.keys(baseline.resources ?? {})])) {
     const previous = before.resources.get(path), next = baseline.resources?.[path]
     if (previous && next && areResourcesEqual(previous, next)) continue
+    // Discovery of an unread file is knowledge, not an authored resource creation. It has no
+    // original bytes to restore and must not hide the preceding edit behind a metadata-only Undo.
+    if (!previous && next && next.contentsBase64 === undefined) {
+      discoveredResources.set(path, Object.freeze({ ...next, path }))
+      continue
+    }
     beforeResources.set(path, previous ?? null)
     afterResources.set(path, next ? Object.freeze({ ...next, path }) : null)
   }
   const changesFiles = created.length > 0 || deleted.length > 0 || baseline.mainFilePath !== before.mainFilePath
-  if (!changesFiles && changedText.length === 0 && afterResources.size === 0) return
+  if (!changesFiles && changedText.length === 0 && afterResources.size === 0) {
+    if (discoveredResources.size) repository.runWorkspaceMutation('workspace', () => repository.stageResourceChanges(discoveredResources))
+    return
+  }
 
   repository.runWorkspaceMutation('workspace', () => {
     // The transaction remains unpublished while a path changes between bytes and editable text.
-    repository.stageResourceChanges(afterResources)
+    repository.stageResourceChanges(new Map([...discoveredResources, ...afterResources]))
     const prepared = changesFiles ? repository.prepareTextFileLifecycle({ createFiles: created,
       deleteFilePaths: deleted, nextMainFilePath: baseline.mainFilePath }) : null
     try {

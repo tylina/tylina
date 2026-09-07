@@ -80,3 +80,17 @@ test('resource materialization retains exact known bytes and existing source Und
   expect(model.getValue()).toBe('Main')
   expect(runtime.repository.getSnapshot().resources.get(image)?.contentsBase64).toBe('AQID')
 })
+
+test('a disk refresh classifying an unloaded resource does not add a spurious Undo step after an Agent edit', async () => {
+  const { runtime, next } = setup()
+  runtime.syncWorkspace(next, { history: 'admission' })
+  const changed = { mainFilePath: next.mainFilePath, files: {
+    [next.mainFilePath]: 'Main typed', '/workspace/chapter.typ': 'Agent chapter' }, resources: {} }
+  runtime.repository.applyExternalSnapshot(changed)
+  runtime.repository.applyExternalSnapshot({ ...changed, resources: {
+    '/workspace/resource.bin': { path: '/workspace/resource.bin', kind: 'other' }
+  } })
+  expect((await runtime.repository.undo(next.mainFilePath)).status).toBe('applied')
+  expect(runtime.repository.getSnapshot().files.get('/workspace/chapter.typ')?.text.getText()).toBe('A loaded chapter')
+  expect(runtime.repository.getSnapshot().resources.has('/workspace/resource.bin')).toBe(true)
+})
