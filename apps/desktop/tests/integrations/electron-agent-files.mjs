@@ -53,6 +53,13 @@ try {
   assert.equal(await readFile(main, 'utf8'), original)
   const live = await call('file.read', { file: 'main.typ' })
   assert.equal(live.text, original + ' live')
+  const outline = await call('document.outline')
+  assert.equal(outline.valid, true)
+  assert.equal(outline.mainFileSha256, live.sha256)
+  assert.equal(outline.headings[0].title, 'Coauthoring')
+  const rendered = await call('render.page', { page: 1, ppi: 72 })
+  assert.equal(rendered.valid, true)
+  assert.equal(rendered.mainFileSha256, live.sha256)
   const changed = await call('file.edit', { file: 'main.typ', expectedSha256: live.sha256,
     edits: [{ start: live.text.length, end: live.text.length, text: ' and Agent' }] })
   assert.equal(changed.applied, true); assert.equal(changed.saved, true)

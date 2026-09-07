@@ -1,3 +1,4 @@
+import type { WorkspaceInspectionHandler } from '@tylina/editor-host/workspace-inspection'
 import { useEffect, useRef, type MutableRefObject } from 'react'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
@@ -26,6 +27,7 @@ export interface TylinaMcpActiveWorkspace {
 }
 
 interface TylinaMcpRendererHandlerOptions {
+  workspaceInspection?: WorkspaceInspectionHandler
   fileCommand?: WorkspaceFileCommandHandler
   viewControl?: Pick<ReturnType<typeof import('./view-control').createViewControl>, 'read' | 'set'>
   readEditorContext?(): Promise<import('@tylina/editor-host/editor-context').TylinaEditorContext>
@@ -43,7 +45,7 @@ export function useDocumentToolControl({
   switchMainFile,
   exportApi,
   languageServiceSession,
-  readEditorContext, viewControl, fileCommand
+  readEditorContext, viewControl, fileCommand, workspaceInspection
 }: Omit<TylinaMcpRendererHandlerOptions, 'activeWorkspaceRef'> & {
   api: DocumentToolControlApi | undefined
   activeWorkspace: TylinaMcpActiveWorkspace
@@ -56,7 +58,7 @@ export function useDocumentToolControl({
     switchMainFile,
     exportApi,
     languageServiceSession,
-    readEditorContext, viewControl, fileCommand
+    readEditorContext, viewControl, fileCommand, workspaceInspection
   }))
   handlerRef.current = createTylinaMcpRendererRequestHandler({
     activeWorkspaceRef,
@@ -64,7 +66,7 @@ export function useDocumentToolControl({
     switchMainFile,
     exportApi,
     languageServiceSession,
-    readEditorContext, viewControl, fileCommand
+    readEditorContext, viewControl, fileCommand, workspaceInspection
   })
 
   useEffect(() => {
@@ -79,7 +81,7 @@ export function createTylinaMcpRendererRequestHandler({
   switchMainFile,
   exportApi,
   languageServiceSession,
-  readEditorContext, viewControl, fileCommand
+  readEditorContext, viewControl, fileCommand, workspaceInspection
 }: TylinaMcpRendererHandlerOptions): (
   request: TylinaMcpRendererRequest, signal?: AbortSignal
 ) => Promise<TylinaMcpRendererResult> {
@@ -96,6 +98,13 @@ export function createTylinaMcpRendererRequestHandler({
       })
     )
 
+    if (request.kind === 'get-workspace-snapshot') {
+      if (!workspaceInspection) throw new Error('Canonical workspace inspection is unavailable in this host')
+      const snapshot = await workspaceInspection(request, signal)
+      signal?.throwIfAborted()
+      requireActiveWorkspace(activeWorkspaceRef.current, request.workspaceIdentityPath)
+      return { kind: 'get-workspace-snapshot', snapshot }
+    }
     if (request.kind === 'file-command') {
       if (!fileCommand) throw new Error('File commands are unavailable in this host')
       const data = await fileCommand(request, signal)

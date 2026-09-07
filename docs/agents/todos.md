@@ -16,7 +16,7 @@
       DSH 的 WASM/native bundle 使用同一工具和 Skills，在实际宿主验收加载、编辑、保存、
       会话隔离和销毁，不把已存在的基础接入重新列为未实现。
 - [ ] 在已接通的 Electron canonical 文件命令上补齐无 main 工作区修改、main 删除和 Draft 真实窗口矩阵；
-      将原生文档 inspection 与未保存 source 对齐，完成 Web/DSH/Electron 全部命令的一致性验收。
+      完成 Web/DSH/Electron 全部命令的一致性验收，覆盖持久化失败和并发用户编辑期间的验证回执。
 - [ ] 在已接入的 `view.state` / `view.set` 上补齐侧栏子视图、History、缩放、Presenter、窗口、
       受支持设置与粘贴；读取真实状态，保留焦点、IME、History 和用户手势限制。
 - [ ] 在已建立的 CLI/stdio 与 `integrations/tylina-skill` 上补齐独立工作区启动并发布匹配 SDK；

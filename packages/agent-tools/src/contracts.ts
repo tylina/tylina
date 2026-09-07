@@ -9,6 +9,7 @@ export interface TylinaMcpWorkspaceInfo {
   mainFileAvailable: boolean
   sourceFileCount: number
   resourceFileCount: number
+  fileCountsScope: 'known'
   skillsRoot: string | null
   bundledSlideThemesRoot: string | null
 }

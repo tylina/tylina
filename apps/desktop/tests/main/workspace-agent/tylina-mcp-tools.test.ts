@@ -552,7 +552,8 @@ describe('Tylina MCP tools', () => {
 
     await expect(service.workspaceInfo()).resolves.toMatchObject({
       mainFile: 'paper.typ',
-      sourceFileCount: 2,
+      sourceFileCount: 1,
+      fileCountsScope: 'known',
       resourceFileCount: 1
     })
     await expect(service.validateDocument()).resolves.toEqual({
@@ -575,11 +576,6 @@ describe('Tylina MCP tools', () => {
         rootPath,
         mainFilePath,
         rootAccess: 'filesystem',
-        filePaths: expect.arrayContaining([
-          mainFilePath,
-          chapterPath,
-          imagePath
-        ]),
         files: {
           [mainFilePath]: {
             path: mainFilePath,
@@ -589,6 +585,7 @@ describe('Tylina MCP tools', () => {
       })
     })
 
+    expect(validateWorkspace).not.toHaveBeenCalledWith({ workspace: expect.objectContaining({ filePaths: expect.anything() }) })
     await writeFile(mainFilePath, '= Second\n', 'utf8')
     await expect(service.renderSummary()).resolves.toEqual({
       valid: true,

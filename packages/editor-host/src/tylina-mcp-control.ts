@@ -1,3 +1,4 @@
+import { normalizeWorkspaceInspectionRequest, normalizeWorkspaceInspectionSnapshot, type WorkspaceInspectionRequest, type WorkspaceInspectionSnapshot } from './workspace-inspection'
 import { normalizeWorkspaceFileCommand, type WorkspaceFileCommand } from './workspace-file-commands'
 import {
   isCanonicalVirtualWorkspaceRelativePath
@@ -33,6 +34,7 @@ interface TylinaMcpRendererMainRequestBase extends TylinaMcpRendererRequestBase 
 }
 
 export type TylinaMcpRendererRequest =
+  | (TylinaMcpRendererRequestBase & WorkspaceInspectionRequest)
   | (TylinaMcpRendererRequestBase & WorkspaceFileCommand)
   | (TylinaMcpRendererRequestBase & { kind: 'get-view-state' })
   | (TylinaMcpRendererRequestBase & { kind: 'set-view'; change: TylinaViewChange })
@@ -55,6 +57,7 @@ export type TylinaMcpRendererRequest =
     })
 
 export type TylinaMcpRendererResult =
+  | { kind: 'get-workspace-snapshot'; snapshot: WorkspaceInspectionSnapshot }
   | { kind: 'file-command'; data: Record<string, unknown> }
   | { kind: 'get-view-state'; state: TylinaViewState }
   | { kind: 'set-view'; state: TylinaViewState }
@@ -91,6 +94,10 @@ export function normalizeTylinaMcpRendererRequest(
   const workspaceIdentityPath = boundedString(candidate.workspaceIdentityPath, 8_192)
   if (!requestId || !workspaceIdentityPath) return null
   const base = { requestId, workspaceIdentityPath }
+  if (candidate.kind === 'get-workspace-snapshot') {
+    const request = normalizeWorkspaceInspectionRequest(candidate)
+    return request ? { ...base, ...request } : null
+  }
   if (candidate.kind === 'file-command') {
     const command = normalizeWorkspaceFileCommand(candidate)
     return command ? { ...base, ...command } : null
@@ -159,6 +166,10 @@ export function normalizeTylinaMcpRendererResponse(
 function normalizeRendererResult(value: unknown): TylinaMcpRendererResult | null {
   if (!value || typeof value !== 'object') return null
   const candidate = value as Record<string, unknown>
+  if (candidate.kind === 'get-workspace-snapshot') {
+    const snapshot = normalizeWorkspaceInspectionSnapshot(candidate.snapshot)
+    return snapshot ? { kind: 'get-workspace-snapshot', snapshot } : null
+  }
   if (candidate.kind === 'file-command') {
     return candidate.data && typeof candidate.data === 'object' && !Array.isArray(candidate.data)
       ? { kind: 'file-command', data: candidate.data as Record<string, unknown> } : null

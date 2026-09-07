@@ -64,7 +64,7 @@ export function createTylinaMcpRendererControl({
       const sender = window.webContents
       const timeoutMs = request.kind === 'export-document'
         ? exportTimeoutMs
-        : request.kind === 'set-main-file' || request.kind === 'file-command'
+        : request.kind === 'set-main-file' || request.kind === 'file-command' || request.kind === 'get-workspace-snapshot'
           ? setMainTimeoutMs
           : queryTimeoutMs
       return new Promise<TylinaMcpRendererResult>((resolve, reject) => {

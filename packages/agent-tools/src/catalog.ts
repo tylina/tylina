@@ -67,7 +67,7 @@ function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
     server,
     TYLINA_MCP_TOOLS.workspaceInfo,
     'Inspect workspace',
-    'Inspect the current Tylina workspace, main document, and packaged resource roots.',
+    'Inspect the current Tylina workspace, main document, and packaged resource roots. File counts cover known entries only; this does not recursively scan the project.',
     () => service().workspaceInfo()
   )
   server.registerTool(TYLINA_MCP_TOOLS.toolRuntime, {

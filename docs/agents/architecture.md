@@ -538,13 +538,18 @@ Overview 在同一次 sidecar query 和 compiled snapshot 中渲染连续页面�
 单页 inspection 接受 12–288 PPI，并返回 point/pixel 尺寸与 source/image hash；
 低 PPI 用于固定画布的真实 feed 或 thumbnail 检查，不能伪报目标像素尺寸。
 文档工具、模板 metadata、参数 schema、图像结果与会话指引由 `packages/agent-tools` 共用。
-Native adapter 每次调用重新读取当前磁盘 main file，并通过现有 provider 调用 sidecar。
+已连接编辑器的 Native adapter 从 renderer owner 捕获一次 canonical source/resource 快照，
+包括未保存内容；通过 session 的 root 映射成原生 provider 输入，不传完整目录树。
+需要检查尚未载入的源码时复用单文件 admission，快照失败不能回退磁盘旧版本。
+独立 Native adapter 只枚举 root 直接子项并有界读取指定源码，编译器继续按需加载依赖。
+`workspace.info` 的计数只代表已知条目，显式返回 `fileCountsScope: known`。
 Memory adapter 在异步 hash 与 WASM 编译前捕获 canonical source 和 resource bytes；
 它拒绝其它 workspace、未物化文件和 filesystem root，不把编译产物写回源码。
 MCP server 与浏览器 function calling 经同一命令入口按需发布参数、默认值与结果，
 宿主分别负责工作区读取、app control、资源与 compiler 生命周期。
-内置 MCP 不返回 SVG bytes，也不持有 canonical source。
-除模板物化、main 切换和导出外，它不修改文件或 UI；
+内置 MCP 不返回 SVG bytes，也不拥有第二份可写 canonical source。
+文件命令通过 renderer canonical transaction 与 durability owner 修改和保存；
+视图命令复用真实控制器，返回 observed state，均沿用 [MCP 契约](mcp-tools.md)。
 模板物化只新增缺失文件或跳过相同文件，任何不同的已有文件都会触发隔离或失败，
 其磁盘变化继续由既有 watcher、external edit、History 与 Visual Diff 边界接收。
 Skill resource reader 只拥有 packaged Skills root，

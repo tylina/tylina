@@ -22,6 +22,7 @@ export interface TylinaMcpSnapshotRequest {
 export type TylinaMcpIntelligence = Pick<TinymistClient,
   'validateWorkspace' | 'documentNodes' | 'renderPageSummary' | 'renderPngOverview' | 'renderPngPage'>
 export interface TylinaMcpToolAppControl extends TylinaMcpTemplateToolAppControl {
+  getWorkspaceSnapshot?: import('@tylina/editor-host/workspace-inspection').WorkspaceInspectionHandler
   fileCommand?: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommandHandler
   getViewState?(signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-view-state' }>>
   setView?(change: import('@tylina/editor-host/view-control').TylinaViewChange, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-view' }>>

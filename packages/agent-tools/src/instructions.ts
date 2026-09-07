@@ -23,7 +23,7 @@ export function createTylinaMcpSessionInstructions(
       'read selected domain Skill resources. Document tools query the live current main file.',
       storage === 'memory'
         ? 'Workspace tools read the latest canonical browser workspace bytes, including unsaved edits.'
-        : 'File commands read canonical editor contents, including unsaved input. Native document inspection currently reads persisted files; a saved edit receipt is required before verifying those changes.'
+        : 'Connected editor file and inspection commands read canonical source, including unsaved input. Inspection captures one source snapshot without saving it; transient composition and preview drafts are not canonical source.'
     ].join(' '),
     [
       'For an explicit template request without an existing selected scaffold, call',

@@ -1,3 +1,4 @@
+import { normalizeWorkspaceInspectionRequest, type WorkspaceInspectionRequest, type WorkspaceInspectionHandler } from '@tylina/editor-host/workspace-inspection'
 import { normalizeWorkspaceFileCommand, type WorkspaceFileCommand, type WorkspaceFileCommandHandler } from '@tylina/editor-host/workspace-file-commands'
 import { normalizeTylinaViewChange, type TylinaViewChange } from '@tylina/editor-host/view-control'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -49,6 +50,7 @@ export const TYLINA_MCP_CONTROL_ENV = {
 } as const
 
 export type TylinaMcpAppControlRequest =
+  | WorkspaceInspectionRequest
   | WorkspaceFileCommand
   | { kind: 'get-view-state' }
   | { kind: 'set-view'; change: TylinaViewChange }
@@ -97,6 +99,7 @@ export interface TylinaMcpAppControlServer {
 }
 
 export interface TylinaMcpAppControlClient {
+  getWorkspaceSnapshot: WorkspaceInspectionHandler
   fileCommand: WorkspaceFileCommandHandler
   getViewState(signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-view-state' }>>
   setView(change: TylinaViewChange, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-view' }>>
@@ -262,7 +265,7 @@ export function createTylinaMcpAppControlServer({
       try {
         // File commands use the canonical editor and durability owners; views own no file transaction.
         // Neither should wait behind compilation or exports in this queue.
-        const result = controlRequest.kind === 'file-command' || controlRequest.kind === 'get-view-state' || controlRequest.kind === 'set-view' || controlRequest.kind === 'get-editor-context' || controlRequest.kind === 'get-current-main-file' ||
+        const result = controlRequest.kind === 'get-workspace-snapshot' || controlRequest.kind === 'file-command' || controlRequest.kind === 'get-view-state' || controlRequest.kind === 'set-view' || controlRequest.kind === 'get-editor-context' || controlRequest.kind === 'get-current-main-file' ||
           controlRequest.kind === 'get-tool-runtime' ||
           controlRequest.kind === 'list-templates' ||
           controlRequest.kind === 'inspect-template'
@@ -353,6 +356,7 @@ export function createTylinaMcpAppControlServer({
       requestId: randomUUID(),
       workspaceIdentityPath
     }
+    if (request.kind === 'get-workspace-snapshot') return rendererControl.request({ ...requestBase, ...request }, signal)
     if (request.kind === 'file-command') return rendererControl.request({ ...requestBase, ...request }, signal)
     if (request.kind === 'get-view-state' || request.kind === 'set-view') return rendererControl.request({ ...requestBase, ...request }, signal)
     if (request.kind === 'get-editor-context') return rendererControl.request({ ...requestBase, kind: 'get-editor-context' }, signal)
@@ -499,6 +503,11 @@ export function createTylinaMcpAppControlClient({
   }
 
   return {
+    async getWorkspaceSnapshot(request, signal) {
+      const result = await execute(request, signal)
+      if (result.kind !== 'get-workspace-snapshot') throw new Error('Tylina returned the wrong workspace snapshot result')
+      return result.snapshot
+    },
     async fileCommand(request, signal) {
       const result = await execute(request, signal)
       if (result.kind !== 'file-command') throw new Error('Tylina returned the wrong file command result')
@@ -574,6 +583,7 @@ export function createTylinaMcpAppControlClient({
 function normalizeControlRequest(value: unknown): TylinaMcpAppControlRequest | null {
   if (!value || typeof value !== 'object') return null
   const candidate = value as Record<string, unknown>
+  if (candidate.kind === 'get-workspace-snapshot') return normalizeWorkspaceInspectionRequest(candidate)
   if (candidate.kind === 'file-command') return normalizeWorkspaceFileCommand(candidate)
   if (candidate.kind === 'get-view-state') return { kind: 'get-view-state' }
   if (candidate.kind === 'set-view') {

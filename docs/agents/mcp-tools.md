@@ -54,9 +54,13 @@ Electron 写入回执区分 `applied` 与 `saved`；保存失败保留已应用�
 ## 定位
 
 Electron 为每个新建或恢复的 Agent session 注入一个内置 stdio MCP server。
-文件命令读取该 session 对应编辑器的 canonical source；
-文档 inspection 仍读取最新持久化文件，通过受认证主进程通道查询当前窗口的 live main file。
-Inspection 的未保存内容对齐仍需完成，不能把文件命令的验收扩展为全部工具对齐。
+文件命令和文档 inspection 读取该 session 对应编辑器的 canonical source，包括未保存内容。
+Inspection 通过受认证通道取得一次源码快照，复用 native Tinymist 验证、结构查询和页面渲染；
+不触发保存，不包含 IME、Lens、anchor 或动画中的临时 preview source。
+快照只传已加载的 source/resource bytes，不传目录树；只在明确检查另一份源码时按需读取该文件。
+原生编译器从 session 的物理 root 按需读取其余依赖；Draft 的 virtual identity 不进入原生路径。
+独立 native inspection 复用共享 Node FS 的有界读取与路径策略，只枚举 root 的直接子项；
+不遍历子目录或 `.git`。`workspace.info` 的文件计数标记 `fileCountsScope: known`，不冒充全仓库统计。
 
 工具参数、默认值、annotations、结构化结果和图像投影由 `packages/agent-tools` 共用。
 浏览器 function calling 使用同一 registry；memory snapshot adapter 捕获当前 canonical bytes，
@@ -144,8 +148,10 @@ renderer identity 仍保持 `/drafts/<id>` virtual root。
 
 ## 一致性与失败
 
-Inspection tools 在每次调用时重新读取持久化 workspace，并在开始时固定一次 live main。
-同一次调用不能在执行中途切换到另一个 main。
+Inspection tools 在每次调用时捕获 canonical workspace，并在开始时固定一次 live main。
+同一次调用不能在执行中途切换到另一个 main；快照反映读取时的 source，不承诺包含随后发生的编辑。
+按需读取期间离开或重新打开同一个 workspace 都会使请求失效；取消后不再返回旧快照。
+已连接编辑器的快照读取失败时不能退回磁盘旧版本，也不能重新递归扫描 workspace。
 Template list 与 Gallery 共用主进程中的一个五分钟 catalog snapshot；
 分页和 Gallery 过滤不会各自联网，也不会逐项解析 package。
 只有 inspect 精确 `spec` 才通过 Tinymist 定位 exact-version package root。

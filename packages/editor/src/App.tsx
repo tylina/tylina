@@ -1,3 +1,4 @@
+import { createEditorWorkspaceInspection } from './document-tools/workspace-inspection'
 import { createEditorFileCommandHandler } from './document-tools/file-commands'
 import { useAppViewControl } from './app/use-app-view-control'
 import { SourceLensInputHandoffContext } from './source-lens/input-handoff-context'
@@ -808,6 +809,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
       hasPendingMonacoComposition() || editorSourceRuntimeRef.current!.repository.hasActiveComposition())
   })
   useDocumentToolControl({
+    workspaceInspection: createEditorWorkspaceInspection(agentFileOwner),
     fileCommand: createEditorFileCommandHandler(agentFileOwner, () => Boolean(sourceLensDraftRef.current ||
       documentInputHandlers.hasPendingComposition() || hasPendingMonacoComposition() ||
       editorSourceRuntimeRef.current.repository.hasActiveComposition())),

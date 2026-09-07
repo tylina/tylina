@@ -94,6 +94,7 @@ export function createTylinaMcpToolService({
         mainFileAvailable: snapshot.workspace !== null,
         sourceFileCount: snapshot.sourceFileCount,
         resourceFileCount: snapshot.resourceFileCount,
+        fileCountsScope: 'known',
         skillsRoot: skillsRootPath,
         bundledSlideThemesRoot
       }

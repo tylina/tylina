@@ -38,6 +38,7 @@ describe('Tylina MCP server', () => {
         mainFileAvailable: true,
         sourceFileCount: 1,
         resourceFileCount: 0,
+        fileCountsScope: 'known' as const,
         skillsRoot: '/skills',
         bundledSlideThemesRoot: '/skills/_shared/slides/themes'
       })),
