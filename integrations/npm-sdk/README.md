@@ -2,9 +2,9 @@
 
 This private build directory publishes only the SDK API and compiled product artifacts:
 
-- `@tylina/sdk`: minified client/Node adapters and bundled public `.d.ts` declarations.
-- `@tylina/web-assets`: built Web editor, WASM, lazy fonts, templates and authoring Skills.
-- `@tylina/native-<os>-<arch>`: platform-specific compiler and language-server executables.
+- `tylina-sdk`: minified client/Node adapters and bundled public `.d.ts` declarations.
+- `tylina-web-assets`: built Web editor, WASM, lazy fonts, templates and authoring Skills.
+- `tylina-native-<os>-<arch>`: platform-specific compiler and language-server executables.
 
 Prepare the Web and native runtime with the root build commands, then run:
 

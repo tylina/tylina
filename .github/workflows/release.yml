@@ -6,6 +6,11 @@ on:
       - "v*"
   workflow_dispatch:
     inputs:
+      native_only:
+        description: Build and verify npm native runtimes only
+        required: false
+        default: false
+        type: boolean
       ref:
         description: Branch, tag, or commit to build without publishing
         required: false
@@ -20,7 +25,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  native-runtimes:
+    if: inputs.native_only == true
+    uses: ./.github/workflows/native-npm.yml
+
   validate:
+    if: inputs.native_only != true
     name: Validate release input
     runs-on: ubuntu-latest
     timeout-minutes: 10

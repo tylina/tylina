@@ -1,0 +1,50 @@
+name: Native npm runtimes
+on:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.platforms.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v6
+      - id: platforms
+        run: node -e 'require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify({include:require("./integrations/npm-sdk/platforms.json")}) + "\n")'
+  build:
+    needs: matrix
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.matrix.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - run: git submodule update --init --depth=1 vendor/tinymist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/release
+            target/tinymist-lsp
+          key: npm-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'crates/**/*.rs', 'scripts/runtime-build-profile.mjs') }}
+          restore-keys: npm-native-${{ runner.os }}-${{ runner.arch }}-
+      - run: node scripts/prepare-desktop-runtime.mjs
+      - run: node integrations/npm-sdk/native.mjs
+      - run: node integrations/npm-sdk/smoke-native.mjs
+      - run: pnpm --dir release/npm/native-${{ matrix.platform }}-${{ matrix.arch }} pack --pack-destination ..
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tylina-native-${{ matrix.platform }}-${{ matrix.arch }}
+          path: release/npm/*.tgz
+          if-no-files-found: error
+          retention-days: 14

@@ -1,3 +1,4 @@
+import { packageNativeRuntime } from './native.mjs'
 import { cp, mkdir, readFile, writeFile, rm, readdir } from 'node:fs/promises'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -26,32 +27,22 @@ const result = await build({ entryPoints: Object.fromEntries(entries.map((name) 
   minify: true, sourcemap: false, legalComments: 'none', metafile: true })
 await copyBundledLicenses(result.metafile, join(sdk, 'licenses'))
 await cp(join(root, 'packages/editor-host/src/tylina-mcp-tools.json'), join(sdk, 'tool-names.json'))
-await writeFile(join(sdk, 'package.json'), JSON.stringify({ ...metadata, name: '@tylina/sdk',
+await writeFile(join(sdk, 'package.json'), JSON.stringify({ ...metadata, name: 'tylina-sdk',
   description: 'Compiled Tylina embedding, workspace and Agent integration SDK',
   exports: { './package.json': './package.json', './tool-names.json': './tool-names.json',
     ...Object.fromEntries(entries.map((name) => [`./${name}`, { types: `./dist/${name}.d.ts`, import: `./dist/${name}.js` }])) },
   files: ['dist', 'tool-names.json', 'licenses'], dependencies: { zod: '4.4.3' }
 }, null, 2) + '\n')
-await writeFile(join(sdk, 'README.md'), '# Tylina integration SDK\n\nCompiled client embedding, native-host adapters and Agent tools. Public API declarations are included; core implementation sources and source maps are not distributed.\n\nUse `@tylina/sdk/client` in a browser and `@tylina/sdk/node` on a Node.js host. The Web editor resources are distributed separately as `@tylina/web-assets`.\n')
+await writeFile(join(sdk, 'README.md'), '# Tylina integration SDK\n\nCompiled client embedding, native-host adapters and Agent tools. Public API declarations are included; core implementation sources and source maps are not distributed.\n\nUse `tylina-sdk/client` in a browser and `tylina-sdk/node` on a Node.js host. The Web editor resources are distributed separately as `tylina-web-assets`.\n')
 const web = join(output, 'web-assets')
 await rm(web, { recursive: true, force: true }); await mkdir(join(web, 'licenses'), { recursive: true })
 await cp(join(root, 'apps/web/dist'), join(web, 'web'), { recursive: true })
 await cp(join(root, 'apps/desktop/resources/skills'), join(web, 'skills'), { recursive: true })
 await cp(join(root, 'packages/editor/assets/brand/app.svg'), join(web, 'web/favicon.svg'))
 await cp(join(root, 'vendor/tinymist/LICENSE'), join(web, 'licenses/tinymist.txt'))
-await writeFile(join(web, 'package.json'), JSON.stringify({ ...metadata, name: '@tylina/web-assets',
+await writeFile(join(web, 'package.json'), JSON.stringify({ ...metadata, name: 'tylina-web-assets',
   description: 'Compiled Tylina Web editor, WASM, templates, fonts and authoring Skills',
   exports: { './package.json': './package.json' }, files: ['web', 'skills', 'licenses'] }, null, 2) + '\n')
 await writeFile(join(web, 'README.md'), '# Tylina Web resources\n\nPrebuilt Web editor, WebAssembly runtime, lazy-loaded fonts, templates and authoring Skills. Serve `web/` as static files. No Rust or Tylina source checkout is required.\n')
-const native = join(output, `native-${process.platform}-${process.arch}`)
-await rm(native, { recursive: true, force: true }); await mkdir(join(native, 'runtime'), { recursive: true })
-const executables = ['tinymist', 'tylina-tinymist'].map((name) => name + (process.platform === 'win32' ? '.exe' : ''))
-for (const name of executables) await cp(join(root, 'apps/desktop/resources/runtime', name), join(native, 'runtime', name))
-const revision = (await readFile(join(root, 'apps/desktop/resources/runtime/tinymist-revision.txt'), 'utf8')).trim()
-await writeFile(join(native, 'runtime/manifest.json'), JSON.stringify({ platform: process.platform, arch: process.arch, revision }) + '\n')
-await cp(join(root, 'vendor/tinymist/LICENSE'), join(native, 'LICENSE-tinymist'))
-await writeFile(join(native, 'package.json'), JSON.stringify({ ...metadata, name: `@tylina/native-${process.platform}-${process.arch}`,
-  description: `Tylina native document runtime for ${process.platform}-${process.arch}`, os: [process.platform], cpu: [process.arch],
-  exports: { './package.json': './package.json' }, files: ['runtime', 'LICENSE-tinymist'],
-  publishConfig: { access: 'public', executableFiles: executables.map((name) => `runtime/${name}`) } }, null, 2) + '\n')
+await packageNativeRuntime()
 console.log(`Built compiled npm artifacts in ${output}`)
