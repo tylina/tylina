@@ -1,3 +1,4 @@
+import { materializedWorkspaceFilePaths } from '@tylina/editor-host/workspace-materialized-files'
 import { useEffect } from 'react'
 import type { MutableRefObject } from 'react'
 
@@ -67,7 +68,7 @@ export function useWorkspaceFolderChanges({
             rootPath,
             currentMainFilePath: mainFilePath === undefined ? workspaceAtRead.mainFilePath : mainFilePath,
             scope,
-            loadedFilePaths: [...new Set([...Object.keys(workspaceAtRead.files), ...Object.keys(diskAtRead.files)])],
+            loadedFilePaths: [...new Set([...materializedWorkspaceFilePaths(workspaceAtRead), ...materializedWorkspaceFilePaths(diskAtRead)])],
             filePaths: [...new Set([...workspaceAtRead.filePaths ?? [], ...diskAtRead.filePaths ?? []])],
             resourcePaths: [...new Set([...Object.keys(workspaceAtRead.resources), ...Object.keys(diskAtRead.resources)])]
           })

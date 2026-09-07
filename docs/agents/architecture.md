@@ -1613,9 +1613,15 @@ main 只写有变化且仍与 baseline 相同的 workspace-scoped file/resource�
 使用同目录临时文件、flush 与 rename 完成单文件原子替换，再回读真实 workspace 作为新 baseline。
 File scope 的保存与 watcher 刷新覆盖 main 和已加入的文件、资源，不能把 baseline 缩回仅含 main。
 刷新读取 current 与 disk baseline 的已知路径并集；不因此扫描或加入无关的同级文件。
+刷新 IPC 保留已登记路径、资源路径和已 materialize 路径；只有最后一组读取正文或资源字节。
+已加载资源的保存回读与 watcher 刷新沿用相同的有界 Node FS reader，保留可用于冲突校验的字节基线。
+空资源的 Base64 空字符串也是已加载内容；未加载的图片、字体等资源继续只保留元信息。
 Canonical file lifecycle 同时更新路径索引，索引中仍存在的文件属于未加载内容，不表示删除。
-从 canonical text 与完整索引一起移除的已知文件，保存时先校验磁盘仍匹配 baseline，再删除；
-任一删除目标存在外部修改时，整次保存返回 conflict，不能先改写 main。
+从 canonical text/resource 与当前索引一起移除的已知文件，保存时先校验磁盘仍匹配 baseline，再删除。
+文本、二进制与两者互换共用按字节比较的基线；未知资源字节不能作为覆盖或删除授权。
+任一删除或替换目标存在外部修改时，整次保存返回 conflict，不能先改写 main。
+资源的 Undo/Redo 同样更新路径索引，不能因残留索引让已经撤销的外部资源变更留在磁盘。
+单文件原子替换不等于多个磁盘文件整体原子提交；磁盘 I/O 中途失败仍须由保存恢复流程处理。
 刷新合并保留尚未保存的本地文件删除，不能让 watcher 抢在 Undo 的自动保存前恢复已移除文件。
 Typst compile success 不是保存条件。磁盘已偏离 baseline 时返回 conflict，不写任何目标；
 renderer 保留 canonical 内存与已接受的外部 disk snapshot，并停止继续自动覆盖。

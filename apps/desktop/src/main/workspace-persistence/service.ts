@@ -1,3 +1,4 @@
+import { normalizeWorkspaceFolderRefreshRequest } from './refresh-request'
 import type { IpcMain } from 'electron'
 import { trashRecentContents } from './recent-entry-deletion'
 import { lstat, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
@@ -746,18 +747,6 @@ function requireWorkspacePathActionRequest(value: unknown): WorkspacePathActionR
   return { rootPath: value.rootPath, path: value.path }
 }
 
-function normalizeWorkspaceFolderRefreshRequest(value: unknown): WorkspaceFolderRefreshRequest {
-  const request = value as Partial<WorkspaceFolderRefreshRequest>
-  return {
-    rootPath: typeof request?.rootPath === 'string' ? request.rootPath : '',
-    currentMainFilePath:
-      typeof request?.currentMainFilePath === 'string' ? request.currentMainFilePath : null,
-    scope: request?.scope === 'file' ? 'file' : 'workspace',
-    loadedFilePaths: Array.isArray(request?.loadedFilePaths)
-      ? request.loadedFilePaths.filter((path): path is string => typeof path === 'string')
-      : []
-  }
-}
 
 async function openTypstFilePath(
   filePath: string,

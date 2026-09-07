@@ -68,7 +68,7 @@ test('File refresh retains enrolled resources and unloaded paths without enrolli
   await writeFile(image, new Uint8Array([137, 80, 78, 71, 0, 1]))
   await writeFile(join(baseline.rootPath, 'unrelated.typ'), 'Not part of this document')
   const result = await refreshWorkspaceRecordFromDisk({ rootPath: baseline.rootPath, scope: 'file',
-    currentMainFilePath: main, loadedFilePaths: [main], filePaths: [main, added], resourcePaths: [image] })
+    currentMainFilePath: main, loadedFilePaths: [main, image], filePaths: [main, added], resourcePaths: [image] })
   expect(result.status).toBe('available')
   if (result.status !== 'available') return
   expect(result.workspace.filePaths).toEqual([main, added])

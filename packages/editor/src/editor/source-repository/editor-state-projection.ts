@@ -66,11 +66,7 @@ export function projectWorkspaceSourceSnapshot(
       mainFilePath: snapshot.mainFilePath,
       files,
       resources,
-      filePaths: [...new Set([
-        ...(state.workspace.rootPath === snapshot.rootPath ? state.workspace.filePaths ?? [] : [])
-          .filter((path) => !state.workspace.files[path] || snapshot.files.has(path)),
-        ...snapshot.files.keys()
-      ])],
+      filePaths: projectWorkspaceFilePaths(state.workspace, snapshot),
       sourceRevision: snapshot.revision
     },
     sourceLensPreview: invalidatesTransientEditing ? null : state.sourceLensPreview,
@@ -99,6 +95,15 @@ export function projectWorkspaceSourceSnapshot(
       ? null
       : state.compileError
   }
+}
+
+function projectWorkspaceFilePaths(workspace: WorkspaceState, snapshot: WorkspaceSourceSnapshot): string[] {
+  return [...new Set([
+    ...(workspace.rootPath === snapshot.rootPath ? workspace.filePaths ?? [] : [])
+      .filter((path) => (!workspace.files[path] && !workspace.resources[path]) ||
+        snapshot.files.has(path) || snapshot.resources.has(path)),
+    ...snapshot.files.keys()
+  ])]
 }
 
 function projectWorkspaceSourceResources(
@@ -199,6 +204,8 @@ export function projectWorkspaceSourceChange(
             ])
           )
         : state.workspace.resources,
+      filePaths: change.resourcesChanged
+        ? projectWorkspaceFilePaths(state.workspace, change.snapshot) : state.workspace.filePaths,
       sourceRevision: change.workspaceRevision
     },
     sourceLensPreview: invalidatesTransientEditing ? null : state.sourceLensPreview,

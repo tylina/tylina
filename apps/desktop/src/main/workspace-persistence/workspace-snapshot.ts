@@ -17,25 +17,24 @@ import {
 export async function refreshWorkspaceRecordFromDisk(
   request: WorkspaceFolderRefreshRequest
 ): Promise<WorkspaceFolderRefreshResult> {
-  if (request.scope === 'file' && request.currentMainFilePath) {
-    const mainFilePath = resolve(request.currentMainFilePath)
-    if (!isPathInsideWorkspace({
-      rootPath: request.rootPath,
-      path: mainFilePath,
-      allowRoot: false
-    })) return { status: 'unavailable' }
-    const workspace = await readManagedFileWorkspace({ ...request, currentMainFilePath: mainFilePath })
-    if (workspace) return { status: 'available', workspace }
-    return await pathExists(mainFilePath)
-      ? { status: 'unavailable' }
-      : { status: 'main-missing', mainFilePath }
-  }
-
   const rootPath = resolve(request.rootPath)
   const currentMainFilePath = request.currentMainFilePath
     ? resolve(request.currentMainFilePath)
     : null
   try {
+    if (request.scope === 'file' && request.currentMainFilePath) {
+      const mainFilePath = resolve(request.currentMainFilePath)
+      if (!isPathInsideWorkspace({
+        rootPath: request.rootPath,
+        path: mainFilePath,
+        allowRoot: false
+      })) return { status: 'unavailable' }
+      const workspace = await readManagedFileWorkspace({ ...request, currentMainFilePath: mainFilePath })
+      if (workspace) return { status: 'available', workspace }
+      return await pathExists(mainFilePath)
+        ? { status: 'unavailable' }
+        : { status: 'main-missing', mainFilePath }
+    }
     const record = await createWorkspaceRecordFromFolder(
       rootPath,
       currentMainFilePath,

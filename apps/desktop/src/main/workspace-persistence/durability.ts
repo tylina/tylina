@@ -1,3 +1,4 @@
+import { materializedWorkspaceFilePaths } from '@tylina/editor-host/workspace-materialized-files'
 import { constants } from 'node:fs'
 import { access, readFile, unlink } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
@@ -12,6 +13,7 @@ import { createTypstSourceSummary, isNodeErrorCode } from './normalization'
 import { isUntitledDraftRootPath } from './drafts'
 import { isPathInsideWorkspace } from './path-boundary'
 import { readSavedFileWorkspace } from './saved-file-workspace'
+import { createWorkspaceFileChanges, decodeWorkspaceFileContents } from './file-changes'
 import {
   createWorkspaceRecordFromFolder,
   createWorkspaceRecordFromTypstFile
@@ -73,7 +75,7 @@ export async function restoreMissingExternalWorkspaceMainFile({
     : await createWorkspaceRecordFromFolder(
         rootPath,
         mainFilePath,
-        Object.keys(workspace.files)
+        materializedWorkspaceFilePaths(workspace)
       )
   if (!savedWorkspace) {
     throw new Error('Restored workspace could not be read back from disk')
@@ -101,41 +103,22 @@ export async function writeExternalWorkspaceChanges({
     throw new Error('External workspace save requires a matching disk baseline')
   }
 
-  const textWrites = Object.values(workspace.files).filter(
-    (file) => baseline.files[file.path]?.contents !== file.contents
-  )
-  const resourceWrites = Object.values(workspace.resources).filter(
-    (resource) =>
-      resource.contentsBase64 !== undefined &&
-      baseline.resources[resource.path]?.contentsBase64 !== resource.contentsBase64
-  )
-  // An explicit complete path index distinguishes removed files from unloaded text models.
-  const retainedPaths = workspace.filePaths ? new Set(workspace.filePaths) : null
-  const textDeletes = retainedPaths ? Object.values(baseline.files).filter((file) =>
-    file.path !== workspace.mainFilePath && !workspace.files[file.path] &&
-    !workspace.resources[file.path] && !retainedPaths.has(file.path)
-  ) : []
-  const paths = [...textWrites.map((file) => file.path), ...resourceWrites.map((item) => item.path),
-    ...textDeletes.map((file) => file.path)]
+  const changes = createWorkspaceFileChanges(workspace, baseline)
+  const paths = changes.map((change) => change.path)
   assertWorkspacePaths(rootPath, paths)
 
   const conflictPaths: string[] = []
-  for (const file of textDeletes) {
-    const actual = await readOptionalFile(file.path)
-    if (actual !== null && actual.toString('utf8') !== file.contents) conflictPaths.push(file.path)
-  }
-  for (const file of textWrites) {
-    const actual = await readOptionalFile(file.path)
-    const expected = baseline.files[file.path]
-    if (!expected ? actual !== null : actual?.toString('utf8') !== expected.contents) {
-      conflictPaths.push(file.path)
+  for (const change of changes) {
+    if (change.expected === undefined) {
+      conflictPaths.push(change.path)
+      continue
     }
-  }
-  for (const resource of resourceWrites) {
-    const actual = await readOptionalFile(resource.path)
-    const expected = baseline.resources[resource.path]?.contentsBase64
-    if (expected === undefined ? actual !== null : actual?.toString('base64') !== expected) {
-      conflictPaths.push(resource.path)
+    const actual = await readOptionalFile(change.path)
+    // Already absent deletion targets are harmless. Replacements require an exact byte baseline.
+    if (change.next === null && actual === null) continue
+    if (change.expected === null ? actual !== null
+      : actual === null || !actual.equals(decodeWorkspaceFileContents(change.expected))) {
+      conflictPaths.push(change.path)
     }
   }
   if (conflictPaths.length > 0) {
@@ -159,14 +142,12 @@ export async function writeExternalWorkspaceChanges({
   }
 
   try {
-    for (const file of textWrites) {
-      await writeAtomicTextFile(file.path, file.contents)
-    }
-    for (const resource of resourceWrites) {
-      await writeAtomicBufferFile(resource.path, Buffer.from(resource.contentsBase64!, 'base64'))
-    }
-    for (const file of textDeletes) {
-      await unlink(file.path).catch((error) => { if (!isNodeErrorCode(error, 'ENOENT')) throw error })
+    for (const change of changes) {
+      if (change.next === null) {
+        await unlink(change.path).catch((error) => { if (!isNodeErrorCode(error, 'ENOENT')) throw error })
+      } else {
+        await writeAtomicBufferFile(change.path, decodeWorkspaceFileContents(change.next))
+      }
     }
   } catch (error) {
     if (isReadOnlyFileSystemError(error)) {
@@ -180,7 +161,7 @@ export async function writeExternalWorkspaceChanges({
     : await createWorkspaceRecordFromFolder(
         rootPath,
         workspace.mainFilePath,
-        Object.keys(workspace.files)
+        materializedWorkspaceFilePaths(workspace)
       )
   if (!savedWorkspace) {
     throw new Error('Saved workspace could not be read back from disk')

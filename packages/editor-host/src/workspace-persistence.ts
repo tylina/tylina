@@ -254,6 +254,7 @@ export interface WorkspaceFolderRefreshRequest {
   rootPath: string
   currentMainFilePath: string | null
   scope?: 'file' | 'workspace'
+  /** Materialized text or resource bytes; paths not listed here remain metadata only. */
   loadedFilePaths?: string[]
   filePaths?: string[]
   resourcePaths?: string[]

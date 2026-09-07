@@ -61,6 +61,22 @@ function createState() {
 }
 
 describe('editor state source projection', () => {
+  test('resource lifecycle removes deleted owned paths while keeping unloaded metadata', () => {
+    const state = createState(), snapshot = createSnapshot(4)
+    const removed = '/workspace/image.png', retained = '/workspace/unloaded.png'
+    state.workspace.resources[removed] = { path: removed, kind: 'image', contentsBase64: 'AA==' }
+    state.workspace.filePaths = [state.workspace.mainFilePath, removed, retained]
+    const projected = projectWorkspaceSourceSnapshot(state, snapshot)
+    expect(projected.workspace.resources[removed]).toBeUndefined()
+    expect(projected.workspace.filePaths).not.toContain(removed)
+    expect(projected.workspace.filePaths).toContain(retained)
+    const redone = projectWorkspaceSourceChange(state, { origin: 'redo', workspaceId: snapshot.id,
+      workspaceRevision: snapshot.revision, files: [], fileSetChanged: false, resourcesChanged: true, snapshot })
+    expect(redone.workspace.resources[removed]).toBeUndefined()
+    expect(redone.workspace.filePaths).not.toContain(removed)
+    expect(redone.workspace.filePaths).toContain(retained)
+  })
+
   test('projects added and removed files while retaining unloaded paths in the index', () => {
     const state = createState()
     state.workspace.filePaths = ['/workspace/main.typ', '/workspace/chapter.typ', '/workspace/unloaded.typ']

@@ -1,3 +1,4 @@
+import { materializedWorkspaceFilePaths } from '@tylina/editor-host/workspace-materialized-files'
 import { useCallback, useEffect } from 'react'
 import type { MutableRefObject } from 'react'
 
@@ -70,7 +71,7 @@ export function useInitializeWorkspaceDiskBaseline({
         rootPath,
         currentMainFilePath: currentWorkspace.mainFilePath,
         scope: currentRecentEntry.kind === 'file' ? 'file' : 'workspace',
-        loadedFilePaths: Object.keys(currentWorkspace.files),
+        loadedFilePaths: materializedWorkspaceFilePaths(currentWorkspace),
         filePaths: currentWorkspace.filePaths,
         resourcePaths: Object.keys(currentWorkspace.resources)
       })
