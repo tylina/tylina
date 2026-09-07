@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { savedMain } from './helpers'
+import { savedMain, webMenuAction } from './helpers'
 
 test('quick start opens real tools, persists until acknowledged, and leaves writing available', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
@@ -21,8 +21,10 @@ test('quick start opens real tools, persists until acknowledged, and leaves writ
   await expect.poll(() => savedMain(page)).toBe('My first document.')
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
   await page.screenshot({ path: '../../.benchmarks/getting-started-light.png' })
+  const documentBounds = await page.getByTestId('document-preview').boundingBox()
   await intro.getByRole('button', { name: 'Got it', exact: true }).click()
   await expect(intro).toHaveCount(0)
+  await expect.poll(() => page.getByTestId('document-preview').boundingBox()).toEqual(documentBounds)
   await expect(page.getByTestId('document-input-bridge')).toBeFocused()
   await page.reload()
   await expect(page.getByTestId('document-input-bridge')).toBeVisible()
@@ -44,4 +46,26 @@ test('Chinese quick start stays readable on a narrow dark screen', async ({ page
   expect(await intro.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
   await page.screenshot({ path: '../../.benchmarks/getting-started-narrow-dark.png' })
+})
+
+test('quick start and the original Slides suggestion share a floating stack without covering each other', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+  await page.goto('./')
+  const chooser = page.waitForEvent('filechooser')
+  await webMenuAction(page, 'File', 'Open…')
+  await (await chooser).setFiles({ name: 'landscape.typ', mimeType: 'text/plain',
+    buffer: Buffer.from('#set page(width: 300pt, height: 180pt, margin: 20pt)\nA landscape document.') })
+  const intro = page.getByRole('complementary', { name: 'Quick start', exact: true })
+  const slides = page.locator('[data-slides-mode-suggestion]')
+  await expect(slides).toBeVisible()
+  const first = (await intro.boundingBox())!, second = (await slides.boundingBox())!
+  expect(first.y).toBe(18)
+  expect(second.y).toBeGreaterThanOrEqual(first.y + first.height)
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+  const bounds = await page.getByTestId('document-preview').boundingBox()
+  await page.screenshot({ path: '../../.benchmarks/getting-started-with-slides.png' })
+  await intro.getByRole('button', { name: 'Got it', exact: true }).click()
+  await expect(slides).toBeVisible()
+  expect((await slides.boundingBox())!.y).toBe(18)
+  expect(await page.getByTestId('document-preview').boundingBox()).toEqual(bounds)
 })

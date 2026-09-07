@@ -1,5 +1,22 @@
-.editorSuggestion {
+.suggestionNoticeStack {
+  position: fixed;
+  z-index: 38;
+  top: 18px;
+  left: 50%;
   display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  max-width: min(620px, calc(100vw - 40px));
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.suggestionNoticeStack > * { pointer-events: auto; }
+
+.suggestionNotice {
+  display: flex;
+  max-width: 100%;
   min-height: 38px;
   align-items: center;
   gap: 9px;
@@ -11,29 +28,53 @@
   box-shadow: 0 9px 28px rgba(29, 42, 64, 0.13);
   font: 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
-.editorSuggestionActions { display: flex; align-items: center; gap: 5px; }
-.editorSuggestion button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+
+.suggestionNotice > svg {
+  flex: 0 0 auto;
+  color: #527baa;
+}
+
+.suggestionNotice > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.suggestionNoticeActions {
+  display: flex;
+  flex: 0 0 auto;
   gap: 5px;
-  min-height: 28px;
+}
+
+.suggestionNotice button {
+  min-height: 26px;
   padding: 0 9px;
   border: 1px solid var(--tylina-border);
   border-radius: 6px;
   color: var(--tylina-text);
   background: var(--tylina-surface-raised);
   font: inherit;
-  white-space: nowrap;
-  cursor: pointer;
 }
-.editorSuggestion button:first-child {
+
+.suggestionNotice button:first-child {
   border-color: color-mix(in srgb, #5c82b5 46%, var(--tylina-border));
-  color: color-mix(in srgb, #527baa 65%, var(--tylina-text));
-  background: color-mix(in srgb, #7fa8df 12%, var(--tylina-surface-raised));
+  color: #315f91;
+  background: color-mix(in srgb, #dceafd 46%, var(--tylina-surface-raised));
 }
-.editorSuggestion button:hover { background: var(--tylina-surface-subtle); }
-.editorSuggestion button:focus-visible {
-  outline: 2px solid var(--tylina-border-focus);
-  outline-offset: 2px;
+
+.suggestionNotice button:hover {
+  background: var(--tylina-surface-subtle);
+}
+
+@media (max-width: 620px) {
+  .suggestionNotice {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .suggestionNoticeActions {
+    width: 100%;
+    justify-content: flex-end;
+  }
 }

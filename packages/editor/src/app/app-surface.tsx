@@ -26,6 +26,7 @@ import { HistoryNavigationContext } from '../history/navigation'
 import type { useAppViewModel } from '../App'
 import { useEditorHost } from './editor-host'
 import { GettingStarted } from './getting-started'
+import { SuggestionNotices } from './suggestion-notice'
 
 export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Element {
   const host = useEditorHost()
@@ -141,13 +142,6 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
           imagePasteController.handlePasteCapture(event) || clipboardController.handlePasteCapture(event)
         }}
       >
-        {workspaceSessionSurfaceKind === 'editor' ? <GettingStarted locale={locale}
-          onTemplates={templateGallery ? () => {
-            setTemplateGalleryInitialSelectedSpec(null)
-            setIsTemplateGalleryOpen(true)
-          } : undefined}
-          onAgent={workspaceAgent ? workspaceAgentSelection.requestOpen : undefined}
-        /> : null}
         <EditorAvailabilityNotices
           compileError={shouldShowCompileNotice ? editorState.compileError : null}
           providerUnavailable={isProviderUnavailable}
@@ -283,7 +277,16 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
         onUseExternalVersion={() => void handleUseExternalConflictVersion()}
         onKeepCurrentChanges={() => void handleKeepCurrentConflictVersion()}
       />
-      <SlidesModeSuggestionNotice suggestion={slidesModeSuggestion} />
+      <SuggestionNotices>
+        {workspaceSessionSurfaceKind === 'editor' ? <GettingStarted locale={locale}
+          onTemplates={templateGallery ? () => {
+            setTemplateGalleryInitialSelectedSpec(null)
+            setIsTemplateGalleryOpen(true)
+          } : undefined}
+          onAgent={workspaceAgent ? workspaceAgentSelection.requestOpen : undefined}
+        /> : null}
+        <SlidesModeSuggestionNotice suggestion={slidesModeSuggestion} />
+      </SuggestionNotices>
       <PresenterSpeakerView controller={presenterController} />
     </main>
     </HistoryNavigationContext>
