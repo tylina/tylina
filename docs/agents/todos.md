@@ -76,7 +76,8 @@
 - [x] SDK、共享浏览器文件树与 Node partial store 按目录读取 metadata，取消自动递归扫描；
       文件内容、目录项和已访问目录分别设预算，保存使用独立的明确删除集合。
 - [ ] DSH 接入新版目录与保存接口，更新匹配的 SDK/Web assets 和两种 bundle。
-- [ ] 为单层超大目录增加分页，完善宿主关闭与会话切换后的旧工作集释放和跨项目缓存总预算。
+- [x] Node workspace pool 以视图 lease 释放旧工作集，共享视图保留同一队列，关闭等待已接纳的操作。
+- [ ] 为单层超大目录增加分页，并补充跨项目缓存总预算。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
 - [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步与可撤销 durability transaction。
 - [ ] 把 binary resource 生命周期纳入统一可撤销 durability transaction；Version History 仍只记录 canonical text，不复制资源 bytes。

@@ -122,7 +122,8 @@ A Node host can use the SDK's versioned workspace store instead of reimplementin
 import { createNodeWorkspacePool } from 'tylina-sdk/node'
 
 const projects = createNodeWorkspacePool({ lazy: true })
-const project = await projects.get(authorizedAbsoluteDirectory)
+const lease = await projects.acquire(authorizedAbsoluteDirectory)
+const project = lease.store
 const initial = await project.read({ mainFile: 'paper/main.typ' })
 const children = await project.readDirectory!('paper', signal) // Only this directory's metadata.
 const dependency = await project.readFile!('paper/sections.typ', signal)
@@ -130,7 +131,8 @@ const dependency = await project.readFile!('paper/sections.typ', signal)
 const saved = await project.save(editedWorkspace, initial.revision, signal, {
   removedFiles: [], removedFolders: [], // Forward context.removals here.
 })
-await projects.dispose()
+await lease.release() // After this document view closes and its saves have settled.
+await projects.dispose() // When the host shuts down.
 ```
 
 The Node store indexes metadata, reads only chosen/requested files, and performs guarded atomic
@@ -140,12 +142,17 @@ An exact `readFile` does not enumerate directories. Known size/count limits are 
 requesting bytes from the provider; returned bytes are checked again before entering the working set.
 Opening indexes the root; refresh revisits only directories already read. Discovery does not advance
 the storage revision or invalidate an in-flight save. Observed external changes still reject stale writes.
+Files written into unopened directories retain their save baseline without enumerating their siblings.
+Views of the same canonical directory share one store and write queue. `acquire` gives each view an
+independent lease; releasing the last lease clears its retained bytes and metadata after admitted work
+settles. Reopening then creates a fresh store. Keep the lease while hiding an editor or reconnecting
+its Agent tools. `get` instead pins a store until the pool closes; use it only for host-wide ownership.
 The metadata budget is 16,384 entries across at most 512 visited directories. Per-directory limits
 fail explicitly; the adapter never returns a silently truncated listing. Native enumeration streams
 directory entries instead of allocating an unrestricted array. Prefer a subdirectory for a root
 containing more than 4096 immediate children; directory pagination remains future work.
 It does not follow symlink directories while enumerating. A provider can be supplied as the second
-argument to `projects.get(directory, fs)` for reads; this **Node store's writer still requires an
+argument to `projects.acquire(directory, fs)` for reads; this **Node store's writer still requires an
 explicitly authorized local host directory**. Remote filesystem hosts should implement their own
 versioned save callback instead of pretending that a provider key is a local path.
 

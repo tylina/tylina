@@ -349,6 +349,10 @@ Node partial store 仅枚举根目录和明确访问过的目录；刷新不递�
 目录 discovery 不改变 storage revision，已经观察到的外部修改仍使旧保存失效。
 保存单独携带 removedFiles 和 removedFolders，相对路径来自编辑器已接受的 transaction；
 不完整索引中缺少条目不代表删除，迟到的 discovery 也不能使保存删除未观察的文件。
+写入未展开目录的新文件仍保留磁盘比较基线；刷新精确检查已加载文件，不能凭不完整目录索引移除它。
+Node workspace pool 通过 acquire/release 为独立视图管理所有权，同一真实目录共用写入队列。
+最后一个视图释放后，等待已接纳的操作结束，再清理文件字节与 metadata；重新打开必须创建新 store。
+get 明确固定 store 到 pool 销毁；可独立关闭的文档视图使用 lease，隐藏视图或重连工具不释放工作区。
 单目录最多 4096 项，整个 metadata 索引最多 16384 项、512 个已访问目录；
 原生枚举逐项读取，超限明确报错，不把截断列表冒充完整目录。
 已加载工作集保留 4096 文件、128 MiB 总量与 64 MiB 单文件限制。

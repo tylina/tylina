@@ -43,15 +43,13 @@ export function createLazyWorkspaceStore(rootPath: string, fs: WorkspaceFileSyst
       file = { bytes, hash: createHash('sha256').update(bytes).digest('hex'), version: result.version, mode: 0o666 }
       loaded.set(path, file)
     }
-    index.observeFile(path, { ...info, version: file.version })
+    index.observeEntry(path, { ...info, version: file.version })
     return file
   }
   const refresh = async (force = false, signal?: AbortSignal) => {
     await index.refresh(force, signal)
-    for (const path of [...loaded.keys()]) {
-      if (!catalog.has(path)) loaded.delete(path)
-      else await materialize(path, signal)
-    }
+    // A directory listing is partial discovery, not evidence that a known file was deleted.
+    for (const path of [...loaded.keys()]) await materialize(path, signal)
   }
   const snapshot = (): DiskSnapshot => ({ files: new Map(loaded),
     folders: new Set([...catalog].filter(([, info]) => info.kind === 'directory').map(([path]) => path)), revision: digest() })
@@ -114,6 +112,10 @@ export function createLazyWorkspaceStore(rootPath: string, fs: WorkspaceFileSyst
       await commitProjectSnapshot(rootPath, before, desired, signal)
       index.changed()
       loaded = new Map(desired.files)
+      for (const path of desired.folders) {
+        const info = await fs.stat(path, signal)
+        if (info) index.observeEntry(path, info)
+      }
       await refresh(true, signal)
       return { revision: digest() }
     }),

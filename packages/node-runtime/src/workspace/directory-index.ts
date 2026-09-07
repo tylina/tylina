@@ -10,9 +10,9 @@ export class WorkspaceDirectoryIndex {
   revision = randomUUID()
   constructor(private readonly fs: WorkspaceFileSystem) {}
 
-  observeFile(path: string, info: WorkspaceFileStat) {
+  observeEntry(path: string, info: WorkspaceFileStat) {
     const previous = this.entries.get(path)
-    if (previous && (previous.kind !== info.kind || previous.version !== info.version)) this.changed()
+    if (previous && (previous.kind !== info.kind || (info.kind === 'file' && previous.version !== info.version))) this.changed()
     if (!previous && this.entries.size >= 16_384) throw new Error('The directory index exceeds its metadata limit')
     this.entries.set(path, info)
   }

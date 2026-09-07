@@ -109,6 +109,23 @@ test('an index-only rename cannot delete the source before its bytes have been r
   await assert.rejects(readFile(join(directory, 'renamed.typ')), { code: 'ENOENT' })
 })
 
+test('saving into an unlisted directory retains the written file as the next save baseline', async (t) => {
+  const { directory, store } = await setup(t)
+  const initial = await store.read({ mainFile: 'main.typ' })
+  const desired = structuredClone(initial.workspace)
+  desired.folders.push('output', 'output/empty')
+  desired.filePaths.push('output/export.txt')
+  desired.files['output/export.txt'] = 'First export'
+  const first = await store.save(desired, initial.revision)
+  const refreshed = await store.read({ mainFile: 'main.typ' })
+  assert.equal(refreshed.workspace.files['output/export.txt'], 'First export')
+  assert.equal(refreshed.revision, first.revision)
+  assert.ok(refreshed.workspace.folders.includes('output/empty'))
+  desired.files['output/export.txt'] = 'Second export'
+  await store.save(desired, first.revision)
+  assert.equal(await readFile(join(directory, 'output/export.txt'), 'utf8'), 'Second export')
+})
+
 test('an exact file read does not enumerate the workspace or any sibling directory', async (t) => {
   const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-exact-read-')))
   const pool = createNodeWorkspacePool({ lazy: true })
@@ -137,4 +154,51 @@ test('the materialized file budget is checked before asking the provider for mor
   assert.equal(reads, 4096, 'do not allocate and transfer bytes which cannot be admitted')
   assert.equal((await store.readFile('dependency-0.bin')).bytes[0], 42, 'already admitted bytes remain usable')
   assert.equal(reads, 4096)
+})
+
+test('workspace leases retain a shared owner and release its working set after the final view closes', async (t) => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-workspace-lease-')))
+  await writeFile(join(directory, 'main.typ'), 'One workspace')
+  const pool = createNodeWorkspacePool({ lazy: true })
+  t.after(async () => { await pool.dispose(); await rm(directory, { recursive: true, force: true }) })
+  const first = await pool.acquire(directory)
+  const second = await pool.acquire(directory)
+  assert.equal(first.store, second.store)
+  const snapshot = await first.store.read({ mainFile: 'main.typ' })
+  await first.release()
+  assert.equal((await second.store.read({ mainFile: 'main.typ' })).revision, snapshot.revision)
+  await second.release()
+  await assert.rejects(second.store.read(), /closed/)
+  const reopened = await pool.acquire(directory)
+  assert.notEqual(reopened.store, second.store)
+  assert.equal((await reopened.store.read({ mainFile: 'main.typ' })).workspace.files['main.typ'], 'One workspace')
+  await reopened.release()
+  await reopened.release()
+})
+
+test('reacquiring a closing workspace waits for admitted work to settle', async (t) => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-closing-workspace-')))
+  const pool = createNodeWorkspacePool({ lazy: true })
+  t.after(async () => { await pool.dispose(); await rm(directory, { recursive: true, force: true }) })
+  let start, finish, settled = false
+  const started = new Promise((resolve) => { start = resolve })
+  const gate = new Promise((resolve) => { finish = resolve })
+  const fs = {
+    async stat() { return { kind: 'file', version: 'one', size: 1 } },
+    async readDirectory() { return [] },
+    async readFile() { start(); await gate; settled = true; return { bytes: new Uint8Array([42]), version: 'one' } }
+  }
+  const first = await pool.acquire(directory, fs)
+  const read = first.store.readFile('main.typ')
+  await started
+  const closing = first.release()
+  const acquiring = pool.acquire(directory, fs).then((lease) => {
+    assert.ok(settled, 'a new owner must not overtake the previous admitted operation')
+    return lease
+  })
+  finish()
+  await read; await closing
+  const next = await acquiring
+  assert.notEqual(next.store, first.store)
+  await next.release()
 })

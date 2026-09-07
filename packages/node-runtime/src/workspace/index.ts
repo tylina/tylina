@@ -65,24 +65,61 @@ async function createStore(rootPath: string): Promise<NodeWorkspaceStore> {
 
 /** One owner per canonical host directory; sessions sharing a directory share its write queue. */
 export function createNodeWorkspacePool(options: { lazy?: boolean } = {}) {
-  const roots = new Map<string, Promise<NodeWorkspaceStore>>()
+  interface Entry { store: Promise<NodeWorkspaceStore>; leases: number; pinned: boolean; closing?: Promise<void> }
+  const roots = new Map<string, Entry>()
   let closed = false
-  return {
-    async get(path: string, fileSystem?: WorkspaceFileSystem): Promise<NodeWorkspaceStore> {
-      if (closed || !isAbsolute(path)) throw new Error('An open native document project requires an absolute host directory')
-      const root = await realpath(path)
+  const open = async (path: string, fileSystem: WorkspaceFileSystem | undefined, ownership: 'pin' | 'lease') => {
+    if (closed || !isAbsolute(path)) throw new Error('An open native document project requires an absolute host directory')
+    const root = await realpath(path)
+    for (;;) {
       if (closed) throw new Error('The document project owner is closed')
-      let store = roots.get(root)
-      if (!store) {
+      let entry = roots.get(root)
+      if (entry?.closing) { await entry.closing.catch(() => undefined); continue }
+      if (!entry) {
         if (roots.size >= 32) throw new Error('Too many document projects are open in this Harness instance')
-        store = options.lazy ? Promise.resolve(createLazyWorkspaceStore(root, fileSystem ?? createNodeWorkspaceFileSystem(root))) : createStore(root)
-        roots.set(root, store)
+        entry = { store: options.lazy ? Promise.resolve(createLazyWorkspaceStore(root, fileSystem ?? createNodeWorkspaceFileSystem(root))) : createStore(root),
+          leases: 0, pinned: false }
+        roots.set(root, entry)
       }
-      return store
+      if (ownership === 'pin') entry.pinned = true
+      else entry.leases++
+      return { root, entry }
+    }
+  }
+  const close = (root: string, entry: Entry) => entry.closing ??= (async () => {
+    try { await (await entry.store).dispose() }
+    finally { if (roots.get(root) === entry) roots.delete(root) }
+  })()
+  return {
+    /** Keep a project until the pool closes. Use acquire for independently owned views. */
+    async get(path: string, fileSystem?: WorkspaceFileSystem): Promise<NodeWorkspaceStore> {
+      const { root, entry } = await open(path, fileSystem, 'pin')
+      try {
+        const store = await entry.store
+        if (closed) throw new Error('The document project owner is closed')
+        return store
+      } catch (error) {
+        await close(root, entry).catch(() => undefined)
+        throw error
+      }
+    },
+    async acquire(path: string, fileSystem?: WorkspaceFileSystem) {
+      const { root, entry } = await open(path, fileSystem, 'lease')
+      let released = false
+      const release = async () => {
+        if (released) return
+        released = true
+        if (--entry.leases === 0 && !entry.pinned) await close(root, entry)
+      }
+      try {
+        const store = await entry.store
+        if (closed) throw new Error('The document project owner is closed')
+        return { store, release }
+      } catch (error) { await release().catch(() => undefined); throw error }
     },
     async dispose() {
       closed = true
-      await Promise.allSettled([...roots.values()].map(async (store) => (await store).dispose()))
+      await Promise.allSettled([...roots].map(([root, entry]) => close(root, entry)))
       roots.clear()
     }
   }
