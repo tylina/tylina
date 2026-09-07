@@ -13,6 +13,7 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
 - Unresolved feature and product choices: `docs/agents/product-decisions.md`.
 - AI、ACP、Agent、MCP 或 Skills work: `docs/agents/ai-native-tylina.md`.
 - External implementation research: `docs/agents/reference-projects.md`.
+- Dated design decisions and archival rules: `docs/notes/README.md`.
 - Read only the relevant sections. Update a contract when verified behavior changes;
   do not append implementation diaries.
 
@@ -68,6 +69,9 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
 
 ## Agent Documents
 
+- Keep current contracts in `docs/agents`, open tasks in `docs/agents/todos.md`, and dated decisions in `docs/notes`.
+- Before adding a decision, search existing contracts and notes for overlap; reconcile replaced guidance in the same change.
+  Dates establish chronology, not authority. Archived notes are historical context, not current instructions.
 - Keep prose in `docs/agents/*.md` at or below 120 Unicode characters per line.
 - Hard-wrap long paragraphs and list items at semantic punctuation boundaries. Prefer `。；！？：`, then `，`;
   use whitespace only when no suitable punctuation boundary exists.

@@ -1,6 +1,9 @@
 # Agent 命令架构
 
-状态：进行中。下文包含目标设计；已实现行为以 `docs/agents/mcp-tools.md` 和测试为准。
+状态：进行中，部分实现已在本地验收，尚未完成发布和全部宿主能力验收。
+范围：Web、Electron、DSH 与外部 Agent 的共享命令和 Skills 接入。
+当前行为见 [MCP 契约](../../agents/mcp-tools.md)，未完成工作见 [任务清单](../../agents/todos.md)。
+下文包含目标设计，不能将其视为已发布能力。
 
 ## 目标
 

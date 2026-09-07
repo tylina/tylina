@@ -35,7 +35,8 @@ MCP initialize instructions 同时加载一次 `typst-authoring/SKILL.md`，
 普通用户 prompt 不重复携带该正文；显式选择领域 Skill 时，
 Agent 再通过 `tylina_read_skill_resource` 渐进读取对应资源。
 
-除显式模板物化外，MCP 不直接修改 Typst source，也不建立第二份 workspace state。
+Electron 当前除显式模板物化外，不通过 MCP 直接修改 Typst source；
+Web/DSH 的文件命令复用 canonical workspace transaction。所有宿主都不建立第二份 workspace state。
 切换 main 复用 renderer 的 workspace session transaction；
 导出复用 renderer 的 Tinymist export pipeline 与 main process 文件写入边界。
 模板 inspection 只读取 Template Registry 选中的精确版本；
