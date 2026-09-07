@@ -15,7 +15,7 @@ export async function loadCanonicalTylinaMcpSnapshot(request: TylinaMcpSnapshotR
     return file
   }
   const mainFile = relative(mainFilePath), sourceFile = relative(materializedSourceFilePath)
-  const snapshot = normalizeWorkspaceInspectionSnapshot(await read({ kind: 'get-workspace-snapshot', mainFile, sourceFile }))
+  const snapshot = normalizeWorkspaceInspectionSnapshot(await read({ kind: 'get-workspace-snapshot', mainFile, sourceFile }, request.signal))
   if (!snapshot || snapshot.mainFile !== mainFile) throw new Error('Tylina returned an invalid canonical workspace snapshot')
   const result = { mainFileRelativePath: mainFile, sourceFileCount: snapshot.sourceFileCount, resourceFileCount: snapshot.resourceFileCount }
   if (!mainFile || !Object.hasOwn(snapshot.files, mainFile)) return { ...result, workspace: null, mainFileSha256: null }

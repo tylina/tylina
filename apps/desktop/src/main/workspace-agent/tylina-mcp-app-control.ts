@@ -103,7 +103,7 @@ export interface TylinaMcpAppControlClient {
   fileCommand: WorkspaceFileCommandHandler
   getViewState(signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-view-state' }>>
   setView(change: TylinaViewChange, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-view' }>>
-  getEditorContext(): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-editor-context' }>>
+  getEditorContext(signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-editor-context' }>>
   getCurrentMainFile(signal?: AbortSignal): Promise<Extract<
     TylinaMcpRendererResult,
     { kind: 'get-current-main-file' }
@@ -523,8 +523,8 @@ export function createTylinaMcpAppControlClient({
       if (result.kind !== 'set-view') throw new Error('Tylina returned the wrong view result')
       return result
     },
-    async getEditorContext() {
-      const result = await execute({ kind: 'get-editor-context' })
+    async getEditorContext(signal) {
+      const result = await execute({ kind: 'get-editor-context' }, signal)
       if (result.kind !== 'get-editor-context') throw new Error('Tylina returned the wrong context result')
       return result
     },

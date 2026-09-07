@@ -44,3 +44,29 @@ export async function verifyAgentTools() {
       overview: { count: overview.returnedPageCount, total: overview.totalPageCount }, latest, invalid, outside }
   } finally { tools.dispose() }
 }
+
+export async function verifyAgentCancellation() {
+  const rootPath = createPersistedDraftWorkspaceRootPath(crypto.randomUUID())
+  const path = resolveTylinaMcpWorkspaceRelativePath(rootPath, 'main.typ')
+  const workspace: PersistedWorkspaceRecord = { rootPath, rootAccess: 'memory', mainFilePath: path,
+    activeSourceFilePath: path, resources: {}, files: { [path]: { path, contents: '= Warmup' } } }
+  let cancellations = 0
+  const compiler = createBrowserCompiler({ onCancel: () => { cancellations++ } })
+  const tools = createTylinaMcpToolService({ rootPath, mainFilePath: path, intelligence: compiler, sha256,
+    loadSnapshot: (request) => createMemoryMcpWorkspaceSnapshot(workspace, request), dispose: () => compiler.dispose() })
+  const registry = createTylinaToolRegistry(tools)
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    if (!(await tools.validateDocument()).valid) throw new Error('WASM warmup failed')
+    workspace.files[path].contents = '#lorem(100000)'
+    const controller = new AbortController()
+    timer = setTimeout(() => controller.abort(), 100)
+    let aborted = false
+    try { await registry.call(TYLINA_MCP_TOOLS.validateDocument, {}, { signal: controller.signal }) }
+    catch (error) { if (error instanceof Error && error.name === 'AbortError') aborted = true; else throw error }
+    if (!aborted || cancellations !== 1) throw new Error('Agent cancellation did not terminate the active WASM engine')
+    workspace.files[path].contents = '= Recovered after cancellation'
+    const recovered = await tools.documentOutline()
+    return { aborted, cancellations, recovered }
+  } finally { clearTimeout(timer); tools.dispose() }
+}

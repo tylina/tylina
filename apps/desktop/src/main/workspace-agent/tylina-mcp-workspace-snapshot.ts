@@ -7,12 +7,13 @@ import type { TylinaMcpWorkspaceSnapshot } from '@tylina/agent-tools/ports'
 
 /** Standalone inspection has no editor owner. Discover one directory and read only explicitly requested source. */
 export async function loadTylinaMcpWorkspaceSnapshot({ rootPath, mainFilePath,
-  materializedSourceFilePath = mainFilePath, sha256
+  materializedSourceFilePath = mainFilePath, sha256, signal
 }: { rootPath: string; mainFilePath: string | null; materializedSourceFilePath?: string | null;
-  sha256(value: string | Uint8Array): string
+  sha256(value: string | Uint8Array): string; signal?: AbortSignal
 }): Promise<TylinaMcpWorkspaceSnapshot> {
+  signal?.throwIfAborted()
   const filesystem = createNodeWorkspaceFileSystem(await realpath(rootPath))
-  const entries = await filesystem.readDirectory('')
+  const entries = await filesystem.readDirectory('', signal)
   const filePaths = new Set(entries.filter(({ kind }) => kind === 'file').map(({ name }) =>
     createWorkspacePathChild({ rootPath, relativePath: name })))
   const relative = (path: string) => {
@@ -23,7 +24,7 @@ export async function loadTylinaMcpWorkspaceSnapshot({ rootPath, mainFilePath,
   const files: Record<string, string> = {}
   for (const path of new Set([mainFilePath, materializedSourceFilePath])) {
     if (!path) continue
-    const file = await filesystem.readFile(relative(path))
+    const file = await filesystem.readFile(relative(path), signal)
     if (file) { files[path] = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(file.bytes); filePaths.add(path) }
     else if (path !== mainFilePath) throw new Error('The requested Typst source is not a workspace file')
   }

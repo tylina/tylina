@@ -542,7 +542,7 @@ describe('Tylina MCP server', () => {
       expect(tools.semanticTargets).toHaveBeenCalledWith({
         file: 'chapter.typ',
         kinds: ['figure']
-      })
+      }, expect.any(AbortSignal))
       await expect(callCommand({
         name: 'tylina_render_overview',
         arguments: {}
@@ -576,7 +576,7 @@ describe('Tylina MCP server', () => {
         startPage: 1,
         pageCount: 6,
         ppi: 48
-      })
+      }, expect.any(AbortSignal))
       await expect(callCommand({
         name: 'tylina_render_page',
         arguments: { page: 1 }
@@ -597,14 +597,14 @@ describe('Tylina MCP server', () => {
           imageSha256: 'image-sha256'
         }
       })
-      expect(tools.renderPage).toHaveBeenCalledWith({ page: 1, ppi: 144 })
+      expect(tools.renderPage).toHaveBeenCalledWith({ page: 1, ppi: 144 }, expect.any(AbortSignal))
       await expect(callCommand({
         name: 'tylina_render_page',
         arguments: { page: 1, ppi: 24 }
       })).resolves.toMatchObject({
         structuredContent: { valid: true }
       })
-      expect(tools.renderPage).toHaveBeenLastCalledWith({ page: 1, ppi: 24 })
+      expect(tools.renderPage).toHaveBeenLastCalledWith({ page: 1, ppi: 24 }, expect.any(AbortSignal))
     } finally {
       await client.close()
       await server.close()

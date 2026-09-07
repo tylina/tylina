@@ -33,6 +33,10 @@ IPC 只传递 request id，renderer 自己创建 AbortSignal，不能把 signal 
 尚未执行的操作、迟到的文件读取和导出编译结果不能在取消后切换 main 或开始写出文件。
 已开始的编译可能继续结束，已经执行的 UI 操作或文件写入不自动回滚，也不自动重试。
 已开始的文件写入由原有持久化边界完成；视图查询与设置继续独立于文件操作队列。
+只读文档命令把取消信号传至 main 查询、源码快照、依赖读取和直接编译 transport。
+取消不是 invalid-document 诊断，迟到的成功编译不能作为验证回执返回。
+Native MCP 的 sidecar 与 Web WASM 的 Worker 由各自引擎所有者终止，当前实例中的 pending 请求一并结束；
+下一次显式请求重新启动引擎，不回放旧检查。已经完成的请求移除取消监听，不能误停后续工作。
 
 `editor.state` 对应内部 `tylina_editor_context`，通过当前编辑器读取 mode、surface、active/main file、
 revision 和 selection/caret。正文选区返回完整文件 SHA-256、零基 UTF-16 半开范围与最多 32768 字符；

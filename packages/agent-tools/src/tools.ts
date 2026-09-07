@@ -1,9 +1,10 @@
+import { EngineOperationCancelled } from '@tylina/document-intelligence/protocol'
 import { DOCUMENT_NODE_KINDS, type DocumentNode, type DocumentNodeKind, type WorkspaceDiagnostic } from '@tylina/document-intelligence'
 import { createWorkspacePathExtension } from '@tylina/editor-host/workspace-path'
 import { createTylinaMcpTemplateToolMethods } from './template-tools'
 import { createTylinaMcpDisplayRelativePath, resolveTylinaMcpSourceFilePath, resolveTylinaMcpWorkspaceRelativePath } from './workspace-paths'
 import { decodeImageBase64 } from './image-bytes'
-import type { TylinaMcpToolServiceOptions } from './ports'
+import type { TylinaMcpToolServiceOptions, TylinaMcpSnapshotRequest } from './ports'
 import type { TylinaMcpToolService, TylinaMcpDiagnostic, TylinaMcpOutlineHeading, TylinaMcpSemanticTarget, TylinaMcpRenderPageFailure } from './contracts'
 export type * from './contracts'
 
@@ -43,7 +44,7 @@ export const MAX_MCP_OVERVIEW_PPI = 72
 
 export function createTylinaMcpToolService({
   rootPath, mainFilePath, intelligence, loadTemplateCatalog, inspectTemplate, readSkillResource,
-  appControl, skillsRootPath = null, bundledSlideThemesRoot = null, loadSnapshot, sha256,
+  appControl, skillsRootPath = null, bundledSlideThemesRoot = null, loadSnapshot: loadWorkspaceSnapshot, sha256,
   dispose
 }: TylinaMcpToolServiceOptions): TylinaMcpToolService {
   const loadSkillResource = readSkillResource ?? (async ({ path }) => ({
@@ -56,6 +57,12 @@ export function createTylinaMcpToolService({
     loadTemplateCatalog,
     inspectTemplate
   })
+  const loadSnapshot = async (request: TylinaMcpSnapshotRequest) => {
+    request.signal?.throwIfAborted()
+    const snapshot = await loadWorkspaceSnapshot(request)
+    request.signal?.throwIfAborted()
+    return snapshot
+  }
   let selectedMainFilePath = mainFilePath
   const readCurrentMainFilePath = async (signal?: AbortSignal): Promise<string | null> => {
     signal?.throwIfAborted()
@@ -67,9 +74,9 @@ export function createTylinaMcpToolService({
       : null
     return selectedMainFilePath
   }
-  const loadCurrentSnapshot = async () => loadSnapshot({
+  const loadCurrentSnapshot = async (signal?: AbortSignal) => loadSnapshot({
     rootPath,
-    mainFilePath: await readCurrentMainFilePath()
+    mainFilePath: await readCurrentMainFilePath(signal), signal
   })
   return {
     ...templateTools,
@@ -82,12 +89,15 @@ export function createTylinaMcpToolService({
       if (!appControl?.setView) throw new Error('View control is unavailable in this host')
       return (await appControl.setView(change, signal)).state
     },
-    async editorContext() {
+    async editorContext(signal) {
       if (!appControl?.getEditorContext) throw new Error('Live editor context is unavailable in this host')
-      return (await appControl.getEditorContext()).context
+      signal?.throwIfAborted()
+      const result = await appControl.getEditorContext(signal)
+      signal?.throwIfAborted()
+      return result.context
     },
-    async workspaceInfo() {
-      const snapshot = await loadCurrentSnapshot()
+    async workspaceInfo(signal) {
+      const snapshot = await loadCurrentSnapshot(signal)
       return {
         root: rootPath,
         mainFile: snapshot.mainFileRelativePath,
@@ -133,7 +143,7 @@ export function createTylinaMcpToolService({
       }
       const snapshot = await loadSnapshot({
         rootPath,
-        mainFilePath: candidateMainFilePath
+        mainFilePath: candidateMainFilePath, signal
       })
       signal?.throwIfAborted()
       if (!snapshot.workspace || !snapshot.mainFileRelativePath) {
@@ -141,7 +151,7 @@ export function createTylinaMcpToolService({
       }
       const validation = await intelligence.validateWorkspace({
         workspace: snapshot.workspace
-      })
+      }, signal)
       signal?.throwIfAborted()
       if (!validation.valid) {
         const firstDiagnostic = validation.diagnostics?.[0]?.message
@@ -189,15 +199,15 @@ export function createTylinaMcpToolService({
       return loadSkillResource(request)
     },
 
-    async validateDocument() {
-      const snapshot = await loadCurrentSnapshot()
+    async validateDocument(signal) {
+      const snapshot = await loadCurrentSnapshot(signal)
       if (!snapshot.workspace) {
         return missingMainResult(snapshot.mainFileRelativePath)
       }
       try {
         const validation = await intelligence.validateWorkspace({
           workspace: snapshot.workspace
-        })
+        }, signal)
         const diagnostics = createMcpDiagnostics(
           rootPath,
           validation.diagnostics ?? []
@@ -225,19 +235,20 @@ export function createTylinaMcpToolService({
           ...(diagnosticsTruncated ? { diagnosticsTruncated: true } : {})
         }
       } catch (error) {
+        if (error instanceof EngineOperationCancelled) throw error
         return {
           valid: false,
           mainFile: snapshot.mainFileRelativePath,
           error: formatToolError(error)
         }
-      }
+      } finally { signal?.throwIfAborted() }
     },
 
-    async documentOutline() {
-      const currentMainFilePath = await readCurrentMainFilePath()
+    async documentOutline(signal) {
+      const currentMainFilePath = await readCurrentMainFilePath(signal)
       const snapshot = await loadSnapshot({
         rootPath,
-        mainFilePath: currentMainFilePath
+        mainFilePath: currentMainFilePath, signal
       })
       if (
         !snapshot.workspace ||
@@ -251,7 +262,7 @@ export function createTylinaMcpToolService({
         const nodes = await intelligence.documentNodes({
           workspace: snapshot.workspace,
           filePath: currentMainFilePath
-        })
+        }, signal)
         const { headingCount, headings } = createMcpOutlineHeadings(
           rootPath,
           nodes
@@ -268,16 +279,17 @@ export function createTylinaMcpToolService({
             : {})
         }
       } catch (error) {
+        if (error instanceof EngineOperationCancelled) throw error
         return {
           valid: false,
           mainFile: snapshot.mainFileRelativePath,
           error: formatToolError(error)
         }
-      }
+      } finally { signal?.throwIfAborted() }
     },
 
-    async semanticTargets({ file, kinds }) {
-      const currentMainFilePath = await readCurrentMainFilePath()
+    async semanticTargets({ file, kinds }, signal) {
+      const currentMainFilePath = await readCurrentMainFilePath(signal)
       const mainFileRelativePath = currentMainFilePath
         ? createTylinaMcpDisplayRelativePath(rootPath, currentMainFilePath)
         : null
@@ -290,7 +302,7 @@ export function createTylinaMcpToolService({
         const snapshot = await loadSnapshot({
           rootPath,
           mainFilePath: currentMainFilePath,
-          materializedSourceFilePath: sourceFilePath
+          materializedSourceFilePath: sourceFilePath, signal
         })
         if (
           !snapshot.workspace ||
@@ -307,7 +319,7 @@ export function createTylinaMcpToolService({
         const nodes = await intelligence.documentNodes({
           workspace: snapshot.workspace,
           filePath: sourceFilePath
-        })
+        }, signal)
         const { targetCount, targets } = createMcpSemanticTargets({
           rootPath,
           sourceFilePath,
@@ -328,23 +340,24 @@ export function createTylinaMcpToolService({
             : {})
         }
       } catch (error) {
+        if (error instanceof EngineOperationCancelled) throw error
         return {
           valid: false,
           mainFile: mainFileRelativePath,
           error: formatToolError(error)
         }
-      }
+      } finally { signal?.throwIfAborted() }
     },
 
-    async renderSummary() {
-      const snapshot = await loadCurrentSnapshot()
+    async renderSummary(signal) {
+      const snapshot = await loadCurrentSnapshot(signal)
       if (!snapshot.workspace) {
         return missingMainResult(snapshot.mainFileRelativePath)
       }
       try {
         const summary = await intelligence.renderPageSummary({
           workspace: snapshot.workspace
-        })
+        }, signal)
         return {
           valid: true,
           mainFile: snapshot.mainFileRelativePath,
@@ -356,17 +369,18 @@ export function createTylinaMcpToolService({
           }))
         }
       } catch (error) {
+        if (error instanceof EngineOperationCancelled) throw error
         return {
           valid: false,
           mainFile: snapshot.mainFileRelativePath,
           error: formatToolError(error)
         }
-      }
+      } finally { signal?.throwIfAborted() }
     },
 
-    async renderOverview({ startPage, pageCount, ppi }) {
+    async renderOverview({ startPage, pageCount, ppi }, signal) {
       requireOverviewRequest({ startPage, pageCount, ppi })
-      const snapshot = await loadCurrentSnapshot()
+      const snapshot = await loadCurrentSnapshot(signal)
       if (
         !snapshot.workspace ||
         !snapshot.mainFileRelativePath ||
@@ -380,7 +394,7 @@ export function createTylinaMcpToolService({
           startPageIndex: startPage - 1,
           pageCount,
           ppi
-        })
+        }, signal)
         const pages = await Promise.all(overview.pages.map(async (page) => {
           const pngBytes = decodeImageBase64(page.pngBase64)
           return {
@@ -414,17 +428,18 @@ export function createTylinaMcpToolService({
           pages
         }
       } catch (error) {
+        if (error instanceof EngineOperationCancelled) throw error
         return {
           valid: false,
           mainFile: snapshot.mainFileRelativePath,
           error: formatToolError(error)
         }
-      }
+      } finally { signal?.throwIfAborted() }
     },
 
-    async renderPage({ page, ppi }) {
+    async renderPage({ page, ppi }, signal) {
       requirePageRequest({ page, ppi })
-      const snapshot = await loadCurrentSnapshot()
+      const snapshot = await loadCurrentSnapshot(signal)
       if (
         !snapshot.workspace ||
         !snapshot.mainFileRelativePath ||
@@ -437,7 +452,7 @@ export function createTylinaMcpToolService({
           workspace: snapshot.workspace,
           pageIndex: page - 1,
           ppi
-        })
+        }, signal)
         const pngBytes = decodeImageBase64(rendered.pngBase64)
         return {
           valid: true,
@@ -458,12 +473,13 @@ export function createTylinaMcpToolService({
           pngBase64: rendered.pngBase64
         }
       } catch (error) {
+        if (error instanceof EngineOperationCancelled) throw error
         return {
           valid: false,
           mainFile: snapshot.mainFileRelativePath,
           error: formatToolError(error)
         }
-      }
+      } finally { signal?.throwIfAborted() }
     },
 
     dispose() {

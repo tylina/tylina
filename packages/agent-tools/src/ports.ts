@@ -15,6 +15,7 @@ export interface TylinaMcpWorkspaceSnapshot {
 }
 
 export interface TylinaMcpSnapshotRequest {
+  signal?: AbortSignal
   rootPath: string
   mainFilePath: string | null
   materializedSourceFilePath?: string | null
@@ -26,7 +27,7 @@ export interface TylinaMcpToolAppControl extends TylinaMcpTemplateToolAppControl
   fileCommand?: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommandHandler
   getViewState?(signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-view-state' }>>
   setView?(change: import('@tylina/editor-host/view-control').TylinaViewChange, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-view' }>>
-  getEditorContext?(): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-editor-context' }>>
+  getEditorContext?(signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-editor-context' }>>
   getCurrentMainFile(signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-current-main-file' }>>
   setMainFile(request: { mainFile: string }, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-main-file' }>>
   exportDocument(request: { mainFile: string; format: TylinaMcpExportFormat; destination: string;

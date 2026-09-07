@@ -3,6 +3,15 @@ import { fileURLToPath } from 'node:url'
 import { append } from './fixtures/git-ui'
 import toolNames from '@tylina/editor-host/tylina-mcp-tools.json' with { type: 'json' }
 
+test('Agent cancellation stops real WASM work and a following inspection succeeds', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+  const fixture = fileURLToPath(new URL('./fixtures/agent-tools.ts', import.meta.url))
+  const result = await page.evaluate(async (path) => (await import(`/@fs/${path}`)).verifyAgentCancellation(), fixture)
+  expect(result).toMatchObject({ aborted: true, cancellations: 1,
+    recovered: { valid: true, headings: [{ title: 'Recovered after cancellation' }] } })
+})
+
 test('shared Agent tools inspect real WASM semantics, latest canonical source and actual PNG bytes while the editor remains usable', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
   await page.goto('/')

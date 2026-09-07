@@ -182,8 +182,8 @@ export interface TylinaMcpToolService extends TylinaMcpTemplateToolMethods {
   fileCommand?: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommandHandler
   viewState(signal?: AbortSignal): Promise<import('@tylina/editor-host/view-control').TylinaViewState>
   setView(change: import('@tylina/editor-host/view-control').TylinaViewChange, signal?: AbortSignal): Promise<import('@tylina/editor-host/view-control').TylinaViewState>
-  workspaceInfo(): Promise<TylinaMcpWorkspaceInfo>
-  editorContext(): Promise<import('@tylina/editor-host/editor-context').TylinaEditorContext>
+  workspaceInfo(signal?: AbortSignal): Promise<TylinaMcpWorkspaceInfo>
+  editorContext(signal?: AbortSignal): Promise<import('@tylina/editor-host/editor-context').TylinaEditorContext>
   toolRuntime(request?: { retry?: boolean }): Promise<TylinaMcpToolRuntimeResult>
   setMainFile(request: { file: string }, signal?: AbortSignal): Promise<TylinaMcpSetMainFileResult>
   exportDocument(request: {
@@ -192,19 +192,19 @@ export interface TylinaMcpToolService extends TylinaMcpTemplateToolMethods {
     overwrite: boolean
     ppi: number
   }, signal?: AbortSignal): Promise<TylinaMcpExportDocumentResult>
-  validateDocument(): Promise<TylinaMcpValidationResult>
-  documentOutline(): Promise<TylinaMcpDocumentOutlineResult>
+  validateDocument(signal?: AbortSignal): Promise<TylinaMcpValidationResult>
+  documentOutline(signal?: AbortSignal): Promise<TylinaMcpDocumentOutlineResult>
   semanticTargets(request: {
     file?: string
     kinds?: DocumentNodeKind[]
-  }): Promise<TylinaMcpSemanticTargetsResult>
+  }, signal?: AbortSignal): Promise<TylinaMcpSemanticTargetsResult>
   readSkillResource(request: { path: string }): Promise<TylinaMcpSkillResourceResult>
-  renderSummary(): Promise<TylinaMcpRenderSummary>
+  renderSummary(signal?: AbortSignal): Promise<TylinaMcpRenderSummary>
   renderOverview(request: {
     startPage: number
     pageCount: number
     ppi: number
-  }): Promise<TylinaMcpRenderOverviewResult>
-  renderPage(request: { page: number; ppi: number }): Promise<TylinaMcpRenderPageResult>
+  }, signal?: AbortSignal): Promise<TylinaMcpRenderOverviewResult>
+  renderPage(request: { page: number; ppi: number }, signal?: AbortSignal): Promise<TylinaMcpRenderPageResult>
   dispose(): void
 }

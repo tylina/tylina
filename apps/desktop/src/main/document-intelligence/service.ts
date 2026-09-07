@@ -106,22 +106,22 @@ const SOURCE_COMMAND_WORKSPACE: WorkspaceState = {
 const SIDECAR_PERFORMANCE_PREFIX = 'TYLINA_SIDECAR_PERFORMANCE '
 
 export interface DocumentIntelligenceService {
-  validateWorkspace(request: ValidateWorkspaceRequest): Promise<WorkspaceValidation>
+  validateWorkspace(request: ValidateWorkspaceRequest, signal?: AbortSignal): Promise<WorkspaceValidation>
   compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
-  renderPageSummary(request: { workspace: WorkspaceState }): Promise<RenderedPageSummary>
+  renderPageSummary(request: { workspace: WorkspaceState }, signal?: AbortSignal): Promise<RenderedPageSummary>
   renderPngPage(request: {
     workspace: WorkspaceState
     pageIndex: number
     ppi: number
-  }): Promise<RenderedPngPage>
+  }, signal?: AbortSignal): Promise<RenderedPngPage>
   renderPngOverview(request: {
     workspace: WorkspaceState
     startPageIndex: number
     pageCount: number
     ppi: number
-  }): Promise<RenderedPngOverview>
+  }, signal?: AbortSignal): Promise<RenderedPngOverview>
   bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
-  documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
+  documentNodes(request: DocumentNodesRequest, signal?: AbortSignal): Promise<DocumentNode[]>
   documentReuseItems(request: DocumentReuseItemsRequest): Promise<DocumentReuseItem[]>
   prepareDocumentReuseInsertion(
     request: PrepareDocumentReuseInsertionRequest
@@ -259,32 +259,32 @@ export function createDocumentIntelligenceService(
   }
 
   return {
-    async validateWorkspace(request) {
-      return client.validateWorkspace({ workspace: request.workspace })
+    async validateWorkspace(request, signal) {
+      return client.validateWorkspace({ workspace: request.workspace }, signal)
     },
 
     async compileToSvgPages(request) {
       return client.compileToSvgPages({ workspace: request.workspace })
     },
 
-    async renderPageSummary(request) {
-      return client.renderPageSummary({ workspace: request.workspace })
+    async renderPageSummary(request, signal) {
+      return client.renderPageSummary({ workspace: request.workspace }, signal)
     },
 
-    async renderPngPage(request) {
-      return client.renderPngPage(request)
+    async renderPngPage(request, signal) {
+      return client.renderPngPage(request, signal)
     },
 
-    async renderPngOverview(request) {
-      return client.renderPngOverview(request)
+    async renderPngOverview(request, signal) {
+      return client.renderPngOverview(request, signal)
     },
 
     async bibliographyEntries(request) {
       return client.bibliographyEntries({ workspace: request.workspace })
     },
 
-    async documentNodes(request) {
-      return client.documentNodes(request)
+    async documentNodes(request, signal) {
+      return client.documentNodes(request, signal)
     },
 
     async documentReuseItems(request) {

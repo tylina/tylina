@@ -177,7 +177,7 @@ describe('Tylina MCP tools', () => {
           }
         }
       })
-    })
+    }, undefined)
     expect(appControl.getCurrentMainFile).toHaveBeenCalledTimes(2)
   })
 
@@ -220,7 +220,7 @@ describe('Tylina MCP tools', () => {
     })
     expect(validateWorkspace).toHaveBeenCalledWith({
       workspace: expect.objectContaining({ mainFilePath: slidesFilePath })
-    })
+    }, undefined)
     expect(setMainFile).toHaveBeenCalledWith({ mainFile: 'slides.typ' }, undefined)
 
     validateWorkspace.mockResolvedValueOnce({
@@ -362,7 +362,7 @@ describe('Tylina MCP tools', () => {
         }
       }),
       filePath: chapterPath
-    })
+    }, undefined)
     await expect(service.semanticTargets({
       file: '../outside.typ',
       kinds: ['figure']
@@ -439,7 +439,7 @@ describe('Tylina MCP tools', () => {
         }
       }),
       filePath: mainFilePath
-    })
+    }, undefined)
   })
 
   test('builds page summaries without requesting rendered SVG payloads', async () => {
@@ -583,9 +583,9 @@ describe('Tylina MCP tools', () => {
           }
         }
       })
-    })
+    }, undefined)
 
-    expect(validateWorkspace).not.toHaveBeenCalledWith({ workspace: expect.objectContaining({ filePaths: expect.anything() }) })
+    expect(validateWorkspace).not.toHaveBeenCalledWith({ workspace: expect.objectContaining({ filePaths: expect.anything() }) }, undefined)
     await writeFile(mainFilePath, '= Second\n', 'utf8')
     await expect(service.renderSummary()).resolves.toEqual({
       valid: true,
@@ -606,7 +606,7 @@ describe('Tylina MCP tools', () => {
           }
         }
       })
-    })
+    }, undefined)
     await expect(service.renderPage({ page: 1, ppi: 144 })).resolves.toEqual({
       valid: true,
       mainFile: 'paper.typ',
@@ -631,7 +631,7 @@ describe('Tylina MCP tools', () => {
       }),
       pageIndex: 0,
       ppi: 144
-    })
+    }, undefined)
     await expect(service.renderOverview({
       startPage: 1,
       pageCount: 6,
@@ -667,7 +667,7 @@ describe('Tylina MCP tools', () => {
       startPageIndex: 0,
       pageCount: 6,
       ppi: 48
-    })
+    }, undefined)
     const summaryDiskRevision =
       renderPageSummary.mock.calls.at(0)?.[0].workspace.diskRevision
     const imageDiskRevision =

@@ -20,11 +20,14 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
   const documentTools = createTylinaMcpToolService({ rootPath, mainFilePath: files.snapshot().mainFilePath,
     intelligence: options.intelligence, sha256, readSkillResource: options.readSkillResource,
     async loadSnapshot(request) {
+      const combined = request.signal ? AbortSignal.any([signal, request.signal]) : signal
+      combined.throwIfAborted()
       for (const path of new Set([request.mainFilePath, request.materializedSourceFilePath])) if (path) {
         const file = createWorkspacePathRelative({ rootPath, path })
         if (!file) throw new Error('The requested source is not a workspace file')
-        await files.read(file)
+        await files.read(file, combined)
       }
+      combined.throwIfAborted()
       return createMemoryMcpWorkspaceSnapshot(files.snapshot(), request)
     },
     appControl: {
@@ -44,10 +47,11 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
         if (result.kind !== 'set-view') throw new Error('The editor returned an invalid view result')
         return result
       },
-      async getEditorContext() {
-        signal.throwIfAborted()
-        const result = await options.control({ kind: 'get-editor-context', requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath })
-        signal.throwIfAborted()
+      async getEditorContext(requestSignal) {
+        const combined = requestSignal ? AbortSignal.any([signal, requestSignal]) : signal
+        combined.throwIfAborted()
+        const result = await options.control({ kind: 'get-editor-context', requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath }, combined)
+        combined.throwIfAborted()
         if (result.kind !== 'get-editor-context') throw new Error('The editor returned an invalid context result')
         return result
       },

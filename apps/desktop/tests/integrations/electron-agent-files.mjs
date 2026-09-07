@@ -14,6 +14,7 @@ const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-agent-file
 const main = join(directory, 'main.typ'), chapter = join(directory, 'chapter.typ')
 const capture = join(directory, 'acp-setup.ndjson'), original = '= Coauthoring\n\nHuman text.'
 await writeFile(main, original); await writeFile(chapter, 'Original chapter')
+await writeFile(join(directory, 'large.typ'), '#lorem(100000)')
 await writeFile(join(directory, 'resource.bin'), Buffer.from([0, 255, 2, 3]))
 const env = { ...process.env, TYLINA_USER_DATA_DIR: join(directory, 'app-data'), TYLINA_ACP_MCP_CAPTURE_PATH: capture,
   TYLINA_TINYMIST_SIDECAR: join(root, 'target/release/tylina-tinymist') }
@@ -45,6 +46,14 @@ try {
     return result.structuredContent
   }
   await call('help', { command: 'file.edit' })
+  const cancelMain = new AbortController()
+  const cancelledMain = assert.rejects(client.callTool({ name: 'tylina', arguments: {
+    command: 'document.setMain', args: { file: 'large.typ' }
+  } }, { signal: cancelMain.signal }))
+  const timer = setTimeout(() => cancelMain.abort(), 100)
+  try { await cancelledMain } finally { clearTimeout(timer) }
+  assert.equal((await call('editor.state')).mainFile, 'main.typ')
+  assert.equal((await call('document.validate')).valid, true)
   await call('view.set', { target: 'mode', value: 'split' })
   const source = page.getByTestId('monaco-source-editor')
   await source.click({ position: { x: 160, y: 12 } })

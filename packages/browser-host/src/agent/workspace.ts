@@ -38,7 +38,9 @@ export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceSt
     const missing = paths.filter((path) => !current.files[path] && !current.resources[path])
     if (!resolveFiles || !missing.length) return
     await resolveFiles(rootPath, missing, signal)
+    signal.throwIfAborted()
     const stored = await store.database.readWorkspace(rootPath)
+    signal.throwIfAborted()
     if (!stored) throw new Error('The Agent workspace was closed')
     const available = missing.filter((path) => stored.files[path] || stored.resources[path])
     if (available.length) await waitForExternalChange(stored, available, lifecycle)
@@ -112,12 +114,15 @@ export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceSt
       ...(change.lineEndingsNormalized ? { lineEndingsNormalized: true } : {}) }))) }
   }
   return { snapshot, apply,
-    async read(file: string) {
+    async read(file: string, signal?: AbortSignal) {
+      signal?.throwIfAborted()
       const path = absolute(file)
-      await materialize([path])
+      await materialize([path], signal)
       const workspace = snapshot(), bytes = bytesAt(workspace, path)
       if (!bytes) throw new Error(`Workspace file is unavailable: ${file}`)
-      return { file, bytes, sha256: await sha256(bytes), text: workspace.files[path]?.contents ?? null }
+      const hash = await sha256(bytes)
+      signal?.throwIfAborted()
+      return { file, bytes, sha256: hash, text: workspace.files[path]?.contents ?? null }
     },
     async list(directory?: string, signal?: AbortSignal) {
       let workspace = snapshot()
