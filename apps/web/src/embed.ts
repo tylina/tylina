@@ -22,7 +22,7 @@ let disposers: (() => void)[] = []
 let stopped = false
 let mutations = Promise.resolve()
 let persistenceFailure = false
-const toolCalls = new Map<string, AbortController>()
+const toolCalls = new Set<AbortController>()
 
 function report(error: unknown, context?: 'workspace-persistence') {
   persistenceFailure = context === 'workspace-persistence'
@@ -33,7 +33,7 @@ function report(error: unknown, context?: 'workspace-persistence') {
 }
 
 function releaseEditor() {
-  for (const controller of toolCalls.values()) controller.abort(new Error('The editor workspace was closed'))
+  for (const controller of toolCalls) controller.abort(new Error('The editor workspace was closed'))
   disposers.splice(0).forEach((dispose) => dispose())
   editor?.dispose(); browser?.dispose()
   editor = undefined; browser = undefined; remote = undefined; database = undefined
@@ -50,8 +50,8 @@ async function openWorkspace(workspace: EmbeddedWorkspace, revision?: string) {
   notice.hidden = true
   if (stopped) throw new Error('The embedding was disposed')
   const files = config!.fileSystem ? createEmbeddedWorkspaceFiles(nextDatabase,
-    { readFile: (path) => peer!.request('readFile', path),
-      readDirectory: config!.directoryReader ? (path) => peer!.request('readDirectory', path) : undefined },
+    { readFile: (path, signal) => peer!.request('readFile', path, { signal }),
+      readDirectory: config!.directoryReader ? (path, signal) => peer!.request('readDirectory', path, { signal }) : undefined },
     (rootPath, changedPaths) => browser?.notifyExternalWorkspaceChange({ rootPath, changedPaths })) : undefined
   if (files) disposers.push(files.dispose)
   remote = config!.runtime === 'remote' ? createEmbeddedRemoteRuntime(peer!, files?.read) : undefined
@@ -96,7 +96,7 @@ function connect(event: MessageEvent) {
     event.data?.kind !== 'tylina/connect' || event.data.version !== 1 || event.ports.length !== 1) return
   window.removeEventListener('message', connect)
   peer = createRpcPeer(event.ports[0], {
-    async request(method, params) {
+    async request(method, params, requestSignal) {
       if (method === 'initialize') {
         if (config) throw new Error('This editor is already initialized')
         config = params as EmbeddingInitialization
@@ -110,22 +110,22 @@ function connect(event: MessageEvent) {
         const current = browser.lifecycle.snapshot()
         if (!current) throw new Error('No workspace is open')
         if (method === 'listTools') {
-          const tools = await browser.agent.openTools(current.rootPath, new AbortController().signal)
+          const tools = await browser.agent.openTools(current.rootPath, requestSignal)
           try { return tools.registry.definitions() } finally { tools.dispose() }
         }
-        const call = params as { id: string; name: string; input: unknown }
-        if (!call || typeof call.id !== 'string' || call.id.length > 128 || typeof call.name !== 'string' ||
-          toolCalls.has(call.id) || toolCalls.size >= 16) throw new Error('Invalid document tool call')
+        const call = params as { name: string; input: unknown }
+        if (!call || typeof call.name !== 'string' || toolCalls.size >= 16) throw new Error('Invalid document tool call')
         const controller = new AbortController()
-        toolCalls.set(call.id, controller)
+        toolCalls.add(controller)
+        const signal = AbortSignal.any([controller.signal, requestSignal])
         try {
-          const tools = await browser.agent.openTools(current.rootPath, controller.signal)
+          const tools = await browser.agent.openTools(current.rootPath, signal)
           try {
             const registry = call.name === 'tylina' ? tools.registry : tools.operations
-            return await registry.call(call.name, call.input, { signal: controller.signal })
+            return await registry.call(call.name, call.input, { signal })
           }
           finally { tools.dispose() }
-        } finally { toolCalls.delete(call.id) }
+        } finally { toolCalls.delete(controller) }
       }
       if (method === 'loadWorkspace') {
         const { hostRevision, ...workspace } = params as EmbeddedWorkspace & { hostRevision?: string }
@@ -159,7 +159,6 @@ function connect(event: MessageEvent) {
       throw new Error(`Unknown editor command: ${method}`)
     },
     event(method, params) {
-      if (method === 'cancelTool' && typeof params === 'string') toolCalls.get(params)?.abort(new Error('The document tool call was cancelled'))
       if (method === 'languageNotification') remote?.acceptNotification(params as SourceEditorLanguageServiceServerNotification)
     },
     close() { stopped = true; releaseEditor() }

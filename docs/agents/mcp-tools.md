@@ -37,6 +37,8 @@ IPC 只传递 request id，renderer 自己创建 AbortSignal，不能把 signal 
 取消不是 invalid-document 诊断，迟到的成功编译不能作为验证回执返回。
 Native MCP 的 sidecar 与 Web WASM 的 Worker 由各自引擎所有者终止，当前实例中的 pending 请求一并结束；
 下一次显式请求重新启动引擎，不回放旧检查。已经完成的请求移除取消监听，不能误停后续工作。
+SDK 嵌入与 DSH native socket 同样传递 compiler/commands 请求的取消，并等待接收端结束。
+宿主按需文件读取保留共享调用的需求，最后一个调用取消时中止 I/O；迟到结果不能进入工作区。
 
 `editor.state` 对应内部 `tylina_editor_context`，通过当前编辑器读取 mode、surface、active/main file、
 revision 和 selection/caret。正文选区返回完整文件 SHA-256、零基 UTF-16 半开范围与最多 32768 字符；

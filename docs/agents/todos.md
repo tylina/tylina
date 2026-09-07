@@ -17,8 +17,8 @@
       会话隔离和销毁，不把已存在的基础接入重新列为未实现。
 - [ ] 在已接通的 Electron canonical 文件命令上补齐无 main 工作区修改、main 删除和 Draft 真实窗口矩阵；
       完成 Web/DSH/Electron 全部命令的一致性验收，覆盖持久化失败和并发用户编辑期间的验证回执。
-- [ ] 将逐请求取消穿过 SDK MessagePort 和 DSH native runtime 的远程调用，
-      覆盖挂起的 FS、编译和连接关闭；不能以已有生命周期销毁或直接 WASM/native 取消代替远程链路验收。
+- [ ] 将 Native LSP 的在途逐请求取消接入真实语言服务；
+      保留共享初始化、通知顺序和会话状态，不能用已有 compiler/commands 引擎取消代替语言服务验收。
 - [ ] 在已接入的 `view.state` / `view.set` 上补齐侧栏子视图、History、缩放、Presenter、窗口、
       受支持设置与粘贴；读取真实状态，保留焦点、IME、History 和用户手势限制。
 - [ ] 在已建立的 CLI/stdio 与 `integrations/tylina-skill` 上补齐独立工作区启动并发布匹配 SDK；

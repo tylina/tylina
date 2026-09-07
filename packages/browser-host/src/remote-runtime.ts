@@ -5,7 +5,7 @@ import type { EmbeddedRuntime } from '@tylina/embed/types'
 export function createRemoteBrowserRuntime(runtime: EmbeddedRuntime, resolveFiles?: WorkspaceFileResolver) {
   const compiler = (channel: 'compiler' | 'commands') => {
     const transport = {
-      request: (payload: import('@tylina/document-intelligence/protocol').SidecarRequest) => runtime.request({ channel, payload }),
+      request: (payload: import('@tylina/document-intelligence/protocol').SidecarRequest, signal?: AbortSignal) => runtime.request({ channel, payload }, signal),
       dispose() { runtime.dispose() }
     }
     return createTinymistClient(resolveFiles ? createWorkspaceFileTransport(transport, resolveFiles) : transport)

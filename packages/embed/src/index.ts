@@ -41,23 +41,24 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
         clearTimeout(timer)
         const channel = new MessageChannel()
         peer = createRpcPeer(channel.port1, {
-          async request(method, params) {
+          async request(method, params, requestSignal) {
+            const signal = AbortSignal.any([abort.signal, requestSignal])
             if (method === 'save') {
               const { hostRevision, hostRemovals, ...workspace } = params as EmbeddedWorkspace & {
                 hostRevision?: string; hostRemovals: EmbeddedWorkspaceRemovals
               }
-              return options.onSave(workspace, { signal: abort.signal, revision: hostRevision, removals: hostRemovals })
+              return options.onSave(workspace, { signal, revision: hostRevision, removals: hostRemovals })
             }
             if (method === 'openAgent' && options.onOpenAgent) return options.onOpenAgent()
             if (method === 'readFile' && options.fileSystem) {
               if (typeof params !== 'string') throw new Error('Invalid workspace file path')
-              return options.fileSystem.readFile(params, abort.signal)
+              return options.fileSystem.readFile(params, signal)
             }
             if (method === 'readDirectory' && options.fileSystem?.readDirectory) {
               if (typeof params !== 'string') throw new Error('Invalid workspace directory path')
-              return options.fileSystem.readDirectory(params, abort.signal)
+              return options.fileSystem.readDirectory(params, signal)
             }
-            if (method === 'runtime' && runtime) return runtime.request(params as RuntimeRequest)
+            if (method === 'runtime' && runtime) return runtime.request(params as RuntimeRequest, signal)
             throw new Error(`Unsupported embedding request: ${method}`)
           },
           event(method, params) {
@@ -89,13 +90,8 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
       listTools: () => peer!.request('listTools'),
       async callTool(name, input, { signal } = {}) {
         signal?.throwIfAborted()
-        const id = crypto.randomUUID()
-        const cancel = () => { if (!disposed) peer!.emit('cancelTool', id) }
-        // Cancellation is cooperative: wait for the actual operation to settle before returning.
-        const result = peer!.request<ToolResult>('callTool', { id, name, input }, { timeoutMs: 0 })
-        signal?.addEventListener('abort', cancel, { once: true })
-        try { const value = await result; signal?.throwIfAborted(); return value }
-        finally { signal?.removeEventListener('abort', cancel) }
+        // Wait for the receiver’s actual operation and cleanup before settling cancellation.
+        return peer!.request<ToolResult>('callTool', { name, input }, { timeoutMs: 0, signal })
       },
       dispose
     }

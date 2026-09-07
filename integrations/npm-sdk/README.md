@@ -229,6 +229,16 @@ processes. Native host-backed reads require matching compiler, LSP and Web asset
 current source. With `fileSystem`, the compiler reports actual missing paths and the editor requests
 only those bytes from the host. It never grants disk access based on browser-supplied paths.
 The complete dependency round trip preserves source revision order and is cancelled on disposal.
+Compiler and document-command calls also carry per-request cancellation through MessagePort and the
+runtime WebSocket. A custom `EmbeddedRuntime.request(request, signal?)` must forward that signal to
+its compiler owner. Cancelling an active native query stops its owned sidecar and rejects that
+engine's pending requests; a later explicit request starts a fresh engine. The other compiler channel
+remains independent. In-flight native LSP request cancellation is not yet implemented.
+
+`fileSystem` callbacks receive a signal for their active consumers. Reads of the same path are shared;
+the final consumer's cancellation aborts host I/O, and late bytes or directory entries are not admitted.
+Connect that signal to your fetch or filesystem operation. Tool cancellation waits for actual cleanup;
+it does not roll back an already applied edit or release a pending save before the host acknowledges it.
 Unavailable dependencies retain the original compiler diagnostics.
 
 Published native runtime 0.4.1 and DSH Native 0.4.4 still require complete input snapshots. Do not

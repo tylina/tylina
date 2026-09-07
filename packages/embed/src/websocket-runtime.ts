@@ -1,3 +1,4 @@
+import { EngineOperationCancelled } from '@tylina/document-intelligence/protocol'
 import type { EmbeddedRuntime, RuntimeRequest } from './types'
 import type { SourceEditorLanguageServiceServerNotification } from '@tylina/editor-host/source-editor-language-service'
 
@@ -5,7 +6,7 @@ import type { SourceEditorLanguageServiceServerNotification } from '@tylina/edit
 export function createWebSocketRuntime(url: string | URL, onError?: (error: Error) => void): EmbeddedRuntime {
   const socket = new WebSocket(url)
   const notifications = new Set<(value: SourceEditorLanguageServiceServerNotification) => void>()
-  const pending = new Map<number, { resolve(value: unknown): void; reject(error: Error): void; timer: ReturnType<typeof setTimeout> }>()
+  const pending = new Map<number, { resolve(value: unknown): void; reject(error: unknown): void; cleanup(): void; signal?: AbortSignal }>()
   let nextId = 0
   let stopped: Error | undefined
   let resolveOpen: () => void
@@ -19,7 +20,7 @@ export function createWebSocketRuntime(url: string | URL, onError?: (error: Erro
     stopped = error
     clearTimeout(openTimer)
     rejectOpen(error)
-    for (const request of pending.values()) { clearTimeout(request.timer); request.reject(error) }
+    for (const request of pending.values()) { request.cleanup(); request.reject(error) }
     pending.clear(); notifications.clear()
     socket.close()
     if (report) onError?.(error)
@@ -37,14 +38,24 @@ export function createWebSocketRuntime(url: string | URL, onError?: (error: Erro
       if (message.kind !== 'response' || !Number.isSafeInteger(message.id)) throw new Error('Invalid runtime response')
       const request = pending.get(message.id)
       if (!request) return
-      clearTimeout(request.timer); pending.delete(message.id)
-      if (typeof message.error === 'string') request.reject(new Error(message.error))
+      request.cleanup(); pending.delete(message.id)
+      if (request.signal?.aborted) request.reject(request.signal.reason)
+      else if (message.cancelled === true) request.reject(new EngineOperationCancelled())
+      else if (typeof message.error === 'string') request.reject(new Error(message.error))
       else request.resolve(message.result)
     } catch (error) { stop(error instanceof Error ? error : new Error(String(error))) }
   }
   return {
-    async request(payload: RuntimeRequest) {
-      await opened
+    async request(payload: RuntimeRequest, signal?: AbortSignal) {
+      signal?.throwIfAborted()
+      // No runtime operation exists before opening; abandoning this wait keeps other callers connected.
+      await new Promise<void>((resolve, reject) => {
+        const cancel = () => { cleanup(); reject(signal!.reason) }
+        const cleanup = () => signal?.removeEventListener('abort', cancel)
+        signal?.addEventListener('abort', cancel, { once: true })
+        void opened.then(() => { cleanup(); resolve() }, (error: unknown) => { cleanup(); reject(error) })
+      })
+      signal?.throwIfAborted()
       if (stopped) throw stopped
       const id = ++nextId
       return new Promise((resolve, reject) => {
@@ -52,8 +63,18 @@ export function createWebSocketRuntime(url: string | URL, onError?: (error: Erro
           // A timed-out LSP request leaves its session state uncertain; close the connection.
           stop(new Error('Tylina runtime request timed out. Reload to reconnect.'))
         }, 180_000)
-        pending.set(id, { resolve, reject, timer })
-        try { socket.send(JSON.stringify({ kind: 'request', id, payload })) }
+        const cancel = () => {
+          if (!stopped) {
+            try { socket.send(JSON.stringify({ kind: 'cancel', id })) }
+            catch (error) { stop(error instanceof Error ? error : new Error(String(error))) }
+          }
+        }
+        const cleanup = () => { clearTimeout(timer); signal?.removeEventListener('abort', cancel) }
+        pending.set(id, { resolve, reject, cleanup, signal })
+        try {
+          socket.send(JSON.stringify({ kind: 'request', id, payload }))
+          signal?.addEventListener('abort', cancel, { once: true })
+        }
         catch (error) { stop(error instanceof Error ? error : new Error(String(error))) }
       })
     },

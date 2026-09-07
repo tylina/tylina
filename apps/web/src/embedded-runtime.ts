@@ -5,15 +5,18 @@ import type { RpcPeer } from '@tylina/editor-host/message-port-rpc'
 import type { RuntimeRequest } from '@tylina/embed/types'
 
 export function createEmbeddedRemoteRuntime(peer: RpcPeer, resolveFiles?: WorkspaceFileResolver) {
-  const send = (request: RuntimeRequest) => peer.request('runtime', request)
+  const lifetime = new AbortController()
+  const send = (request: RuntimeRequest, signal?: AbortSignal) => peer.request('runtime', request, {
+    signal: AbortSignal.any([lifetime.signal, ...signal ? [signal] : []])
+  })
   const listeners = new Set<(notification: SourceEditorLanguageServiceServerNotification) => void>()
   const runtime = createRemoteBrowserRuntime({
     request: send,
     onNotification(handler: (notification: SourceEditorLanguageServiceServerNotification) => void) {
       listeners.add(handler); return () => { listeners.delete(handler) }
     },
-    // The parent owns the runtime connection; editor disposal still cancels file reads.
-    dispose() {}
+    // Keep the parent connection, but cancel this workspace’s outstanding requests.
+    dispose() { lifetime.abort(); listeners.clear() }
   }, resolveFiles)
   return {
     ...runtime,

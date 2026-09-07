@@ -13,7 +13,8 @@ export function createNativeEmbeddingRuntime(options: {
   const language = createSourceEditorLanguageService(options.languageServer)
   let disposed = false
   return {
-    async request(request) {
+    async request(request, signal) {
+      signal?.throwIfAborted()
       if (disposed) throw new Error('Tylina native runtime disposed')
       if (request.channel === 'language') {
         return request.type === 'notification'
@@ -23,7 +24,7 @@ export function createNativeEmbeddingRuntime(options: {
       if (request.channel !== 'compiler' && request.channel !== 'commands') throw new Error('Unknown runtime channel')
       // The browser supplies canonical bytes, including resolved dependencies. It cannot grant disk access.
       const payload = { ...request.payload, workspace: { ...request.payload.workspace, allowWorkspaceDisk: false } }
-      return (request.channel === 'compiler' ? compiler : commands).request(payload)
+      return (request.channel === 'compiler' ? compiler : commands).request(payload, signal)
     },
     onNotification: language.onNotification,
     dispose() {
