@@ -8,7 +8,7 @@ import { generateDtsBundle } from 'dts-bundle-generator'
 import { copyBundledLicenses } from './licenses.mjs'
 const base = dirname(fileURLToPath(import.meta.url)), root = join(base, '../..')
 const output = join(root, 'release/npm')
-const { version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+const { sdk: version } = JSON.parse(await readFile(join(base, 'versions.json'), 'utf8'))
 const metadata = { version, type: 'module', license: 'UNLICENSED', publishConfig: { access: 'public' },
   homepage: 'https://tylina.github.io/', bugs: { url: 'https://github.com/tylina/tylina-issues/issues' } }
 await mkdir(output, { recursive: true })

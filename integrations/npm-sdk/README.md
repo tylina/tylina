@@ -9,7 +9,8 @@ This private build directory publishes only the SDK API and compiled product art
   Browser fetches remain lazy; installing a dsh bundle installs its complete resource dependencies.
 - `tylina-native-<os>-<arch>`: platform-specific compiler and language-server executables.
 
-Prepare the Web and native runtime with the root build commands, then run:
+Published npm versions are tracked independently in `versions.json`; unchanged font packages are reused
+when shipping a Web or native runtime patch. Prepare the Web and native runtime, then run:
 
 ```sh
 pnpm build:npm-sdk
