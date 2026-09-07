@@ -21,10 +21,13 @@ pnpm --filter @tylina/web exec playwright test compiler-recovery.pw.ts page-layo
 pnpm --filter @tylina/web exec playwright test slides-stability.pw.ts --repeat-each=5
 ```
 
-Aurora Borealis uses the bundled template, real WASM, a formatting edit, and repeated pointer selections.
+Aurora Borealis uses both bundled template variants, real WASM, a formatting edit, rapid clicks,
+double-clicks and drags, followed by immediate Document input, navigation and Backspace.
 Each run attaches Worker request timings, including queue time; compare p50/p95 and the slowest selection.
 The recovery suite terminates a real Worker without emitting an error or response, then checks workspace
-switching, main-file switching, and automatic recovery without losing edits.
+switching, main-file switching, and automatic recovery without losing edits. An exact double-click
+query is also terminated silently; subsequent clicks and native Document input must work in the same
+workspace, without switching to Source or refreshing the page.
 The layout suite checks actual screenshot pixels through Split/Slides changes, divider dragging, and
 page-break paste/Undo/Redo. A successful compile or an SVG element alone does not prove visible paint.
 These complement the release sidecar and real Electron interaction suites; they do not replace them.

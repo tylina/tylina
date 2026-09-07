@@ -1,5 +1,7 @@
+import { writeFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { strToU8, zipSync } from 'fflate'
+import { observeDocumentNavigation } from './fixtures/navigation-observer'
 import { savedMain, savedWorkspace, webMenuAction } from './helpers'
 
 async function showSidebar(page: Page, view: 'files' | 'workspaces') {
@@ -38,15 +40,22 @@ test.beforeEach(async ({ page }) => {
   page.setDefaultTimeout(10_000)
   await page.addInitScript(() => {
     localStorage.setItem('tylina.locale', 'en')
-    Object.assign(window, { stopNextCompile: false, silentlyStopped: 0 })
+    Object.assign(window, { stopNextCompile: false, stopNextExactHit: false, silentlyStopped: 0, recoveryEvents: [] })
     const Base = Worker
     window.Worker = class extends Base {
       constructor(url: string | URL, options?: WorkerOptions) {
         super(url, options)
+        const events = (window as any).recoveryEvents
+        const name = options?.name ?? String(url)
+        events.push({ event: 'start', name, at: performance.now() })
+        this.addEventListener('message', ({ data }) => events.push({ event: 'response', name, at: performance.now(), data }))
         const send = this.postMessage.bind(this)
         this.postMessage = (message: any) => {
-          if ((window as any).stopNextCompile && message.query?.kind === 'compileToIncrementalSvgFrame') {
+          events.push({ event: 'request', name, at: performance.now(), id: message.id, query: message.query })
+          if (((window as any).stopNextCompile && message.query?.kind === 'compileToIncrementalSvgFrame') ||
+            ((window as any).stopNextExactHit && message.query?.kind === 'documentTargetForHit' && message.query.mode === 'exact')) {
             (window as any).stopNextCompile = false
+            ;(window as any).stopNextExactHit = false
             ;(window as any).silentlyStopped++
             // Real Worker termination intentionally emits no error or response.
             this.terminate()
@@ -136,4 +145,44 @@ test('workspace menus remain above document loading and scrollbars use the share
       radius: getComputedStyle(element, '::-webkit-scrollbar-thumb').borderRadius
     }))).toEqual({ standard: 'auto', custom: '6px', radius: '999px' })
   } finally { release() }
+})
+
+
+for (const stopped of [false, true]) test(`double-click query with timeout=${stopped} releases pointer work and Document input`, async ({ page }) => {
+  test.setTimeout(75_000)
+  await observeDocumentNavigation(page, 0)
+  await page.goto('./')
+  await openFiles(page)
+  const text = page.locator('.typst-text').last()
+  const box = (await text.boundingBox())!
+  const x = box.x + box.width * 0.5, y = box.y + box.height * 0.5
+  await page.evaluate((stopped) => { (window as any).stopNextExactHit = stopped }, stopped)
+  await page.mouse.dblclick(x, y)
+  if (stopped) await expect.poll(() => page.evaluate(() => (window as any).silentlyStopped)).toBe(1)
+  for (let i = 0; i < 20; i++) await page.mouse.click(x + i % 4, y)
+  if (stopped) await expect(page.locator('#web-notice')).toContainText('document engine stopped responding', { timeout: 40_000 })
+  // The same visible page must accept native input; Source mode and workspace reset are not involved.
+  const recoveredBox = (await text.boundingBox())!
+  await page.mouse.click(recoveredBox.x + recoveredBox.width * 0.5, recoveredBox.y + recoveredBox.height * 0.5)
+  await page.keyboard.insertText('RecoveryMarker')
+  await expect.poll(() => savedMain(page), { timeout: 10_000 }).toContain('RecoveryMarker')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Backspace')
+  await expect.poll(() => savedMain(page)).toContain('RecoveryMarke')
+  await expect.poll(() => savedMain(page)).not.toContain('RecoveryMarker')
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+  await page.screenshot({ path: '../../.benchmarks/document-hit-recovery.png' })
+})
+
+
+test.afterEach(async ({ page }, info) => {
+  if (info.status === info.expectedStatus) return
+  const path = info.outputPath('recovery-events.json')
+  await writeFile(path, JSON.stringify(await page.evaluate(() => ({
+    events: (window as any).recoveryEvents, navigation: (window as any).navigationObservation,
+    input: document.querySelector('[data-testid="document-input-bridge"]')?.outerHTML,
+    root: Array.from(document.querySelector('[data-testid="tylina-root"]')?.attributes ?? []).map(({ name, value }) => [name, value])
+  }))))
+  await info.attach('recovery-events', { path, contentType: 'application/json' })
 })

@@ -47,9 +47,7 @@ export async function resolveDocumentPointTarget({
   ) {
     return null
   }
-  const allowedFilePaths = mode === 'nearest'
-    ? createDocumentInteractableFilePaths(state)
-    : undefined
+  const allowedFilePaths = createDocumentInteractableFilePaths(state)
   const resolution = await resolveDocumentTargetForHit({
     provider: {
       documentTargetForHit(providerHit, resolutionMode, providerAllowedFilePaths) {

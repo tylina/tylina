@@ -1,5 +1,6 @@
 export type DocumentCommandCancellation =
   | 'explicit'
+  | 'superseded'
   | 'dependency-failed'
   | 'source-lens'
 
@@ -12,6 +13,7 @@ interface QueuedDocumentCommand {
   run(onSettled: () => void): void
   cancel?(reason: DocumentCommandCancellation): void
   retention: DocumentCommandRetention
+  coalesceKey?: string
 }
 
 export class DocumentCommandQueue {
@@ -35,19 +37,27 @@ export class DocumentCommandQueue {
   enqueue(
     run: (onSettled: () => void) => void,
     cancel?: (reason: DocumentCommandCancellation) => void,
-    retention: DocumentCommandRetention = {}
+    retention: DocumentCommandRetention = {},
+    coalesceKey?: string
   ): void {
-    this.#pending.push({ run, cancel, retention })
+    // Input and navigation commands form barriers: never replace a pointer
+    // whose resolved position is needed by already accepted input.
+    if (coalesceKey) {
+      while (this.#pending.at(-1)?.coalesceKey === coalesceKey) {
+        this.#pending.pop()?.cancel?.('superseded')
+      }
+    }
+    this.#pending.push({ run, cancel, retention, coalesceKey })
     this.#runNext()
     this.#changed()
   }
 
-  run<T>(action: () => T | Promise<T>): Promise<T> {
+  run<T>(action: () => T | Promise<T>, coalesceKey?: string): Promise<T> {
     return new Promise<T>((resolve, reject) => this.enqueue((settled) => {
       try {
         Promise.resolve(action()).then(resolve, reject).finally(settled)
       } catch (error) { reject(error); settled() }
-    }, (reason) => reject(new Error(`Document command cancelled: ${reason}`))))
+    }, (reason) => reject(new Error(`Document command cancelled: ${reason}`)), {}, coalesceKey))
   }
 
   cancelPending(reason: DocumentCommandCancellation = 'explicit'): void {

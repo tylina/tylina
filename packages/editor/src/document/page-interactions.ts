@@ -233,7 +233,11 @@ export function useDocumentPageInteractions({
     })
   }
 
-  function handlePreviewPageDragEnd(point: PreviewPagePointerPoint): Promise<void> {
+  function handlePreviewPageDragEnd(
+    point: PreviewPagePointerPoint,
+    anchor: DocumentDragAnchor | null,
+    queue: DocumentDragResolutionQueue | null
+  ): Promise<void> {
     if (
       sourceLensDraftRef.current ||
       !documentIntelligence ||
@@ -244,10 +248,7 @@ export function useDocumentPageInteractions({
       return Promise.resolve()
     }
 
-    const anchor = documentDragAnchorRef.current
-    const queue = documentDragResolutionQueueRef.current
     const requestId = ++documentDragRequestIdRef.current
-    documentDragAnchorRef.current = null
     const sourceState = editorStateRef.current
     if (
       anchor &&
@@ -799,9 +800,7 @@ export function useDocumentPageInteractions({
       pageIndex: point.pageIndex,
       pagePoint: point.pagePoint
     })
-    const allowedFilePaths = mode === 'nearest'
-      ? createDocumentInteractableFilePaths(sourceState)
-      : undefined
+    const allowedFilePaths = createDocumentInteractableFilePaths(sourceState)
     const workspace = createEditorCompileWorkspace(sourceState)
 
     return resolveHitWithProvider({
@@ -833,15 +832,30 @@ export function useDocumentPageInteractions({
     isDocumentDragSelectionActive,
     handlePreviewPageDragStart,
     handlePreviewPageDragMove,
-    handlePreviewPageDragEnd: (point) => commandQueue
-      ? commandQueue.run(() => handlePreviewPageDragEnd(point)).catch(() => undefined)
-      : handlePreviewPageDragEnd(point),
+    handlePreviewPageDragEnd: (point) => {
+      // Capture this gesture at pointerup. Reading the live anchor when a queued
+      // command runs would consume a later gesture and leave its click inert.
+      const anchor = documentDragAnchorRef.current
+      const queue = documentDragResolutionQueueRef.current
+      documentDragAnchorRef.current = null
+      const pointerAction = createDocumentPointerEndAction({
+        anchor, point,
+        currentRenderGeneration: editorStateRef.current.workspace.renderGeneration,
+        currentSourceRevision: editorStateRef.current.workspace.sourceRevision,
+        hasSelectedSourceRange: Boolean(editorStateRef.current.selectedSourceRange)
+      })
+      const run = () => handlePreviewPageDragEnd(point, anchor, queue)
+      return commandQueue
+        ? commandQueue.run(run, pointerAction === 'click' ? 'pointer' : undefined)
+          .catch(() => { stopDocumentDragResolutionQueue(queue) })
+        : run()
+    },
     handlePreviewPageDragCancel,
     handlePreviewPageDoubleClick: (point) => { void (commandQueue
-      ? commandQueue.run(() => handlePreviewPageDoubleClick(point)).catch(() => undefined)
+      ? commandQueue.run(() => handlePreviewPageDoubleClick(point), 'pointer').catch(() => undefined)
       : handlePreviewPageDoubleClick(point)) },
     handlePreviewPagePoint: (point) => { void (commandQueue
-      ? commandQueue.run(() => handlePreviewPagePoint(point)).catch(() => undefined)
+      ? commandQueue.run(() => handlePreviewPagePoint(point), 'pointer').catch(() => undefined)
       : handlePreviewPagePoint(point)) },
     handlePreviewPageFollowLink
   }

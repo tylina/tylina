@@ -65,4 +65,25 @@ describe('DocumentCommandQueue', () => {
     scheduled.shift()?.()
     expect(retained).toHaveBeenCalledOnce()
   })
+  test('coalesces only consecutive pointer intents, preserving every input barrier', async () => {
+    const scheduled: Array<() => void> = []
+    const queue = new DocumentCommandQueue((action) => scheduled.push(action))
+    const calls: string[] = []
+    let release!: () => void
+    queue.enqueue((settled) => { release = settled })
+    const first = queue.run(() => { calls.push('old pointer') }, 'pointer').catch(() => undefined)
+    const anchored = queue.run(() => { calls.push('input anchor') }, 'pointer')
+    queue.enqueue((settled) => { calls.push('text'); settled() })
+    const stale = queue.run(() => { calls.push('stale pointer') }, 'pointer').catch(() => undefined)
+    const latest = queue.run(() => { calls.push('latest pointer') }, 'pointer')
+    release()
+    for (let step = 0; step < 12; step++) {
+      scheduled.shift()?.()
+      await Promise.resolve()
+    }
+    await Promise.all([first, anchored, stale, latest])
+    expect(calls).toEqual(['input anchor', 'text', 'latest pointer'])
+    expect(queue.isPending()).toBe(false)
+  })
+
 })

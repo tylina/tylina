@@ -454,6 +454,10 @@ export function PreviewPane({
         onActivateDocumentSurface?.()
         const inputBridge = inputBridgeRef.current
         if (inputBridge) {
+          // Keep native mouse focus from moving back to the non-editable
+          // section after we focus the input bridge. Immediate typing must
+          // reach the bridge even while the hit query is still pending.
+          if (event.button === 0 && event.pointerType !== 'touch') event.preventDefault()
           inputBridge.focus({ preventScroll: true })
         } else {
           event.currentTarget.focus({ preventScroll: true })

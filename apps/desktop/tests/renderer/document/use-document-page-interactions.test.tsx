@@ -265,8 +265,8 @@ describe('Document page interactions', () => {
         mode: 'exact'
       })
     )
-    expect(documentTargetForHit.mock.calls[0]?.[0]).not.toHaveProperty(
-      'allowedFilePaths'
+    expect(documentTargetForHit.mock.calls[0]?.[0]).toHaveProperty(
+      'allowedFilePaths', [state.workspace.mainFilePath]
     )
     expect(readRenderedPositionPreference()).toEqual({
       workspaceRootPath: state.workspace.rootPath,

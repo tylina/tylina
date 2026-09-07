@@ -66,13 +66,29 @@ for (const variant of ['canvas', 'rich']) test(`Aurora Borealis ${variant} stays
       const visible = page.locator('.typstPage').filter({ visible: true }).first()
       const box = (await visible.boundingBox())!
       const x = box.x + box.width * (0.25 + (i % 3) * 0.19), y = box.y + box.height * (0.32 + (i % 4) * 0.1)
-      await page.mouse.click(x, y)
+      await page.mouse.click(x, y, { clickCount: i % 2 === 0 ? 2 : 1 })
       if (i % 3 === 0) {
         await page.mouse.move(x, y); await page.mouse.down()
         await page.mouse.move(x + 90, y + 15, { steps: 8 }); await page.mouse.up()
       }
-      await page.waitForTimeout(200)
     }
+    await page.keyboard.press('Escape')
+    const editable = (await page.locator('.typstPage').filter({ visible: true }).first().boundingBox())!
+    const textPoint = await page.locator('.typst-text').evaluateAll((elements, pageBox) => {
+      const box = elements.map((element) => element.getBoundingClientRect()).find((box) =>
+        box.width > 12 && box.x > pageBox.x && box.x < pageBox.x + pageBox.width * 0.5 &&
+        box.y > pageBox.y + pageBox.height * 0.35 && box.y < pageBox.y + pageBox.height * 0.5)
+      if (!box) throw new Error('The visible slide has no body text to edit')
+      return { x: box.x + Math.min(12, box.width / 2), y: box.y + box.height / 2 }
+    }, editable)
+    await page.mouse.click(textPoint.x, textPoint.y)
+    await page.keyboard.insertText('StableMarker')
+    await expect.poll(() => savedMain(page), { timeout: 8_000 }).toContain('StableMarker')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Backspace')
+    await expect.poll(() => savedMain(page)).toContain('StableMarke')
+    await expect.poll(() => savedMain(page)).not.toContain('StableMarker')
     await page.getByRole('button', { name: 'Split', exact: true }).click()
     await page.getByTestId('monaco-source-editor').click({ position: { x: 180, y: 20 } })
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
