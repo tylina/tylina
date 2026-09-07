@@ -1,10 +1,10 @@
 import { McpServer, fromJsonSchema, type JsonSchemaType } from '@modelcontextprotocol/server'
 import { serveStdio, StdioServerTransport } from '@modelcontextprotocol/server/stdio'
-import type { connectTylinaCommands } from './entries/commands'
+import type { TylinaCommandConnection } from './entries/commands'
 
-/** A transport adapter for one granted editor, never another tool registry or document owner. */
+/** A transport adapter for one command connection; its owner supplies the catalog and workspace. */
 export async function serveTylinaStdio(
-  commands: Awaited<ReturnType<typeof connectTylinaCommands>>,
+  commands: TylinaCommandConnection,
   lifetime: AbortController,
 ) {
   const { tool, instructions } = await commands.describe()
@@ -40,7 +40,7 @@ export async function serveTylinaStdio(
         return { ...result, structuredContent: result.structuredContent as Record<string, unknown> | undefined }
       } catch {
         return failure(signal.aborted ? 'Tylina command cancelled.'
-          : 'Tylina command failed. Check the editor connection; inspect current state before retrying a change.')
+          : 'Tylina command failed. Check the connection and arguments; inspect current state before retrying a change.')
       } finally { active-- }
     })
     return server

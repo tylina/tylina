@@ -277,6 +277,9 @@ importers:
       '@tylina/agent-tools':
         specifier: workspace:*
         version: link:../../packages/agent-tools
+      '@tylina/document-intelligence':
+        specifier: workspace:*
+        version: link:../../packages/document-intelligence
       '@tylina/editor-host':
         specifier: workspace:*
         version: link:../../packages/editor-host

@@ -19,8 +19,10 @@
       完成 Web/DSH/Electron 全部命令的一致性验收，覆盖持久化失败和并发用户编辑期间的验证回执。
 - [ ] 在已接入的 `view.state` / `view.set` 上补齐侧栏子视图、History、缩放、Presenter、窗口、
       受支持设置与粘贴；读取真实状态，保留焦点、IME、History 和用户手势限制。
-- [ ] 在已建立的 CLI/stdio 与 `integrations/tylina-skill` 上补齐独立工作区启动并发布匹配 SDK；
+- [ ] 在已接入的独立磁盘 SDK/CLI/stdio 上补齐模板、Skill 脚本运行时与可视化窗口连接，发布匹配 SDK；
       通过 npm SDK 自包含使用，真实外部 Agent 验收发现、选区、编辑、编译、渲染与 PDF/PNG/SVG 导出。
+- [ ] 将超大单目录的发现改为 provider 分页，避免 `file.list` 仍受一次 4096 项枚举上限影响；
+      已知文件的独立 inspection 不再依赖目录枚举，分页不能重新阻塞编译或预载文件内容。
 - [ ] 梳理全部 Skills 的渐进发现、核心约束、领域资源和脚本；用实际 Agent 验证任务闭环。
 - [ ] 对照 Typst Web Playground、typst-assets、Noto CJK 与 IBM Plex 审核字体覆盖、许可和懒加载。
 - [ ] 完成下文既有稳定性、内存、性能、发布、网站与 Native 验收；最后再统一跨平台 CI。

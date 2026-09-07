@@ -554,7 +554,7 @@ describe('Tylina MCP tools', () => {
       mainFile: 'paper.typ',
       sourceFileCount: 1,
       fileCountsScope: 'known',
-      resourceFileCount: 1
+      resourceFileCount: 0 // Standalone inspection does not enumerate unrelated root resources.
     })
     await expect(service.validateDocument()).resolves.toEqual({
       valid: true,
@@ -695,7 +695,7 @@ describe('Tylina MCP tools', () => {
 
     await expect(service.workspaceInfo()).resolves.toMatchObject({
       mainFile: null,
-      sourceFileCount: 1
+      sourceFileCount: 0 // No file is known until a caller selects or reads it.
     })
     await expect(service.validateDocument()).resolves.toEqual({
       valid: false,

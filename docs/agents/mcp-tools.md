@@ -15,7 +15,19 @@ SDK CLI 的 `tylina mcp` 使用官方 MCP stdio transport 连接显式授权的 
 关闭时先终止该客户端的 legacy HTTP session，释放服务端未结束操作和会话名额，再关闭 transport；
 端点失联时使用有界关闭期限，不能无限等待清理回执。
 stdout 只输出协议；连接错误使用不反射凭据的诊断。最多允许 16 个并发调用和 512 KiB 参数。
-该桥接仍要求已存在的编辑器端点；独立工作区启动与 headless 编译不是已实现能力。
+CLI 也可用 `--workspace` 和可选的 `--main` 创建独立磁盘命令连接，不启动编辑器窗口或模型。
+它与 `TYLINA_MCP_URL` 互斥；`--main` 是工作区相对路径，不扫描仓库猜测入口。
+`tylina-sdk/local` 的 `openTylinaWorkspace` 与 HTTP 连接共用 `TylinaCommandConnection`，
+stdio 只承载该连接的单一命令入口。独立模式不能读取编辑器未保存的输入、选区或 History。
+当前提供文件、主文件选择、inspection、渲染和 PDF/PNG/SVG 导出，
+安装受信的打包资源后才提供 Skills；不广告尚未接入的视图与模板命令。
+主文件选择只在当前进程中保留；无 main 的工作区可创建文件，再验证和选择 main。
+独立命令默认 120 秒期限，SDK 可设置；超时和取消传至实际引擎或文件事务，关闭等待已拥有的工作收口。
+文件命令使用共享 Node 路径边界和按文件原子发布，前置 hash 检查、最终冲突检查与受保护的失败恢复。
+同一进程中的 Node workspace store 和独立连接共享 root 发布队列，避免两个旧 hash 校验后的写入交错。
+外部写入仍逐文件检查；多文件发布不是文件系统级原子事务，恢复冲突时必须检查当前文件，不自动重试。
+只读取请求文件及其父目录 metadata；文件系统模式的 native 编译器按需读取依赖。
+这些能力已在本地 native SDK、独立 tarball CLI/stdio 中验证；实际外部 Agent 任务和发布仍待完成。
 
 `view.state`（内部 `tylina_view_state`）读取当前已提交的界面状态，不触发编译或文件读取。
 `view.set`（内部 `tylina_set_view`）使用 `{target, value}` 显式设置视图：
@@ -65,8 +77,9 @@ Inspection 通过受认证通道取得一次源码快照，复用 native Tinymis
 不触发保存，不包含 IME、Lens、anchor 或动画中的临时 preview source。
 快照只传已加载的 source/resource bytes，不传目录树；只在明确检查另一份源码时按需读取该文件。
 原生编译器从 session 的物理 root 按需读取其余依赖；Draft 的 virtual identity 不进入原生路径。
-独立 native inspection 复用共享 Node FS 的有界读取与路径策略，只枚举 root 的直接子项；
-不遍历子目录或 `.git`。`workspace.info` 的文件计数标记 `fileCountsScope: known`，不冒充全仓库统计。
+独立 native inspection 复用共享 Node FS 的有界读取与路径策略，只读取明确请求的源码；
+目录发现留给 `file.list`，不因根目录的无关文件数量阻止编译。
+`workspace.info` 的文件计数标记 `fileCountsScope: known`，只计入本次 inspection 已知文件，不冒充全仓库统计。
 
 工具参数、默认值、annotations、结构化结果和图像投影由 `packages/agent-tools` 共用。
 浏览器 function calling 使用同一 registry；memory snapshot adapter 捕获当前 canonical bytes，

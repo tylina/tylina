@@ -41,13 +41,13 @@ function registerFileTools(registry: ToolRegistry, workspace: () => WorkspaceFil
     return result({ file, sha256: read.sha256, bytes: read.bytes.length, text: read.text?.slice(offset, offset + limit) ?? null,
       offset, totalCodeUnits: read.text?.length ?? null, truncated: read.text !== null && offset + limit < read.text.length })
   })
-  registry.registerTool('tylina_write_file', { description: 'Create or replace a UTF-8 file in the current workspace. Read the current file first and pass its exact SHA-256; null means create a missing file. Stale writes are rejected. Text uses the editor’s per-file line endings; receipts return the admitted bytes’ SHA-256 and flag any line-ending normalization. Changes enter normal editor History and must be verified by real Typst compilation.',
+  registry.registerTool('tylina_write_file', { description: 'Create or replace a UTF-8 file in the current workspace. Read the current file first and pass its exact SHA-256; null means create a missing file. Stale writes are rejected. A connected editor applies its per-file line endings and History; standalone disk commands publish the supplied bytes. Receipts return the admitted bytes’ SHA-256 and flag line-ending normalization. Verify source changes by real Typst compilation.',
     inputSchema: z.object({ file, contents: z.string().max(384 * 1024), expectedSha256: hash }),
     annotations: annotations('Write workspace file', false) }, async ({ file, contents, expectedSha256 }, context) => {
     const written = await workspace().writeText(file, contents, expectedSha256, context.signal ?? new AbortController().signal)
     mutated(); return result(written)
   })
-  registry.registerTool('tylina_edit_file', { description: 'Precisely edit existing UTF-8 source. Supply the full-file SHA-256 from file.read and up to 64 non-overlapping replacements with zero-based UTF-16 start/end offsets in that original snapshot. End is exclusive; equal offsets insert. All edits are validated before one normal History transaction. Stale writes, overlaps and split Unicode surrogate pairs are rejected. Validate the resulting Typst document.',
+  registry.registerTool('tylina_edit_file', { description: 'Precisely edit existing UTF-8 source. Supply the full-file SHA-256 from file.read and up to 64 non-overlapping replacements with zero-based UTF-16 start/end offsets in that original snapshot. End is exclusive; equal offsets insert. All edits are validated before one host transaction; connected editors retain History. Stale writes, overlaps and split Unicode surrogate pairs are rejected. Validate the resulting Typst document.',
     inputSchema: z.object({ file, expectedSha256: hash.unwrap(), edits: z.array(z.object({
       start: z.number().int().min(0), end: z.number().int().min(0), text: z.string().max(384 * 1024)
     }).strict()).min(1).max(64) }).strict(),

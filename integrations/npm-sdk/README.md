@@ -320,17 +320,67 @@ tylina document.validate
 ```
 
 CLI stdout is a JSON tool receipt; errors use a nonzero exit status. `--stdin` is explicit so an
-Agent-spawned process cannot accidentally wait forever on an unused input pipe. The CLI connects to
-an existing endpoint; it does not yet launch a standalone editor or provide headless compilation.
+Agent-spawned process cannot accidentally wait forever on an unused input pipe.
 
-For an Agent that launches MCP servers over stdio, configure the executable `tylina` with arguments
-`["mcp"]` and provide the same environment variables to that process. The bridge discovers the granted
-editor's `tylina` gateway and forwards only that tool, its instructions, images and structured results.
-It does not advertise a second command catalog or expose unrelated tools from the endpoint.
+### Standalone disk workspaces
+
+The candidate SDK can also compile, edit and export without opening an editor or connecting to HTTP.
+Install a matching `tylina-native-<platform>-<arch>` package alongside it; for example,
+`tylina-native-darwin-arm64` on Apple Silicon. `tylina-web-assets` optionally provides bundled Skills.
+The CLI never downloads or installs a runtime implicitly. Cross-platform publication remains separate
+from the local macOS native acceptance described here.
+
+```sh
+tylina help --workspace /path/to/project
+tylina document.validate --workspace /path/to/project --main main.typ
+tylina document.export --workspace /path/to/project --main main.typ \
+  --args '{"format":"pdf","destination":"exports/paper.pdf"}'
+tylina mcp --workspace /path/to/project --main main.typ
+```
+
+`--workspace` selects an existing directory and cannot be combined with `TYLINA_MCP_URL`.
+`--main` is a canonical relative path; no repository scan guesses a main file. Without a main,
+file commands can create one, then `document.setMain` validates and selects it. That choice lasts for
+the MCP/SDK process; each one-shot CLI command needs its own `--main` option.
+
+```ts
+import { openTylinaWorkspace } from 'tylina-sdk/local'
+
+const project = await openTylinaWorkspace({ workspace: '/path/to/project', mainFile: 'main.typ' })
+try {
+  const validation = await project.query('document.validate')
+  const page = await project.execute('render.page', { page: 1, ppi: 144 })
+  // Preserve image blocks for the Agent's image viewer.
+} finally { await project.close() }
+```
+
+The same `query`/`execute` API, command schemas and progressive `help` apply. `runtime` can supply
+explicit `{ sidecar, lsp }` process options; `skillsRoot` can supply trusted packaged resources, or
+`null` to disable them. Each command accepts an AbortSignal. `timeoutMs` sets the per-command deadline
+(default 120 seconds); cancellation reaches the compiler or file transaction owner. Closing waits
+for owned work to settle and disposes processes. Failed commands retain an `isError` receipt.
+
+Disk source and resources are canonical here. There is no selection, unsaved editor input or editor
+History, and no implicit switch to another window. File operations use the shared Node path policy,
+per-file atomic publication, hash checks and guarded batch rollback. Reads discover direct directory
+metadata and requested bytes; the native compiler resolves dependencies. Transactions are bounded
+to 4096 files, 64 MiB per file and 128 MiB of old/new bytes. PNG/SVG exports use page files in a
+destination directory; existing outputs require explicit overwrite. Cancellation never replays a write.
+Standalone view and template commands are not yet provided; discover capabilities before choosing a workflow.
+Node owners share publication within the process. Other writers are rechecked before each file write;
+a multi-file change is not one filesystem-wide atomic transaction. If recovery reports a conflict,
+inspect the current files before deciding what to retry.
+
+### MCP transport
+
+For an Agent that launches MCP servers over stdio, configure `tylina` with arguments `["mcp"]` and
+the live-editor environment variables, or `["mcp", "--workspace", "/path/to/project", "--main", "main.typ"]`
+for a standalone owner. Both expose only the chosen owner's `tylina` gateway, instructions, images
+and structured results. The live bridge does not expose unrelated tools from the endpoint.
 Stdout carries only MCP protocol messages; diagnostics go to stderr without reflecting credentials.
 MCP request cancellation reaches the editor. EOF, SIGINT and SIGTERM close the upstream connection;
 closing the bridge does not close the editor or roll back a command already applied there.
-Shutdown terminates this client's legacy HTTP session before closing its transport, releasing pending
+In live-editor mode, shutdown terminates this client's legacy HTTP session before closing its transport, releasing pending
 server work and its session slot. An unreachable endpoint has a bounded shutdown deadline.
 The adapter accepts at most 16 concurrent calls and 512 KiB of arguments per call. It never retries
 mutations automatically or retargets a client when the original editor connection expires.
@@ -366,6 +416,7 @@ session-scoped MCP endpoint; new connections never silently switch an old client
 | `tylina-sdk/node` | Native processes, versioned Node workspace storage and script runtime |
 | `tylina-sdk/tools` | Shared command gateway, operation definitions and Skill contracts |
 | `tylina-sdk/commands` | Connect scripts to an authenticated live-editor MCP endpoint |
+| `tylina-sdk/local` | Open a standalone disk workspace for headless native document commands |
 | `tylina-sdk/protocol` | Runtime protocol and binary encoding helpers |
 
 [DSH adapter source and integration guide](https://github.com/tylina/dsh-tylina) provide a complete

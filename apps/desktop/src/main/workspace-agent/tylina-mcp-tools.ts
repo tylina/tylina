@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { DocumentIntelligenceService } from '../document-intelligence/service'
 import { createTylinaMcpToolService as createPortableService } from '@tylina/agent-tools/tools'
 import type { TylinaMcpToolServiceOptions } from '@tylina/agent-tools/ports'
-import { loadTylinaMcpWorkspaceSnapshot } from './tylina-mcp-workspace-snapshot'
+import { loadTylinaMcpWorkspaceSnapshot } from '@tylina/node-runtime/workspace'
 import { loadCanonicalTylinaMcpSnapshot } from './tylina-mcp-canonical-snapshot'
 export * from '@tylina/agent-tools/tools'
 

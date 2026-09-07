@@ -130,3 +130,5 @@ export function createNodeWorkspacePool(options: { lazy?: boolean; maxCachedByte
 
 export { requireWorkspaceRelativePath, nativeWorkspacePath, checkWorkspacePath } from './paths'
 export { createNodeWorkspaceFileSystem } from './file-system'
+export { loadTylinaMcpWorkspaceSnapshot } from './inspection'
+export { createNodeWorkspaceFileCommands, type NodeWorkspaceFileChange } from './file-commands'

@@ -8,13 +8,17 @@ export interface TylinaCommandEndpoint {
   tool: { name: 'tylina'; description?: string; inputSchema: Record<string, unknown>; annotations?: Partial<ToolAnnotations> }
   instructions?: string
 }
+export interface TylinaCommandConnection extends ReturnType<typeof createTylinaCommandClient> {
+  describe(): Promise<TylinaCommandEndpoint>
+  close(): Promise<void>
+}
 
 /** Connect to an explicitly granted live-editor endpoint; never discover or retarget another window silently. */
 export async function connectTylinaCommands(options: {
   url: string | URL
   headers?: Record<string, string>
   signal?: AbortSignal
-}) {
+}): Promise<TylinaCommandConnection> {
   options.signal?.throwIfAborted()
   const url = new URL(options.url)
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash) {

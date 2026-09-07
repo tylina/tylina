@@ -1,12 +1,15 @@
 import { parseArgs } from 'node:util'
 import { connectTylinaCommands } from './entries/commands'
 import { serveTylinaStdio } from './stdio'
+import { openTylinaWorkspace } from './entries/local'
 
 const help = `Tylina — shared document commands for scripts and Agents
 
 Usage: tylina <command> [--args '{"key":"value"}']
        echo '{"key":"value"}' | tylina <command> --stdin
        tylina mcp                  Start an MCP stdio bridge to that same editor
+       tylina <command> --workspace /path/to/project --main main.typ
+       tylina mcp --workspace /path/to/project --main main.typ
 
 Commands: help, editor.state, workspace.info, file.read, file.edit,
           document.validate, document.export, template.list, skill.read, ...
@@ -16,12 +19,15 @@ Set TYLINA_MCP_URL to the live editor's MCP URL and TYLINA_MCP_TOKEN to its
 access token. Credentials are never accepted as positional arguments.
 Output is a JSON tool receipt, preserving structured data and image content.
 Exit codes: 0 success, 1 failed command, 2 invalid input, 130 cancelled.
-The endpoint owns the workspace and rendering; this CLI does not launch an editor.
+Without --workspace, the endpoint owns the workspace and rendering.
+With --workspace, commands use disk files and an installed native runtime, without opening a window.
+Use --main for document commands. Main selection in MCP lasts for that process only.
 `
 
 async function run() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-    help: { type: 'boolean', short: 'h' }, args: { type: 'string' }, stdin: { type: 'boolean' }
+    help: { type: 'boolean', short: 'h' }, args: { type: 'string' }, stdin: { type: 'boolean' },
+    workspace: { type: 'string' }, main: { type: 'string' }
   } })
   if (values.help || positionals.length === 0) { process.stdout.write(help); return }
   if (positionals.length !== 1) throw new Error('Supply one command; use --help for usage')
@@ -43,13 +49,17 @@ async function run() {
   const args: unknown = json.trim() ? JSON.parse(json) : {}
   if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('Command args must be a JSON object')
   const url = process.env.TYLINA_MCP_URL
-  if (!url) throw new Error('Set TYLINA_MCP_URL using the editor’s MCP connection configuration')
+  if (!values.workspace && !url) throw new Error('Choose --workspace or set TYLINA_MCP_URL')
+  if (values.workspace && url) throw new Error('Choose a standalone workspace or an editor endpoint, not both')
+  if (values.main !== undefined && !values.workspace) throw new Error('--main requires --workspace')
   const token = process.env.TYLINA_MCP_TOKEN
   const abort = new AbortController()
   const stop = () => abort.abort(new Error('Cancelled'))
   process.on('SIGINT', stop); process.on('SIGTERM', stop)
   try {
-    const commands = await connectTylinaCommands({ url, headers: token ? { Authorization: `Bearer ${token}` } : undefined, signal: abort.signal })
+    const commands = values.workspace
+      ? await openTylinaWorkspace({ workspace: values.workspace, mainFile: values.main, signal: abort.signal })
+      : await connectTylinaCommands({ url: url!, headers: token ? { Authorization: `Bearer ${token}` } : undefined, signal: abort.signal })
     try {
       if (mcp) { await serveTylinaStdio(commands, abort); return }
       const result = await commands.execute(positionals[0]!, args as Record<string, unknown>, { signal: abort.signal })
@@ -59,7 +69,9 @@ async function run() {
   } catch (error) {
     process.exitCode = abort.signal.aborted ? 130 : 1
     // Protocol messages may contain reflected headers/URLs. Do not echo them on an untrusted endpoint failure.
-    process.stderr.write(abort.signal.aborted ? 'Tylina command cancelled.\n' : 'Tylina command failed. Check the editor connection and command arguments.\n')
+    process.stderr.write(abort.signal.aborted ? 'Tylina command cancelled.\n' : values.workspace
+      ? 'Tylina command failed. Check the workspace, main file, installed native runtime and command arguments.\n'
+      : 'Tylina command failed. Check the editor connection and command arguments.\n')
   } finally { process.off('SIGINT', stop); process.off('SIGTERM', stop) }
 }
 

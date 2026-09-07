@@ -1,21 +1,27 @@
 import { randomUUID } from 'node:crypto'
 import { realpath } from 'node:fs/promises'
 import { createWorkspaceState } from '@tylina/document-intelligence'
-import { createNodeWorkspaceFileSystem } from '@tylina/node-runtime/workspace'
-import { createWorkspacePathChild, createWorkspacePathExtension, createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
-import type { TylinaMcpWorkspaceSnapshot } from '@tylina/agent-tools/ports'
+import { createNodeWorkspaceFileSystem } from './file-system'
+import { createWorkspacePathExtension, createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
+import type { WorkspaceState } from '@tylina/document-intelligence'
 
-/** Standalone inspection has no editor owner. Discover one directory and read only explicitly requested source. */
+export interface NativeWorkspaceInspection {
+  workspace: WorkspaceState | null
+  mainFileRelativePath: string | null
+  mainFileSha256: string | null
+  sourceFileCount: number
+  resourceFileCount: number
+}
+
+/** Standalone inspection reads only explicit source paths; directory discovery belongs to file.list. */
 export async function loadTylinaMcpWorkspaceSnapshot({ rootPath, mainFilePath,
   materializedSourceFilePath = mainFilePath, sha256, signal
 }: { rootPath: string; mainFilePath: string | null; materializedSourceFilePath?: string | null;
   sha256(value: string | Uint8Array): string; signal?: AbortSignal
-}): Promise<TylinaMcpWorkspaceSnapshot> {
+}): Promise<NativeWorkspaceInspection> {
   signal?.throwIfAborted()
   const filesystem = createNodeWorkspaceFileSystem(await realpath(rootPath))
-  const entries = await filesystem.readDirectory('', signal)
-  const filePaths = new Set(entries.filter(({ kind }) => kind === 'file').map(({ name }) =>
-    createWorkspacePathChild({ rootPath, relativePath: name })))
+  const filePaths = new Set<string>()
   const relative = (path: string) => {
     const file = createWorkspacePathRelative({ rootPath, path })
     if (!file || createWorkspacePathExtension(path).toLowerCase() !== '.typ') throw new Error('The requested Typst source is not a workspace file')

@@ -9,9 +9,19 @@ export class WorkspaceVersionConflict extends Error {
 
 interface AppliedChange { path: string; before: WorkspaceFile | null; after: WorkspaceFile | null }
 const sameFile = (a: WorkspaceFile | null | undefined, b: WorkspaceFile | null | undefined) => a?.hash === b?.hash
+const publications = new Map<string, Promise<void>>()
 
 /** Per-file atomic publication, preceded by a complete conflict check. Failed batches attempt guarded rollback. */
-export async function commitProjectSnapshot(root: string, before: DiskSnapshot, desired: DiskSnapshot, signal?: AbortSignal): Promise<void> {
+export function commitProjectSnapshot(root: string, before: DiskSnapshot, desired: DiskSnapshot, signal?: AbortSignal): Promise<void> {
+  // All Node owners in this process share publication, including separate standalone connections and workspace stores.
+  const operation = (publications.get(root) ?? Promise.resolve()).then(() => publishSnapshot(root, before, desired, signal))
+  const settled = operation.then(() => undefined, () => undefined)
+  publications.set(root, settled)
+  void settled.then(() => { if (publications.get(root) === settled) publications.delete(root) })
+  return operation
+}
+
+async function publishSnapshot(root: string, before: DiskSnapshot, desired: DiskSnapshot, signal?: AbortSignal): Promise<void> {
   const changed = [...new Set([...before.files.keys(), ...desired.files.keys()])]
     .filter((path) => !sameFile(before.files.get(path), desired.files.get(path))).sort()
   const addedFolders = [...desired.folders].filter((path) => !before.folders.has(path)).sort((a, b) => a.length - b.length)

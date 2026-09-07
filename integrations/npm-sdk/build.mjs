@@ -14,7 +14,7 @@ const metadata = { version, type: 'module', license: 'UNLICENSED', publishConfig
 await mkdir(output, { recursive: true })
 const sdk = join(output, 'sdk')
 await rm(sdk, { recursive: true, force: true }); await mkdir(join(sdk, 'dist'), { recursive: true })
-const entries = ['node', 'tools', 'client', 'protocol', 'commands']
+const entries = ['node', 'tools', 'client', 'protocol', 'commands', 'local']
 const inlinedLibraries = (await readdir(join(root, 'packages'))).map((name) => `@tylina/${name}`)
 const declarations = generateDtsBundle(entries.map((name) => ({ filePath: join(base, `entries/${name}.ts`),
   libraries: { inlinedLibraries }, output: { noBanner: true, exportReferencedTypes: false } })),
