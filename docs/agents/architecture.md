@@ -301,6 +301,12 @@ WASM bundle 使用浏览器 Worker；native bundle 按 OS 和架构解析可选�
 普通 URL 参数不能选择原生进程、命令、cwd 或编译的磁盘权限。
 
 插件通过 Harness sidebar slot 提供入口，默认在对话右侧显示可调整宽度的文档侧栏。
+Better Sidebar 是可选集成，通过公开的 `registerTab` 与 `registerFileViewer` 接入。
+支持保持浏览上下文的 DOM 移动时，编辑器挂入宿主标签页；否则继续使用独立 dock。
+隐藏和展开保留同一个 iframe、编译会话与 Undo，宿主拥有标签页的位置、尺寸和浮动布局。
+`.typ` 文件入口把宿主授权路径转换为工作区相对路径，并打开对应的 main 与 active file；
+不能用文件名猜测或重新复制出另一份工作区。
+宿主标签页已显示品牌时，插件自己的工具栏只保留操作图标，不再重复品牌和会话标题。
 文档用 React portal 独立挂载，只在可见时保留所需视口宽度，不替换 Harness 的布局或工具详情 slot。
 窄屏一次显示聊天或文档，隐藏的聊天界面不接受键盘焦点；隐藏侧栏保留编辑会话与 Undo。
 用户明确选择 Harness 会话及其工作目录内的项目，再选择 main 文件；
