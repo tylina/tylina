@@ -953,7 +953,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     workspaceAgent, workspaceAgentContext, workspaceAgentSelection,
     workspaceFileRevealRequest, workspaceHistory, workspaceHistoryRequests,
     workspacePersistence, workspaceSaveIssue, workspaceSaveIssueMessage,
-    workspaceSessionSurfaceKind, workspaceSidebarModel, workspaceSidebarTooling,
+    workspaceSessionSurfaceKind, workspaceSidebarModel, workspaceSidebarTooling, setWorkspaceSidebarCollapsed,
     workspaceTerminal
   }
 }

@@ -10,12 +10,21 @@ function isAcknowledged(): boolean {
 }
 
 /** Learning actions never acknowledge the introduction on the user's behalf. */
-export function GettingStarted({ locale, onTemplates, onAgent }: {
+export function GettingStarted({ locale, onWorkspace, onTemplates, onAgent }: {
   locale: AppLocale
+  onWorkspace?: () => void
   onTemplates?: () => void
   onAgent?: () => void
 }) {
   const [acknowledged, setAcknowledged] = useState(isAcknowledged)
+  const [expired, setExpired] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const [focused, setFocused] = useState(false)
+  useEffect(() => {
+    if (acknowledged || expired || hovered || focused) return
+    const timer = window.setTimeout(() => setExpired(true), 20_000)
+    return () => window.clearTimeout(timer)
+  }, [acknowledged, expired, hovered, focused])
   useEffect(() => {
     const synchronize = (event: StorageEvent) => {
       if (event.key === acknowledgementKey || event.key === null) setAcknowledged(isAcknowledged())
@@ -23,11 +32,18 @@ export function GettingStarted({ locale, onTemplates, onAgent }: {
     window.addEventListener('storage', synchronize)
     return () => window.removeEventListener('storage', synchronize)
   }, [])
-  if (acknowledged || (!onTemplates && !onAgent)) return null
+  if (acknowledged || expired || (!onWorkspace && !onTemplates && !onAgent)) return null
   const zh = locale === 'zh-CN'
   return <SuggestionNotice as="aside" role="complementary" aria-label={zh ? '快速开始' : 'Quick start'}
+    onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+    onFocus={() => setFocused(true)} onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false)
+    }}
     icon={<IconSparkles size={17} stroke={1.8} aria-hidden="true" />}
-    message={zh ? '试试模板库和 AI 助手。' : 'Explore templates and AI.'}>
+    message={zh ? '从这里开始。' : 'Get started.'}>
+      {onWorkspace ? <button type="button" onClick={onWorkspace}>
+        {zh ? '打开工作区' : 'Open workspaces'}
+      </button> : null}
       {onTemplates ? <button type="button" onClick={onTemplates}>
         {zh ? '浏览模板库' : 'Browse templates'}
       </button> : null}

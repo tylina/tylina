@@ -63,7 +63,7 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
     workspaceAgent, workspaceAgentContext, workspaceAgentSelection,
     workspaceFileRevealRequest, workspaceHistory, workspaceHistoryRequests,
     workspacePersistence, workspaceSaveIssue, workspaceSaveIssueMessage,
-    workspaceSessionSurfaceKind, workspaceSidebarModel, workspaceSidebarTooling,
+    workspaceSessionSurfaceKind, workspaceSidebarModel, workspaceSidebarTooling, setWorkspaceSidebarCollapsed,
     workspaceTerminal
   } = view
   const activeWorkspaceRootPath = browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath
@@ -279,6 +279,7 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
       />
       <SuggestionNotices>
         {workspaceSessionSurfaceKind === 'editor' ? <GettingStarted locale={locale}
+          onWorkspace={host?.workspaceNavigation === false ? undefined : () => setWorkspaceSidebarCollapsed(false)}
           onTemplates={templateGallery ? () => {
             setTemplateGalleryInitialSelectedSpec(null)
             setIsTemplateGalleryOpen(true)
