@@ -11,11 +11,12 @@ export class CompilerWorkerError extends Error {
 export interface WorkerTransportOptions {
   timeoutMs?: number
   startupTimeoutMs?: number
+  resolveFiles?(rootPath: string, paths: string[], signal: AbortSignal): Promise<Array<{ path: string; contentsBase64: string }>>
   onFailure?(error: CompilerWorkerError): void
 }
 
 export interface WorkerEndpoint {
-  postMessage(message: SidecarServeRequest): void
+  postMessage(message: SidecarServeRequest | { id: number; type: 'workspace-files'; files?: Array<{ path: string; contentsBase64: string }>; error?: string }): void
   addEventListener(type: 'message', listener: (event: WorkerMessage) => void): void
   addEventListener(type: 'error' | 'messageerror', listener: (event: WorkerFailure) => void): void
   removeEventListener(type: 'message', listener: (event: WorkerMessage) => void): void
@@ -25,16 +26,19 @@ export interface WorkerEndpoint {
 
 /** Ordered delivery, independent request correlation, and instance-owned Worker disposal. */
 export function createWorkerTransport(worker: WorkerEndpoint, options: WorkerTransportOptions = {}): TinymistTransport {
+  const lifetime = new AbortController()
   let nextId = 1
   let stopped: Error | undefined
   let ready = false
   const pending = new Map<number, {
+    rootPath: string;
     resolve(value: unknown): void; reject(error: Error): void; timer: ReturnType<typeof setTimeout>
   }>()
 
   function stop(error: Error): void {
     if (stopped) return
     stopped = error
+    lifetime.abort()
     worker.removeEventListener('message', onMessage)
     worker.removeEventListener('error', onError)
     worker.removeEventListener('messageerror', onMessageError)
@@ -55,6 +59,23 @@ export function createWorkerTransport(worker: WorkerEndpoint, options: WorkerTra
     }
     const request = pending.get(data.id)
     if (!request) return
+    if ('type' in data && data.type === 'workspace-files') {
+      if (!('paths' in data) || !Array.isArray(data.paths) || data.paths.length > 4096 || data.paths.some((path) => typeof path !== 'string')) {
+        stop(new CompilerWorkerError('Invalid compiler file request')); return
+      }
+      const id = data.id
+      clearTimeout(request.timer)
+      request.timer = setTimeout(() => stop(new CompilerWorkerError('Repository file download timed out')), options.startupTimeoutMs ?? 180_000)
+      const finish = () => {
+        clearTimeout(request.timer)
+        request.timer = setTimeout(() => stop(new CompilerWorkerError('Compiler stopped responding after loading a dependency')), options.timeoutMs ?? 30_000)
+      }
+      void (options.resolveFiles?.(request.rootPath, data.paths as string[], lifetime.signal) ?? Promise.resolve([])).then(
+        (files) => { if (!stopped && pending.has(id)) { finish(); worker.postMessage({ id, type: 'workspace-files', files }) } },
+        (error: unknown) => { if (!stopped && pending.has(id)) { finish(); worker.postMessage({ id, type: 'workspace-files', error: error instanceof Error ? error.message : String(error) }) } }
+      )
+      return
+    }
     if (('result' in data) === ('error' in data) || ('error' in data && typeof data.error !== 'string')) {
       stop(new CompilerWorkerError('Compiler Worker returned an invalid response'))
       return
@@ -87,7 +108,7 @@ export function createWorkerTransport(worker: WorkerEndpoint, options: WorkerTra
         const timer = setTimeout(() => stop(new CompilerWorkerError(
           `Compiler stopped responding (${request.query.kind}). The compiler will restart on the next request.`
         )), timeout)
-        pending.set(id, { resolve, reject, timer })
+        pending.set(id, { rootPath: request.workspace.rootPath, resolve, reject, timer })
         try { worker.postMessage({ ...request, id }) }
         catch (error) { stop(new CompilerWorkerError(error instanceof Error ? error.message : String(error))) }
       })

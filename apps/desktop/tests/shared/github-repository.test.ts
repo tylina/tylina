@@ -74,3 +74,29 @@ test('tree URLs can select a branch and folder without treating the folder as a 
   expect(resolved.ref).toBe('main')
   expect(resolved.main).toBeUndefined()
 })
+
+test('a subdirectory import fetches only its tree and the chosen main bytes', async () => {
+  const bytes = new TextEncoder().encode('#include "body.typ"')
+  const sha = await gitBlobId(bytes), subtree = 'c'.repeat(40)
+  const request = vi.fn(async (url: string | URL | Request) => {
+    const address = String(url)
+    if (address.endsWith(`/git/trees/${tree}`)) return Response.json({ tree: [
+      { path: 'paper', type: 'tree', sha: subtree }, { path: 'huge', type: 'tree', sha: 'd'.repeat(40) }
+    ] })
+    if (address.endsWith(`/git/trees/${subtree}?recursive=1`)) return Response.json({ truncated: false, tree: [
+      { path: 'main.typ', type: 'blob', mode: '100644', size: bytes.length, sha },
+      { path: 'body.typ', type: 'blob', mode: '100644', size: bytes.length, sha },
+      { path: 'large.bin', type: 'blob', mode: '100644', size: 999999999, sha },
+      { path: 'vendor', type: 'commit', mode: '160000', sha }
+    ] })
+    expect(address).toBe(`https://raw.githubusercontent.com/Owner/Repo/${commit}/paper/main.typ`)
+    return new Response(bytes)
+  })
+  const result = await new GitHubRepositoryClient(request).checkout(revision,
+    { ...limits, directory: 'paper', dependenciesOnly: true, main: 'main.typ' }, signal())
+  expect(result.files.map((file) => file.path)).toEqual(['main.typ'])
+  expect(result.checkout.directory).toBe('paper')
+  expect(result.checkout.materialized).toEqual(['main.typ'])
+  expect(result.checkout.files.map((file) => file.path)).toEqual(['main.typ', 'body.typ', 'large.bin'])
+  expect(request).toHaveBeenCalledTimes(3)
+})

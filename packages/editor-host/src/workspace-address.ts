@@ -5,12 +5,14 @@ export type RepositoryProvider = 'github' | 'gitlab'
 export type WorkspaceView = 'document' | 'split' | 'slides'
 export type WorkspaceAddress = {
   target: { kind: 'local'; id: string } | { kind: 'repository'; url: string; ref?: string; provider?: RepositoryProvider }
+  directory?: string
+  dependenciesOnly?: boolean
   main?: string | null
   file?: string | null
   view?: WorkspaceView
 }
 
-const keys = ['workspace', 'repo', 'provider', 'ref', 'main', 'file', 'view'] as const
+const keys = ['workspace', 'repo', 'provider', 'ref', 'dir', 'load', 'main', 'file', 'view'] as const
 
 /** Query routes also work on static hosts and when the application is mounted below /app/. */
 export function parseWorkspaceAddress(url: URL): WorkspaceAddress | null {
@@ -33,10 +35,15 @@ export function parseWorkspaceAddress(url: URL): WorkspaceAddress | null {
     if (!isCanonicalVirtualWorkspaceRelativePath(value) || value.includes('\0')) throw new Error(`Invalid ${key} file path`)
     return value
   }
+  const directory = query.get('dir') ?? undefined
+  if (directory !== undefined && (!directory || !isCanonicalVirtualWorkspaceRelativePath(directory))) throw new Error('Invalid workspace directory')
+  const load = query.get('load')
+  if (load !== null && load !== 'dependencies' && load !== 'all') throw new Error('Invalid repository loading mode')
   const view = query.get('view')
   if (view !== null && view !== 'document' && view !== 'split' && view !== 'slides') throw new Error('Unknown document view')
   return {
     target: id !== null ? { kind: 'local', id } : { kind: 'repository', url: repository!, ref: query.get('ref') ?? undefined, ...(provider ? { provider } : {}) },
+    directory, dependenciesOnly: load === null ? undefined : load === 'dependencies',
     main: path('main'), file: path('file'), view: view ?? undefined
   }
 }
@@ -50,6 +57,8 @@ export function writeWorkspaceAddress(base: URL, address: WorkspaceAddress): URL
     if (address.target.provider) url.searchParams.set('provider', address.target.provider)
     if (address.target.ref !== undefined) url.searchParams.set('ref', address.target.ref)
   }
+  if (address.directory) url.searchParams.set('dir', address.directory)
+  if (address.dependenciesOnly !== undefined) url.searchParams.set('load', address.dependenciesOnly ? 'dependencies' : 'all')
   if (address.main !== undefined) url.searchParams.set('main', address.main ?? '')
   if (address.file !== undefined) url.searchParams.set('file', address.file ?? '')
   if (address.view !== undefined) url.searchParams.set('view', address.view)
@@ -58,6 +67,10 @@ export function writeWorkspaceAddress(base: URL, address: WorkspaceAddress): URL
 }
 
 export interface RepositoryCheckout {
+  directory?: string
+  /** Lightweight imports retain provenance, but are not pushable Git working copies. */
+  dependenciesOnly?: boolean
+  materialized?: string[]
   provider: RepositoryProvider
   url: string
   ref: string
@@ -74,13 +87,14 @@ export interface WorkspaceAddressRecord {
   checkout?: RepositoryCheckout
 }
 
-export function repositoryWorkspaceKey(url: string, ref: string, provider: RepositoryProvider = 'github'): string {
+export function repositoryWorkspaceKey(url: string, ref: string, provider: RepositoryProvider = 'github', directory = '', dependenciesOnly = false): string {
+  if (directory || dependenciesOnly) return JSON.stringify([provider, url, ref, directory, dependenciesOnly])
   return JSON.stringify(provider === 'github' ? [url, ref] : [provider, url, ref])
 }
 
 export function repositoryShareAddress(address: WorkspaceAddress, checkout: RepositoryCheckout): WorkspaceAddress {
   const files = new Set(checkout.files.map((file) => file.path))
   const published = (path: string | null | undefined) => path == null || files.has(path) ? path : null
-  return { ...address, target: { kind: 'repository', url: checkout.url, ref: checkout.commit, provider: checkout.provider },
+  return { ...address, directory: checkout.directory, dependenciesOnly: checkout.dependenciesOnly, target: { kind: 'repository', url: checkout.url, ref: checkout.commit, provider: checkout.provider },
     main: published(address.main), file: published(address.file) ?? undefined }
 }

@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { prepare_template_archive } from '../generated/tylina_tinymist.js'
+import { prepare_template_archive } from '../generated/asset-urls.js'
 import { loadCompilerAssets } from './compiler-assets'
 import { loadAsset } from './asset-cache'
 import type { PreparedTemplatePackage } from './template-package'

@@ -26,3 +26,19 @@
   .workspaceRepositoryPlatform { align-items: stretch; flex-direction: column; }
   .workspaceRepositoryPlatform > label:first-child { flex: auto; }
 }
+
+.workspaceRepositoryExamples { border-top: 1px solid var(--tylina-border); padding-top: 14px; }
+.workspaceRepositoryExamples h3 { margin: 0 0 6px; color: var(--tylina-text-muted); font-size: 12px; font-weight: 500; }
+.workspaceRepositoryExamples button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 8px; border: 0; text-align: left; background: transparent; }
+.workspaceRepositoryExamples button:hover:not(:disabled) { background: var(--tylina-surface-hover); }
+.workspaceRepositoryExamples button > span { display: grid; gap: 3px; min-width: 0; }
+.workspaceRepositoryExamples strong { font-weight: 500; }
+.workspaceRepositoryExamples small { color: var(--tylina-text-muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+.workspaceRepositoryExamples svg { flex-shrink: 0; color: var(--tylina-text-muted); }
+
+.workspaceLinksBody .workspaceRepositoryDependencyOption { display: flex; align-items: center; gap: 8px; font-weight: 400; line-height: 1.5; }
+.workspaceRepositoryDependencyOption input { width: 15px; height: 15px; margin: 0; flex: 0 0 auto; accent-color: var(--tylina-accent); }
+@media (min-width: 540px) {
+  .workspaceRepositoryExamples { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 8px; }
+  .workspaceRepositoryExamples h3 { grid-column: 1 / -1; }
+}

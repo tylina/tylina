@@ -5,6 +5,8 @@ import { useEditorHost } from '../app/editor-host'
 import { useI18n } from '../app/locale'
 import { useDialogFocus } from '../app/use-dialog-focus'
 import { repositoryInputAddress, type RepositoryInputPlatform } from '@tylina/editor-host/repository-input'
+import type { WorkspaceLinkOpenRequest } from '@tylina/editor-host/workspace-links'
+import { RepositoryExamples } from './repository-examples'
 import { RepositoryFields } from './repository-fields'
 import './links.css'
 
@@ -39,21 +41,26 @@ export function WorkspaceLinks() {
     <span>{backgroundProgress.total ? t('links.progress', backgroundProgress) : t('links.opening')}</span>
     <button type="button" onClick={() => api.cancel(backgroundProgress.id)}>{t('links.cancel')}</button>
   </div> : null
-  const submit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const values = new FormData(event.currentTarget)
+  const open = async (target: Omit<WorkspaceLinkOpenRequest, 'id'>) => {
     const id = crypto.randomUUID()
     request.current = id
     setBusy(true); setError(''); setProgress(null)
     try {
-      const target = repositoryInputAddress(String(values.get('url')), String(values.get('platform')) as RepositoryInputPlatform, String(values.get('site') ?? 'https://gitlab.com'))
-      const opened = await api.open({ id, ...target,
-        ref: String(values.get('ref')).trim() || undefined, main: String(values.get('main')).trim() || undefined })
+      const opened = await api.open({ id, ...target })
       if (request.current !== id) return
       if (opened) close()
       else setError(t('links.cancelled'))
     } catch (error) { if (request.current === id) setError(error instanceof Error ? error.message : String(error)) }
     finally { if (request.current === id) { request.current = null; setBusy(false) } }
+  }
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const values = new FormData(event.currentTarget)
+    try {
+      const target = repositoryInputAddress(String(values.get('url')), String(values.get('platform')) as RepositoryInputPlatform, String(values.get('site') ?? 'https://gitlab.com'))
+      void open({ ...target, directory: String(values.get('directory') ?? '').trim() || undefined, dependenciesOnly: values.has('dependenciesOnly'), ref: String(values.get('ref') ?? '').trim() || undefined,
+        main: String(values.get('main') ?? '').trim() || undefined })
+    } catch (error) { setError(error instanceof Error ? error.message : String(error)) }
   }
   const link = (kind: 'local' | 'remote', value: string) => <div className="workspaceLinkCard">
     <label htmlFor={`workspace-link-${kind}`}>{t(kind === 'local' ? 'links.local' : 'links.remote')}</label>
@@ -73,6 +80,7 @@ export function WorkspaceLinks() {
         {busy && <p role="status">{progress ? t('links.progress', progress) : t('links.opening')}</p>}
         {error && <p role="alert" className="workspaceLinksError">{error}</p>}
         <footer><button type="button" onClick={close}>{t('links.cancel')}</button><button type="submit" disabled={busy}>{t('links.submit')}</button></footer>
+        <RepositoryExamples busy={busy} onOpen={(target) => { void open(target) }} />
       </form> : <div className="workspaceLinksBody">{links && <>{link('local', links.local)}{links.remote && link('remote', links.remote)}</>}
         {error && <p role="alert" className="workspaceLinksError">{error}</p>}</div>}
     </section>

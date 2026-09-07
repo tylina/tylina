@@ -1,10 +1,12 @@
+import { manifestUrl } from '../generated/asset-urls.js'
+import { wasmUrl } from '../generated/asset-urls.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import init, { inspect_font, WasmCompiler } from '../generated/tylina_tinymist.js'
+import init, { inspect_font, WasmCompiler } from '../generated/asset-urls.js'
 
-await init({ module_or_path: await readFile(new URL('../generated/tylina_tinymist_bg.wasm', import.meta.url)) })
-const manifest = JSON.parse(await readFile(new URL('../generated/runtime.json', import.meta.url), 'utf8'))
+await init({ module_or_path: await readFile(new URL(wasmUrl)) })
+const manifest = JSON.parse(await readFile(new URL(manifestUrl), 'utf8'))
 const families = new Map()
 for (const asset of manifest.fontAssets) {
   for (const face of asset.faces) {
@@ -41,7 +43,7 @@ test('catalog includes the complete requested regional Noto and IBM Plex familie
 
 test('every catalog face agrees with the actual pinned font bytes', async () => {
   for (const asset of manifest.fontAssets) {
-    const bytes = await readFile(new URL(`../generated/${asset.file}`, import.meta.url))
+    const bytes = await readFile(new URL(asset.file, manifestUrl))
     assert.deepEqual(inspect_font(bytes), asset.faces, asset.file)
   }
 })
@@ -62,7 +64,7 @@ test('regional Sans and Mono selection shares one collection without fetching ot
   assert.deepEqual(requested.filter((asset) => asset.file.includes('CJK')).map((asset) => asset.file),
     ['fonts/NotoSansCJK-Regular.ttc'])
   for (const asset of requested) {
-    compiler.install_font(asset.id, await readFile(new URL(`../generated/${asset.file}`, import.meta.url)))
+    compiler.install_font(asset.id, await readFile(new URL(asset.file, manifestUrl)))
   }
   const result = query()
   assert.equal(result.error, undefined)
@@ -94,7 +96,7 @@ test('IBM Plex families typeset their scripts and math with real selected font s
         for (const id of missing) {
           assert.ok(!loaded.has(id), `${family} re-requested an installed font`)
           const asset = manifest.fontAssets.find((asset) => asset.id === id)
-          compiler.install_font(id, await readFile(new URL(`../generated/${asset.file}`, import.meta.url)))
+          compiler.install_font(id, await readFile(new URL(asset.file, manifestUrl)))
           loaded.add(id)
         }
       }

@@ -5,6 +5,8 @@ import { useI18n } from '../app/locale'
 export function RepositoryFields({ busy }: { busy: boolean }) {
   const { t } = useI18n()
   const [platform, setPlatform] = useState<RepositoryInputPlatform>('link')
+  const [dependenciesOnly, setDependenciesOnly] = useState(true)
+  const [directory, setDirectory] = useState('')
   const [site, setSite] = useState('https://gitlab.com')
   return <>
     <div className="workspaceRepositoryPlatform">
@@ -21,6 +23,11 @@ export function RepositoryFields({ busy }: { busy: boolean }) {
         if (platform !== 'gitlab') return
         try { const url = new URL(event.currentTarget.value); if (url.protocol === 'https:' && !url.username && !url.password) setSite(url.origin) } catch { /* Relative project paths use the selected site. */ }
       }} /></label>
+    <label>{t('links.directory')}<input name="directory" value={directory} onChange={(event) => setDirectory(event.currentTarget.value)}
+      disabled={busy} maxLength={4096} placeholder="charged-ieee/template" /></label>
+    <label className="workspaceRepositoryDependencyOption"><input type="checkbox" name="dependenciesOnly" checked={dependenciesOnly}
+      disabled={busy} onChange={(event) => setDependenciesOnly(event.currentTarget.checked)} />{t('links.dependenciesOnly')}</label>
+    <p className="workspaceLinksHint">{t(dependenciesOnly || directory ? 'links.lightweightHint' : 'links.completeHint')}</p>
     <details className="workspaceRepositoryOptions"><summary>{t('links.options')}</summary><div>
       <label>{t('links.ref')}<input name="ref" maxLength={1024} disabled={busy} /></label>
       <label>{t('links.main')}<input name="main" maxLength={4096} placeholder="main.typ" disabled={busy} /></label>

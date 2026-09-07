@@ -148,15 +148,21 @@ Web 使用 query 地址，保留部署目录。`workspace` 是不含本机路径
 地址索引与工作区内容在同一 IndexedDB transaction 中建立或删除。
 
 `packages/repository` 拥有可在 Browser/Node 运行的 Git 对象、index 状态与 GitHub 客户端；
-共享链接界面只消费 host capability。匿名导入固定 commit、下载完整 file tree，
-校验 Git blob hash 并保留 executable mode；有界下载失败或取消时终止其余请求。
+共享链接界面只消费 host capability。匿名导入固定 commit 并校验 Git blob hash。
+`dir` 选择真实工作区子目录，`main` 相对该根目录；`load=dependencies` 默认只下载主文件，
+由真实 Typst VFS 的缺失文件访问逐步下载依赖，动态路径不通过源码扫描猜测。
+GitHub 按目录 tree ID 逐层读取索引，GitLab 使用固定 commit 的 path 分页，均不下载范围外文件。
+轻量工作副本保留来源、目录和已物化文件集合；删除过或已修改的文件不会被依赖补齐覆盖。
+轻量模式只创建本地 Git，不绑定可推送远端；完整仓库使用 `load=all` 且不指定子目录。
+新增依赖通过持久化事务和共享文件通知进入 canonical workspace，切换工作区会取消旧请求。
+完整 Git 工作副本保留 executable mode；有界下载失败或取消时终止其余请求。
 现有远程工作副本优先于新下载，不能用分享地址静默覆盖本地修改。
 共享界面分别给出本浏览器的工作副本地址和固定远程 commit 的分享地址；
 后者不包含尚未推送的修改。Repository metadata、凭据与宿主 query 不写入导出文档或分享链接。
 
 GitLab 下载适配器独立于 GitHub API，按明确的 HTTPS instance origin 限定凭据；
 禁止重定向，取消账户会终止使用该凭据的请求。
-它按固定 commit 分页读取完整 tree，校验每个 blob 与路径对应的 subtree，
+完整仓库模式按固定 commit 分页读取 tree，校验每个 blob 与路径对应的 subtree，
 保留二进制、BOM、换行和 executable mode，并在失败时取消并等待其余下载。
 只读下载发生网络中断、超时或临时服务器错误时最多重试一次；响应体也从头读取，
 用户取消或账户断开会终止重试，权限、大小和对象校验错误不能通过重试绕过。
@@ -1876,3 +1882,10 @@ Renderer 的候选 session 绑定 file、revision、range 和 source slice；
 5. 大 fixture benchmark: cold/warm compile、render/patch、source query、p50/p95、stale result 与输入完整性。
 
 测试证据应固化为断言和 fixture。临时截图路径、一次本机耗时和 commit 过程不写进长期文档。
+
+### Web 运行时产物发布
+
+WASM、字体清单与绑定先在临时目录完整生成并校验，再发布到不可变的版本目录。
+唯一 JS 入口原子切换同一版本的绑定、WASM 与资源 URL；下载或构建失败保留上一套完整产物。
+浏览器验证派生缓存的哈希，损坏缓存会删除并重取；网络完整性失败最多绕过 HTTP 缓存重试一次。
+校验失败不能进入编译，也不能影响 canonical source 的保存。

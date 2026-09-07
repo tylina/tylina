@@ -1,3 +1,4 @@
+import { isLightweightCheckout, type createRemoteWorkspaceFiles } from './remote-files'
 import { workspaceLinkAddress, type WorkspaceLinksApi, type WorkspaceLinkOpenRequest } from '@tylina/editor-host/workspace-links'
 import { parseWorkspaceAddress, writeWorkspaceAddress, repositoryWorkspaceKey, repositoryShareAddress, type WorkspaceAddress, type WorkspaceAddressRecord } from '@tylina/editor-host/workspace-address'
 import { createWorkspacePathRelative, createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
@@ -10,7 +11,7 @@ import type { BrowserWorkspaceStore } from './store'
 import { recentEntry } from './importing'
 import { addFiles, WORKSPACE_FILE_LIMIT, WORKSPACE_SIZE_LIMIT, FILE_SIZE_LIMIT } from './bytes'
 
-export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecycle: ReturnType<typeof createBrowserLifecycle>, menus: ReturnType<typeof createBrowserMenus>, client = new RepositoryReader()) {
+export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecycle: ReturnType<typeof createBrowserLifecycle>, menus: ReturnType<typeof createBrowserMenus>, client = new RepositoryReader(), remoteFiles?: ReturnType<typeof createRemoteWorkspaceFiles>) {
   const show = createEvent<'open' | 'share'>()
   const progress = createEvent<{ id: string; completed: number; total: number; finished?: boolean }>()
   let pending: { id: string; abort: AbortController } | null = null
@@ -32,6 +33,7 @@ export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecy
     const display = menus.getState().displayState
     return {
       target: remote && address.checkout ? { kind: 'repository', url: address.checkout.url, ref: address.checkout.ref, provider: address.checkout.provider } : { kind: 'local', id: address.id },
+      directory: address.checkout?.directory, dependenciesOnly: address.checkout?.dependenciesOnly,
       main: relative(current.mainFilePath), file: relative(current.activeSourceFilePath),
       view: display.slidesMode ? 'slides' : display.splitView ? 'split' : 'document'
     }
@@ -42,19 +44,24 @@ export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecy
       if (!existing) throw new Error('This workspace is not stored in this browser. Open it in the original browser or import its ZIP.')
       return existing
     }
+    address.dependenciesOnly ??= true
     const target = address.target
     const { location, provider } = parseRepositoryLocation(target.url, target.provider)
     if (target.ref && !location.tail) {
-      const existing = await store.database.findAddress('remoteKey', repositoryWorkspaceKey(location.url, target.ref, provider))
+      const existing = await store.database.findAddress('remoteKey', repositoryWorkspaceKey(location.url, target.ref, provider, address.directory, address.dependenciesOnly))
       if (existing) return existing
     }
     const resolved = await client.resolve({ url: target.url, provider, ref: target.ref, main: address.main ?? undefined }, signal)
     const { revision } = resolved
-    if (address.main === undefined && revision.main) address.main = revision.main
-    const key = repositoryWorkspaceKey(revision.location.url, revision.ref, provider)
+    address.directory ??= revision.directory
+    if (address.main === undefined && revision.main) {
+      address.main = address.directory ? createWorkspacePathRelative({ rootPath: `/${address.directory}`, path: `/${revision.main}` }) ?? undefined : revision.main
+      if (address.directory && !address.main) throw new Error('The linked main file is outside the workspace subdirectory')
+    }
+    const key = repositoryWorkspaceKey(revision.location.url, revision.ref, provider, address.directory, address.dependenciesOnly)
     const cached = await store.database.findAddress('remoteKey', key)
     if (cached) return cached
-    const result = await client.checkout(resolved, { files: WORKSPACE_FILE_LIMIT, fileBytes: FILE_SIZE_LIMIT, totalBytes: WORKSPACE_SIZE_LIMIT }, signal,
+    const result = await client.checkout(resolved, { files: WORKSPACE_FILE_LIMIT, fileBytes: FILE_SIZE_LIMIT, totalBytes: WORKSPACE_SIZE_LIMIT, directory: address.directory, dependenciesOnly: address.dependenciesOnly, main: address.main ?? undefined }, signal,
       (completed, total) => progress.emit({ id, completed, total }))
     signal.throwIfAborted()
     const rootPath = `/workspaces/${crypto.randomUUID()}`
@@ -67,7 +74,7 @@ export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecy
     const record: WorkspaceAddressRecord = { rootPath, id: crypto.randomUUID(), remoteKey: key, checkout: result.checkout }
     const objects = await Promise.all(result.files.map((file) => gitObject('blob', file.bytes)))
     signal.throwIfAborted()
-    try { await store.create(workspace, record, { state: initializeGit(rootPath, result.checkout), objects }) }
+    try { await store.create(workspace, record, { state: initializeGit(rootPath, isLightweightCheckout(result.checkout) ? null : result.checkout), objects }) }
     catch (error) {
       // Another tab may finish this checkout first. Its working copy remains authoritative.
       const winner = await store.database.findAddress('remoteKey', key)
@@ -84,6 +91,7 @@ export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecy
     try {
       const record = await resolve(address, id, operation.abort.signal)
       operation.abort.signal.throwIfAborted()
+      if (address.main) await remoteFiles?.read(record.rootPath, [createWorkspacePathChild({ rootPath: record.rootPath, relativePath: address.main })], operation.abort.signal)
       const workspace = await store.database.readWorkspace(record.rootPath)
       if (!workspace) throw new Error('This workspace no longer exists')
       const entry = (await store.database.readSession())?.recentEntries.find((entry) => entry.rootPath === record.rootPath)
@@ -107,7 +115,7 @@ export function createBrowserWorkspaceLinks(store: BrowserWorkspaceStore, lifecy
     }
   }
   const api: WorkspaceLinksApi = {
-    onShow: show.subscribe, onProgress: progress.subscribe,
+    show: show.emit, onShow: show.subscribe, onProgress: progress.subscribe,
     async open(request: WorkspaceLinkOpenRequest) {
       const url = new URL(request.url)
       const address = url.origin === base.origin ? parseWorkspaceAddress(url) : null

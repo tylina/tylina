@@ -1,3 +1,5 @@
+import { createRemoteWorkspaceFiles } from './workspace/remote-files'
+import { RepositoryReader } from '@tylina/repository'
 import { BrowserStorageError } from './storage/open-database'
 import { createBrowserGit } from './git'
 import { createBrowserAgent } from './agent'
@@ -61,17 +63,18 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     const error = new Error(translateBrowser('compilerRestart'), { cause })
     if (options.onError) options.onError(error); else console.error(error)
   }
-  const compiler = options.runtime?.compiler ?? createBrowserCompiler({ onFailure: onCompilerFailure })
-  const sourceCommands = options.runtime?.sourceCommands ?? createBrowserCompiler({ onFailure: onCompilerFailure })
-  const languageService = options.runtime?.languageService ?? createBrowserLanguageService()
   const menus = createBrowserMenus()
   const git = options.workspaceNavigation === false ? undefined : createBrowserGit(store, lifecycle, storageName)
-  const links = options.workspaceNavigation === false ? undefined : createBrowserWorkspaceLinks(store, lifecycle, menus, git?.reader)
+  const remoteFiles = createRemoteWorkspaceFiles(store, git?.reader ?? new RepositoryReader())
+  const compiler = options.runtime?.compiler ?? createBrowserCompiler({ onFailure: onCompilerFailure, resolveFiles: remoteFiles.read })
+  const sourceCommands = options.runtime?.sourceCommands ?? createBrowserCompiler({ onFailure: onCompilerFailure, resolveFiles: remoteFiles.read })
+  const languageService = options.runtime?.languageService ?? createBrowserLanguageService()
+  const links = options.workspaceNavigation === false ? undefined : createBrowserWorkspaceLinks(store, lifecycle, menus, git?.reader, remoteFiles)
   if (links) git?.setBranchNavigation(async (url, ref, signal, provider) => {
     const id = crypto.randomUUID()
     const abort = () => links.api.cancel(id)
     signal.addEventListener('abort', abort, { once: true })
-    try { return await links.openAddress({ target: { kind: 'repository', url, ref, provider } }, id) }
+    try { return await links.openAddress({ target: { kind: 'repository', url, ref, provider }, dependenciesOnly: false }, id) }
     finally { signal.removeEventListener('abort', abort) }
   })
   const settings = createBrowserSettings()
@@ -92,6 +95,11 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const history = createBrowserHistory(options.database ? createMemoryHistoryStorage() : createHistoryStorage(`${storageName}-history`))
   history.api.storage = options.database ? 'session' : 'browser'
   const persistence = createBrowserWorkspacePersistence(store, surface, (files) => validateFontFiles(sourceCommands, files))
+  const readTextFile = persistence.readWorkspaceTextFile
+  persistence.readWorkspaceTextFile = async (request) => {
+    await remoteFiles.read(request.rootPath, [request.path])
+    return readTextFile(request)
+  }
   const loadSession = persistence.loadSession
   let initialSessionPending = true
   persistence.loadSession = async () => {
@@ -136,7 +144,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
       const name = entry?.label ?? createWorkspacePathBasename(snapshot.mainFilePath ?? snapshot.rootPath)
       surface.download(`${name}.zip`, await packWorkspace(snapshot), 'application/zip')
     },
-    dispose() { help?.dispose(); agent.dispose(); skills.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
+    dispose() { remoteFiles.dispose(); help?.dispose(); agent.dispose(); skills.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
   }
 }
 

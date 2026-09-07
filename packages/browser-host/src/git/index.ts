@@ -1,3 +1,4 @@
+import { isLightweightCheckout } from '../workspace/remote-files'
 import type { WorkspaceGitApi, WorkspaceGitStatus } from '@tylina/editor-host/workspace-git'
 import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
 import { GitHubRepositoryClient, initializeGit, gitChanges, stageGit, unstageGit, commitGit, gitObject,
@@ -32,7 +33,7 @@ export function createBrowserGit(store: BrowserWorkspaceStore, lifecycle: Return
     const state = await store.database.readGit(rootPath)
     if (state) return state
     const address = await store.database.readAddress(rootPath)
-    if (!address?.checkout) return null
+    if (!address?.checkout || isLightweightCheckout(address.checkout)) return null
     // Upgrade an existing remote working copy without treating edited bytes as the checkout baseline.
     return store.database.transaction(async (store) => {
       const current = await store.readGit(rootPath)

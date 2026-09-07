@@ -1,5 +1,5 @@
 const messages = {
-  openUrl: ['Open from URL…', '从链接打开…'], workspaceLinks: ['Workspace links…', '工作区链接…'],
+  openUrl: ['Open from GitHub / GitLab…', '从 GitHub / GitLab 打开…'], workspaceLinks: ['Workspace links…', '工作区链接…'],
   loading: ['Opening workspace…', '正在打开工作区…'],
   compilerRestart: ['The document engine stopped responding and was reset. Your edits are preserved; you can continue editing or switch documents.',
     '文档引擎停止响应，已重置。编辑内容仍然保留，可以继续编辑或切换文档。'],

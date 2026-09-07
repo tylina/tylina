@@ -1,13 +1,15 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, readdirSync } from 'node:fs'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { tinymistSource } from './tinymist-source.mjs'
+import { publishWebRuntime } from './publish-web-runtime.mjs'
 import { prepareWebFonts, digest } from './prepare-web-fonts.mjs'
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)))
 const { identity } = tinymistSource(repoRoot)
-const outDir = join(repoRoot, 'packages/wasm-runtime/generated')
+mkdirSync(join(repoRoot, 'target'), { recursive: true })
+const outDir = mkdtempSync(join(repoRoot, 'target/web-runtime-'))
 const result = spawnSync('wasm-pack', [
   'build', 'crates/tylina-tinymist', '--target', 'web', '--profile', 'wasm-release',
   '--no-pack', '--no-opt', '--out-dir', outDir,
@@ -45,16 +47,4 @@ writeFileSync(join(outDir, 'runtime.json'), JSON.stringify({
   schemaVersion: 1, tinymist: identity, typst: assets.version, fonts, fontAssets, licenses,
   wasmBytes: wasm.byteLength, wasmSha256: digest(wasm)
 }) + '\n')
-// Static URL expressions let Vite emit content-addressed assets for any base path.
-const assetUrl = (file) => `new URL(${JSON.stringify(`./${file}`)}, import.meta.url).href`
-writeFileSync(join(outDir, 'asset-urls.js'), [
-  `export const wasmUrl = ${assetUrl('tylina_tinymist_bg.wasm')};`,
-  `export const manifestUrl = ${assetUrl('runtime.json')};`,
-  `export const licenseUrls = [${licenses.map(assetUrl).join(',\n')}];`,
-  `export const fontUrls = {${fontAssets.map((font) => `${JSON.stringify(font.id)}: ${assetUrl(font.file)}`).join(',\n')}};`
-].join('\n') + '\n')
-writeFileSync(join(outDir, 'asset-urls.d.ts'), [
-  'export const wasmUrl: string;', 'export const manifestUrl: string;',
-  'export const licenseUrls: string[];',
-  'export const fontUrls: Record<string, string>;'
-].join('\n') + '\n')
+await publishWebRuntime(outDir, join(repoRoot, 'packages/wasm-runtime/generated'))

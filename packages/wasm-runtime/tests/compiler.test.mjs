@@ -1,10 +1,12 @@
+import { manifestUrl } from '../generated/asset-urls.js'
+import { wasmUrl } from '../generated/asset-urls.js'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
-import init, { WasmCompiler } from '../generated/tylina_tinymist.js'
+import init, { WasmCompiler } from '../generated/asset-urls.js'
 
-await init({ module_or_path: await readFile(new URL('../generated/tylina_tinymist_bg.wasm', import.meta.url)) })
-const regularFont = await readFile(new URL('../generated/fonts/LibertinusSerif-Regular.otf', import.meta.url))
+await init({ module_or_path: await readFile(new URL(wasmUrl)) })
+const regularFont = await readFile(new URL('./fonts/LibertinusSerif-Regular.otf', manifestUrl))
 
 function createCompiler(t) {
   const compiler = new WasmCompiler()
@@ -88,7 +90,7 @@ test('WASM discovers a computed package import and compiles after the host suppl
 test('WASM requests only needed catalog fonts for generated Chinese, bold, and math content', async (t) => {
   const compiler = new WasmCompiler()
   t.after(() => compiler.free())
-  const manifest = JSON.parse(await readFile(new URL('../generated/runtime.json', import.meta.url), 'utf8'))
+  const manifest = JSON.parse(await readFile(new URL(manifestUrl), 'utf8'))
   compiler.register_font_catalog(manifest.fontAssets.map(({ id, faces }) => ({ id, faces })))
   const source = '#let body = [中文验证，*粗体文字*，$x^2 + y^2 = z^2$]\n#body'
   const loaded = new Set()
@@ -106,12 +108,25 @@ test('WASM requests only needed catalog fonts for generated Chinese, bold, and m
       assert.ok(!loaded.has(id), 'loaded font was requested again')
       const asset = manifest.fontAssets.find((asset) => asset.id === id)
       assert.ok(asset)
-      compiler.install_font(id, await readFile(new URL(`../generated/${asset.file}`, import.meta.url)))
+      compiler.install_font(id, await readFile(new URL(asset.file, manifestUrl)))
       loaded.add(id)
     }
   }
   assert.equal(pages.length, 1)
   assert.match(pages[0].svg, /<path/u)
   assert.ok(loaded.size < manifest.fontAssets.length)
-  assert.ok(manifest.fontAssets.some((asset) => loaded.has(asset.id) && asset.file.includes('CJK')))
+  assert.ok(manifest.fontAssets.some((asset) => loaded.has(asset.id) && asset.faces.some((face) => ['Noto Sans CJK SC', 'Noto Sans SC'].includes(face.family))))
+})
+
+test('real Typst access discovers dynamic local dependencies without source inference', (t) => {
+  const compiler = createCompiler(t)
+  const source = '#let directory = "chapters"\n#include (directory + "/body.typ")'
+  assert.throws(() => query(compiler, source, { kind: 'compileToSvgPages' }))
+  assert.deepEqual(compiler.take_missing_files(), ['/project/chapters/body.typ'])
+  assert.deepEqual(compiler.take_missing_files(), [])
+  const result = query(compiler, source, { kind: 'compileToSvgPages' }, 2, {
+    resources: [{ path: '/project/chapters/body.typ', contentsBase64: Buffer.from('Resolved dependency.').toString('base64') }]
+  })
+  assert.equal(result.pages.length, 1)
+  assert.deepEqual(compiler.take_missing_files(), [])
 })

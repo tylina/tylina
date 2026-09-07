@@ -1,4 +1,4 @@
-import init, { WasmCompiler } from '../generated/tylina_tinymist.js'
+import init, { WasmCompiler } from '../generated/asset-urls.js'
 import { manifestUrl, wasmUrl, fontUrls } from '../generated/asset-urls.js'
 import { loadAsset } from './asset-cache'
 

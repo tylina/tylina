@@ -1,4 +1,5 @@
 const CACHE_NAME = 'tylina-runtime-v1'
+class AssetIntegrityError extends Error {}
 const CACHE_BUDGET = 256 * 1024 * 1024
 
 export interface AssetRequest {
@@ -47,16 +48,23 @@ async function loadCachedAsset(request: AssetRequest): Promise<Uint8Array<ArrayB
   }
   let bytes: Uint8Array<ArrayBuffer>
   try {
-    const response = await fetch(request.url, {
-      redirect: request.redirect,
-      cache: request.networkFirst ? 'no-cache' : 'default',
-      // Authenticated app assets keep their session; external registries receive no cookies.
-      credentials: 'same-origin', signal: request.signal
-        ? AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]) : AbortSignal.timeout(60_000)
-    })
-    if (!response.ok) throw new Error(`Could not load ${assetName(request.url)} (HTTP ${response.status})`)
-    bytes = await readBounded(response, request.maxBytes)
-    await validate(bytes, request)
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const response = await fetch(request.url, {
+          redirect: request.redirect,
+          cache: attempt ? 'reload' : request.networkFirst ? 'no-cache' : 'default',
+          // Authenticated app assets keep their session; external registries receive no cookies.
+          credentials: 'same-origin', signal: request.signal
+            ? AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]) : AbortSignal.timeout(60_000)
+        })
+        if (!response.ok) throw new Error(`Could not load ${assetName(request.url)} (HTTP ${response.status})`)
+        bytes = await readBounded(response, request.maxBytes)
+        await validate(bytes, request)
+        break
+      } catch (error) {
+        if (!(error instanceof AssetIntegrityError) || attempt > 0) throw error
+      }
+    }
     request.signal?.throwIfAborted()
   } catch (error) {
     request.signal?.throwIfAborted()
@@ -78,7 +86,7 @@ async function loadCachedAsset(request: AssetRequest): Promise<Uint8Array<ArrayB
 
 async function validate(bytes: Uint8Array<ArrayBuffer>, request: AssetRequest) {
   if (request.sha256 && await sha256(bytes) !== request.sha256) {
-    throw new Error(`Integrity check failed for ${assetName(request.url)}`)
+    throw new AssetIntegrityError(`Integrity check failed for ${assetName(request.url)}`)
   }
   request.signal?.throwIfAborted()
   request.validate?.(bytes)

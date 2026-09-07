@@ -4,9 +4,10 @@ use crate::{
     memory_package_registry::MemoryPackageRegistry,
 };
 use std::{
+    collections::BTreeSet,
     path::{Component, Path},
     str::FromStr,
-    sync::Arc,
+    sync::{Arc, Mutex},
 };
 use tinymist_world::{
     font::{FontResolverImpl, memory::MemoryFontSearcher},
@@ -21,6 +22,7 @@ pub struct CompilerEnvironment {
     font_assets: CompilerFonts,
     pub(crate) registry: Arc<TylinaPackageRegistry>,
     pub(crate) packages: MockWorkspace,
+    pub(crate) missing_files: Arc<Mutex<BTreeSet<String>>>,
 }
 
 impl std::fmt::Debug for CompilerEnvironment {
@@ -37,6 +39,7 @@ impl Default for CompilerEnvironment {
             font_assets: CompilerFonts::default(),
             registry: Arc::new(TylinaPackageRegistry::memory()),
             packages: MockWorkspace::new("/tylina-packages"),
+            missing_files: Arc::default(),
         }
     }
 }
@@ -63,6 +66,12 @@ impl CompilerEnvironment {
         Ok(())
     }
 
+    pub fn take_missing_files(&self) -> Vec<String> {
+        std::mem::take(&mut *self.missing_files.lock().unwrap())
+            .into_iter()
+            .collect()
+    }
+
     pub fn take_missing_fonts(&self) -> Vec<String> {
         self.font_assets.take_missing()
     }
@@ -74,6 +83,7 @@ impl CompilerEnvironment {
     /// Forget failed dependency queries while retaining verified fonts and packages.
     /// Fresh font slots allow the next source snapshot to discover its own needs.
     pub fn reset_asset_queries(&mut self) {
+        self.take_missing_files();
         self.take_missing_fonts();
         self.take_missing_packages();
         self.fonts = self.font_assets.resolver();

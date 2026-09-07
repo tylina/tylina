@@ -52,6 +52,10 @@ impl WasmCompiler {
         Ok(())
     }
 
+    pub fn take_missing_files(&self) -> Result<JsValue, JsValue> {
+        serde_wasm_bindgen::to_value(&self.environment.take_missing_files()).map_err(Into::into)
+    }
+
     pub fn take_missing_fonts(&self) -> Result<JsValue, JsValue> {
         serde_wasm_bindgen::to_value(&self.environment.take_missing_fonts()).map_err(Into::into)
     }

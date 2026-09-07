@@ -778,5 +778,17 @@
     "url": "https://raw.githubusercontent.com/IBM/plex/bf260093582f04622aacc1e9f9ca604d7ccd0c42/packages/plex-serif/fonts/complete/otf/IBMPlexSerif-ThinItalic.otf",
     "sha256": "f345a2347e6a22a82cbc6ec8cd06e4b844e2c9d72e8a357372d9b2cc9ad41a42",
     "bytes": 143088
+  },
+  {
+    "file": "NotoSansSC-Variable.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/a85815a42757630ce188fdad368c2dfc444d4773/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf",
+    "sha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+    "bytes": 17772300
+  },
+  {
+    "file": "NotoSansSC-LICENSE",
+    "url": "https://raw.githubusercontent.com/google/fonts/a85815a42757630ce188fdad368c2dfc444d4773/ofl/notosanssc/OFL.txt",
+    "sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+    "bytes": 4388
   }
 ]

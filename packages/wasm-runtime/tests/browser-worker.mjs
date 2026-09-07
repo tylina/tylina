@@ -1,11 +1,11 @@
-import init, { WasmCompiler } from '../generated/tylina_tinymist.js'
+import init, { WasmCompiler, manifestUrl } from '../generated/asset-urls.js'
 
 self.onmessage = async () => {
   let compiler
   try {
     await init()
     compiler = new WasmCompiler()
-    const font = await fetch('../generated/fonts/LibertinusSerif-Regular.otf')
+    const font = await fetch(new URL('./fonts/LibertinusSerif-Regular.otf', manifestUrl))
     if (!font.ok) throw new Error(`Font request failed: ${font.status}`)
     compiler.add_font(new Uint8Array(await font.arrayBuffer()))
     const source = '= Tylina in a browser\n\nCompiled locally in a Web Worker.\n\n*Document semantics* and $1 + 2 = 3$.'

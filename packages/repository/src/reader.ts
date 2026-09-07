@@ -25,6 +25,13 @@ export class RepositoryReader {
       : this.gitlab.checkout(resolved.revision, limits, signal, progress)
   }
 
+  readFile(remote: RepositoryCheckout, path: string, signal: AbortSignal) {
+    const entry = remote.files.find((file) => file.path === path)
+    if (!entry) throw new Error('The file is not part of this repository snapshot')
+    return remote.provider === 'github' ? this.github.readFile(remote, path, signal)
+      : this.gitlab.readBlob(parseGitLabLocation(remote.url), entry.sha, 64 * 1024 * 1024, signal)
+  }
+
   readBlob(remote: RepositoryCheckout, oid: string, limit: number, signal: AbortSignal) {
     return remote.provider === 'github' ? this.github.readBlob(parseGitHubLocation(remote.url), oid, limit, signal)
       : this.gitlab.readBlob(parseGitLabLocation(remote.url), oid, limit, signal)

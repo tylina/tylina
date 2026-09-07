@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { WasmLanguageServer } from '../generated/tylina_tinymist.js'
+import { WasmLanguageServer } from '../generated/asset-urls.js'
 import { createTinymistWorkspaceConfigurationResponse } from '@tylina/editor-host/tinymist-client-config'
 import { isFontPath, loadCompilerAssets, type AssetChanges, type CompilerAssets } from './compiler-assets'
 import type { LanguageServiceMessage, LanguageServiceResponse } from './language-service-protocol'

@@ -1,8 +1,12 @@
-use std::{path::Path, sync::Arc};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+};
 
 use crate::{CompilerEnvironment, SourceMappingError, package_registry::TylinaPackageRegistry};
 #[cfg(not(target_arch = "wasm32"))]
-use std::{path::PathBuf, sync::LazyLock};
+use std::sync::LazyLock;
 #[cfg(not(target_arch = "wasm32"))]
 use tinymist_world::{
     args::CompileFontArgs, system::SystemUniverseBuilder, vfs::system::SystemAccessModel,
@@ -30,18 +34,29 @@ pub(crate) type TylinaUniverse = tinymist_world::CompilerUniverse<TylinaCompiler
 
 #[derive(Debug, Clone)]
 pub struct TylinaPathAccess {
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) workspace_root: PathBuf,
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) allow_workspace_disk: bool,
     pub(crate) memory: MockPathAccess,
     pub(crate) packages: Option<MockPathAccess>,
+    pub(crate) missing_files: Option<Arc<Mutex<BTreeSet<String>>>>,
 }
 
 impl tinymist_world::vfs::PathAccessModel for TylinaPathAccess {
     fn content(&self, src: &Path) -> FileResult<Bytes> {
         if let Some(packages) = &self.packages {
-            return self.memory.content(src).or_else(|_| packages.content(src));
+            let result = self.memory.content(src).or_else(|_| packages.content(src));
+            if matches!(&result, Err(typst::diag::FileError::NotFound(_)))
+                && src.starts_with(&self.workspace_root)
+            {
+                if let Some(missing) = &self.missing_files {
+                    missing
+                        .lock()
+                        .unwrap()
+                        .insert(src.to_string_lossy().into_owned());
+                }
+            }
+            return result;
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -81,12 +96,12 @@ pub(crate) fn create_universe(
     };
     let resolver = Arc::new(RegistryPathMapper::new(registry.clone()));
     let access_model = TylinaPathAccess {
-        #[cfg(not(target_arch = "wasm32"))]
         workspace_root: workspace.root().to_path_buf(),
         #[cfg(not(target_arch = "wasm32"))]
         allow_workspace_disk,
         memory: workspace.access_model(),
         packages: environment.map(|env| env.packages.access_model()),
+        missing_files: environment.map(|env| env.missing_files.clone()),
     };
 
     Ok(TylinaUniverse::new_raw(

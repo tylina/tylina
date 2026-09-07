@@ -62,3 +62,15 @@ test('a corrupt immutable cached asset is evicted and replaced only after valida
   expect(new TextDecoder().decode(await loadAsset(request))).toBe('valid')
   expect(fetch).toHaveBeenCalledTimes(1)
 })
+
+test('an invalid HTTP-cached asset is retried once without bypassing integrity validation', async () => {
+  memoryCache()
+  const good = new TextEncoder().encode('good')
+  const hash = await crypto.subtle.digest('SHA-256', good)
+  const sha256 = Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('')
+  const fetch = vi.fn().mockResolvedValueOnce(new Response('oops')).mockResolvedValueOnce(new Response(good))
+  vi.stubGlobal('fetch', fetch)
+  expect(await loadAsset({ url: 'https://assets.test/runtime.wasm', maxBytes: 4, sha256 })).toEqual(good)
+  expect(fetch).toHaveBeenCalledTimes(2)
+  expect(fetch.mock.calls[1][1]).toMatchObject({ cache: 'reload' })
+})

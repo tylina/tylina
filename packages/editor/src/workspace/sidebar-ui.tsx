@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import IconFileText from '@tabler/icons-react/dist/esm/icons/IconFileText.mjs'
+import IconWorld from '@tabler/icons-react/dist/esm/icons/IconWorld.mjs'
 import IconFolder from '@tabler/icons-react/dist/esm/icons/IconFolder.mjs'
 import IconFolders from '@tabler/icons-react/dist/esm/icons/IconFolders.mjs'
 import IconListTree from '@tabler/icons-react/dist/esm/icons/IconListTree.mjs'
@@ -448,6 +449,11 @@ export function WorkspaceSidebar({
                   >
                     <IconFolder size={16} stroke={1.8} aria-hidden="true" />
                   </button>
+                  {host?.workspaceLinks && <button type="button" className="workspaceRecentCreateIconButton"
+                    data-workspace-action="open-repository" title={t('links.open')} aria-label={t('links.open')}
+                    onClick={() => host.workspaceLinks!.show('open')}>
+                    <IconWorld size={17} stroke={1.8} aria-hidden="true" />
+                  </button>}
                 </div>
               </div>
             </section>
