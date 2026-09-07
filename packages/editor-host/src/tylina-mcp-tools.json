@@ -1,4 +1,5 @@
 {
+  "presenter": "tylina_presenter",
   "viewState": "tylina_view_state",
   "setView": "tylina_set_view",
   "editorContext": "tylina_editor_context",

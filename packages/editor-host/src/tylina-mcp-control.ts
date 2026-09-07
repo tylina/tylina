@@ -1,3 +1,4 @@
+import { normalizePresenterControlRequest, normalizePresenterControlState, type PresenterControlRequest, type PresenterControlState } from './presenter-control'
 import { normalizeWorkspaceInspectionRequest, normalizeWorkspaceInspectionSnapshot, type WorkspaceInspectionRequest, type WorkspaceInspectionSnapshot } from './workspace-inspection'
 import { normalizeWorkspaceFileCommand, type WorkspaceFileCommand } from './workspace-file-commands'
 import {
@@ -36,6 +37,7 @@ interface TylinaMcpRendererMainRequestBase extends TylinaMcpRendererRequestBase 
 export type TylinaMcpRendererRequest =
   | (TylinaMcpRendererRequestBase & WorkspaceInspectionRequest)
   | (TylinaMcpRendererRequestBase & WorkspaceFileCommand)
+  | (TylinaMcpRendererRequestBase & { kind: 'presenter-control'; command: PresenterControlRequest })
   | (TylinaMcpRendererRequestBase & { kind: 'get-view-state' })
   | (TylinaMcpRendererRequestBase & { kind: 'set-view'; change: TylinaViewChange })
   | (TylinaMcpRendererRequestBase & { kind: 'get-editor-context' })
@@ -57,6 +59,7 @@ export type TylinaMcpRendererRequest =
     })
 
 export type TylinaMcpRendererResult =
+  | { kind: 'presenter-control'; state: PresenterControlState }
   | { kind: 'get-workspace-snapshot'; snapshot: WorkspaceInspectionSnapshot }
   | { kind: 'file-command'; data: Record<string, unknown> }
   | { kind: 'get-view-state'; state: TylinaViewState }
@@ -101,6 +104,10 @@ export function normalizeTylinaMcpRendererRequest(
   if (candidate.kind === 'file-command') {
     const command = normalizeWorkspaceFileCommand(candidate)
     return command ? { ...base, ...command } : null
+  }
+  if (candidate.kind === 'presenter-control') {
+    const command = normalizePresenterControlRequest(candidate.command)
+    return command ? { ...base, kind: 'presenter-control', command } : null
   }
   if (candidate.kind === 'get-view-state') return { ...base, kind: 'get-view-state' }
   if (candidate.kind === 'set-view') {
@@ -173,6 +180,10 @@ function normalizeRendererResult(value: unknown): TylinaMcpRendererResult | null
   if (candidate.kind === 'file-command') {
     return candidate.data && typeof candidate.data === 'object' && !Array.isArray(candidate.data)
       ? { kind: 'file-command', data: candidate.data as Record<string, unknown> } : null
+  }
+  if (candidate.kind === 'presenter-control') {
+    const state = normalizePresenterControlState(candidate.state)
+    return state ? { kind: 'presenter-control', state } : null
   }
   if (candidate.kind === 'get-view-state' || candidate.kind === 'set-view') {
     const state = normalizeTylinaViewState(candidate.state)

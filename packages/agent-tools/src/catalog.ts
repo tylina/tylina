@@ -1,3 +1,4 @@
+import { normalizePresenterControlRequest } from '@tylina/editor-host/presenter-control'
 import { TYLINA_BOOLEAN_VIEW_TARGETS, TYLINA_WORKSPACE_VIEWS, TYLINA_SIDEBAR_TOOLS, TYLINA_HISTORY_VIEWS,
   TYLINA_PREVIEW_ZOOM_MIN, TYLINA_PREVIEW_ZOOM_MAX, normalizeTylinaViewChange } from '@tylina/editor-host/view-control'
 import { ToolRegistry } from './registry'
@@ -48,6 +49,15 @@ export function createTylinaToolDefinitions() {
 
 function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
   const server = new ToolRegistry()
+  server.registerTool(TYLINA_MCP_TOOLS.presenter, {
+    description: 'Read or control the current presentation. Start returns preparing or user-action-required, not a completed window. In a browser, ask the user to click Start presentation; do not poll while waiting for that gesture. Read state later for progress. Jump and stop require the current operationId so an old request cannot affect a replacement presentation. Pages are one-based physical pages. Start is a no-op while a presentation is awaiting the user, preparing or active. Stopping releases its windows; already running compilation may still finish and be discarded. Cancelling an RPC does not roll back an accepted action.',
+    inputSchema: z.object({
+      action: z.enum(['state', 'start', 'stop', 'jump']),
+      operationId: z.string().min(1).max(128).optional().describe('Required for stop/jump; omitted for state/start. Read it from presenter state.'),
+      page: z.number().int().min(1).max(1000).optional().describe('One-based physical page: required for jump, optional for start, omitted for state/stop.')
+    }).strict().refine((value) => normalizePresenterControlRequest(value) !== null, 'Invalid parameters for this presenter action'),
+    annotations: { title: 'Presentation', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
+  }, async (command, context) => createStructuredResult(await service().presenterControl(normalizePresenterControlRequest(command)!, context.signal)))
   server.registerTool(TYLINA_MCP_TOOLS.viewState, {
     description: 'Read observed editor mode and open state of Slides, workspace sidebar/subviews, Agent, terminal, templates, version history and preview zoom. Null means the host does not provide that surface. Does not compile or read workspace files.',
     inputSchema: z.object({}).strict(),

@@ -29,6 +29,7 @@ describe('Tylina MCP server', () => {
 
   test('advertises read tools and bounded app-controlled actions', async () => {
     const tools = {
+      presenterControl: vi.fn(),
       viewState: vi.fn(), setView: vi.fn(),
       editorContext: vi.fn(async () => ({ mainFile: 'main.typ', activeFile: 'main.typ', mode: 'document' as const,
         surface: 'document' as const, revision: 0, selectionStatus: 'none' as const, selection: null })),

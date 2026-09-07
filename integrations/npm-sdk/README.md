@@ -305,7 +305,26 @@ and `zoom` (a ratio from 0.1 to 10; 1 resets zoom). Open `workspace` before sele
 The base workspace view may be covered by a sidebar tool. Opening a panel does not wait for its
 asynchronous contents to load. Unsupported subviews return an error: for example, the desktop host
 currently provides edit history but no Git adapter. Focus-moving panel opens also respect IME and drafts.
-Settings, Presenter and host windows are not yet part of this command set.
+Settings and general host window controls are not yet part of the view command set.
+
+Presentation is a separate workflow through the same single tool:
+
+```ts
+const presentation = await tylina.query<import('tylina-sdk/client').PresenterControlState>('presenter', { action: 'start', page: 1 })
+// "preparing" means accepted, not yet presenting. In a browser, "user-action-required"
+// asks the user to click Start presentation in the editor; do not poll for that click.
+const current = await tylina.query<import('tylina-sdk/client').PresenterControlState>('presenter', { action: 'state' })
+if (current.stage === 'active') {
+  await tylina.query('presenter', { action: 'jump', operationId: current.operationId, page: 2 })
+  await tylina.query('presenter', { action: 'stop', operationId: current.operationId })
+}
+```
+
+Pages are one-based physical pages. An operation identity prevents stale commands from stopping or
+navigating a later presentation. Source changes keep the captured deck intact; changing the main file
+or workspace ends it. Stopping closes the windows and discards late preparation results; per-request
+cancellation of compilation and notes queries remains pending. Cancelling an RPC does not undo an
+accepted start: query state before retrying. Standalone disk connections do not provide presentation.
 
 Scripts can use variables, conditions and loops with these promises. `execute` preserves the complete
 receipt including images and `isError`; `query` returns structured data and throws on tool failure.

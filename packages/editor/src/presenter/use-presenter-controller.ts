@@ -1,3 +1,4 @@
+import type { PresenterControl, PresenterControlState } from '@tylina/editor-host/presenter-control'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 
@@ -20,7 +21,7 @@ import type { SourceEditorLanguageServiceSession } from '../source-editor/langua
 import { normalizeTinymistExportResponse } from '../export/execution'
 import { createPdfpcNotesByPageIndex } from './pdfpc'
 
-export type PresenterControllerStage = 'idle' | 'preparing' | 'active' | 'error'
+export type PresenterControllerStage = 'idle' | 'user-action-required' | 'preparing' | 'active' | 'error'
 
 export interface PresenterControllerState {
   stage: PresenterControllerStage
@@ -30,6 +31,7 @@ export interface PresenterControllerState {
 }
 
 export interface PresenterController extends PresenterControllerState {
+  control: PresenterControl
   start(initialPage?: number): Promise<void>
   closeError(): void
   command(command: PresenterCommand): void
@@ -55,18 +57,26 @@ export function usePresenterController({
   hasTransientEditor(): boolean
   locale: AppLocale
 }): PresenterController {
-  const [controllerState, setControllerState] = useState<PresenterControllerState>({
+  const [controllerState, setRenderedState] = useState<PresenterControllerState>({
     stage: 'idle',
     deck: null,
     presenterState: null,
     error: null
   })
+  const stateRef = useRef(controllerState)
+  const operationIdRef = useRef<string | null>(null)
+  const initialPageRef = useRef(0)
+  const setControllerState = useCallback((next: PresenterControllerState | ((state: PresenterControllerState) => PresenterControllerState)) => {
+    const state = typeof next === 'function' ? next(stateRef.current) : next
+    stateRef.current = state
+    setRenderedState(state)
+  }, [])
   const requestRef = useRef(0)
   const preparingRef = useRef(false)
   const preparationRef = useRef<{ cancel(): void } | null>(null)
   const presenterStateRef = useRef<PresenterState | null>(null)
 
-  const endSession = useCallback((error: string | null = null, startedSession?: PresenterState) => {
+  const endSession = useCallback(async (error: string | null = null, startedSession?: PresenterState) => {
     const requestId = ++requestRef.current
     const session = startedSession ?? presenterStateRef.current
     const preparation = preparationRef.current
@@ -75,8 +85,9 @@ export function usePresenterController({
     preparationRef.current = null
     setControllerState({ stage: error ? 'error' : 'idle', deck: null, presenterState: null, error })
     preparation?.cancel()
-    if (api && session) void api.stop(session.sessionId).catch((failure: unknown) => {
+    if (api && session) await api.stop(session.sessionId).catch((failure: unknown) => {
       if (requestRef.current !== requestId) return
+      presenterStateRef.current = session
       setControllerState({ stage: 'error', deck: null, presenterState: null,
         error: failure instanceof Error ? failure.message : 'The audience could not close.' })
     })
@@ -84,10 +95,13 @@ export function usePresenterController({
   const rootPath = createWorkspacePathKey(editorStateRef.current.workspace.rootPath)
   const mainFilePath = createWorkspacePathKey(editorStateRef.current.workspace.mainFilePath)
   // A presentation belongs to the captured workspace/main, not to the lifetime of the shared React shell.
-  useLayoutEffect(() => () => endSession(), [endSession, rootPath, mainFilePath])
+  useLayoutEffect(() => () => { void endSession() }, [endSession, rootPath, mainFilePath])
 
-  const start = useCallback(async (initialPage = 0): Promise<void> => {
-    if (preparingRef.current || presenterStateRef.current) return
+  const start = useCallback(async (initialPage = stateRef.current.stage === 'user-action-required' ? initialPageRef.current : 0): Promise<void> => {
+    if (preparingRef.current || stateRef.current.stage === 'active') return
+    if (stateRef.current.stage !== 'user-action-required') operationIdRef.current = crypto.randomUUID()
+    initialPageRef.current = initialPage
+    presenterStateRef.current = null
     const requestId = ++requestRef.current
     if (!api || !documentIntelligence || !languageServiceSession) {
       setControllerState({
@@ -169,7 +183,7 @@ export function usePresenterController({
       })
     } catch (error) {
       if (requestRef.current !== requestId) return
-      endSession(error instanceof Error ? error.message : 'Presenter could not start.', startedSession)
+      await endSession(error instanceof Error ? error.message : 'Presenter could not start.', startedSession)
     } finally {
       if (requestRef.current === requestId) preparingRef.current = false
       if (preparationRef.current === preparation) preparationRef.current = null
@@ -212,22 +226,55 @@ export function usePresenterController({
     })
   }, [api])
 
+  const inspect = (): PresenterControlState => {
+    const state = stateRef.current, active = state.stage === 'active' ? state.presenterState : null
+    const stage = api ? state.stage : 'unavailable'
+    return { stage, operationId: stage === 'idle' || stage === 'unavailable' ? null : operationIdRef.current,
+      page: active ? active.currentPage + 1 : null, pageCount: active?.pageCount ?? null,
+      audienceFullscreen: active?.audienceFullscreen ?? null, message: state.error?.slice(0, 8192) ??
+        (stage === 'user-action-required' ? 'Click Start presentation in Tylina to open the audience window.' : null) }
+  }
+  const navigate = async (command: PresenterCommand) => {
+    const presenterState = presenterStateRef.current
+    if (!api || !presenterState) return
+    const requestId = requestRef.current
+    try {
+      const state = await api.command({ sessionId: presenterState.sessionId, command })
+      if (!state && requestRef.current === requestId && presenterStateRef.current?.sessionId === presenterState.sessionId) await endSession()
+    } catch (error) {
+      if (requestRef.current !== requestId || presenterStateRef.current?.sessionId !== presenterState.sessionId) return
+      await endSession(error instanceof Error ? error.message : 'Presenter navigation failed.')
+    }
+  }
+  const control: PresenterControl = async (request, signal) => {
+    signal?.throwIfAborted()
+    if (request.action === 'state') return inspect()
+    if (!api) throw new Error('Presenter is unavailable in this host')
+    if (request.action === 'start') {
+      if (['active', 'preparing', 'user-action-required'].includes(stateRef.current.stage)) return inspect()
+      if (hasTransientEditor()) throw new Error('Finish the active composition or temporary editor before presenting')
+      if (api.requiresUserActivation) {
+        operationIdRef.current = crypto.randomUUID()
+        initialPageRef.current = (request.page ?? 1) - 1
+        setControllerState({ stage: 'user-action-required', deck: null, presenterState: null, error: null })
+      } else void start((request.page ?? 1) - 1)
+      return inspect()
+    }
+    if (stateRef.current.stage === 'idle' || request.operationId !== operationIdRef.current) throw new Error('The presentation changed; read presenter state before acting')
+    if (request.action === 'stop') await endSession()
+    else {
+      if (stateRef.current.stage !== 'active') throw new Error('The presentation is not active')
+      await navigate({ kind: 'jump', page: request.page - 1 })
+    }
+    signal?.throwIfAborted()
+    if (request.operationId !== operationIdRef.current) throw new Error('The presentation changed while applying the command')
+    return inspect()
+  }
   return {
-    ...controllerState,
-    start,
-    closeError() { endSession() },
-    command(command) {
-      const presenterState = presenterStateRef.current
-      if (!api || !presenterState) return
-      const requestId = requestRef.current
-      void api.command({ sessionId: presenterState.sessionId, command }).then((state) => {
-        if (!state && requestRef.current === requestId && presenterStateRef.current?.sessionId === presenterState.sessionId) endSession()
-      }).catch((error: unknown) => {
-        if (requestRef.current !== requestId || presenterStateRef.current?.sessionId !== presenterState.sessionId) return
-        endSession(error instanceof Error ? error.message : 'Presenter navigation failed.')
-      })
-    },
-    stop() { endSession() }
+    ...controllerState, control, start,
+    closeError() { void endSession() },
+    command(command) { void navigate(command) },
+    stop() { void endSession() }
   }
 }
 

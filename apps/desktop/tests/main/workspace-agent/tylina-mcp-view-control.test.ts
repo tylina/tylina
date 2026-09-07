@@ -20,6 +20,7 @@ test('authenticated view control stays responsive while a document mutation is p
       await release.promise
       return { kind: 'set-main-file', previousMainFile: 'main.typ', mainFile: 'main.typ' }
     }
+    if (request.kind === 'presenter-control') return { kind: request.kind, state: { stage: 'idle', operationId: null, page: null, pageCount: null, audienceFullscreen: null, message: null } }
     if (request.kind === 'get-view-state') return { kind: request.kind, state }
     if (request.kind === 'set-view') return { kind: request.kind, state: { ...state, workspace: false } }
     throw new Error('Unexpected request')
@@ -33,18 +34,19 @@ test('authenticated view control stays responsive while a document mutation is p
       await started.promise
       await expect(client.getViewState()).resolves.toEqual({ kind: 'get-view-state', state })
       await expect(client.setView({ target: 'workspace', value: false })).resolves.toEqual({ kind: 'set-view', state: { ...state, workspace: false } })
+      await expect(client.presenterControl({ action: 'state' })).resolves.toMatchObject({ kind: 'presenter-control', state: { stage: 'idle' } })
       expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ workspaceIdentityPath: '/drafts/view-control' }), expect.any(AbortSignal))
       const invalid = await fetch(session.endpoint, { method: 'POST', headers: {
         authorization: `Bearer ${session.token}`, 'content-type': 'application/json'
       }, body: JSON.stringify({ kind: 'set-view', change: { target: 'mode', value: true } }) })
       expect(invalid.status).toBe(400)
-      expect(request).toHaveBeenCalledTimes(3)
+      expect(request).toHaveBeenCalledTimes(4)
     } finally { release.resolve(); await mutation }
   } finally { await server.dispose(); await rm(rootPath, { recursive: true, force: true }) }
 })
 
 for (const trigger of ['client cancellation', 'server disposal']) {
-for (const operation of ['view', 'main', 'export']) {
+for (const operation of ['view', 'main', 'export', 'presenter']) {
 test(`authenticated ${operation} control forwards ${trigger} to the renderer operation`, async () => {
   const rootPath = await mkdtemp(join(tmpdir(), 'tylina-cancel-control-'))
   await writeFile(join(rootPath, 'main.typ'), '= Main')
@@ -62,7 +64,8 @@ test(`authenticated ${operation} control forwards ${trigger} to the renderer ope
   try {
     const session = await server.createSession({ rootPath, workspaceIdentityPath: '/drafts/cancel-control' })
     const client = createTylinaMcpAppControlClient({ ...session, timeoutMs: 2_000 })
-    const pending = operation === 'view' ? client.getViewState(abort.signal)
+    const pending = operation === 'presenter' ? client.presenterControl({ action: 'state' }, abort.signal)
+      : operation === 'view' ? client.getViewState(abort.signal)
       : operation === 'main' ? client.setMainFile({ mainFile: 'main.typ' }, abort.signal)
       : client.exportDocument({ mainFile: 'main.typ', format: 'pdf', destination: 'out.pdf', overwrite: false, ppi: 144 }, abort.signal)
     const rejected = expect(pending).rejects.toBeDefined()

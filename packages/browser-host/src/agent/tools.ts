@@ -31,6 +31,14 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
       return createMemoryMcpWorkspaceSnapshot(files.snapshot(), request)
     },
     appControl: {
+      async presenterControl(command, requestSignal) {
+        const combined = requestSignal ? AbortSignal.any([signal, requestSignal]) : signal
+        combined.throwIfAborted()
+        const result = await options.control({ kind: 'presenter-control', command, requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath }, combined)
+        combined.throwIfAborted()
+        if (result.kind !== 'presenter-control') throw new Error('The editor returned an invalid presenter result')
+        return result
+      },
       async getViewState(requestSignal) {
         const combined = requestSignal ? AbortSignal.any([signal, requestSignal]) : signal
         combined.throwIfAborted()

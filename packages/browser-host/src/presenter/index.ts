@@ -48,6 +48,7 @@ export function createBrowserPresenter(audienceUrl = new URL('presenter.html', d
     return { reserved, cancel() { if (audience === reserved && !session) clear() } }
   }
   const api: PresenterApi = {
+    requiresUserActivation: true,
     prepare,
     async start(value) {
       const deck = normalizePresenterDeck(value)

@@ -4,6 +4,7 @@ import { WORKSPACE_AGENT_SKILL_RESOURCE_IDS } from '@tylina/editor-host/workspac
 
 /** Transport-independent command names. Implementations remain in their owning domains. */
 export const TYLINA_COMMANDS: Readonly<Record<string, string>> = {
+  'presenter': 'tylina_presenter',
   'view.state': 'tylina_view_state',
   'view.set': 'tylina_set_view',
   'editor.state': 'tylina_editor_context',

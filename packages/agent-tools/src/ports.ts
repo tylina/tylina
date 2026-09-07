@@ -25,6 +25,7 @@ export type TylinaMcpIntelligence = Pick<TinymistClient,
 export interface TylinaMcpToolAppControl extends TylinaMcpTemplateToolAppControl {
   getWorkspaceSnapshot?: import('@tylina/editor-host/workspace-inspection').WorkspaceInspectionHandler
   fileCommand?: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommandHandler
+  presenterControl?(command: import('@tylina/editor-host/presenter-control').PresenterControlRequest, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'presenter-control' }>>
   getViewState?(signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-view-state' }>>
   setView?(change: import('@tylina/editor-host/view-control').TylinaViewChange, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-view' }>>
   getEditorContext?(signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-editor-context' }>>

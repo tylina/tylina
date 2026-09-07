@@ -23,7 +23,17 @@ export function PresenterSpeakerView({
   if (controller.stage === 'idle') return null
   return <div className="presenterSpeakerOverlay" role="dialog" aria-modal="true"
     aria-label={t('presenter.presentation')} ref={dialog} tabIndex={-1}>
-    {controller.stage === 'preparing' ? (
+    {controller.stage === 'user-action-required' ? (
+      <div className="presenterPreparing" role="status">
+        <IconPresentation size={30} stroke={1.5} />
+        <strong>{t('presenter.ready')}</strong>
+        <span>{t('presenter.userGesture')}</span>
+        <div className="presenterErrorActions">
+          <button type="button" onClick={controller.stop}>{t('common.cancel')}</button>
+          <button type="button" className="isPrimary" onClick={() => void controller.start()}>{t('presenter.start')}</button>
+        </div>
+      </div>
+    ) : controller.stage === 'preparing' ? (
       <div className="presenterPreparing" role="status">
         <IconPresentation size={30} stroke={1.5} />
         <strong>{t('presenter.preparing')}</strong>

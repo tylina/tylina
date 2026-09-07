@@ -101,7 +101,7 @@ test('an audience that cannot load reports a bounded error and remains retryable
 })
 
 
-test('switching main through the shared Agent command ends the old presentation and permits a fresh one', async ({ page }) => {
+test('Agent presenter commands honor browser gestures, navigate and isolate replaced presentations', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.route('**/presenter-host', (route) => route.fulfill({ contentType: 'text/html', body:
@@ -119,11 +119,19 @@ test('switching main through the shared Agent command ends the old presentation 
   }, { sdk, source })
   const frame = page.frameLocator('#editor iframe')
   await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
-  await frame.getByTestId('document-input-bridge').focus()
+  const control = (args: object) => page.evaluate(async (args) => (window as any).presentationEditor.callTool('tylina', { command: 'presenter', args }), args)
+  const waiting = (await control({ action: 'start', page: 2 })).structuredContent
+  expect(waiting.stage).toBe('user-action-required')
+  await expect(frame.getByRole('button', { name: 'Start presentation', exact: true })).toBeVisible()
+  expect(page.context().pages()).toHaveLength(1)
+  await page.screenshot({ path: '../../.benchmarks/web-agent-presenter-start.png' })
   const popup = page.waitForEvent('popup')
-  await page.keyboard.press('F5')
+  await frame.getByRole('button', { name: 'Start presentation', exact: true }).click()
   const audience = await popup
   await expect(frame.getByTestId('presenter-speaker')).toBeVisible()
+  await expect(audience.getByAltText('Slide 2')).toBeVisible()
+  expect((await control({ action: 'state' })).structuredContent).toMatchObject({ stage: 'active', operationId: waiting.operationId, page: 2, pageCount: 2 })
+  await control({ action: 'jump', operationId: waiting.operationId, page: 1 })
   await expect(audience.getByAltText('Slide 1')).toBeVisible()
   const result = await page.evaluate(async () => (window as any).presentationEditor.callTool('tylina', {
     command: 'document.setMain', args: { file: 'second.typ' }
@@ -132,16 +140,21 @@ test('switching main through the shared Agent command ends the old presentation 
   await expect(frame.getByTestId('presenter-speaker')).toBeHidden()
   await expect.poll(() => audience.isClosed()).toBe(true)
   await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
-  await frame.getByTestId('document-input-bridge').focus()
+  const next = (await control({ action: 'start' })).structuredContent
+  expect(next.stage).toBe('user-action-required')
+  expect(next.operationId).not.toBe(waiting.operationId)
+  await expect(control({ action: 'stop', operationId: waiting.operationId })).rejects.toThrow('presentation changed')
   const nextPopup = page.waitForEvent('popup')
-  await page.keyboard.press('F5')
+  await frame.getByRole('button', { name: 'Start presentation', exact: true }).click()
   const nextAudience = await nextPopup
   await expect(frame.getByTestId('presenter-speaker')).toBeVisible()
   await expect(frame.locator('.presenterSpeakerStatus')).toContainText('1 / 1')
   await expect(nextAudience.getByAltText('Slide 1')).toBeVisible()
   await page.bringToFront()
   await page.screenshot({ path: '../../.benchmarks/web-presenter-main-change.png' })
-  await page.evaluate(() => (window as any).presentationEditor.dispose())
+  expect((await control({ action: 'stop', operationId: next.operationId })).structuredContent.stage).toBe('idle')
   await expect.poll(() => nextAudience.isClosed()).toBe(true)
+  await expect(frame.getByTestId('presenter-speaker')).toBeHidden()
+  await page.evaluate(() => (window as any).presentationEditor.dispose())
   expect(errors).toEqual([])
 })

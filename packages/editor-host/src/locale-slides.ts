@@ -1,4 +1,7 @@
 export const SLIDES_EN = {
+  'presenter.ready': 'Ready to present',
+  'presenter.userGesture': 'Start here to allow the browser to open the audience window.',
+  'presenter.start': 'Start presentation',
   'slides.enterPresenter': 'Present from this slide',
   'slides.exit': 'Exit Slides Mode',
   'slides.zoom.reset': 'Reset zoom',
@@ -52,6 +55,9 @@ export const SLIDES_EN = {
 } as const
 
 export const SLIDES_ZH = {
+  'presenter.ready': '准备开始演示',
+  'presenter.userGesture': '点击开始，允许浏览器打开观众窗口。',
+  'presenter.start': '开始演示',
   'slides.enterPresenter': '从当前页开始演示',
   'slides.exit': '退出幻灯片模式',
   'slides.zoom.reset': '重置缩放',

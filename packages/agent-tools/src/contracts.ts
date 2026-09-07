@@ -180,6 +180,7 @@ export type TylinaMcpRenderOverviewResult =
 
 export interface TylinaMcpToolService extends TylinaMcpTemplateToolMethods {
   fileCommand?: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommandHandler
+  presenterControl: import('@tylina/editor-host/presenter-control').PresenterControl
   viewState(signal?: AbortSignal): Promise<import('@tylina/editor-host/view-control').TylinaViewState>
   setView(change: import('@tylina/editor-host/view-control').TylinaViewChange, signal?: AbortSignal): Promise<import('@tylina/editor-host/view-control').TylinaViewState>
   workspaceInfo(signal?: AbortSignal): Promise<TylinaMcpWorkspaceInfo>

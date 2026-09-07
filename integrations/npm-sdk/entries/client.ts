@@ -7,3 +7,5 @@ export type { EmbeddedWorkspace, EmbeddedWorkspaceRemovals } from '@tylina/edito
 export { createTylinaCommandClient } from '@tylina/agent-tools/commands'
 export type { TylinaViewState, TylinaViewChange } from '@tylina/editor-host/view-control'
 export type { TylinaEditorContext } from '@tylina/editor-host/editor-context'
+
+export type { PresenterControlRequest, PresenterControlState } from '@tylina/editor-host/presenter-control'

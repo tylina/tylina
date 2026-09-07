@@ -81,6 +81,10 @@ export function createTylinaMcpToolService({
   return {
     ...templateTools,
     ...(appControl?.fileCommand ? { fileCommand: appControl.fileCommand.bind(appControl) } : {}),
+    async presenterControl(command, signal) {
+      if (!appControl?.presenterControl) throw new Error('Presenter is unavailable in this host')
+      return (await appControl.presenterControl(command, signal)).state
+    },
     async viewState(signal) {
       if (!appControl?.getViewState) throw new Error('View control is unavailable in this host')
       return (await appControl.getViewState(signal)).state

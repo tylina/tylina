@@ -13,7 +13,7 @@ import { usePresenterController, type PresenterController } from '../../../../..
 const roots: ReturnType<typeof createRoot>[] = []
 afterEach(() => { act(() => roots.splice(0).forEach((root) => root.unmount())) })
 
-async function harness() {
+async function harness(browser = false) {
   const state = createInitialEditorState('Original presentation.')
   const filePath = state.workspace.mainFilePath
   const snapshot = { id: 'presenter', rootPath: state.workspace.rootPath, mainFilePath: filePath, revision: 0,
@@ -28,7 +28,7 @@ async function harness() {
   const stop = vi.fn(async () => undefined)
   const command = vi.fn<PresenterApi['command']>(async () => presenterState)
   let receiveState: (value: PresenterState | null) => void = () => {}
-  const api: PresenterApi = { prepare, start, stop, command, onShow: () => () => {}, onState: (handler) => { receiveState = handler; return () => { receiveState = () => {} } } }
+  const api: PresenterApi = { ...(browser ? { requiresUserActivation: true } : {}), prepare, start, stop, command, onShow: () => () => {}, onState: (handler) => { receiveState = handler; return () => { receiveState = () => {} } } }
   let controller!: PresenterController
   const root = createRoot(document.createElement('div'))
   roots.push(root)
@@ -192,4 +192,64 @@ test('switching workspace while initial navigation is pending closes the already
   await act(async () => { fail(new Error('Previous navigation ended')); await pending })
   expect(editor.stop).toHaveBeenCalledWith('session')
   expect(editor.controller().stage).toBe('idle')
+})
+
+
+test('a browser Agent request waits for an explicit user start, preserves its identity and can be dismissed', async () => {
+  const editor = await harness(true)
+  let state!: Awaited<ReturnType<PresenterController['control']>>
+  await act(async () => { state = await editor.controller().control({ action: 'start', page: 2 }) })
+  expect(state.stage).toBe('user-action-required')
+  expect(state.operationId).toBeTruthy()
+  expect(editor.prepare).not.toHaveBeenCalled()
+  expect(editor.compileToSvgPages).not.toHaveBeenCalled()
+  const repeated = await editor.controller().control({ action: 'start' })
+  expect(repeated.operationId).toBe(state.operationId)
+  let pending!: Promise<void>
+  await act(async () => { pending = editor.controller().start() })
+  await act(async () => { editor.finish(2); await pending })
+  expect((await editor.controller().control({ action: 'state' })).operationId).toBe(state.operationId)
+  expect(editor.command).toHaveBeenCalledWith({ sessionId: 'session', command: { kind: 'jump', page: 1 } })
+  await act(async () => { state = await editor.controller().control({ action: 'stop', operationId: state.operationId! }) })
+  expect(state.stage).toBe('idle')
+  expect(state.operationId).toBeNull()
+})
+
+test('native start reports preparation, cancellation prevents a late window, and stale operation ids cannot stop a replacement', async () => {
+  const editor = await harness()
+  let first!: Awaited<ReturnType<PresenterController['control']>>
+  await act(async () => { first = await editor.controller().control({ action: 'start' }) })
+  expect(first.stage).toBe('preparing')
+  await act(async () => { await editor.controller().control({ action: 'stop', operationId: first.operationId! }) })
+  await act(async () => editor.finish())
+  expect(editor.start).not.toHaveBeenCalled()
+  let next!: typeof first
+  await act(async () => { next = await editor.controller().control({ action: 'start' }) })
+  expect(next.operationId).not.toBe(first.operationId)
+  await expect(editor.controller().control({ action: 'stop', operationId: first.operationId! })).rejects.toThrow('presentation changed')
+  await act(async () => editor.finish())
+  expect(editor.controller().stage).toBe('active')
+  expect(editor.stop).not.toHaveBeenCalled()
+})
+
+test('an aborted presenter request never reserves a popup or changes the UI', async () => {
+  const editor = await harness(true)
+  await expect(editor.controller().control({ action: 'start' }, AbortSignal.abort())).rejects.toBeDefined()
+  expect(editor.controller().stage).toBe('idle')
+  expect(editor.prepare).not.toHaveBeenCalled()
+})
+
+test('a failed host stop retains the session so another stop can actually retry it', async () => {
+  const editor = await harness()
+  let state!: Awaited<ReturnType<PresenterController['control']>>
+  await act(async () => { state = await editor.controller().control({ action: 'start' }) })
+  await act(async () => editor.finish())
+  editor.stop.mockRejectedValueOnce(new Error('Could not close audience'))
+  await act(async () => { state = await editor.controller().control({ action: 'stop', operationId: state.operationId! }) })
+  expect(state.stage).toBe('error')
+  expect(state.message).toBe('Could not close audience')
+  await act(async () => { state = await editor.controller().control({ action: 'stop', operationId: state.operationId! }) })
+  expect(state.stage).toBe('idle')
+  expect(editor.stop).toHaveBeenCalledTimes(2)
+  expect(editor.stop).toHaveBeenLastCalledWith('session')
 })

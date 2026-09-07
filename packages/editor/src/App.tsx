@@ -519,26 +519,6 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     ).workspace,
     canExport: !isBrowsingWorkspaceWithoutMain && editorState.preview.kind === 'typst'
   })
-  const hasTransientPresenterEditor = useCallback(() => {
-    const repository = editorSourceRuntimeRef.current!.repository
-    return Boolean(
-      sourceLensDraftRef.current ||
-      editorStateRef.current.documentNodeDragPreview ||
-      editorStateRef.current.documentComposition ||
-      repository.hasActiveComposition()
-    )
-  }, [sourceLensDraftRef])
-  const presenterController = usePresenterController({
-    api: presenterApi,
-    exportApi,
-    documentIntelligence,
-    languageServiceSession: sourceEditorLanguageServiceSession,
-    editorStateRef,
-    sourceRepository: () => editorSourceRuntimeRef.current!.repository,
-    hasTransientEditor: hasTransientPresenterEditor,
-    locale
-  })
-  const isPresenterAvailable = Boolean(presenterApi && editorState.preview.kind === 'typst' && hasPresenterPages(editorState.preview.svgPages))
   const sourceDocumentMirror = useSourceDocumentMirrorFeedback({
     documentIntelligence,
     editorState
@@ -799,6 +779,26 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     pendingAnchoredSourceLensTriggerRef,
     hasSourceLensInput: sourceLensInputHandoff.isActive
   })
+  const hasTransientPresenterEditor = useCallback(() => {
+    const repository = editorSourceRuntimeRef.current!.repository
+    return Boolean(
+      sourceLensDraftRef.current ||
+      editorStateRef.current.documentNodeDragPreview ||
+      editorStateRef.current.documentComposition ||
+      repository.hasActiveComposition() || hasPendingMonacoComposition() || documentInputHandlers.hasPendingComposition() || editorStateRef.current.activeEditingSurface === 'preamble'
+    )
+  }, [sourceLensDraftRef, documentInputHandlers.hasPendingComposition])
+  const presenterController = usePresenterController({
+    api: presenterApi,
+    exportApi,
+    documentIntelligence,
+    languageServiceSession: sourceEditorLanguageServiceSession,
+    editorStateRef,
+    sourceRepository: () => editorSourceRuntimeRef.current!.repository,
+    hasTransientEditor: hasTransientPresenterEditor,
+    locale
+  })
+  const isPresenterAvailable = Boolean(presenterApi && editorState.preview.kind === 'typst' && hasPresenterPages(editorState.preview.svgPages))
   const viewControl = useAppViewControl({
     scope: browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath,
     state: { ...EMPTY_TYLINA_OWNED_VIEWS, mode: editorState.mode, slides: isSlidesModeEnabled, workspace: !isWorkspaceSidebarCollapsed,
@@ -814,7 +814,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     fileCommand: createEditorFileCommandHandler(agentFileOwner, () => Boolean(sourceLensDraftRef.current ||
       documentInputHandlers.hasPendingComposition() || hasPendingMonacoComposition() ||
       editorSourceRuntimeRef.current.repository.hasActiveComposition())),
-    viewControl,
+    viewControl, presenterControl: presenterController.control,
     readEditorContext: () => readTylinaEditorContext(
       editorStateRef.current, readActiveMonacoCommandSelection(), sourceLensDraftRef.current,
       undefined, editorSourceRuntimeRef.current!.repository.getSnapshot()

@@ -52,6 +52,8 @@ export interface PresenterCommandRequest {
 }
 
 export interface PresenterApi {
+  /** Programmatic starts need an explicit in-editor user gesture on this host. */
+  requiresUserActivation?: true
   /** Reserve browser popup access during the initiating user gesture. */
   prepare?(): { cancel(): void }
   start(deck: PresenterDeck): Promise<PresenterState>

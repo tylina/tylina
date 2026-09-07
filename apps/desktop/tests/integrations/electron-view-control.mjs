@@ -9,7 +9,7 @@ const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const require = createRequire(join(root, 'apps/desktop/package.json'))
 const { _electron, expect } = require('@playwright/test')
 const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-view-control-')))
-const path = join(directory, 'Views.typ'), original = '= Shared application controls\n\nHuman source stays unchanged.'
+const path = join(directory, 'Views.typ'), original = '= Shared application controls\n\nHuman source stays unchanged.\n#pagebreak()\n= Second page'
 await writeFile(path, original)
 const env = { ...process.env, TYLINA_USER_DATA_DIR: join(directory, 'app-data'),
   TYLINA_TINYMIST_SIDECAR: join(root, 'target/release/tylina-tinymist') }
@@ -36,8 +36,10 @@ try {
   await expect.poll(() => page.evaluate(() => window.cancelledDocumentRequests)).toEqual(['real-context-bridge-cancel'])
   await page.evaluate(() => window.unsubscribeDocumentCancel())
   // Exercise the real main/preload/renderer control channel, without a second renderer state or test-only command API.
-  const control = (request) => application.evaluate(async ({ BrowserWindow, ipcMain }, { request, directory }) => {
-    const window = BrowserWindow.getAllWindows()[0]
+  const editorWindowId = await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].id)
+  const control = (request) => application.evaluate(async ({ BrowserWindow, ipcMain }, { request, directory, editorWindowId }) => {
+    const window = BrowserWindow.fromId(editorWindowId)
+    if (!window) throw new Error('The editor window closed')
     const requestId = crypto.randomUUID()
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => { ipcMain.removeListener('tylina:mcp-control:response', receive); reject(new Error('View control timed out')) }, 8_000)
@@ -51,7 +53,7 @@ try {
       ipcMain.on('tylina:mcp-control:response', receive)
       window.webContents.send('tylina:mcp-control:request', { ...request, requestId, workspaceIdentityPath: directory })
     })
-  }, { request, directory })
+  }, { request, directory, editorWindowId })
   assert.equal((await control({ kind: 'get-view-state' })).state.mode, 'document')
   for (const change of [
     { target: 'mode', value: 'split' }, { target: 'workspace', value: false },
@@ -93,10 +95,25 @@ try {
 
   }
   await expect(sourceInput).toBeFocused()
+  const present = (command) => control({ kind: 'presenter-control', command })
+  assert.equal((await present({ action: 'state' })).state.stage, 'idle')
+  const launch = (await present({ action: 'start' })).state
+  assert.ok(['preparing', 'active'].includes(launch.stage))
+  await expect(page.getByTestId('presenter-speaker')).toBeVisible({ timeout: 60_000 })
+  const playing = (await present({ action: 'state' })).state
+  assert.equal(playing.operationId, launch.operationId)
+  assert.equal(playing.pageCount, 2)
+  await present({ action: 'jump', operationId: launch.operationId, page: 2 })
+  await expect(page.locator('.presenterSpeakerStatus')).toContainText('2 / 2')
+  await assert.rejects(present({ action: 'stop', operationId: 'obsolete' }), /presentation changed/)
+  await page.screenshot({ path: join(root, '.benchmarks/electron-agent-presenter.png') })
+  assert.equal((await present({ action: 'stop', operationId: launch.operationId })).state.stage, 'idle')
+  await expect(page.getByTestId('presenter-speaker')).toBeHidden()
+  await expect.poll(async () => (await application.windows()).length).toBe(1)
   assert.equal(await readFile(path, 'utf8'), original)
   await page.screenshot({ path: join(root, '.benchmarks/electron-view-control.png') })
   assert.deepEqual(errors, [])
-  console.log('PASS: real Electron view owners, sidebars, anchored zoom/reset, edit history and unavailable Git rejection, restored focus and unchanged source')
+  console.log('PASS: real Electron view owners, sidebars, anchored zoom/reset, edit history, scoped presenter commands, unavailable Git rejection, restored focus and unchanged source')
 } finally {
   await application?.close()
   await rm(directory, { recursive: true, force: true })
