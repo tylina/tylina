@@ -71,3 +71,48 @@ test('deleting between CR and LF keeps the source view, compilation and Undo usa
   await page.keyboard.insertText('Continued')
   await expect.poll(() => savedMain(page)).toBe('A\r\nB\rY\nCContinued')
 })
+
+for (const empty of [false, true]) test(`plain text files open in Split from Document (empty=${empty}) and preserve independent Undo`, async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('tylina.locale', 'en')
+    localStorage.setItem('tylina.getting-started.acknowledged', 'true')
+  })
+  await page.goto('/')
+  const main = empty ? '' : 'Main document.'
+  const notes = 'Notes 中文\r\nSecond line.'
+  const picker = page.waitForEvent('filechooser')
+  await webMenuAction(page, 'File', 'Open…')
+  await (await picker).setFiles({ name: 'Text.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync({
+    'main.typ': strToU8(main), 'notes.txt': strToU8(notes)
+  })) })
+  await expect.poll(() => savedMain(page)).toBe(main)
+  await expect(page.locator('.typst-doc')).toBeVisible()
+  const input = page.getByTestId('document-input-bridge')
+  if (empty) {
+    await input.focus()
+  } else {
+    const text = await page.locator('.typst-text').first().boundingBox()
+    await page.mouse.click(text!.x + 5, text!.y + text!.height / 2)
+    await page.keyboard.insertText('Edited ')
+    await expect.poll(() => savedMain(page)).toContain('Edited ')
+  }
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+  if (!await page.getByTestId('workspace-sidebar').isVisible()) await page.getByRole('button', { name: 'Sidebar', exact: true }).click()
+  await page.locator('.workspaceFileButton').filter({ hasText: 'notes.txt' }).click()
+  const source = page.getByTestId('monaco-source-editor')
+  await expect(source).toBeVisible()
+  await expect(source).toContainText('Notes')
+  const savedNotes = async () => Object.entries((await savedWorkspace(page))?.files ?? {})
+    .find(([path]) => path.endsWith('/notes.txt'))?.[1].contents
+  const preservedMain = await savedMain(page)
+  await source.click({ position: { x: 100, y: 12 } })
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+  await page.keyboard.insertText(' Added')
+  await expect.poll(savedNotes).toBe(notes + ' Added')
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect.poll(savedNotes).toBe(notes)
+  expect(await savedMain(page)).toBe(preservedMain)
+  await page.reload()
+  await expect(source).toContainText('Notes')
+  await expect(page.locator('.typst-doc')).toBeVisible()
+})

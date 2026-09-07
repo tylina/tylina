@@ -1614,3 +1614,8 @@ Preamble 与 Source Lens 都是未提交草稿；
 失败协议保留第一处失败、到该操作为止的最短已证实 prefix、replay 参数和当前 canonical source。
 
 如果一个 bug 只能靠真实 UI 偶然复现，应先把它降解成可测试的 state transition。真实窗口用于验证浏览器、Electron、Monaco、IME、SVG 与布局的集成差异，不替代状态模型。
+
+工作区文本文件可以直接在 Split 中打开，保留当前 Typst 主文件及其预览。
+文件切换清除纯导航的 preview-only anchor；该占位不属于未提交编辑，不能阻止打开其他文件。
+输入法组合、未提交 Lens 等编辑预览仍沿用其提交与取消边界。
+恢复会话中的辅助文本文件时，清除初始主文档选区，不能让空白主文档的光标覆盖已恢复文件。

@@ -21,6 +21,7 @@ import {
   createInitialLoadingEditorState,
   createInitialLoadingEditorStateFromWorkspace,
   normalizeDocumentFileNavigationPolicy,
+  openEditorSourceFile,
   type DocumentInteractionScope,
   type EditorState
 } from '../editor/state'
@@ -375,7 +376,9 @@ export function createEditorStateFromPersistedWorkspaceSession(
         : workspace.mainFilePath
 
   return {
-    ...restoredState,
+    // Initial empty-document caret belongs to main, not the restored Source file.
+    ...(activeSourceFilePath === restoredState.activeSourceFilePath
+      ? restoredState : openEditorSourceFile(restoredState, activeSourceFilePath)),
     mode: session.mode,
     activeEditingSurface: session.mode === 'split' ? 'source' : 'document',
     documentFileNavigationPolicy: normalizeDocumentFileNavigationPolicy({

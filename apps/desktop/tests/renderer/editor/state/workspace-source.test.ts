@@ -452,3 +452,14 @@ describe('desktop editor workspace source state', () => {
 
 
 })
+
+test('opening a text file dismisses a navigation anchor but preserves canonical source and history', () => {
+  const state = withWorkspaceFile(createInitialEditorState(''), '/untitled/notes.txt', 'Notes\r\n中文')
+  const anchored = applyDocumentEmptySourcePlaceholderAnchor(state)
+  expect(anchored.documentAnchor).not.toBeNull()
+  const next = openEditorSourceFile(anchored, '/untitled/notes.txt')
+  expect(next.mode).toBe('split')
+  expect(next.activeSourceFilePath).toBe('/untitled/notes.txt')
+  expect(next.documentAnchor).toBeNull()
+  expect(next.workspace).toBe(anchored.workspace)
+})

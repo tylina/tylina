@@ -52,7 +52,9 @@ function hasBlockingMainFileSwitchPreview(state: EditorState): boolean {
 
 export function openEditorSourceFile(state: EditorState, filePath: string): EditorState {
   const file = state.workspace.files[filePath]
-  if (!file || hasTransientPreview(state)) {
+  // A navigation anchor is disposable geometry, not an uncommitted edit.
+  // Keep composition, lens and other editing previews protected during file switches.
+  if (!file || hasTransientPreview({ ...state, documentAnchor: null })) {
     return state
   }
 
@@ -61,6 +63,8 @@ export function openEditorSourceFile(state: EditorState, filePath: string): Edit
     mode: state.mode === 'document' ? 'split' : state.mode,
     activeEditingSurface: 'source',
     activeSourceFilePath: filePath,
+    documentAnchor: null,
+    documentAnchorPageCountRecovery: null,
     selectedSourceRange: null,
     selectionLadderStack: [],
     documentStructureSelectionReturnTarget: null,
