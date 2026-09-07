@@ -123,9 +123,9 @@ export class BrowserWorkspaceStore {
     return next
   }
 
-  async deleteRecent(entry: PersistedRecentEntry) {
+  async deleteRecent(entry: PersistedRecentEntry, options?: { deleteContents: boolean }) {
     await this.database.transaction(async (store) => {
-      if (entry.kind === 'untitled') store.removeWorkspace(entry.rootPath)
+      if (entry.kind === 'untitled' || options?.deleteContents) store.removeWorkspace(entry.rootPath)
       const session = await store.readSession()
       if (session) store.writeSession({ ...session, recentEntries: session.recentEntries.filter((item) => item.rootPath !== entry.rootPath) })
     })

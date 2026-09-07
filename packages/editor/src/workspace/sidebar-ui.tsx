@@ -103,7 +103,7 @@ export function WorkspaceSidebar({
   onCreateDraft: () => void
   onOpenTemplateGallery?: () => void
   onOpenRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
-  onDeleteRecentEntry: (entry: WorkspaceSidebarRecentEntry) => void
+  onDeleteRecentEntry: (entry: WorkspaceSidebarRecentEntry, options?: { deleteContents: boolean }) => Promise<void> | void
   onRenameRecentEntry?: (entry: WorkspaceSidebarRecentEntry, name: string) => void
   isSourceVisible?: boolean
   onOpenSourceFile: (filePath: string) => void
@@ -376,6 +376,7 @@ export function WorkspaceSidebar({
               <div className="workspaceRecentList">
                 <WorkspaceCollectionList entries={filteredRecentEntries} allEntries={model.recentEntries}
                   searchQuery={workspaceSearchQuery} newGroupRequest={newGroupRequest}
+                  onDeleteEntry={async (entry) => { await onDeleteRecentEntry(entry, { deleteContents: true }) }}
                   moveEntry={moveToGroupEntry} onMoveClose={() => setMoveToGroupEntry(null)}
                   renderItem={(entry) => (
                   <WorkspaceRecentItem
@@ -385,7 +386,7 @@ export function WorkspaceSidebar({
                     onCancelDelete={() => setPendingDeleteRecentEntryId(null)}
                     onConfirmDelete={() => {
                       setPendingDeleteRecentEntryId(null)
-                      onDeleteRecentEntry(entry)
+                      void Promise.resolve(onDeleteRecentEntry(entry)).catch((error) => console.error(error))
                     }}
                     onOpen={() => {
                       if (entry.isActive) {

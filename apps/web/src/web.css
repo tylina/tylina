@@ -91,3 +91,5 @@ body { display: flex; flex-direction: column; overflow: hidden; }
 .web-startup button:focus-visible, .web-startup summary:focus-visible { outline: 2px solid var(--tylina-border-focus); outline-offset: 2px; }
 .web-startup details { margin-top: 20px; color: var(--tylina-text-muted); }
 .web-startup summary { cursor: pointer; }
+
+#web-toolbar .web-menu-panel button[aria-expanded='true'] { background: var(--tylina-surface-hover); }

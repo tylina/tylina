@@ -1,4 +1,5 @@
 import type { IpcMain } from 'electron'
+import { trashRecentContents } from './recent-entry-deletion'
 import { lstat, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 
@@ -93,6 +94,7 @@ export interface WorkspacePersistenceServiceOptions {
   showPathInfo?: (path: string) => Promise<void> | void
   openPath?: (path: string) => Promise<void> | void
   copyText?: (text: string) => Promise<void> | void
+  trashPath?: (path: string) => Promise<void>
   deleteAppWorkspaceData?: (rootPath: string) => Promise<void>
   moveAppWorkspaceData?: (fromRootPath: string, toRootPath: string) => Promise<void>
   recoverWorkspace?: RecoverPersistedWorkspace
@@ -140,6 +142,7 @@ export function createWorkspacePersistenceService({
   showPathInfo = revealPathInFinder,
   openPath = revealPathInFinder,
   copyText = async () => undefined,
+  trashPath = async (path) => (await import('electron')).shell.trashItem(path),
   deleteAppWorkspaceData = async () => undefined,
   moveAppWorkspaceData = async () => undefined,
   recoverWorkspace = async () => null,
@@ -342,22 +345,22 @@ export function createWorkspacePersistenceService({
       }
       return result
     },
-    async deleteRecentEntry(entry) {
+    async deleteRecentEntry(entry, options) {
       const normalizedEntry = normalizeRecentEntry(entry)
-      if (!normalizedEntry || normalizedEntry.kind !== 'untitled') {
+      if (!normalizedEntry) throw new Error('Invalid workspace entry')
+      if (normalizedEntry.kind !== 'untitled') {
+        if (options?.deleteContents) {
+          await trashRecentContents(normalizedEntry, recentFilePath, trashPath)
+          await deleteAppWorkspaceData(normalizedEntry.rootPath)
+        }
         return
       }
 
-      await rm(
-        createDraftDirectoryPath(
-          draftsDirPath,
-          createDraftIdFromRootPath(normalizedEntry.rootPath)
-        ),
-        {
-          recursive: true,
-          force: true
-        }
-      )
+      const draftPath = createDraftDirectoryPath(draftsDirPath, createDraftIdFromRootPath(normalizedEntry.rootPath))
+      if (options?.deleteContents) {
+        try { await lstat(draftPath); await trashPath(draftPath) }
+        catch (error) { if (!isNodeErrorCode(error, 'ENOENT')) throw error }
+      } else await rm(draftPath, { recursive: true, force: true })
       serviceDraftBaselines.delete(normalizedEntry.rootPath)
       await deleteAppWorkspaceData(normalizedEntry.rootPath).catch((error) => {
         console.error('Delete workspace app data failed', error)
@@ -650,8 +653,8 @@ export function registerWorkspacePersistenceIpc(
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.openRecentEntry, (_event, entry: unknown) =>
     service.openRecentEntry(entry as PersistedRecentEntry)
   )
-  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.deleteRecentEntry, (_event, entry: unknown) =>
-    service.deleteRecentEntry(entry as PersistedRecentEntry)
+  ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.deleteRecentEntry, (_event, entry: unknown, options?: { deleteContents: boolean }) =>
+    service.deleteRecentEntry(entry as PersistedRecentEntry, options)
   )
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.renameRecentEntry, (_event, request: unknown) =>
     service.renameRecentEntry(request as WorkspaceRecentEntryRenameRequest)

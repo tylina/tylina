@@ -59,7 +59,7 @@ export function createBrowserWorkspacePersistence(
       const workspace = await store.read(entry.rootPath)
       return workspace ? { workspace, recentEntry: { ...entry, mainFilePath: workspace.mainFilePath, updatedAt: Date.now() } } : null
     },
-    deleteRecentEntry: (entry) => store.deleteRecent(entry),
+    deleteRecentEntry: (entry, options) => store.deleteRecent(entry, options),
     async renameRecentEntry({ entry, name }) { return { entry: await store.renameRecent(entry, name), pathMove: null } },
     async createWorkspaceEntry(request) {
       return store.mutate(request.rootPath, (workspace) => {

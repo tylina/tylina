@@ -40,3 +40,25 @@ export async function verifyCollectionTransactions() {
     return { created, duplicate, afterFailure, moved, removed: await first.read() }
   } finally { first.close(); second.close() }
 }
+
+export async function seedDeletionLibrary() {
+  await seedLibrary()
+  const db = await openWorkspaceDatabase(), groups = createWorkspaceCollectionsStorage()
+  try {
+    const entries = await db.transaction(async (store) => {
+      const session = (await store.readSession())!
+      // Include an imported workspace as well as the active draft.
+      session.recentEntries[1].kind = 'workspace'
+      store.writeSession(session)
+      return session.recentEntries
+    })
+    await groups.change({ type: 'create', id: 'delete-group', name: 'Disposable' })
+    for (const entry of entries.slice(0, 2)) await groups.change({ type: 'move',
+      entryId: JSON.stringify([entry.kind, entry.rootPath]), groupId: 'delete-group' })
+    return entries.map((entry) => entry.rootPath)
+  } finally { db.close(); groups.close() }
+}
+export async function workspaceExists(root: string) {
+  const db = await openWorkspaceDatabase()
+  try { return Boolean(await db.readWorkspace(root)) } finally { db.close() }
+}

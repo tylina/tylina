@@ -15,7 +15,6 @@
 .workspaceCollectionToggle > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
 .workspaceCollectionToggle > svg { flex-shrink: 0; }
 .workspaceCollectionToggle > svg:first-child[data-expanded='false'] { transform: rotate(-90deg); }
-.workspaceCollectionToggle > small { margin-left: auto; font-size: 11px; font-variant-numeric: tabular-nums; font-weight: 400; padding: 0 4px; }
 .workspaceCollectionAction { display: grid; place-items: center; width: 23px; height: 23px; border: 0; border-radius: 4px; color: var(--tylina-text-muted); background: transparent; opacity: 0; }
 .workspaceCollectionHeader:hover .workspaceCollectionAction, .workspaceCollectionHeader:focus-within .workspaceCollectionAction { opacity: 1; }
 .workspaceCollectionAction:hover { background: var(--tylina-surface-hover); }
@@ -35,3 +34,8 @@
 .workspaceCollectionError { margin: 8px; color: var(--tylina-text-muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .workspaceCollections button:focus-visible, .workspaceCollectionChoices button:focus-visible { outline: 2px solid var(--tylina-accent); outline-offset: -2px; }
 @media (hover: none) { .workspaceCollectionAction, .workspaceCollections .workspaceRecentDeleteButton { opacity: 1; } }
+
+.workspaceCollectionMenu > button[data-destructive='true'] { color: var(--tylina-danger); }
+.workspaceCollectionDeleteOption { display: flex; align-items: flex-start; gap: 8px; color: var(--tylina-text); font-size: 12px; line-height: 1.5; }
+.workspaceCollectionDeleteOption input { margin: 2px 0 0; accent-color: var(--tylina-danger); }
+.workspaceCollectionDialog .workspaceNameDialogButton[data-destructive='true'] { background: var(--tylina-danger); color: var(--tylina-surface-raised); border-color: transparent; }

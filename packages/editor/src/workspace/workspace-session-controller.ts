@@ -33,7 +33,7 @@ export interface WorkspaceSessionController {
   handleKeepCurrentConflictVersion(): Promise<boolean>
   handleCreateDraftWorkspace(): void
   handleOpenRecentEntry(entry: PersistedRecentEntry): void
-  handleDeleteRecentEntry(entry: WorkspaceSidebarRecentEntry): void
+  handleDeleteRecentEntry(entry: WorkspaceSidebarRecentEntry, options?: { deleteContents: boolean }): Promise<void>
   handleRenameRecentEntry(entry: WorkspaceSidebarRecentEntry, name: string): void
   handleSwitchWorkspaceMainFile(filePath: string): Promise<boolean>
   handleToggleWorkspaceMainFile(filePath: string): void

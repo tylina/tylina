@@ -1485,6 +1485,9 @@ Version History 的打开失败不能永久缓存 rejected promise；刷新重�
 不能把通知 payload 当成权威数据。归属绑定 recent-entry kind 与 root identity，切换 main 不改变分组。
 原生重命名由已有 persistence boundary 返回新 entry 后，按明确的前后 identity 转移归属。
 分组不进入 workspace source、Git 或导出 ZIP，也不参与文档保存与编译。
+分组显式删除内容复用宿主 persistence 删除边界；当前条目删除前先完成保存并切换到新草稿，
+随后通过同一写入队列删除，防止待处理自动保存复活旧内容。条目在删除成功后才从列表移除。
+浏览器删除内容同时移除地址索引和 Git 对象；原生外部条目必须在持久 recent 中存在才允许移至废纸篓。
 导入文件或文件夹创建浏览器副本，不声称持有磁盘写回权限；Save As 创建独立浏览器工作区，
 Download ZIP 导出当前 canonical source、resources 与空目录，压缩解压由独立 Worker 执行。
 字体与包缓存属于可重建数据，不进入工作区持久化事务。

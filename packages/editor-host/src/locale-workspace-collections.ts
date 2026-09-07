@@ -1,6 +1,10 @@
 export const WORKSPACE_COLLECTIONS_EN = {
   'workspace.newGroup': 'New Group', 'workspace.groupName': 'Group name', 'workspace.renameGroup': 'Rename Group',
   'workspace.removeGroup': 'Remove Group', 'workspace.removeGroupHint': 'Workspaces will return to Ungrouped. No files or drafts will be deleted.',
+  'workspace.deleteGroupContents': 'Delete all contents in this group',
+  'workspace.deleteGroupAndContents': 'Delete Group and Contents',
+  'workspace.deleteGroupContentsHint': 'All local workspaces and drafts in this group will be permanently deleted. Remote repositories are not affected.',
+  'workspace.trashGroupContentsHint': 'All files, folders and drafts in this group will be moved to the Trash. Remote repositories are not affected.',
   'workspace.ungrouped': 'Ungrouped', 'workspace.groupActions': 'Group actions: {name}',
   'workspace.moveToGroup': 'Move to Group', 'workspace.groupEmpty': 'Drop a workspace here',
   'workspace.today': 'Today', 'workspace.lastWeek': 'Previous 7 Days', 'workspace.lastMonth': 'Previous 30 Days',
@@ -10,6 +14,10 @@ export const WORKSPACE_COLLECTIONS_EN = {
 export const WORKSPACE_COLLECTIONS_ZH: Record<keyof typeof WORKSPACE_COLLECTIONS_EN, string> = {
   'workspace.newGroup': '新建分组', 'workspace.groupName': '分组名称', 'workspace.renameGroup': '重命名分组',
   'workspace.removeGroup': '移除分组', 'workspace.removeGroupHint': '工作区将回到未分组，不会删除任何文件或草稿。',
+  'workspace.deleteGroupContents': '删除分组内所有内容',
+  'workspace.deleteGroupAndContents': '删除分组及内容',
+  'workspace.deleteGroupContentsHint': '将永久删除组内所有工作区和草稿的本地副本，不影响远程仓库。',
+  'workspace.trashGroupContentsHint': '将把组内所有文件、文件夹和草稿移至废纸篓，不影响远程仓库。',
   'workspace.ungrouped': '未分组', 'workspace.groupActions': '分组操作：{name}',
   'workspace.moveToGroup': '移至分组', 'workspace.groupEmpty': '将工作区拖到这里',
   'workspace.today': '今天', 'workspace.lastWeek': '过去 7 天', 'workspace.lastMonth': '过去 30 天',

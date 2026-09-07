@@ -572,8 +572,8 @@ const api: TylinaApi = {
     openRecentEntry(entry) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.openRecentEntry, entry)
     },
-    deleteRecentEntry(entry) {
-      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.deleteRecentEntry, entry)
+    deleteRecentEntry(entry, options) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.deleteRecentEntry, entry, options)
     },
     renameRecentEntry(request) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.renameRecentEntry, request)

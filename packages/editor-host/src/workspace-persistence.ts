@@ -309,7 +309,7 @@ export interface WorkspacePersistenceApi {
   openTypstPath(path: string): Promise<PersistedWorkspaceOpenResult | null>
   openWorkspaceFolder(): Promise<PersistedWorkspaceOpenResult | null>
   openRecentEntry(entry: PersistedRecentEntry): Promise<PersistedWorkspaceOpenResult | null>
-  deleteRecentEntry(entry: PersistedRecentEntry): Promise<void>
+  deleteRecentEntry(entry: PersistedRecentEntry, options?: { deleteContents: boolean }): Promise<void>
   renameRecentEntry(
     request: WorkspaceRecentEntryRenameRequest
   ): Promise<WorkspaceRecentEntryRenameResult | null>

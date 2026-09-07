@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
@@ -499,27 +500,24 @@ export function useWorkspaceSession({
     applyPersistedWorkspaceOpenResult(result)
   }
 
-  function handleDeleteRecentEntry(entry: WorkspaceSidebarRecentEntry): void {
-    const removedEntryId = createPersistedRecentEntryId(entry)
-    removedRecentEntryIdsRef.current.add(removedEntryId)
-    const nextRecentEntries = removePersistedRecentEntry(
-      workspaceRecentEntriesRef.current,
-      entry
-    )
-    workspaceRecentEntriesRef.current = nextRecentEntries
-    setWorkspaceRecentEntries(nextRecentEntries)
-
-    if (workspacePersistence) {
-      void workspacePersistence
-        .deleteRecentEntry(entry)
-        .catch((error) => console.error('Delete recent workspace failed', error))
+  async function handleDeleteRecentEntry(entry: WorkspaceSidebarRecentEntry, options?: { deleteContents: boolean }): Promise<void> {
+    if (!workspacePersistence) throw new Error('Workspace storage is unavailable')
+    const activeRoot = browsingWorkspaceRecordRef.current?.rootPath ?? editorStateRef.current.workspace.rootPath
+    if (entry.rootPath === activeRoot) {
+      if (!await prepareWorkspaceSave()) throw new Error('Save the current workspace before deleting it.')
+      // Leave the target before deleting it so queued autosaves cannot recreate it.
+      const next = options?.deleteContents ? null : selectNextPersistedRecentEntryAfterRemoval(
+        removePersistedRecentEntry(workspaceRecentEntriesRef.current, entry), entry)
+      const replacement = next ? await workspacePersistence.openRecentEntry(next) : null
+      flushSync(() => replacement ? applyPersistedWorkspaceOpenResult(replacement) : openEmptyDraftWorkspace())
+      await persistWorkspaceSessionNow()
     }
-
-    if (entry.isActive) {
-      openNextRecentEntryOrEmptyDraft(
-        selectNextPersistedRecentEntryAfterRemoval(workspaceRecentEntriesRef.current, entry)
-      )
-    }
+    await workspaceWriteQueue.run(() => workspacePersistence.deleteRecentEntry(entry, options))
+    removedRecentEntryIdsRef.current.add(createPersistedRecentEntryId(entry))
+    const next = removePersistedRecentEntry(workspaceRecentEntriesRef.current, entry)
+    workspaceRecentEntriesRef.current = next
+    setWorkspaceRecentEntries(next)
+    await persistWorkspaceSessionNow()
   }
 
   function handleRenameRecentEntry(entry: WorkspaceSidebarRecentEntry, name: string): void {
@@ -571,31 +569,6 @@ export function useWorkspaceSession({
         }
       })
       .catch((error) => console.error('Rename recent workspace failed', error))
-  }
-
-  function openNextRecentEntryOrEmptyDraft(nextEntry: PersistedRecentEntry | null): void {
-    const isCurrent = opening.invalidate()
-    if (!nextEntry || !workspacePersistence) {
-      openEmptyDraftWorkspace()
-      return
-    }
-
-    void workspacePersistence
-      .openRecentEntry(nextEntry)
-      .then((result) => {
-        if (!isCurrent()) return
-        if (result) {
-          applyPersistedWorkspaceOpenResult(result)
-          return
-        }
-
-        openEmptyDraftWorkspace()
-      })
-      .catch((error) => {
-        if (!isCurrent()) return
-        console.error('Open next recent workspace failed', error)
-        openEmptyDraftWorkspace()
-      })
   }
 
   function openEmptyDraftWorkspace(): void {
