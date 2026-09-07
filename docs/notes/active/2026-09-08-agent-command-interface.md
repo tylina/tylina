@@ -102,12 +102,14 @@ PDF/PNG/SVG 落盘、领域 Skill 和模板发现。
 SDK tarball 独立安装与类型检查、Skill 的 Skills CLI 安装均已本地验证。
 独立磁盘连接也已复用相同命令协议，通过 SDK、CLI 与 stdio 执行编辑、真实 native 编译、
 页面图像和 PDF/PNG/SVG 导出。选择独立磁盘 owner 必须显式指定工作区，不能作为失联编辑器的隐式回退。
-它不拥有窗口内的未保存内容和 History；当前未接入视图与模板命令，不把这些能力加入 help。
+它不拥有窗口内的未保存内容和 History；当前未接入视图命令，不把这些能力加入 help。
+模板目录和精确包解析从 Electron 移入共享包；独立创建复用文件事务，避免维护第二套磁盘发布逻辑。
+本地真实 Tinymist 验证 Aurora rich 主题；独立 npm 安装的 stdio 流程验证 charged-ieee 模板到 PDF。
 与仅支持现有编辑器端点相比，这条路径允许外部 Agent 在没有窗口的环境创建产物；
 取舍是调用者必须选择正确 owner，主文件选择只保留在当前进程中。
 独立 npm tarball 安装与 stdio 验收见 `apps/desktop/tests/integrations/standalone-sdk.mjs`，
 取消、无 main 和按需读取见 `local-commands.smoke.test.ts` 与共享 Node 文件事务回归。
-这些证据仍不等同于真实外部 Agent 的完整任务验收；独立模板、可视化窗口连接和发布继续保留在任务清单中。
+这些证据仍不等同于真实外部 Agent 的完整任务验收；Skill 脚本运行时、可视化窗口连接和发布继续保留在任务清单中。
 
 ## 验收
 

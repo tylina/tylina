@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   loadTypstPreviewTemplateCatalog,
   TYPST_PREVIEW_PACKAGE_INDEX_URL
-} from '../../../src/main/template-gallery/package-index'
+} from '@tylina/templates/node/package-index'
 
 describe('Typst preview package index', () => {
   test('loads latest template packages from the official preview index', async () => {

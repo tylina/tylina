@@ -15,7 +15,7 @@ import type {
 } from '@tylina/editor-host/workspace-persistence'
 import { createDraftWorkspaceId, createPersistedDraftWorkspaceRootPath } from '@tylina/editor-host/virtual-workspace-path'
 import { createTemplateCatalog, normalizeTemplateCatalogPackage } from '@tylina/templates/catalog'
-import { fetchTypstPreviewPackageIndex } from './package-index'
+import { fetchTypstPreviewPackageIndex } from '@tylina/templates/node/package-index'
 import {
   createDefaultTemplateGalleryState,
   createTemplateRecentEntry,
@@ -24,7 +24,7 @@ import {
 } from '@tylina/templates/state'
 import { createWorkspaceRecordFromStorageFolder } from './storage-folder'
 import { prepareTemplateWorkspace } from './prepare-workspace'
-import type { ResolveTemplatePackage } from './package-scaffold'
+import type { ResolveTemplatePackage } from '@tylina/templates/node/package-scaffold'
 
 export type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 

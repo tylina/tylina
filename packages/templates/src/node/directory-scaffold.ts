@@ -3,6 +3,7 @@ import {
   copyFile,
   lstat,
   mkdir,
+  opendir,
   readdir,
   realpath
 } from 'node:fs/promises'
@@ -65,31 +66,27 @@ export function isPathContained(rootPath: string, candidatePath: string): boolea
 
 export async function scanTemplateDirectory(
   templateDirPath: string,
-  relativeSegments: string[] = []
+  relativeSegments: string[] = [],
+  options: { signal?: AbortSignal; maxFiles?: number; maxEntries?: number; maxDepth?: number } = {}
 ): Promise<TemplateFile[]> {
   const files: TemplateFile[] = []
-  const entries = await readdir(
-    join(templateDirPath, ...relativeSegments),
-    { withFileTypes: true }
-  )
-  entries.sort((left, right) => left.name.localeCompare(right.name, 'en'))
-
-  for (const entry of entries) {
-    const entrySegments = [...relativeSegments, entry.name]
-    if (entry.isDirectory()) {
-      files.push(...await scanTemplateDirectory(templateDirPath, entrySegments))
-      continue
+  let entryCount = 0
+  const visit = async (segments: string[]) => {
+    options.signal?.throwIfAborted()
+    if (segments.length > (options.maxDepth ?? 64)) throw new Error('Template directory nesting exceeds its budget')
+    for await (const entry of await opendir(join(templateDirPath, ...segments))) {
+      options.signal?.throwIfAborted()
+      if (++entryCount > (options.maxEntries ?? 16_384)) throw new Error('Template inventory exceeds its budget')
+      const next = [...segments, entry.name]
+      if (entry.isDirectory()) await visit(next)
+      else if (entry.isFile()) {
+        if (files.length >= (options.maxFiles ?? 2_048)) throw new Error('Template file inventory exceeds its budget')
+        files.push({ sourcePath: join(templateDirPath, ...next), relativeSegments: next })
+      } else throw new Error(`Template contains an unsupported filesystem entry: ${entry.name}`)
     }
-    if (entry.isFile()) {
-      files.push({
-        sourcePath: join(templateDirPath, ...entrySegments),
-        relativeSegments: entrySegments
-      })
-      continue
-    }
-    throw new Error(`Template contains an unsupported filesystem entry: ${entry.name}`)
   }
-  return files
+  await visit(relativeSegments)
+  return files.sort((a, b) => a.relativeSegments.join('/').localeCompare(b.relativeSegments.join('/'), 'en'))
 }
 
 function assertTemplateEntrypoint(files: TemplateFile[], entryPath: string): void {

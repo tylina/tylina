@@ -397,7 +397,7 @@ describe('Tylina MCP server', () => {
         category: 'paper',
         offset: 0,
         limit: 5
-      })
+      }, expect.any(AbortSignal))
       const inspectedTemplate = await callCommand({
         name: 'tylina_inspect_template',
         arguments: {
@@ -430,7 +430,7 @@ describe('Tylina MCP server', () => {
       expect(tools.inspectTemplate).toHaveBeenCalledWith({
         spec: '@preview/clean-paper:1.0.0',
         include: ['documentation', 'entrypoint', 'thumbnail']
-      })
+      }, expect.any(AbortSignal))
       expect(listed.tools.find((tool) => tool.name === 'tylina_materialize_template'))
         .toMatchObject({
           annotations: {
@@ -455,7 +455,7 @@ describe('Tylina MCP server', () => {
       })
       expect(tools.materializeTemplate).toHaveBeenCalledWith({
         spec: 'tylina:slides/rich/amber-glass@4.0'
-      })
+      }, expect.any(AbortSignal))
       const skillResource = await callCommand({
         name: 'tylina_read_skill_resource',
         arguments: {

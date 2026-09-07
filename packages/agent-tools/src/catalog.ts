@@ -170,14 +170,14 @@ function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
       'List current Tylina templates without modifying the workspace.',
       true
     )
-  }, async ({ query, category, discipline, offset, limit }) => {
+  }, async ({ query, category, discipline, offset, limit }, context) => {
     const result = await service().listTemplates({
       ...(query === undefined ? {} : { query }),
       ...(category === undefined ? {} : { category }),
       ...(discipline === undefined ? {} : { discipline }),
       offset,
       limit
-    })
+    }, context.signal)
     return {
       content: [{
         type: 'text' as const,
@@ -210,8 +210,8 @@ function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
       'Inspect one exact Tylina template without modifying the workspace.',
       true
     )
-  }, async ({ spec, include }) => createTemplateInspectionResult(
-    await service().inspectTemplate({ spec, include })
+  }, async ({ spec, include }, context) => createTemplateInspectionResult(
+    await service().inspectTemplate({ spec, include }, context.signal)
   ))
   server.registerTool(TYLINA_MCP_TOOLS.materializeTemplate, {
     description:
@@ -240,11 +240,11 @@ function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
       false,
       true
     )
-  }, async ({ spec, destination }) => {
+  }, async ({ spec, destination }, context) => {
     const result = await service().materializeTemplate({
       spec,
       ...(destination === undefined ? {} : { destination })
-    })
+    }, context.signal)
     return {
       content: [{ type: 'text' as const, text: JSON.stringify(result) }],
       structuredContent: result,

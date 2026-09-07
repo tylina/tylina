@@ -15,6 +15,7 @@ import { createTylinaMcpSessionInstructions } from '@tylina/agent-tools/instruct
 import type { ToolInvocationContext, ToolResult } from '@tylina/agent-tools/registry'
 import type { TylinaCommandConnection, TylinaCommandEndpoint } from './commands'
 import { createLocalExport } from '../local-export'
+import { createLocalTemplates } from '../local-templates'
 
 export interface LocalTylinaOptions {
   workspace: string
@@ -23,6 +24,10 @@ export interface LocalTylinaOptions {
   runtime?: { sidecar: LspProcessOptions; lsp: LspProcessOptions }
   /** Undefined discovers installed tylina-web-assets; null disables bundled resources. */
   skillsRoot?: string | null
+  /** Disable catalog access and template commands when the host does not need them. */
+  templates?: false
+  /** Optional template-previews directory; defaults to installed Web assets. */
+  templatePreviewsRoot?: string
   /** Per-command deadline, default 120 seconds. Expiry cancels the actual operation owner. */
   timeoutMs?: number
   signal?: AbortSignal
@@ -37,6 +42,7 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
   if (!(await lstat(root)).isDirectory()) throw new Error('Choose a workspace directory')
   let main = options.mainFile ? nativeWorkspacePath(root, options.mainFile) : null
   const runtime = options.runtime ?? installedRuntime()
+  const assets = installedAssets()
   const skillsRoot = options.skillsRoot === undefined ? installedSkills() : options.skillsRoot
   const core = skillsRoot ? await loadTylinaMcpCoreSkillInstructions({ skillsRootPath: skillsRoot }) : ''
   options.signal?.throwIfAborted()
@@ -50,6 +56,8 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
     loadSnapshot: (request) => loadTylinaMcpWorkspaceSnapshot({ ...request, sha256 }),
     skillsRootPath: skillsRoot, readSkillResource: skillsRoot ? createTylinaMcpSkillResourceReader({ skillsRootPath: skillsRoot }) : undefined,
     appControl: {
+      ...(options.templates === false ? {} : createLocalTemplates(root, runtime.lsp, skillsRoot,
+        options.templatePreviewsRoot ?? (assets ? join(assets, 'web/template-previews') : undefined), files)),
       async getCurrentMainFile() { return { kind: 'get-current-main-file', mainFile: main ? relativeMain() : null } },
       async setMainFile(request, signal) {
         signal?.throwIfAborted()
@@ -63,7 +71,8 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
   function relativeMain() { return relative(root, main!).split(sep).join('/') }
   const operations = createTylinaToolRegistry(service), fileOperations = createWorkspaceFileToolRegistry(files)
   const available = ['workspace.info', 'document.setMain', 'document.export', 'document.validate', 'document.outline',
-    'document.targets', 'render.summary', 'render.page', 'render.overview', ...(skillsRoot ? ['skill.read'] : [])]
+    'document.targets', 'render.summary', 'render.page', 'render.overview', ...(skillsRoot ? ['skill.read'] : []),
+    ...(options.templates === false ? [] : ['template.list', 'template.inspect', 'template.create'])]
   const names = new Set(available.map((command) => TYLINA_COMMANDS[command]))
   const definitions = [...operations.definitions().filter(({ name }) => names.has(name)), ...fileOperations.definitions()]
   const fileNames = new Set(fileOperations.tools().map(({ name }) => name))
@@ -109,6 +118,10 @@ function installedRuntime(): NonNullable<LocalTylinaOptions['runtime']> {
     lsp: { command: join(root, 'runtime', `tinymist${extension}`), args: ['lsp'] } }
 }
 function installedSkills(): string | null {
-  try { return join(dirname(createRequire(import.meta.url).resolve('tylina-web-assets/package.json')), 'skills') }
+  const assets = installedAssets()
+  return assets ? join(assets, 'skills') : null
+}
+function installedAssets(): string | null {
+  try { return dirname(createRequire(import.meta.url).resolve('tylina-web-assets/package.json')) }
   catch (error) { if (error && typeof error === 'object' && 'code' in error && error.code === 'MODULE_NOT_FOUND') return null; throw error }
 }

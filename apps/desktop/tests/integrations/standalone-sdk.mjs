@@ -67,9 +67,21 @@ try {
   assert.deepEqual(exported.structuredContent.paths, ['exports/result.pdf'])
   assert.equal((await readFile(join(project, 'exports/result.pdf'))).subarray(0, 5).toString(), '%PDF-')
   assert.match(await readFile(join(project, 'main.typ'), 'utf8'), /Edited by an external Agent/)
+  const listed = (await call('template.list', { query: 'charged-ieee' })).structuredContent
+  assert.equal(listed.templates.length, 1)
+  const spec = listed.templates[0].spec
+  const inspected = await call('template.inspect', { spec, include: ['entrypoint', 'files'] })
+  assert.equal(inspected.structuredContent.available, true)
+  const created = (await call('template.create', { spec, destination: 'paper' })).structuredContent
+  assert.equal(created.available, true)
+  assert.equal((await call('workspace.info')).structuredContent.mainFile, 'main.typ')
+  await call('document.setMain', { file: created.entrypoint })
+  assert.equal((await call('document.validate')).structuredContent.valid, true)
+  const paper = (await call('document.export', { format: 'pdf', destination: 'exports/paper.pdf' })).structuredContent
+  assert.equal((await readFile(join(project, paper.paths[0]))).subarray(0, 5).toString(), '%PDF-')
   await client.close(); client = null
   assert.equal(errors, '')
-  console.log('PASS: isolated npm tarballs, installed CLI, single-tool stdio MCP, precise edits, native validation, images and PDF export')
+  console.log('PASS: isolated npm tarballs, CLI/stdio, precise edits, native validation, images, official template discovery/creation and PDF export')
 } finally {
   await client?.close(); await transport?.close()
   await rm(directory, { recursive: true, force: true })

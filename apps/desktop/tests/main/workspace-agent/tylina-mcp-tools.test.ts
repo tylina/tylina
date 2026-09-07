@@ -120,15 +120,16 @@ describe('Tylina MCP tools', () => {
       }
     })
 
+    const signal = new AbortController().signal
     await expect(service.materializeTemplate({
       spec: 'tylina:slides/rich/amber-glass@4.0'
-    })).resolves.toMatchObject({
+    }, signal)).resolves.toMatchObject({
       available: true,
       entrypoint: 'themes/amber-glass/demo.typ'
     })
     expect(materializeTemplate).toHaveBeenCalledWith({
       spec: 'tylina:slides/rich/amber-glass@4.0'
-    })
+    }, signal)
   })
 
   test('reads the live Tylina main file instead of the launch snapshot', async () => {

@@ -5,7 +5,7 @@ import { createPersistedDraftWorkspaceRootPath } from '@tylina/editor-host/virtu
 import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
 import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
-import type { ResolvedTemplatePackage } from './package-scaffold'
+import type { ResolvedTemplatePackage } from '@tylina/templates/node/package-scaffold'
 import { createWorkspaceResourceKind } from '../workspace-persistence/normalization'
 
 /** Only trusted resolver paths enter this boundary; nothing is written to a user workspace. */

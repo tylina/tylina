@@ -11,6 +11,7 @@
     "@tylina/editor-host": "workspace:*",
     "@tylina/embed": "workspace:*",
     "@tylina/node-runtime": "workspace:*",
+    "@tylina/templates": "workspace:*",
     "@types/node": "^26.1.0",
     "dts-bundle-generator": "9.5.1",
     "esbuild": "0.28.1",

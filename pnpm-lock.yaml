@@ -289,6 +289,9 @@ importers:
       '@tylina/node-runtime':
         specifier: workspace:*
         version: link:../../packages/node-runtime
+      '@tylina/templates':
+        specifier: workspace:*
+        version: link:../../packages/templates
       '@types/node':
         specifier: ^26.1.0
         version: 26.1.2

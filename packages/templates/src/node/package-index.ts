@@ -1,3 +1,4 @@
+import { readTemplateResponse } from './response'
 import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 import { createTemplateCatalog } from '@tylina/templates/catalog'
 
@@ -11,7 +12,7 @@ export async function fetchTypstPreviewPackageIndex(
   if (!response.ok) {
     throw new Error(`Failed to fetch Typst package index: ${response.status}`)
   }
-  const value = (await response.json()) as unknown
+  const value: unknown = JSON.parse((await readTemplateResponse(response, 16 * 1024 * 1024)).toString('utf8'))
   return Array.isArray(value) ? value : []
 }
 

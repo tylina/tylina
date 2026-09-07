@@ -1,3 +1,4 @@
+import { readTemplateResponse } from './response'
 import { TEMPLATE_INSPECTION_SECTIONS, type TemplateInspectionSection, type TemplateInspectionRequest, type TemplateInspectionText, type TemplateInspectionImage, type TemplateInspectionFiles, type TemplateInspectionSuccess, type TemplateInspectionFailure, type TemplateInspectionResult } from '@tylina/templates/inspection'
 export { TEMPLATE_INSPECTION_SECTIONS, type TemplateInspectionSection, type TemplateInspectionRequest, type TemplateInspectionText, type TemplateInspectionImage, type TemplateInspectionFiles, type TemplateInspectionSuccess, type TemplateInspectionFailure, type TemplateInspectionResult } from '@tylina/templates/inspection'
 import { createHash } from 'node:crypto'
@@ -46,12 +47,13 @@ export interface TemplateRegistry {
 }
 
 export function createTemplateRegistry({
-  loadUniverseCatalog = loadTypstPreviewTemplateCatalog,
+  loadUniverseCatalog = () => loadTypstPreviewTemplateCatalog((input, init) => fetch(input, { ...init, signal })),
   loadBundledCatalog = async () => [],
   resolveTemplate,
-  loadRemoteThumbnail = fetchTemplateThumbnail,
+  loadRemoteThumbnail,
   now = Date.now,
-  catalogTtlMs = DEFAULT_TEMPLATE_CATALOG_TTL_MS
+  catalogTtlMs = DEFAULT_TEMPLATE_CATALOG_TTL_MS,
+  signal
 }: {
   loadUniverseCatalog?: () => Promise<TemplateCatalogPackage[]>
   loadBundledCatalog?: () => Promise<TemplateCatalogPackage[]>
@@ -59,6 +61,8 @@ export function createTemplateRegistry({
   loadRemoteThumbnail?: (url: string) => Promise<TemplateInspectionImage>
   now?: () => number
   catalogTtlMs?: number
+  /** Lifetime of this registry; cancelled registries must not be reused. */
+  signal?: AbortSignal
 }): TemplateRegistry {
   if (!Number.isFinite(catalogTtlMs) || catalogTtlMs < 0) {
     throw new Error('Template catalog cache TTL must be non-negative')
@@ -67,11 +71,13 @@ export function createTemplateRegistry({
   let pending: Promise<TemplateCatalogPackage[]> | null = null
 
   const loadCatalog = async (): Promise<TemplateCatalogPackage[]> => {
+    signal?.throwIfAborted()
     const timestamp = now()
     if (cached && timestamp < cached.expiresAt) return cached.value
     if (pending) return pending
     pending = loadMergedCatalog({ loadUniverseCatalog, loadBundledCatalog })
       .then((value) => {
+        signal?.throwIfAborted()
         cached = { value, expiresAt: now() + catalogTtlMs }
         return value
       })
@@ -85,6 +91,7 @@ export function createTemplateRegistry({
     loadCatalog,
     loadBundledCatalog,
     async inspectTemplate(request) {
+      signal?.throwIfAborted()
       requireInspectionRequest(request)
       const template = (await loadCatalog()).find(
         (candidate) => candidate.spec === request.spec
@@ -104,9 +111,10 @@ export function createTemplateRegistry({
           template,
           resolved,
           sections: new Set(request.include),
-          loadRemoteThumbnail
+          loadRemoteThumbnail: loadRemoteThumbnail ?? ((url) => fetchTemplateThumbnail(url, signal)), signal
         })
       } catch (error) {
+        signal?.throwIfAborted()
         return {
           available: false,
           spec: request.spec,
@@ -204,23 +212,24 @@ async function inspectResolvedTemplate({
   template,
   resolved,
   sections,
-  loadRemoteThumbnail
+  loadRemoteThumbnail, signal
 }: {
   template: TemplateCatalogPackage
   resolved: ResolvedTemplatePackage
   sections: Set<TemplateInspectionSection>
   loadRemoteThumbnail: (url: string) => Promise<TemplateInspectionImage>
+  signal?: AbortSignal
 }): Promise<TemplateInspectionSuccess> {
   const result: TemplateInspectionSuccess = { available: true, template }
   if (sections.has('documentation')) {
-    result.documentation = await readDocumentation(resolved)
+    result.documentation = await readDocumentation(resolved, signal)
   }
   if (sections.has('manifest')) {
     result.manifest = await readOptionalText({
       rootPath: resolved.packageRootPath,
       path: join(resolved.packageRootPath, 'typst.toml'),
       displayPath: 'typst.toml',
-      mediaType: 'application/toml'
+      signal, mediaType: 'application/toml'
     })
   }
   if (sections.has('entrypoint')) {
@@ -231,24 +240,24 @@ async function inspectResolvedTemplate({
         ...resolved.entryPath.split(posix.sep)
       ),
       displayPath: resolved.entryPath,
-      mediaType: 'text/x-typst'
+      signal, mediaType: 'text/x-typst'
     })
   }
   if (sections.has('files')) {
-    result.files = await listTemplateFiles(resolved.templateRootPath)
+    result.files = await listTemplateFiles(resolved.templateRootPath, signal)
   }
   if (sections.has('thumbnail')) {
     result.thumbnail = await readTemplateThumbnail({
       template,
       resolved,
-      loadRemoteThumbnail
+      loadRemoteThumbnail, signal
     })
   }
   return result
 }
 
 async function readDocumentation(
-  resolved: ResolvedTemplatePackage
+  resolved: ResolvedTemplatePackage, signal?: AbortSignal
 ): Promise<TemplateInspectionText | null> {
   const candidates = [
     ...DOCUMENTATION_FILE_NAMES.map((name) => ({
@@ -267,7 +276,7 @@ async function readDocumentation(
     if (seen.has(candidate.path)) continue
     seen.add(candidate.path)
     const document = await readOptionalText({
-      ...candidate,
+      ...candidate, signal,
       mediaType: candidate.displayPath.endsWith('.typ')
         ? 'text/x-typst'
         : candidate.displayPath.endsWith('.md')
@@ -294,28 +303,31 @@ async function readRequiredText({
   rootPath,
   path,
   displayPath,
-  mediaType
+  mediaType, signal
 }: {
   rootPath: string
   path: string
   displayPath: string
   mediaType: TemplateInspectionText['mediaType']
+  signal?: AbortSignal
 }): Promise<TemplateInspectionText> {
+  signal?.throwIfAborted()
   const canonicalPath = await requireOwnedRegularFile(rootPath, path)
   const metadata = await lstat(canonicalPath)
   const prefixBytes = await readFilePrefix(canonicalPath, MAX_INSPECTION_TEXT_BYTES)
   return templateInspectionText({ path: displayPath, mediaType, bytes: metadata.size,
-    sha256: await hashFile(canonicalPath), prefix: prefixBytes })
+    sha256: await hashFile(canonicalPath, signal), prefix: prefixBytes })
 }
 
 async function readTemplateThumbnail({
   template,
   resolved,
-  loadRemoteThumbnail
+  loadRemoteThumbnail, signal
 }: {
   template: TemplateCatalogPackage
   resolved: ResolvedTemplatePackage
   loadRemoteThumbnail: (url: string) => Promise<TemplateInspectionImage>
+  signal?: AbortSignal
 }): Promise<TemplateInspectionImage | null> {
   const localCandidate = resolved.thumbnailPath ?? (
     template.template.thumbnail
@@ -334,7 +346,7 @@ async function readTemplateThumbnail({
         rootPath: resolved.thumbnailPath
           ? undefined
           : resolved.templateRootPath,
-        path: localCandidate,
+        path: localCandidate, signal,
         displayPath: template.template.thumbnail ?? undefined
       })
     } catch (error) {
@@ -349,11 +361,12 @@ async function readTemplateThumbnail({
 async function readLocalThumbnail({
   rootPath,
   path,
-  displayPath
+  displayPath, signal
 }: {
   rootPath?: string
   path: string
   displayPath?: string
+  signal?: AbortSignal
 }): Promise<TemplateInspectionImage> {
   const canonicalPath = rootPath
     ? await requireOwnedRegularFile(rootPath, path)
@@ -362,7 +375,7 @@ async function readLocalThumbnail({
   if (metadata.size > MAX_INSPECTION_IMAGE_BYTES) {
     throw new Error('Template thumbnail exceeds the inspection byte budget')
   }
-  const bytes = await readFile(canonicalPath)
+  const bytes = await readFile(canonicalPath, { signal })
   return {
     ...(displayPath ? { path: displayPath } : {}),
     mimeType: thumbnailMediaType(canonicalPath),
@@ -372,15 +385,15 @@ async function readLocalThumbnail({
   }
 }
 
-async function fetchTemplateThumbnail(urlValue: string): Promise<TemplateInspectionImage> {
+async function fetchTemplateThumbnail(urlValue: string, signal?: AbortSignal): Promise<TemplateInspectionImage> {
   const url = requireOfficialThumbnailUrl(urlValue)
-  const response = await fetch(url, { redirect: 'error' })
+  const response = await fetch(url, { redirect: 'error', signal })
   if (!response.ok || !response.body) {
     throw new Error(`Template thumbnail request failed with status ${response.status}`)
   }
   const finalUrl = requireOfficialThumbnailUrl(response.url)
   const mimeType = normalizeImageMediaType(response.headers.get('content-type'))
-  const bytes = await readBoundedResponse(response, MAX_INSPECTION_IMAGE_BYTES)
+  const bytes = await readTemplateResponse(response, MAX_INSPECTION_IMAGE_BYTES)
   return {
     url: finalUrl,
     mimeType,
@@ -406,28 +419,11 @@ function requireOfficialThumbnailUrl(value: string): string {
   return url.toString()
 }
 
-async function readBoundedResponse(response: Response, maximumBytes: number): Promise<Buffer> {
-  const declaredLength = Number(response.headers.get('content-length'))
-  if (Number.isFinite(declaredLength) && declaredLength > maximumBytes) {
-    throw new Error('Template thumbnail exceeds the inspection byte budget')
-  }
-  const chunks: Buffer[] = []
-  let length = 0
-  for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
-    const bytes = Buffer.from(chunk)
-    length += bytes.length
-    if (length > maximumBytes) {
-      throw new Error('Template thumbnail exceeds the inspection byte budget')
-    }
-    chunks.push(bytes)
-  }
-  return Buffer.concat(chunks)
-}
-
-async function listTemplateFiles(rootPath: string): Promise<TemplateInspectionFiles> {
+async function listTemplateFiles(rootPath: string, signal?: AbortSignal): Promise<TemplateInspectionFiles> {
   const paths: string[] = []
   let truncated = false
   const visit = async (segments: string[]): Promise<void> => {
+    signal?.throwIfAborted()
     if (segments.length > MAX_INSPECTION_DEPTH) {
       truncated = true
       return
@@ -483,10 +479,10 @@ async function readFilePrefix(path: string, maximumBytes: number): Promise<Buffe
   }
 }
 
-function hashFile(path: string): Promise<string> {
+function hashFile(path: string, signal?: AbortSignal): Promise<string> {
   return new Promise((resolveHash, rejectHash) => {
     const hash = createHash('sha256')
-    const stream = createReadStream(path)
+    const stream = createReadStream(path, { signal })
     stream.on('error', rejectHash)
     stream.on('data', (chunk) => hash.update(chunk))
     stream.on('end', () => resolveHash(hash.digest('hex')))

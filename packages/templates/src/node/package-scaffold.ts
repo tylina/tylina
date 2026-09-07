@@ -11,10 +11,10 @@ import {
 import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 import type {
   ExecuteTinymistCommand
-} from './tinymist-command'
+} from './types'
 import type {
   InitializeTemplatePackage
-} from './service'
+} from './types'
 import {
   copyTemplateDirectory,
   isPathContained,
@@ -23,16 +23,8 @@ import {
 
 export { normalizePortableRelativePath } from '@tylina/templates/node/directory-scaffold'
 
-export interface ResolvedTemplatePackage {
-  packageRootPath: string
-  templateRootPath: string
-  entryPath: string
-  thumbnailPath?: string
-}
-
-export type ResolveTemplatePackage = (
-  template: TemplateCatalogPackage
-) => Promise<ResolvedTemplatePackage>
+import type { ResolveTemplatePackage, ResolvedTemplatePackage } from './types'
+export type { ResolveTemplatePackage, ResolvedTemplatePackage } from './types'
 
 export function createTinymistTemplatePackageInitializer({
   executeTinymistCommand

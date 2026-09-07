@@ -47,7 +47,7 @@ export function createBundledSlideThemeCatalogLoader({
   previewRootPath
 }: {
   skillsRootPath: string
-  previewRootPath: string
+  previewRootPath?: string
 }): LoadBundledSlideThemeCatalog {
   let pending: Promise<TemplateCatalogPackage[]> | null = null
   return () => {
@@ -61,7 +61,7 @@ export async function loadBundledSlideThemeCatalog({
   previewRootPath
 }: {
   skillsRootPath: string
-  previewRootPath: string
+  previewRootPath?: string
 }): Promise<TemplateCatalogPackage[]> {
   const skillsPath = await realpath(skillsRootPath)
   const themesPath = await resolveTrustedDirectory(
@@ -175,7 +175,7 @@ async function createCatalogEntry({
   directory: string
   tier: string
   tierPath: string
-  previewRootPath: string
+  previewRootPath?: string
 }): Promise<TemplateCatalogPackage | null> {
   if (!isRecord(value)) return null
   const slug = asString(value.name)
@@ -189,7 +189,7 @@ async function createCatalogEntry({
   const style = asString(value.style)
   const visualCharacter = asString(value.visual_character)
   const tags = asStringArray(value.tags)
-  const thumbnailUrl = await isRegularFile(join(previewRootPath, tier, `${slug}.png`))
+  const thumbnailUrl = previewRootPath && await isRegularFile(join(previewRootPath, tier, `${slug}.png`))
     ? `./template-previews/slides/${tier}/${encodeURIComponent(slug)}.png`
     : null
 

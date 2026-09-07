@@ -3,10 +3,10 @@ import {
 } from '@tylina/templates/node/directory-scaffold'
 import type {
   TemplateInspectionSection
-} from '../template-gallery/registry'
+} from '@tylina/templates/node/registry'
 import {
   TEMPLATE_INSPECTION_SECTIONS
-} from '../template-gallery/registry'
+} from '@tylina/templates/node/registry'
 import {
   MAX_MCP_TEMPLATE_DESTINATION_LENGTH,
   MAX_MCP_TEMPLATE_FILTER_LENGTH,

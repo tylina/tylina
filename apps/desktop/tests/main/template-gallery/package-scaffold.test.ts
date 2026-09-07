@@ -14,7 +14,7 @@ import {
   createTinymistTemplatePackageInitializer,
   createTinymistTemplatePackageResolver,
   normalizePortableRelativePath
-} from '../../../src/main/template-gallery/package-scaffold'
+} from '@tylina/templates/node/package-scaffold'
 import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 
 const templatePackage: TemplateCatalogPackage = {

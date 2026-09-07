@@ -13,13 +13,13 @@ import {
 
 export interface TylinaMcpTemplateToolMethods {
   listTemplates(
-    request: TylinaMcpTemplateListRequest
+    request: TylinaMcpTemplateListRequest, signal?: AbortSignal
   ): Promise<TylinaMcpTemplateListResult>
   inspectTemplate(
-    request: TylinaMcpTemplateInspectRequest
+    request: TylinaMcpTemplateInspectRequest, signal?: AbortSignal
   ): Promise<TylinaMcpTemplateInspectionResult>
   materializeTemplate(
-    request: TylinaMcpTemplateMaterializeRequest
+    request: TylinaMcpTemplateMaterializeRequest, signal?: AbortSignal
   ): Promise<TylinaMcpTemplateMaterializationResult>
 }
 
@@ -35,8 +35,9 @@ export function createTylinaMcpTemplateToolMethods({
   inspectTemplate?: InspectTemplate
 }): TylinaMcpTemplateToolMethods {
   return {
-    async listTemplates(request) {
-      if (appControl?.listTemplates) return appControl.listTemplates(request)
+    async listTemplates(request, signal) {
+      signal?.throwIfAborted()
+      if (appControl?.listTemplates) return appControl.listTemplates(request, signal)
       if (!loadTemplateCatalog) {
         return {
           available: false,
@@ -48,8 +49,9 @@ export function createTylinaMcpTemplateToolMethods({
       return listTylinaMcpTemplates({ loadCatalog: loadTemplateCatalog, request })
     },
 
-    async inspectTemplate(request) {
-      if (appControl?.inspectTemplate) return appControl.inspectTemplate(request)
+    async inspectTemplate(request, signal) {
+      signal?.throwIfAborted()
+      if (appControl?.inspectTemplate) return appControl.inspectTemplate(request, signal)
       if (!inspectTemplate) {
         return {
           available: false,
@@ -60,9 +62,10 @@ export function createTylinaMcpTemplateToolMethods({
       return inspectTylinaMcpTemplate({ inspectTemplate, request })
     },
 
-    async materializeTemplate(request) {
+    async materializeTemplate(request, signal) {
+      signal?.throwIfAborted()
       if (appControl?.materializeTemplate) {
-        return appControl.materializeTemplate(request)
+        return appControl.materializeTemplate(request, signal)
       }
       return {
         available: false,

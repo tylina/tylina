@@ -14,7 +14,7 @@ import {
 } from '@tylina/node-runtime/lsp-transport'
 import {
   createTinymistTemplatePackageInitializer
-} from '../../../../src/main/template-gallery/package-scaffold'
+} from '@tylina/templates/node/package-scaffold'
 import {
   createTemplateTinymistCommandExecutor
 } from '../../../../src/main/template-gallery/tinymist-command'

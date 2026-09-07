@@ -28,7 +28,7 @@ import { createTemplateTinymistCommandExecutor } from './template-gallery/tinymi
 import {
   createTinymistTemplatePackageInitializer,
   createTinymistTemplatePackageResolver
-} from './template-gallery/package-scaffold'
+} from '@tylina/templates/node/package-scaffold'
 import {
   createBundledSlideThemeCatalogLoader,
   createBundledSlideThemeInitializer,
@@ -44,7 +44,7 @@ import {
 import {
   createTemplatePackageResolver,
   createTemplateRegistry
-} from './template-gallery/registry'
+} from '@tylina/templates/node/registry'
 import {
   createTemplateWorkspaceMaterializer
 } from './template-gallery/materializer'

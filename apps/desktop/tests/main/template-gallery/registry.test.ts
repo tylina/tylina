@@ -12,7 +12,7 @@ import {
   createTemplatePackageResolver,
   createTemplateRegistry,
   type ResolvedTemplatePackage
-} from '../../../src/main/template-gallery/registry'
+} from '@tylina/templates/node/registry'
 import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
 
 const universeTemplate: TemplateCatalogPackage = {

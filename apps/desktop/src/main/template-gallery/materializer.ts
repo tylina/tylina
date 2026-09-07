@@ -21,7 +21,7 @@ import {
   scanTemplateDirectory,
   type TemplateFile
 } from '@tylina/templates/node/directory-scaffold'
-import type { ResolveTemplatePackage } from './package-scaffold'
+import type { ResolveTemplatePackage } from '@tylina/templates/node/package-scaffold'
 
 import { chooseTemplateMaterializationPlan, TemplateMaterializationConflict, MAX_MATERIALIZED_TEMPLATE_FILES,
   MAX_MATERIALIZED_TEMPLATE_FILE_BYTES, MAX_MATERIALIZED_TEMPLATE_TOTAL_BYTES } from '@tylina/templates/materialization'

@@ -20,7 +20,7 @@ import {
 } from '@tylina/templates/node/bundled-slides'
 import type {
   ResolvedTemplatePackage
-} from '../../../src/main/template-gallery/package-scaffold'
+} from '@tylina/templates/node/package-scaffold'
 import type {
   TemplateCatalogPackage
 } from '@tylina/editor-host/template-gallery'

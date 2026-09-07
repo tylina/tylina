@@ -326,7 +326,8 @@ Agent-spawned process cannot accidentally wait forever on an unused input pipe.
 
 The candidate SDK can also compile, edit and export without opening an editor or connecting to HTTP.
 Install a matching `tylina-native-<platform>-<arch>` package alongside it; for example,
-`tylina-native-darwin-arm64` on Apple Silicon. `tylina-web-assets` optionally provides bundled Skills.
+`tylina-native-darwin-arm64` on Apple Silicon. `tylina-web-assets` optionally provides bundled Skills,
+slide themes, resumes, posters and template previews.
 The CLI never downloads or installs a runtime implicitly. Cross-platform publication remains separate
 from the local macOS native acceptance described here.
 
@@ -366,10 +367,41 @@ per-file atomic publication, hash checks and guarded batch rollback. Reads disco
 metadata and requested bytes; the native compiler resolves dependencies. Transactions are bounded
 to 4096 files, 64 MiB per file and 128 MiB of old/new bytes. PNG/SVG exports use page files in a
 destination directory; existing outputs require explicit overwrite. Cancellation never replays a write.
-Standalone view and template commands are not yet provided; discover capabilities before choosing a workflow.
+Standalone view commands are not yet provided; discover capabilities before choosing a workflow.
 Node owners share publication within the process. Other writers are rechecked before each file write;
 a multi-file change is not one filesystem-wide atomic transaction. If recovery reports a conflict,
 inspect the current files before deciding what to retry.
+
+Templates use the shared registry and exact package resolver, without opening an editor:
+
+```ts
+const shortlist = await project.query<{ templates: { spec: string }[] }>('template.list', {
+  query: 'charged-ieee',
+})
+const spec = shortlist.templates[0].spec
+await project.query('template.inspect', { spec, include: ['entrypoint', 'files'] })
+const created = await project.query<{ entrypoint: string }>('template.create', {
+  spec, destination: 'paper',
+})
+await project.query('document.setMain', { file: created.entrypoint })
+await project.query('document.validate')
+```
+
+Official templates resolve through Tinymist's package cache; their dependencies are downloaded as
+compilation needs them. Bundled templates require `tylina-web-assets` or an explicit trusted
+`skillsRoot`. `templatePreviewsRoot` optionally supplies a separate preview directory.
+`templates: false` removes these commands and disables catalog access. Opening a workspace alone
+never loads the template catalog. Lists expose unavailable sources, so a partial offline catalog
+is not presented as complete. Successful metadata is cached for five minutes; degraded catalogs
+retry after ten seconds. Catalog fetches have a ten-second deadline and a 16 MiB byte budget.
+
+`template.create` never changes main implicitly and never overwrites conflicting content. Omit
+`destination` for conflict-safe automatic placement, or pass it to require one exact directory.
+Identical files are checked again during publication. Standalone creation is limited to 2048 files,
+4096 filesystem entries, 32 directory levels and 64 MiB of template bytes before copying through
+the shared file transaction. No repository inventory or unrelated workspace bytes are loaded.
+Cancellation stops the owned fetch/LSP operation and prevents late publication; it is not a replay.
+
 
 ### MCP transport
 

@@ -47,7 +47,7 @@ export function createBundledScenarioCatalogLoader({
   previewRootPath
 }: {
   skillsRootPath: string
-  previewRootPath: string
+  previewRootPath?: string
 }): LoadBundledScenarioCatalog {
   let pending: Promise<TemplateCatalogPackage[]> | null = null
   return () => {
@@ -61,7 +61,7 @@ export async function loadBundledScenarioCatalog({
   previewRootPath
 }: {
   skillsRootPath: string
-  previewRootPath: string
+  previewRootPath?: string
 }): Promise<TemplateCatalogPackage[]> {
   const skillsPath = await realpath(skillsRootPath)
   const scenariosPath = await resolveTrustedDirectory(
@@ -229,7 +229,7 @@ async function createCatalogEntry({
   value: unknown
   scenarioPath: string
   version: string
-  previewRootPath: string
+  previewRootPath?: string
 }): Promise<TemplateCatalogPackage> {
   if (!isRecord(value)) {
     throw new Error(`Invalid bundled ${scenario} template entry`)
@@ -259,7 +259,7 @@ async function createCatalogEntry({
     `Bundled ${scenario} entrypoint`
   )
   const metadata = createScenarioMetadata(scenario, value)
-  const thumbnailUrl = await isRegularFile(join(previewRootPath, scenario, `${id}.png`))
+  const thumbnailUrl = previewRootPath && await isRegularFile(join(previewRootPath, scenario, `${id}.png`))
     ? `./template-previews/scenarios/${scenario}/${encodeURIComponent(id)}.png`
     : null
 
