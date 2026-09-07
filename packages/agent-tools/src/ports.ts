@@ -32,7 +32,7 @@ export interface TylinaMcpToolAppControl extends TylinaMcpTemplateToolAppControl
   setMainFile(request: { mainFile: string }, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-main-file' }>>
   exportDocument(request: { mainFile: string; format: TylinaMcpExportFormat; destination: string;
     overwrite: boolean; ppi: number }, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'export-document' }>>
-  toolRuntime?(request?: { retry?: boolean }): Promise<Omit<TylinaMcpToolRuntimeResult, 'workspaceRoot' | 'skillsRoot'> & { kind: 'tool-runtime' }>
+  toolRuntime?(request?: { retry?: boolean }, signal?: AbortSignal): Promise<Omit<TylinaMcpToolRuntimeResult, 'workspaceRoot' | 'skillsRoot'> & { kind: 'tool-runtime' }>
 }
 export interface TylinaMcpToolServiceOptions {
   rootPath: string

@@ -184,7 +184,7 @@ export interface TylinaMcpToolService extends TylinaMcpTemplateToolMethods {
   setView(change: import('@tylina/editor-host/view-control').TylinaViewChange, signal?: AbortSignal): Promise<import('@tylina/editor-host/view-control').TylinaViewState>
   workspaceInfo(signal?: AbortSignal): Promise<TylinaMcpWorkspaceInfo>
   editorContext(signal?: AbortSignal): Promise<import('@tylina/editor-host/editor-context').TylinaEditorContext>
-  toolRuntime(request?: { retry?: boolean }): Promise<TylinaMcpToolRuntimeResult>
+  toolRuntime(request?: { retry?: boolean }, signal?: AbortSignal): Promise<TylinaMcpToolRuntimeResult>
   setMainFile(request: { file: string }, signal?: AbortSignal): Promise<TylinaMcpSetMainFileResult>
   exportDocument(request: {
     format: TylinaMcpExportFormat

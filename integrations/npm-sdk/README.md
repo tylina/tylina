@@ -328,8 +328,9 @@ The candidate SDK can also compile, edit and export without opening an editor or
 Install a matching `tylina-native-<platform>-<arch>` package alongside it; for example,
 `tylina-native-darwin-arm64` on Apple Silicon. `tylina-web-assets` optionally provides bundled Skills,
 slide themes, resumes, posters and template previews.
-The CLI never downloads or installs a runtime implicitly. Cross-platform publication remains separate
-from the local macOS native acceptance described here.
+The CLI requires an installed native document runtime. Script runtime preparation is an explicit
+`runtime.prepare` command; merely opening a workspace never installs tools. Cross-platform publication
+remains separate from the local macOS native acceptance described here.
 
 ```sh
 tylina help --workspace /path/to/project
@@ -402,6 +403,44 @@ Identical files are checked again during publication. Standalone creation is lim
 the shared file transaction. No repository inventory or unrelated workspace bytes are loaded.
 Cancellation stops the owned fetch/LSP operation and prevents late publication; it is not a replay.
 
+
+### Skill script runtime
+
+`runtime.prepare` returns the executable, environment and resource roots needed by packaged Python
+scripts. A working system `uv` is preferred. Otherwise the pinned official installer prepares a
+user-level cache, without changing shell profiles or PATH. Standalone CLI/SDK requests wait until
+installation finishes; interactive editor hosts can return `installing` and allow a later status check.
+Check `status` before using an executable; a failed installation requires explicit `retry: true`.
+
+```ts
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import { join } from 'node:path'
+import type { TylinaMcpToolRuntimeResult } from 'tylina-sdk/tools'
+
+const runtime = await project.query<TylinaMcpToolRuntimeResult>('runtime.prepare')
+if (runtime.status !== 'ready' || !runtime.skillsRoot) throw new Error('Script resources are not ready')
+const { stdout } = await promisify(execFile)(runtime.uvExecutable, [
+  'run', '--no-project', join(runtime.skillsRoot, 'typst-slides/scripts/project_manager.py'),
+  'workspace', runtime.workspaceRoot, '--entry', 'main.typ', '--json',
+], { cwd: runtime.workspaceRoot, env: { ...process.env, ...runtime.environment }, timeout: 30_000 })
+```
+
+Use the returned workspace root as `cwd`. Follow the selected Skill's script and dependency guidance;
+`--no-project` prevents adopting an unrelated Python project. See the
+[uv script guide](https://docs.astral.sh/uv/guides/scripts/) for inline dependencies.
+Execution belongs to the calling Agent or Node application and its permission/lifecycle controls;
+`runtime.prepare` does not run arbitrary shell commands inside the editor. Browser-only hosts do not
+provide this native runtime.
+
+`scriptRuntime: false` removes the capability. `scriptRuntime: { cacheDirectory: '/absolute/cache' }`
+chooses a host-managed cache; otherwise OS user cache conventions apply. Independent connections in
+one process serialize preparation of the same cache. Installers stage complete executables and publish
+with an atomic hard link, so the cache filesystem must support hard links. Concurrent publishers do
+not overwrite each other. Cancellation stops the owned installer process tree, waits for cleanup,
+and leaves no partial executable at the final path. Completed cached installations remain reusable.
+Local acceptance covers macOS installation, cancellation, the returned CLI executable and a shipped
+Skill script; Windows process-tree termination still requires the final cross-platform run.
 
 ### MCP transport
 

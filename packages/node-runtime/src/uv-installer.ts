@@ -1,5 +1,6 @@
-import { execFile } from 'node:child_process'
-import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { executeInstaller } from './installer-process'
+import { access, chmod, link, lstat, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { constants } from 'node:fs'
 import { join, posix, win32 } from 'node:path'
 
 import type { InstallManagedUv } from './tool-runtime'
@@ -21,24 +22,41 @@ export function createStandaloneUvInstaller({
   fetchInstaller?: InstallerFetch
 }): InstallManagedUv {
   return async ({ destinationDirectory, signal }) => {
+    signal.throwIfAborted()
     await mkdir(destinationDirectory, { recursive: true })
     const temporaryDirectory = await mkdtemp(join(destinationDirectory, '.install-'))
     const plan = createUvInstallerPlan({
       platform,
-      destinationDirectory,
+      destinationDirectory: join(temporaryDirectory, 'payload'),
       temporaryDirectory,
       env
     })
     try {
       const installer = await downloadInstaller(plan.url, signal, fetchInstaller)
-      await writeFile(plan.scriptPath, installer, { mode: 0o700 })
+      signal.throwIfAborted()
+      await writeFile(plan.scriptPath, installer, { mode: 0o700, signal })
       if (platform !== 'win32') await chmod(plan.scriptPath, 0o700)
-      await executeInstaller({ ...plan, signal })
-      return plan.executablePath
+      await executeInstaller({ ...plan, signal, timeoutMs: INSTALLER_PROCESS_TIMEOUT_MS })
+      signal.throwIfAborted()
+      const executablePath = join(destinationDirectory, platform === 'win32' ? 'uv.exe' : 'uv')
+      await requireExecutable(plan.executablePath, platform)
+      // A hard link publishes the complete inode without overwriting another installer's result.
+      try { await link(plan.executablePath, executablePath) }
+      catch (error) {
+        if (!(error && typeof error === 'object' && 'code' in error && error.code === 'EEXIST')) throw error
+        await requireExecutable(executablePath, platform)
+      }
+      return executablePath
     } finally {
       await rm(temporaryDirectory, { recursive: true, force: true })
     }
   }
+}
+
+async function requireExecutable(path: string, platform: NodeJS.Platform): Promise<void> {
+  const info = await lstat(path)
+  if (!info.isFile() || info.isSymbolicLink()) throw new Error('The managed uv executable is not a regular file')
+  await access(path, platform === 'win32' ? constants.F_OK : constants.X_OK)
 }
 
 export function createUvInstallerPlan({
@@ -80,60 +98,29 @@ export function createUvInstallerPlan({
 }
 
 async function downloadInstaller(url: string, signal: AbortSignal, fetchInstaller: InstallerFetch): Promise<Buffer> {
-  const controller = new AbortController()
-  const timeout = setTimeout(() => controller.abort(), INSTALLER_DOWNLOAD_TIMEOUT_MS)
-  const abort = (): void => controller.abort()
-  signal.addEventListener('abort', abort, { once: true })
-  try {
-    const response = await fetchInstaller(url, {
-      method: 'GET',
-      credentials: 'omit',
-      redirect: 'follow',
-      signal: controller.signal
-    })
-    if (!response.ok) {
-      throw new Error(`uv installer returned HTTP ${response.status}`)
-    }
-    const declaredLength = Number(response.headers.get('content-length') ?? 0)
-    if (Number.isFinite(declaredLength) && declaredLength > MAX_INSTALLER_BYTES) {
-      throw new Error('uv installer is unexpectedly large')
-    }
-    const bytes = Buffer.from(await response.arrayBuffer())
-    if (bytes.byteLength === 0 || bytes.byteLength > MAX_INSTALLER_BYTES) {
-      throw new Error('uv installer download is invalid')
-    }
-    return bytes
-  } finally {
-    clearTimeout(timeout)
-    signal.removeEventListener('abort', abort)
-  }
-}
-
-async function executeInstaller({
-  command,
-  args,
-  env,
-  signal
-}: {
-  command: string
-  args: string[]
-  env: NodeJS.ProcessEnv
-  signal: AbortSignal
-}): Promise<void> {
-  await new Promise<void>((resolve, reject) => {
-    execFile(command, args, {
-      env,
-      signal,
-      timeout: INSTALLER_PROCESS_TIMEOUT_MS,
-      maxBuffer: 1024 * 1024,
-      windowsHide: true
-    }, (error, _stdout, stderr) => {
-      if (!error) {
-        resolve()
-        return
-      }
-      const detail = stderr.trim().slice(0, 1_024)
-      reject(new Error(detail || error.message || 'uv installer failed'))
-    })
+  signal.throwIfAborted()
+  const current = AbortSignal.any([signal, AbortSignal.timeout(INSTALLER_DOWNLOAD_TIMEOUT_MS)])
+  const response = await fetchInstaller(url, {
+    method: 'GET', credentials: 'omit', redirect: 'follow', signal: current
   })
+  if (!response.ok) {
+    await response.body?.cancel()
+    throw new Error(`uv installer returned HTTP ${response.status}`)
+  }
+  const declaredLength = Number(response.headers.get('content-length') ?? 0)
+  if (!response.body || (Number.isFinite(declaredLength) && declaredLength > MAX_INSTALLER_BYTES)) {
+    await response.body?.cancel()
+    throw new Error('uv installer is unexpectedly large or empty')
+  }
+  const chunks: Buffer[] = []
+  let length = 0
+  for await (const chunk of response.body as unknown as AsyncIterable<Uint8Array>) {
+    current.throwIfAborted()
+    length += chunk.byteLength
+    if (length > MAX_INSTALLER_BYTES) throw new Error('uv installer is unexpectedly large')
+    chunks.push(Buffer.from(chunk))
+  }
+  current.throwIfAborted()
+  if (!length) throw new Error('uv installer download is empty')
+  return Buffer.concat(chunks)
 }

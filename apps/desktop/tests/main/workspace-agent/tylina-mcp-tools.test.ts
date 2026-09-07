@@ -41,7 +41,7 @@ describe('Tylina MCP tools', () => {
       uvSource: 'system',
       environment: { UV_CACHE_DIR: '/runtime/cache' }
     })
-    expect(toolRuntime).toHaveBeenCalledWith({ retry: false })
+    expect(toolRuntime).toHaveBeenCalledWith({ retry: false }, undefined)
   })
 
   test('uses an injected registry loader without reading the workspace', async () => {

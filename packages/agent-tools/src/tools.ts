@@ -110,7 +110,8 @@ export function createTylinaMcpToolService({
       }
     },
 
-    async toolRuntime({ retry = false } = {}) {
+    async toolRuntime({ retry = false } = {}, signal) {
+      signal?.throwIfAborted()
       if (!appControl?.toolRuntime) {
         return {
           workspaceRoot: rootPath,
@@ -121,7 +122,8 @@ export function createTylinaMcpToolService({
           retryable: false
         }
       }
-      const { kind: _, ...runtime } = await appControl.toolRuntime({ retry })
+      const { kind: _, ...runtime } = await appControl.toolRuntime({ retry }, signal)
+      signal?.throwIfAborted()
       return {
         workspaceRoot: rootPath,
         skillsRoot: skillsRootPath,

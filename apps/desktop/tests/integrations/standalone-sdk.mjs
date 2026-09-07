@@ -44,6 +44,9 @@ try {
   }
   const help = await invoke('help')
   assert.ok(help.structuredContent.commands.some(({ command }) => command === 'document.export'))
+  const runtime = (await invoke('runtime.prepare')).structuredContent
+  assert.equal(runtime.status, 'ready', JSON.stringify(runtime))
+  await run(runtime.uvExecutable, ['--version'], { cwd: project, env: { ...env, ...runtime.environment }, timeout: 10_000 })
   assert.equal((await invoke('document.validate')).structuredContent.valid, true)
   transport = new StdioClientTransport({ command: process.execPath,
     args: [cli, 'mcp', '--workspace', project, '--main', 'main.typ'], cwd: directory, env, stderr: 'pipe' })

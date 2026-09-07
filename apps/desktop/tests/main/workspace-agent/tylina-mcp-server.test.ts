@@ -299,7 +299,7 @@ describe('Tylina MCP server', () => {
           uvSource: 'system'
         }
       })
-      expect(tools.toolRuntime).toHaveBeenCalledWith({ retry: false })
+      expect(tools.toolRuntime).toHaveBeenCalledWith({ retry: false }, expect.any(AbortSignal))
       expect(listed.tools.find((tool) => tool.name === 'tylina_validate_document'))
         .toMatchObject({
           description: expect.stringContaining('required completion receipt'),

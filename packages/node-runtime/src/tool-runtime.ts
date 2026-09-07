@@ -87,13 +87,16 @@ export function createManagedToolRuntime({
   platform,
   resolveSystemUv,
   canExecute,
-  installManagedUv
+  installManagedUv,
+  background = true
 }: {
   runtimeRootPath: string
   platform: NodeJS.Platform
   resolveSystemUv: () => Promise<string | null>
   canExecute: (path: string) => Promise<boolean>
   installManagedUv: InstallManagedUv
+  /** One-shot owners wait for installation rather than returning an orphaned background task. */
+  background?: boolean
 }): TylinaToolRuntime {
   const path = platform === 'win32' ? win32 : posix
   const environment = createManagedUvEnvironment(runtimeRootPath, path)
@@ -111,17 +114,20 @@ export function createManagedToolRuntime({
 
   return {
     async request({ retry = false } = {}) {
+      if (disposed) throw new Error('Tool runtime is disposed')
       if (retry && discovered?.status === 'failed' && !installation) {
         discovered = null
         discovery = null
       }
       const current = await discoverRuntime()
+      if (disposed) throw new Error('Tool runtime is disposed')
       if (current.status === 'ready' || current.status === 'unavailable') {
         return current
       }
-      if (current.status === 'installing') return current
+      if (current.status === 'installing') return background ? current : finishInstallation()
       if (current.status === 'failed' && installAttempted && !retry) return current
       startInstallation()
+      if (!background) return finishInstallation()
       return {
         status: 'installing',
         environment,
@@ -134,6 +140,13 @@ export function createManagedToolRuntime({
       installationController?.abort()
       return installation ?? Promise.resolve()
     }
+  }
+
+  async function finishInstallation(): Promise<TylinaToolRuntimeStatus> {
+    await installation
+    if (disposed) throw new Error('Tool runtime is disposed')
+    if (!discovered || discovered.status === 'installing') throw new Error('Tool runtime preparation did not finish')
+    return discovered
   }
 
   async function discoverRuntime(): Promise<TylinaToolRuntimeStatus> {

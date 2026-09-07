@@ -19,7 +19,7 @@
       完成 Web/DSH/Electron 全部命令的一致性验收，覆盖持久化失败和并发用户编辑期间的验证回执。
 - [ ] 在已接入的 `view.state` / `view.set` 上补齐侧栏子视图、History、缩放、Presenter、窗口、
       受支持设置与粘贴；读取真实状态，保留焦点、IME、History 和用户手势限制。
-- [ ] 在已接入模板的独立磁盘 SDK/CLI/stdio 上补齐 Skill 脚本运行时与可视化窗口连接，发布匹配 SDK；
+- [ ] 在已接入模板与 Skill 运行时的独立磁盘 SDK/CLI/stdio 上补齐可视化窗口连接，发布匹配 SDK；
       通过 npm SDK 自包含使用，真实外部 Agent 验收发现、选区、编辑、编译、渲染与 PDF/PNG/SVG 导出。
 - [ ] 将超大单目录的发现改为 provider 分页，避免 `file.list` 仍受一次 4096 项枚举上限影响；
       已知文件的独立 inspection 不再依赖目录枚举，分页不能重新阻塞编译或预载文件内容。

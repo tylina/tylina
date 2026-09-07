@@ -74,7 +74,7 @@ function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
     description:
       'Get Tylina\'s reusable uv command-line runtime for packaged Skill scripts. ' +
       'A working global uv is always preferred. If none exists, Tylina starts a bounded ' +
-      'background installation and returns immediately. Use the returned absolute path ' +
+      'installation. Interactive hosts may return installing; standalone commands wait for completion. Use the returned absolute path ' +
       'and environment; do not install uv yourself.',
     inputSchema: z.object({
       retry: z.boolean()
@@ -86,8 +86,8 @@ function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
       false,
       true
     )
-  }, async ({ retry }) => createStructuredResult(
-    await service().toolRuntime({ retry })
+  }, async ({ retry }, context) => createStructuredResult(
+    await service().toolRuntime({ retry }, context.signal)
   ))
   server.registerTool(TYLINA_MCP_TOOLS.setMainFile, {
     description:
