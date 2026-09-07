@@ -110,3 +110,49 @@ export async function verifyLanguageResources() {
     return { importedFonts: true, removedFonts: true, byteResources: true, packages: true, transitive: true, invalidation: true }
   } finally { api.dispose() }
 }
+
+export async function verifyLanguageCancellation() {
+  const { createSourceEditorLanguageServiceSession } = await import('../../../../../packages/editor/src/source-editor/language-service/session')
+  const { createSourceEditorDocument } = await import('../../../../../packages/editor/src/source-editor/model')
+  let cancel: (() => void) | undefined
+  let observe = false
+  const api = createBrowserLanguageService({ observeOperation(operation) {
+    if (observe) cancel = operation.cancel
+    return () => {}
+  } })
+  const session = createSourceEditorLanguageServiceSession({ api })
+  const rootPath = '/workspaces/cancel-language', mainFilePath = `${rootPath}/main.typ`
+  const workspace: WorkspaceState = { rootPath, mainFilePath, rootAccess: 'memory', files: {
+    [mainFilePath]: { path: mainFilePath, contents: '#let x = 41\n#x' }
+  }, resources: {}, sourceRevision: 1, renderGeneration: 1 }
+  try {
+    await session.syncDocument({ workspace, document: createSourceEditorDocument({ workspace, filePath: mainFilePath }) })
+    observe = true
+    const pending = api.request({ method: 'textDocument/hover', params: {
+      textDocument: { uri: createWorkspaceFileUri(mainFilePath) }, position: { line: 1, character: 1 }
+    } }).then(() => { throw new Error('Cancelled query unexpectedly succeeded') }, (error: Error) => {
+      check(error.name === 'AbortError', 'Cancellation was not explicit')
+    })
+    cancel!()
+    await pending
+    observe = false
+    const next = { ...workspace, sourceRevision: 2, files: {
+      [mainFilePath]: { path: mainFilePath, contents: '#let y = 42\n#y' }
+    } }
+    await session.syncDocument({ workspace: next, document: createSourceEditorDocument({ workspace: next, filePath: mainFilePath }) })
+    const hover = await api.request({ method: 'textDocument/hover', params: {
+      textDocument: { uri: createWorkspaceFileUri(mainFilePath) }, position: { line: 1, character: 1 }
+    } })
+    check(JSON.stringify(hover).includes('42'), `Restarted LSP did not receive the latest source: ${JSON.stringify(hover)}`)
+    const otherRoot = '/workspaces/other-language', otherMain = `${otherRoot}/main.typ`
+    const other = { ...next, rootPath: otherRoot, mainFilePath: otherMain, files: {
+      [otherMain]: { path: otherMain, contents: '#let z = 43\n#z' }
+    } }
+    await session.syncDocument({ workspace: other, document: createSourceEditorDocument({ workspace: other, filePath: otherMain }) })
+    const otherHover = await api.request({ method: 'textDocument/hover', params: {
+      textDocument: { uri: createWorkspaceFileUri(otherMain) }, position: { line: 1, character: 1 }
+    } })
+    check(JSON.stringify(otherHover).includes('43'), `Workspace switch lost its first source sync: ${JSON.stringify(otherHover)}`)
+    return true
+  } finally { session.dispose(); api.dispose() }
+}

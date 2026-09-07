@@ -1,3 +1,4 @@
+import { unwrapEngineCancellation } from '@tylina/editor-host/engine-cancellation-ipc'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
@@ -32,7 +33,8 @@ export function createDocumentIntelligenceProviderApi(
               workspace: createWorkspaceProviderInput(request.workspace)
             }
           : request
-        return Reflect.apply(value, api, [providerRequest, ...rest])
+        const result: unknown = Reflect.apply(value, api, [providerRequest, ...rest])
+        return result instanceof Promise ? result.then(unwrapEngineCancellation) : result
       }
       methods.set(property, method)
       return method

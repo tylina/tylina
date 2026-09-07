@@ -1,3 +1,4 @@
+import { createEngineOperationsPreload } from './engine-operations'
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 
 import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
@@ -359,6 +360,7 @@ const api: TylinaApi = {
       return ipcRenderer.invoke(EDITOR_TOOLS_CHANNELS.loadProfilingTrace, request)
     }
   },
+  engineOperations: createEngineOperationsPreload(ipcRenderer),
   documentIntelligence: createDocumentIntelligencePreloadApi(ipcRenderer),
   sourceEditorLanguageService: {
     request(request) {

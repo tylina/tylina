@@ -8,6 +8,7 @@ export interface LatestOnlyAsyncQueueOptions<TRequest, TResult> {
 export interface LatestOnlyAsyncQueue<TRequest> {
   enqueue(request: TRequest): void
   enqueueAfterActive(request: TRequest): void
+  cancelPending(): void
   dispose(): void
   isRunning(): boolean
 }
@@ -79,6 +80,7 @@ export function createLatestOnlyAsyncQueue<TRequest, TResult>({
 
       pendingRequest = request
     },
+    cancelPending() { pendingRequest = null },
     dispose() {
       disposed = true
       activeRequest = null

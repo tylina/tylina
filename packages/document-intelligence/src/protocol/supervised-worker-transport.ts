@@ -27,6 +27,10 @@ export function createSupervisedWorkerTransport(
     if (transport) return transport
     const instance = createWorkerTransport(createWorker(), {
       ...options,
+      onCancel() {
+        if (transport === instance) reset()
+        options.onCancel?.()
+      },
       onFailure(error) {
         if (transport === instance) reset()
         options.onFailure?.(error)

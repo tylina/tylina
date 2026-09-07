@@ -1,3 +1,4 @@
+import { EngineOperationCancelled, type ObserveEngineOperation } from '../protocol/engine-operation'
 import {
   spawn,
   type ChildProcessWithoutNullStreams
@@ -49,6 +50,7 @@ interface SidecarProcess {
 }
 
 interface PendingRequest {
+  finish(): void
   resolve(response: unknown): void
   reject(error: Error): void
 }
@@ -60,13 +62,15 @@ export function createRestartingSidecarTransport({
   args = [],
   cwd,
   restartAttempts = DEFAULT_RESTART_ATTEMPTS,
-  performanceObserver
+  performanceObserver,
+  observeOperation
 }: {
   command: string
   args?: string[]
   cwd?: string
   restartAttempts?: number
   performanceObserver?: SidecarTransportPerformanceObserver
+  observeOperation?: ObserveEngineOperation
 }): RestartingSidecarTransport {
   let nextRequestId = 1
   let nextPerformanceSequence = 1
@@ -146,6 +150,7 @@ export function createRestartingSidecarTransport({
     const pendingRequest = process.pending.get(response.id)
     if (!pendingRequest) return
     process.pending.delete(response.id)
+    pendingRequest.finish()
 
     if (response.error !== undefined) {
       pendingRequest.reject(new Error(response.error))
@@ -164,6 +169,7 @@ export function createRestartingSidecarTransport({
     if (currentProcess === process) currentProcess = null
     process.stdout.close()
     for (const pendingRequest of process.pending.values()) {
+      pendingRequest.finish()
       pendingRequest.reject(error)
     }
     process.pending.clear()
@@ -179,7 +185,16 @@ export function createRestartingSidecarTransport({
     const serveRequest: SidecarServeRequest = { id, ...request }
 
     return new Promise((resolve, reject) => {
-      process.pending.set(id, { resolve, reject })
+      process.pending.set(id, { resolve, reject, finish: () => {} })
+      const finish = observeOperation?.({ kind: request.query.kind, cancel: () => {
+        if (process.pending.has(id)) {
+          failProcess(process, new EngineOperationCancelled())
+          process.child.kill('SIGKILL')
+        }
+      } })
+      const pending = process.pending.get(id)
+      if (pending) pending.finish = finish ?? (() => {})
+      else { finish?.(); return }
       process.child.stdin.write(`${JSON.stringify(serveRequest)}\n`, (error) => {
         if (!error) return
         failProcess(

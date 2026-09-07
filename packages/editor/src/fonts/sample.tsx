@@ -1,3 +1,4 @@
+import { createDocumentIntelligenceProviderApi } from '../document-intelligence/provider-api'
 import { useEffect, useState } from 'react'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 import { useEditorHost } from '../app/editor-host'
@@ -7,7 +8,7 @@ import { createTypstFontStyleSetting } from './model'
 /** Render using Typst's real font selection, including workspace bytes and fallback glyphs. */
 export function FontSample({ family, workspace }: { family: string; workspace: WorkspaceState }) {
   const { t } = useI18n()
-  const compile = useEditorHost()?.documentIntelligence?.compileToSvgPages
+  const compile = createDocumentIntelligenceProviderApi(useEditorHost()?.documentIntelligence)?.compileToSvgPages
   const [sample, setSample] = useState('Typography 字体排版 0123456789')
   const [preview, setPreview] = useState<{ svg?: string; error?: string }>({})
   const [retry, setRetry] = useState(0)

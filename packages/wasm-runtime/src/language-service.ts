@@ -1,27 +1,32 @@
+import { EngineOperationCancelled, type ObserveEngineOperation } from '@tylina/document-intelligence/protocol'
 import type {
-  SourceEditorLanguageServiceApi, SourceEditorLanguageServiceServerNotification
+  SourceEditorLanguageServiceApi, SourceEditorLanguageServiceServerNotification, SourceEditorLanguageServiceReset
 } from '@tylina/editor-host/source-editor-language-service'
 import type { LanguageServiceMessage, LanguageServiceResponse } from './language-service-protocol'
 
 /** One lazily started language worker per host, shared by Source and Lens clients. */
-export function createBrowserLanguageService(): SourceEditorLanguageServiceApi & { dispose(): void } {
+export function createBrowserLanguageService(options: { observeOperation?: ObserveEngineOperation } = {}): SourceEditorLanguageServiceApi & { dispose(): void } {
   let worker: Worker | undefined
   let nextId = 1
   let disposed = false
   let initializeKey: string | undefined
   let initializePromise: Promise<unknown> | undefined
   let initialized = false
+  const resetHandlers = new Set<(event: SourceEditorLanguageServiceReset) => void>()
+  let generation = 0
   const handlers = new Set<(notification: SourceEditorLanguageServiceServerNotification) => void>()
-  const pending = new Map<number, { resolve(value: unknown): void; reject(error: Error): void; timeout: ReturnType<typeof setTimeout> }>()
+  const pending = new Map<number, { resolve(value: unknown): void; reject(error: Error): void; timeout: ReturnType<typeof setTimeout>; finish(): void }>()
 
-  function stop(error: Error) {
+  function stop(error: Error, event: SourceEditorLanguageServiceReset = {}) {
+    generation++
     worker?.terminate()
     worker = undefined
     initializeKey = undefined
     initializePromise = undefined
     initialized = false
-    for (const request of pending.values()) { clearTimeout(request.timeout); request.reject(error) }
+    for (const request of pending.values()) { clearTimeout(request.timeout); request.finish(); request.reject(error) }
     pending.clear()
+    for (const handler of resetHandlers) handler(event)
   }
 
   function start() {
@@ -37,6 +42,7 @@ export function createBrowserLanguageService(): SourceEditorLanguageServiceApi &
       const request = pending.get(data.id)
       if (!request) return
       clearTimeout(request.timeout)
+      request.finish()
       pending.delete(data.id)
       if (data.error) request.reject(Object.assign(new Error(data.error.message), { code: data.error.code }))
       else request.resolve(data.result)
@@ -52,9 +58,15 @@ export function createBrowserLanguageService(): SourceEditorLanguageServiceApi &
     const id = nextId++
     return new Promise((resolve, reject) => {
       const timeout = setTimeout(() => stop(new Error(`Language service timed out: ${method}`)), 180_000)
-      pending.set(id, { resolve, reject, timeout })
+      pending.set(id, { resolve, reject, timeout, finish: () => {} })
+      const finish = options.observeOperation?.({ kind: method,
+        cancel: () => { if (worker === current && pending.has(id)) stop(new EngineOperationCancelled()) }
+      })
+      const entry = pending.get(id)
+      if (entry) entry.finish = finish ?? (() => {})
+      else { finish?.(); return }
       try { current.postMessage({ id, type, method, params } satisfies LanguageServiceMessage) }
-      catch (error) { clearTimeout(timeout); pending.delete(id); reject(error) }
+      catch (error) { stop(error instanceof Error ? error : new Error(String(error))) }
     })
   }
 
@@ -63,12 +75,13 @@ export function createBrowserLanguageService(): SourceEditorLanguageServiceApi &
       if (method !== 'initialize') return send('request', method, params)
       const input = params as { rootUri?: string; workspaceFolders?: unknown } | null
       const key = JSON.stringify([input?.rootUri ?? '', input?.workspaceFolders ?? []])
-      if (initializePromise && initializeKey !== key) stop(new Error('Language workspace changed'))
+      if (initializePromise && initializeKey !== key) stop(new Error('Language workspace changed'), { initializingRootUri: input?.rootUri ?? '' })
       if (!initializePromise) {
         initializeKey = key
+        const attemptGeneration = generation
         const attempt = send('request', method, params)
         initializePromise = attempt.catch((error: unknown) => {
-          if (initializeKey === key) stop(error instanceof Error ? error : new Error(String(error)))
+          if (initializeKey === key && generation === attemptGeneration) stop(error instanceof Error ? error : new Error(String(error)))
           throw error
         })
       }
@@ -81,7 +94,8 @@ export function createBrowserLanguageService(): SourceEditorLanguageServiceApi &
       }
       await send('notification', method, params)
     },
+    onReset(handler) { resetHandlers.add(handler); return () => { resetHandlers.delete(handler) } },
     onNotification(handler) { handlers.add(handler); return () => { handlers.delete(handler) } },
-    dispose() { disposed = true; stop(new Error('Language service is disposed')); handlers.clear() }
+    dispose() { disposed = true; stop(new Error('Language service is disposed')); handlers.clear(); resetHandlers.clear() }
   }
 }

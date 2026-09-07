@@ -1,3 +1,4 @@
+import { EngineOperationCancelled, type ObserveEngineOperation } from './engine-operation'
 import type { SidecarRequest, SidecarServeRequest } from './sidecar-request'
 import type { TinymistTransport } from './tinymist-client'
 
@@ -12,6 +13,8 @@ export interface WorkerTransportOptions {
   timeoutMs?: number
   startupTimeoutMs?: number
   resolveFiles?(rootPath: string, paths: string[], signal: AbortSignal): Promise<Array<{ path: string; contentsBase64: string }>>
+  observeOperation?: ObserveEngineOperation
+  onCancel?(): void
   onFailure?(error: CompilerWorkerError): void
 }
 
@@ -32,6 +35,7 @@ export function createWorkerTransport(worker: WorkerEndpoint, options: WorkerTra
   let ready = false
   const pending = new Map<number, {
     rootPath: string;
+    finish(): void;
     resolve(value: unknown): void; reject(error: Error): void; timer: ReturnType<typeof setTimeout>
   }>()
 
@@ -45,9 +49,11 @@ export function createWorkerTransport(worker: WorkerEndpoint, options: WorkerTra
     worker.terminate()
     for (const request of pending.values()) {
       clearTimeout(request.timer)
+      request.finish()
       request.reject(error)
     }
     pending.clear()
+    if (error instanceof EngineOperationCancelled) options.onCancel?.()
     if (error instanceof CompilerWorkerError) options.onFailure?.(error)
   }
 
@@ -81,6 +87,7 @@ export function createWorkerTransport(worker: WorkerEndpoint, options: WorkerTra
       return
     }
     pending.delete(data.id)
+    request.finish()
     clearTimeout(request.timer)
     ready = true
     if ('error' in data) request.reject(new Error(data.error as string))
@@ -108,7 +115,13 @@ export function createWorkerTransport(worker: WorkerEndpoint, options: WorkerTra
         const timer = setTimeout(() => stop(new CompilerWorkerError(
           `Compiler stopped responding (${request.query.kind}). The compiler will restart on the next request.`
         )), timeout)
-        pending.set(id, { rootPath: request.workspace.rootPath, resolve, reject, timer })
+        pending.set(id, { rootPath: request.workspace.rootPath, resolve, reject, timer, finish: () => {} })
+        const finish = options.observeOperation?.({ kind: request.query.kind,
+          cancel: () => { if (pending.has(id)) stop(new EngineOperationCancelled()) }
+        })
+        const entry = pending.get(id)
+        if (entry) entry.finish = finish ?? (() => {})
+        else { finish?.(); return }
         try { worker.postMessage({ ...request, id }) }
         catch (error) { stop(new CompilerWorkerError(error instanceof Error ? error.message : String(error))) }
       })

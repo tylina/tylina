@@ -1,3 +1,4 @@
+import { EngineOperationCancelled } from '@tylina/document-intelligence/protocol'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
@@ -9,6 +10,7 @@ import {
   applyIncrementalSvgRenderResult,
   createCompileErrorSummary,
   createEditorCompileRequestKey,
+  markEditorCompileCancelled,
   markEditorCompileFailed,
   markEditorCompiling,
   markEditorPreviewRenderFailed,
@@ -173,6 +175,17 @@ export function useEditorCompileQueue({
         })
       },
       onReject: (request, error) => {
+        if (error instanceof EngineOperationCancelled) {
+          compileQueue.cancelPending()
+          setEditorState((currentState) => {
+            if (!canMergeEditorIncrementalFrame(currentState, request)) return currentState
+            const cancelled = markEditorCompileCancelled(currentState)
+            lastAutomaticCompileRequestKeyRef.current = createEditorCompileRequestKey(cancelled)
+            return cancelled
+          })
+          onCompileSettled?.(request, 'failed')
+          return
+        }
         if (fullRenderRetryRequestKeyRef.current === request.requestKey) {
           fullRenderRetryRequestKeyRef.current = null
         }

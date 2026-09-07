@@ -1,3 +1,4 @@
+import { createDesktopEngineOperations } from './engine-operations'
 import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, shell } from 'electron'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -429,9 +430,10 @@ if (isDev && remoteDebuggingPort) {
   app.commandLine.appendSwitch('remote-debugging-port', remoteDebuggingPort)
 }
 
+const engineOperations = createDesktopEngineOperations()
 registerDocumentIntelligenceIpc(
   ipcMain,
-  createDocumentIntelligenceService(sidecarProcessOptions)
+  createDocumentIntelligenceService(sidecarProcessOptions, engineOperations.observe)
 )
 registerSourceEditorLanguageServiceIpc(ipcMain, sourceEditorLanguageService)
 const workspacePersistenceService = createWorkspacePersistenceService({

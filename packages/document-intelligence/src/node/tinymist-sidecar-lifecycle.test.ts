@@ -71,6 +71,29 @@ describe('Tinymist sidecar lifecycle', () => {
     }
   })
 
+  test('explicit cancellation kills pending process work without automatic replay and the next query restarts', async () => {
+    const operations: Array<{ cancel(): void }> = []
+    const finish = vi.fn()
+    const client = createTinymistSidecarClient({
+      command: process.execPath,
+      args: ['-e', 'process.stdin.resume(); setInterval(() => {}, 1000)'],
+      observeOperation(operation) { operations.push(operation); return finish }
+    })
+    try {
+      const first = expect(client.compileToSvgPages({ workspace })).rejects.toMatchObject({ name: 'AbortError' })
+      const queued = expect(client.validateWorkspace({ workspace })).rejects.toMatchObject({ name: 'AbortError' })
+      operations[0].cancel()
+      await Promise.all([first, queued])
+      expect(operations).toHaveLength(2)
+      expect(finish).toHaveBeenCalledTimes(2)
+      const next = expect(client.compileToSvgPages({ workspace })).rejects.toMatchObject({ name: 'AbortError' })
+      operations[0].cancel() // Old cancellation does not own the next process.
+      expect(finish).toHaveBeenCalledTimes(2)
+      operations[2].cancel()
+      await next
+    } finally { client.dispose() }
+  })
+
   test('reports opt-in request timing without changing the response', async () => {
     const fixture = createLaunchCounter()
     const performanceObserver = vi.fn()

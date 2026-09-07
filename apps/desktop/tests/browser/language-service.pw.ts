@@ -29,3 +29,8 @@ test('real browser LSP loads and removes fonts, resolves transitive packages, an
   })
   expect(downloaded.sort()).toEqual(['tylina-browser-dependency', 'tylina-browser-package'])
 })
+
+test('cancelled LSP reinitializes and receives current canonical source on the next sync', async ({ page }) => {
+  await page.goto(fixture)
+  expect(await page.evaluate(async (url) => (await import(/* @vite-ignore */ url)).verifyLanguageCancellation(), driver)).toBe(true)
+})

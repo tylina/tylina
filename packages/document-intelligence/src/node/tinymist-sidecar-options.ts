@@ -14,4 +14,5 @@ export interface TinymistSidecarClientOptions {
   cwd?: string
   restartAttempts?: number
   performanceObserver?: SidecarTransportPerformanceObserver
+  observeOperation?: import('../protocol/engine-operation').ObserveEngineOperation
 }

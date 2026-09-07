@@ -414,6 +414,7 @@ export interface DocumentLinkTargetForHitRequest {
 }
 
 export interface TylinaApi {
+  engineOperations?: import('./engine-operations').EngineOperationsApi
   platform: string
   applicationUpdate: ApplicationUpdateApi
   applicationLifecycle: ApplicationLifecycleApi

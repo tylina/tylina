@@ -1,3 +1,4 @@
+import { EngineOperationNotice } from './engine-operation-notice'
 import type { JSX } from 'react'
 import { useI18n } from './locale'
 
@@ -11,6 +12,7 @@ export function EditorAvailabilityNotices({
   const { t } = useI18n()
   return (
     <>
+      <EngineOperationNotice />
       {compileError ? (
         <div className="compileNotice" data-testid="compile-notice" role="status">
           <strong>{t('status.compileFailed')}</strong>

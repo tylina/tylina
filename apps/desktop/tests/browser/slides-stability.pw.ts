@@ -7,6 +7,7 @@ for (const variant of ['canvas', 'rich']) test(`Aurora Borealis ${variant} stays
   page.setDefaultTimeout(12_000)
   await page.addInitScript(() => {
     localStorage.setItem('tylina.locale', 'en')
+    localStorage.setItem('tylina.getting-started.acknowledged', 'true')
     const events: unknown[] = []
     Object.assign(window, { compilerEvents: events })
     const Base = Worker

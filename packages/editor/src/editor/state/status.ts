@@ -61,6 +61,13 @@ export function markEditorCompileFailed(state: EditorState, compileError: string
   return { ...state, compileStatus, compileError }
 }
 
+/** Stop presentation work while retaining canonical input and the last successful frame. */
+export function markEditorCompileCancelled(state: EditorState): EditorState {
+  const settled = markEditorCompileFailed(state, '')
+  return { ...settled, compileError: null,
+    compileStatus: settled.preview.kind === 'loading' ? 'first-render-failed' : 'idle' }
+}
+
 export function markEditorPreviewRenderFailed(
   state: EditorState,
   renderError: string

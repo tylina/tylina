@@ -52,3 +52,11 @@ describe('Document intelligence provider API', () => {
     expect(provider.compileToSvgPages).toBe(provider.compileToSvgPages)
   })
 })
+
+test('decodes cancellation after crossing the Electron context bridge', async () => {
+  const { EngineOperationCancelled } = await import('@tylina/document-intelligence/protocol')
+  const api = { async compileToSvgPages() { return { '$tylina:engine-cancelled': true } } } as unknown as TylinaApi['documentIntelligence']
+  const provider = createDocumentIntelligenceProviderApi(api)!
+  const workspace = createWorkspaceState({ rootPath: '/project', mainFilePath: '/project/main.typ', files: { '/project/main.typ': 'Keep me' } })
+  await expect(provider.compileToSvgPages({ workspace })).rejects.toBeInstanceOf(EngineOperationCancelled)
+})

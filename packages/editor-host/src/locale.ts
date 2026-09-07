@@ -1,3 +1,4 @@
+import { ENGINE_OPERATIONS_EN } from './locale-engine-operations'
 import { AGENT_BROWSER_EN } from './locale-agent-browser'
 import { AGENT_USAGE_EN } from './locale-agent-usage'
 import { APPLICATION_EN } from './locale-application'
@@ -17,6 +18,7 @@ export type LocalePreference = 'system' | 'en' | 'zh-CN'
 export type AppLocale = 'en' | 'zh-CN'
 
 const en = {
+  ...ENGINE_OPERATIONS_EN,
   'menu.file': 'File',
   'menu.newDraft': 'New',
   'menu.open': 'Open…',

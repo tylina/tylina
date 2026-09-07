@@ -1,3 +1,4 @@
+import { ENGINE_OPERATIONS_ZH } from './locale-engine-operations'
 import { AGENT_BROWSER_ZH } from './locale-agent-browser'
 import { AGENT_USAGE_ZH } from './locale-agent-usage'
 import { APPLICATION_ZH } from './locale-application'
@@ -14,6 +15,7 @@ import { WORKSPACE_COLLECTIONS_ZH } from './locale-workspace-collections'
 import { FONT_WORKFLOWS_ZH } from './locale-document-tools'
 
 export const zh: Record<TranslationKey, string> = {
+  ...ENGINE_OPERATIONS_ZH,
   ...WORKSPACE_COLLECTIONS_ZH,
   'export.browserDownload': '下载到电脑。多页结果会一起保存为 ZIP 文件。',
   'export.download': '下载',

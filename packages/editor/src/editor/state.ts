@@ -206,6 +206,7 @@ export {
   setEditorMode
 } from './state/mode'
 export {
+  markEditorCompileCancelled,
   markEditorCompileFailed,
   markEditorCompiling,
   markEditorPreviewRenderFailed

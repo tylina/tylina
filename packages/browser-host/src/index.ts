@@ -1,3 +1,4 @@
+import { createEngineOperations } from '@tylina/editor-host/engine-operations'
 import { createRemoteWorkspaceFiles } from './workspace/remote-files'
 import { RepositoryReader } from '@tylina/repository'
 import { BrowserStorageError } from './storage/open-database'
@@ -66,9 +67,10 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const menus = createBrowserMenus()
   const git = options.workspaceNavigation === false ? undefined : createBrowserGit(store, lifecycle, storageName)
   const remoteFiles = createRemoteWorkspaceFiles(store, git?.reader ?? new RepositoryReader())
-  const compiler = options.runtime?.compiler ?? createBrowserCompiler({ onFailure: onCompilerFailure, resolveFiles: remoteFiles.read })
-  const sourceCommands = options.runtime?.sourceCommands ?? createBrowserCompiler({ onFailure: onCompilerFailure, resolveFiles: remoteFiles.read })
-  const languageService = options.runtime?.languageService ?? createBrowserLanguageService()
+  const engineOperations = createEngineOperations()
+  const compiler = options.runtime?.compiler ?? createBrowserCompiler({ onFailure: onCompilerFailure, resolveFiles: remoteFiles.read, observeOperation: engineOperations.observe('document') })
+  const sourceCommands = options.runtime?.sourceCommands ?? createBrowserCompiler({ onFailure: onCompilerFailure, resolveFiles: remoteFiles.read, observeOperation: engineOperations.observe('commands') })
+  const languageService = options.runtime?.languageService ?? createBrowserLanguageService({ observeOperation: engineOperations.observe('language') })
   const links = options.workspaceNavigation === false ? undefined : createBrowserWorkspaceLinks(store, lifecycle, menus, git?.reader, remoteFiles)
   if (links) git?.setBranchNavigation(async (url, ref, signal, provider) => {
     const id = crypto.randomUUID()
@@ -110,6 +112,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     return session
   }
   const host: EditorHost = {
+    engineOperations: engineOperations.api,
     workspaceAgent: options.agentNavigation ? undefined : agent.api,
     agentNavigation: options.agentNavigation,
     documentToolControl: agent.documentToolControl,
@@ -144,7 +147,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
       const name = entry?.label ?? createWorkspacePathBasename(snapshot.mainFilePath ?? snapshot.rootPath)
       surface.download(`${name}.zip`, await packWorkspace(snapshot), 'application/zip')
     },
-    dispose() { remoteFiles.dispose(); help?.dispose(); agent.dispose(); skills.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
+    dispose() { engineOperations.dispose(); remoteFiles.dispose(); help?.dispose(); agent.dispose(); skills.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
   }
 }
 

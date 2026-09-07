@@ -19,7 +19,14 @@ export interface SourceEditorLanguageServiceServerNotification {
   params?: unknown
 }
 
+export interface SourceEditorLanguageServiceReset {
+  /** The initiating session already prepared a new mirror for this root. */
+  initializingRootUri?: string
+}
+
 export interface SourceEditorLanguageServiceApi {
+  /** Invalidate client mirrors after an engine restart; canonical editor state is retained. */
+  onReset?(handler: (event: SourceEditorLanguageServiceReset) => void): () => void
   request(request: SourceEditorLanguageServiceRequest): Promise<unknown>
   notify(notification: SourceEditorLanguageServiceNotification): Promise<void>
   onNotification(

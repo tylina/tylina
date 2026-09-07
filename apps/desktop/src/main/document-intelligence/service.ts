@@ -1,3 +1,5 @@
+import { captureEngineCancellation } from '@tylina/editor-host/engine-cancellation-ipc'
+import type { ObserveEngineOperation } from '@tylina/document-intelligence/protocol'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
@@ -208,11 +210,13 @@ export interface IpcMainLike {
 }
 
 export function createDocumentIntelligenceService(
-  sidecar: SidecarProcessOptions
+  sidecar: SidecarProcessOptions,
+  observe?: (lane: 'document' | 'commands') => ObserveEngineOperation
 ): DocumentIntelligenceService {
-  const createClient = () =>
+  const createClient = (lane: 'document' | 'commands' = 'document') =>
     createTinymistSidecarClient({
       ...sidecar,
+      observeOperation: observe?.(lane),
       ...(process.env.TYLINA_BENCHMARK_SIDECAR_TRACE === '1'
         ? {
             performanceObserver: (sample) => {
@@ -222,7 +226,7 @@ export function createDocumentIntelligenceService(
         : {})
     })
   const client = createClient()
-  const sourceEditClient = createClient()
+  const sourceEditClient = createClient('commands')
   let disposed = false
   let activeSlideAnalysisClient: ReturnType<typeof createClient> | null = null
 
@@ -533,171 +537,174 @@ export function registerDocumentIntelligenceIpc(
   ipcMain: IpcMainLike,
   service: DocumentIntelligenceService
 ): void {
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.validateWorkspace, (_event, request) =>
+  const handle: IpcMainLike['handle'] = (channel, handler) => {
+    ipcMain.handle(channel, (event, request) => captureEngineCancellation(() => handler(event, request)))
+  }
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.validateWorkspace, (_event, request) =>
     service.validateWorkspace(request as ValidateWorkspaceRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, (_event, request) =>
     service.compileToSvgPages(request as CompileToSvgPagesRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries, (_event, request) =>
     service.bibliographyEntries(request as BibliographyEntriesRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentNodes, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentNodes, (_event, request) =>
     service.documentNodes(request as DocumentNodesRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentReuseItems, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentReuseItems, (_event, request) =>
     service.documentReuseItems(request as DocumentReuseItemsRequest)
   )
-  ipcMain.handle(
+  handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentReuseInsertion,
     (_event, request) =>
       service.prepareDocumentReuseInsertion(
         request as PrepareDocumentReuseInsertionRequest
       )
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeMove, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeMove, (_event, request) =>
     service.prepareDocumentNodeMove(request as PrepareDocumentNodeMoveRequest)
   )
-  ipcMain.handle(
+  handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeHierarchyChange,
     (_event, request) => service.prepareDocumentNodeHierarchyChange(
       request as PrepareDocumentNodeHierarchyChangeRequest
     )
   )
-  ipcMain.handle(
+  handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentNodeDuplicate,
     (_event, request) =>
       service.prepareDocumentNodeDuplicate(request as PrepareDocumentNodeDuplicateRequest)
   )
-  ipcMain.handle(
+  handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.prepareFunctionArgumentMutation,
     (_event, request) =>
       service.prepareFunctionArgumentMutation(
         request as PrepareFunctionArgumentMutationRequest
       )
   )
-  ipcMain.handle(
+  handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.compileToIncrementalSvgFrame,
     (_event, request) =>
       service.compileToIncrementalSvgFrame(request as CompileToIncrementalSvgFrameRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceEdit, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceEdit, (_event, request) =>
     service.prepareSourceEdit(request as PrepareSourceEditRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceCommand, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSourceCommand, (_event, request) =>
     service.prepareSourceCommand(request as PrepareSourceCommandRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMarkdownPaste, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMarkdownPaste, (_event, request) =>
     service.prepareMarkdownPaste(request as PrepareMarkdownPasteRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareContentPaste, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareContentPaste, (_event, request) =>
     service.prepareContentPaste(request as PrepareContentPasteRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMathInsertion, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMathInsertion, (_event, request) =>
     service.prepareMathInsertion(request as PrepareMathInsertionRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectTable, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectTable, (_event, request) =>
     service.inspectTable(request as InspectTableRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareTableEdit, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareTableEdit, (_event, request) =>
     service.prepareTableEdit(request as PrepareTableEditRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectMermaid, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectMermaid, (_event, request) =>
     service.inspectMermaid(request as InspectMermaidRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMermaidEdit, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareMermaidEdit, (_event, request) =>
     service.prepareMermaidEdit(request as PrepareMermaidEditRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectSlideDeck, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectSlideDeck, (_event, request) =>
     service.inspectSlideDeck(request as InspectSlideDeckRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.discoverSlideConstructors, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.discoverSlideConstructors, (_event, request) =>
     service.discoverSlideConstructors(request as DiscoverSlideConstructorsRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSlideEdit, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareSlideEdit, (_event, request) =>
     service.prepareSlideEdit(request as PrepareSlideEditRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectLink, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectLink, (_event, request) =>
     service.inspectLink(request as InspectLinkRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareLinkEdit, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareLinkEdit, (_event, request) =>
     service.prepareLinkEdit(request as PrepareLinkEditRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentSetup, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareDocumentSetup, (_event, request) =>
     service.prepareDocumentSetup(request as PrepareDocumentSetupRequest)
   )
-  ipcMain.handle(
+  handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.preparePreambleInsertion,
     (_event, request) =>
       service.preparePreambleInsertion(request as PreparePreambleInsertionRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.preparePackagePrefix, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.preparePackagePrefix, (_event, request) =>
     service.preparePackagePrefix(request as PreparePackagePrefixRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectTheoremInsertion, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectTheoremInsertion, (_event, request) =>
     service.inspectTheoremInsertion(request as InspectTheoremInsertionRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareTheoremInsertion, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.prepareTheoremInsertion, (_event, request) =>
     service.prepareTheoremInsertion(request as PrepareTheoremInsertionRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.resolveSourceRangeForHit, (_event, request) =>
     service.resolveSourceRangeForHit(request as ResolveSourceRangeForHitRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForHit, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForHit, (_event, request) =>
     service.documentTargetForHit(request as DocumentTargetForHitRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentLinkTargetForHit, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentLinkTargetForHit, (_event, request) =>
     service.documentLinkTargetForHit(request as DocumentLinkTargetForHitRequest)
   )
-  ipcMain.handle(
+  handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.renderedPositionsForSourceOffset,
     (_event, request) =>
       service.renderedPositionsForSourceOffset(request as RenderedPositionsForSourceOffsetRequest)
   )
-  ipcMain.handle(
+  handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRange,
     (_event, request) =>
       service.renderedSelectionBoxesForSourceRange(
         request as RenderedSelectionBoxesForSourceRangeRequest
       )
   )
-  ipcMain.handle(
+  handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.renderedSelectionBoxesForSourceRanges,
     (_event, request) => service.renderedSelectionBoxesForSourceRanges(
       request as RenderedSelectionBoxesForSourceRangesRequest
     )
   )
-  ipcMain.handle(
+  handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.selectionLadderForSourceRange,
     (_event, request) =>
       service.selectionLadderForSourceRange(request as SelectionLadderForSourceRangeRequest)
   )
-  ipcMain.handle(
+  handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.standaloneCopyCandidateForSourceRange,
     (_event, request) => service.standaloneCopyCandidateForSourceRange(
       request as StandaloneCopyCandidateForSourceRangeRequest
     )
   )
-  ipcMain.handle(
+  handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForSourceOffset,
     (_event, request) =>
       service.documentTargetForSourceOffset(request as DocumentTargetForSourceOffsetRequest)
   )
-  ipcMain.handle(
+  handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.documentTargetForVisualNavigation,
     (_event, request) => service.documentTargetForVisualNavigation(
       request as DocumentTargetForVisualNavigationRequest
     )
   )
-  ipcMain.handle(
+  handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.inspectDocumentContext,
     (_event, request) =>
       service.inspectDocumentContext(request as InspectDocumentContextRequest)
   )
-  ipcMain.handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentPrefixRange, (_event, request) =>
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentPrefixRange, (_event, request) =>
     service.documentPrefixRange(request as DocumentPrefixRangeRequest)
   )
-  ipcMain.handle(
+  handle(
     DOCUMENT_INTELLIGENCE_CHANNELS.labelAttachTargetForSourceOffset,
     (_event, request) =>
       service.labelAttachTargetForSourceOffset(

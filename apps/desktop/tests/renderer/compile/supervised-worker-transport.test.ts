@@ -82,6 +82,31 @@ describe('supervised compiler lifetime', () => {
     transport.dispose()
   })
 
+  test('explicit cancellation terminates all waiting queries without retrying preview or reporting a crash', async () => {
+    const workers: Endpoint[] = []
+    const operations: Array<{ cancel(): void }> = []
+    const finish = vi.fn()
+    const failure = vi.fn()
+    const transport = createSupervisedWorkerTransport(() => {
+      const worker = new Endpoint(); workers.push(worker); return worker
+    }, { observeOperation(operation) { operations.push(operation); return finish }, onFailure: failure })
+    const preview: SidecarRequest = { ...request, query: { kind: 'compileToIncrementalSvgFrame', full: false } }
+    const first = expect(transport.request(preview)).rejects.toMatchObject({ name: 'AbortError' })
+    const queued = expect(transport.request(request)).rejects.toMatchObject({ name: 'AbortError' })
+    operations[0].cancel()
+    await Promise.all([first, queued])
+    expect(workers[0].terminated).toBe(1)
+    expect(workers).toHaveLength(1)
+    expect(finish).toHaveBeenCalledTimes(2)
+    expect(failure).not.toHaveBeenCalled()
+    const next = transport.request(request)
+    operations[0].cancel() // A stale notice cannot cancel a new engine.
+    expect(workers[1].terminated).toBe(0)
+    workers[1].respond('new operation')
+    await expect(next).resolves.toBe('new operation')
+    transport.dispose()
+  })
+
   test('ordinary compiler errors keep the Worker and workspace revisions stay ordered', async () => {
     const { workers, transport, failure } = setup()
     const first = expect(transport.request(request)).rejects.toThrow('unknown variable')

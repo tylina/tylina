@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 
+import { EngineOperationCancelled } from '@tylina/document-intelligence/protocol'
 import { act, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
@@ -26,6 +27,7 @@ import { IncrementalSvgRenderInterruptedError } from
   true
 
 interface DeferredFrame {
+  reject(error: Error): void
   resolve(frame: IncrementalSvgFrame): void
 }
 
@@ -69,6 +71,29 @@ describe('editor compile queue', () => {
     expect(mounted.compileRequests).toHaveLength(2)
     await act(async () => { old.deferred.resolve(createFrame(0, 'new', 'obsolete')) })
     expect(requireHarness(mounted.harness).controller.incrementalSvgRenderJob).toBeNull()
+  })
+
+  test('explicit cancellation clears newer queued presentation without losing its source or showing a failure', async () => {
+    const mounted = await mountCompileHarness(createInitialEditorState('Original'))
+    await act(async () => {
+      requireHarness(mounted.harness).setEditorState((state) => ({
+        ...state, workspace: { ...state.workspace, sourceRevision: 1 }
+      }))
+    })
+    expect(mounted.compileRequests).toHaveLength(1)
+    await act(async () => { mounted.compileRequests[0].deferred.reject(new EngineOperationCancelled()) })
+    expect(mounted.compileRequests).toHaveLength(1)
+    const cancelled = requireHarness(mounted.harness).editorState
+    expect(cancelled.workspace.sourceRevision).toBe(1)
+    expect(cancelled.compileStatus).toBe('idle')
+    expect(cancelled.compileError).toBeNull()
+    await act(async () => {
+      requireHarness(mounted.harness).setEditorState((state) => ({
+        ...state, workspace: { ...state.workspace, sourceRevision: 2 }
+      }))
+    })
+    expect(mounted.compileRequests).toHaveLength(2)
+    expect(mounted.compileRequests[1].workspace.sourceRevision).toBe(2)
   })
 
   test('does not present a canonical frame replaced by a stable anchor frame', async () => {
@@ -474,12 +499,12 @@ async function mountCompileHarness(
         offset: number
       }
     }) {
-      return new Promise<IncrementalSvgFrame>((resolve) => {
+      return new Promise<IncrementalSvgFrame>((resolve, reject) => {
         compileRequests.push({
           workspace,
           full,
           documentTargetProbe,
-          deferred: { resolve }
+          deferred: { resolve, reject }
         })
       })
     }

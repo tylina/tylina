@@ -229,6 +229,14 @@ export function createSourceEditorLanguageServiceSession({
     supportsCompletionItemResolve = false
   }
 
+  const disconnectReset = api.onReset?.((event) => {
+    // An explicit initialize for this root is already installing its fresh mirror.
+    if (event.initializingRootUri !== undefined && event.initializingRootUri === initializedWorkspaceRootUri) return
+    workspaceSessionGeneration += 1
+    resetLanguageServiceWorkspaceState()
+    onDiagnosticMarkers?.([])
+  })
+
   return {
     client,
 
@@ -376,6 +384,7 @@ export function createSourceEditorLanguageServiceSession({
       disposed = true
       readiness.dispose()
       disconnectDiagnostics()
+      disconnectReset?.()
     }
   }
 
