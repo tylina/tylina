@@ -21,6 +21,10 @@ repository pointer so clean CI checkouts can reproduce the build.
 
 ## CI and tagged releases
 
+Ordinary Web, integration, and documentation changes are verified locally. Reserve hosted builds for changes
+that need cross-platform native binaries or a desktop release. The DSH repository keeps its Check workflow
+manual; the public website retains automatic Pages deployment so verified site updates go live.
+
 Automated CI is currently disabled to reserve hosted-runner usage for releases. Its workflow definition is retained
 at `.github/disabled-workflows/ci.yml` and can be moved back to `.github/workflows/ci.yml` when automatic verification
 is restored. Run the TypeScript checks, complete Rust sidecar suite, and real Tinymist LSP smoke tests locally before
