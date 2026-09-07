@@ -1,3 +1,4 @@
+import { useOwnedViewState } from '../document-tools/use-view-control'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import type { WorkspaceState } from '@tylina/document-intelligence'
@@ -268,6 +269,20 @@ export function WorkspaceHistoryRuntime({
     filePath: selectedFilePath
   })
 
+  const closeHistory = useCallback(() => {
+    listGenerationRef.current += 1
+    restoreGenerationRef.current += 1
+    setIsOpen(false)
+  }, [])
+  useOwnedViewState('history', api ? (isOpen ? historyView : 'closed') : null, api ? (value) => {
+    if (value === 'closed') { closeHistory(); return }
+    if (value === 'edits' && !available) throw new Error('Edit history is unavailable for this workspace')
+    if (value === 'git' && !git?.history) throw new Error('Git history is unavailable for this workspace')
+    if (!isOpen || historyView !== value) setGitCommit(null)
+    setHistoryView(value)
+    setIsOpen(true)
+  } : undefined)
+
   if (!api || !isOpen) return null
 
   const restore = (): void => {
@@ -327,11 +342,7 @@ export function WorkspaceHistoryRuntime({
       visualDiffState={visualDiffState}
       stage={stage}
       message={message}
-      onClose={() => {
-        listGenerationRef.current += 1
-        restoreGenerationRef.current += 1
-        setIsOpen(false)
-      }}
+      onClose={closeHistory}
       onSelectEntry={loadVersion}
       onSelectFile={(filePath) => {
         setSelectedFilePath(filePath)

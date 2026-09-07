@@ -1,3 +1,5 @@
+import { useOwnedViewState } from '../document-tools/use-view-control'
+import { TYLINA_PREVIEW_ZOOM_MIN, TYLINA_PREVIEW_ZOOM_MAX } from '@tylina/editor-host/view-control'
 import {
   useCallback,
   useLayoutEffect,
@@ -8,7 +10,7 @@ import {
 } from 'react'
 
 const DOCUMENT_PREVIEW_ZOOM_FACTORS = [
-  0.1,
+  TYLINA_PREVIEW_ZOOM_MIN,
   0.2,
   0.3,
   0.4,
@@ -38,7 +40,7 @@ const DOCUMENT_PREVIEW_ZOOM_FACTORS = [
   7.7,
   8.5,
   9.4,
-  10
+  TYLINA_PREVIEW_ZOOM_MAX
 ] as const
 
 const DEFAULT_DOCUMENT_PREVIEW_ZOOM = 1
@@ -341,6 +343,11 @@ export function useDocumentPreviewZoom({
     wheelStateRef.current = createDocumentPreviewZoomWheelState()
     setZoomWithAnchor(DEFAULT_DOCUMENT_PREVIEW_ZOOM)
   }, [setZoomWithAnchor])
+
+  useOwnedViewState('zoom', enabled ? ratio : null, enabled ? (value) => {
+    if (value === DEFAULT_DOCUMENT_PREVIEW_ZOOM) reset()
+    else setZoomWithAnchor(value)
+  } : undefined)
 
   useLayoutEffect(() => {
     const pending = pendingAnchorRef.current

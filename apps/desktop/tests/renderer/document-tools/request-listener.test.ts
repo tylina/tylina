@@ -1,3 +1,4 @@
+import { EMPTY_TYLINA_OWNED_VIEWS } from '@tylina/editor-host/view-control'
 import { expect, test, vi } from 'vitest'
 import type { DocumentToolControlApi } from '@tylina/editor-host/tylina-mcp-control'
 import { listenForDocumentToolRequests } from '../../../../../packages/editor/src/document-tools/request-listener'
@@ -20,7 +21,7 @@ test('IPC cancellation creates a real renderer signal and releases the actual vi
   const wire = transport(), view = createViewControl()
   const apply = vi.fn()
   view.publish({ scope: '/workspace', apply,
-    state: { mode: 'document', slides: false, workspace: true, agent: null, terminal: null, templates: false } })
+    state: { ...EMPTY_TYLINA_OWNED_VIEWS, mode: 'document', slides: false, workspace: true, agent: null, terminal: null, templates: false } })
   const dispose = listenForDocumentToolRequests(wire.api, async (_request, signal) => ({
     kind: 'set-view', state: await view.set({ target: 'workspace', value: false }, signal, '/workspace'),
   }))

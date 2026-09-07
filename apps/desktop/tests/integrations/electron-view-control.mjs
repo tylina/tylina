@@ -70,10 +70,33 @@ try {
   }
   await expect(page.getByTestId('monaco-source-editor')).toBeVisible()
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-workspace-sidebar-collapsed', 'false')
+  for (const value of ['workspaces', 'files']) {
+    assert.equal((await control({ kind: 'set-view', change: { target: 'workspaceView', value } })).state.workspaceView, value)
+    await expect(page.locator('.workspaceSidebarBody')).toHaveAttribute('data-sidebar-view', value)
+  }
+  for (const value of ['outline', 'thumbnails', 'labels', 'bibliography', 'nodes', 'none']) {
+    assert.equal((await control({ kind: 'set-view', change: { target: 'sidebarTool', value } })).state.sidebarTool, value)
+    if (value !== 'none') await expect(page.locator('.workspaceSidebarToolContent')).toHaveAttribute('data-tool',
+      ['outline', 'thumbnails'].includes(value) ? 'outline' : ['labels', 'bibliography'].includes(value) ? 'bibliography' : value)
+  }
+  await assert.rejects(control({ kind: 'set-view', change: { target: 'sidebarTool', value: 'git' } }), /Git is unavailable/)
+  await assert.rejects(control({ kind: 'set-view', change: { target: 'history', value: 'git' } }), /Git history is unavailable/)
+  for (const value of [1.5, 1]) {
+    assert.equal((await control({ kind: 'set-view', change: { target: 'zoom', value } })).state.zoom, value)
+    await expect(page.locator('[data-preview-zoom]')).toHaveAttribute('data-preview-zoom', String(value))
+  }
+  const sourceInput = page.getByTestId('monaco-source-editor').locator('textarea')
+  await sourceInput.focus()
+  for (const value of ['edits', 'closed']) {
+    assert.equal((await control({ kind: 'set-view', change: { target: 'history', value } })).state.history, value)
+    await expect(page.locator('.workspaceHistoryTool')).toHaveCount(value === 'closed' ? 0 : 1)
+
+  }
+  await expect(sourceInput).toBeFocused()
   assert.equal(await readFile(path, 'utf8'), original)
   await page.screenshot({ path: join(root, '.benchmarks/electron-view-control.png') })
   assert.deepEqual(errors, [])
-  console.log('PASS: real Electron cancellation bridge, view controls, Agent/terminal owners, templates and unchanged source')
+  console.log('PASS: real Electron view owners, sidebars, anchored zoom/reset, edit history and unavailable Git rejection, restored focus and unchanged source')
 } finally {
   await application?.close()
   await rm(directory, { recursive: true, force: true })

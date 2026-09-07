@@ -41,12 +41,19 @@ SDK 可禁用脚本运行时或选择缓存目录；失败重试必须显式请�
 `view.state`（内部 `tylina_view_state`）读取当前已提交的界面状态，不触发编译或文件读取。
 `view.set`（内部 `tylina_set_view`）使用 `{target, value}` 显式设置视图：
 `mode` 接受 `document` 或 `split`，`slides`、`workspace`、`agent`、`terminal`、`templates` 接受布尔值。
-返回 `null` 的界面能力在当前宿主不可用。Agent/Terminal 值表示面板是否打开，
+`workspaceView` 接受 `workspaces` / `files`，表示侧栏基础视图；工具面可以覆盖它。
+`sidebarTool` 接受 `none` / `outline` / `thumbnails` / `bibliography` / `labels` / `nodes` / `git`；
+先打开 `workspace` 再选择工具，收起侧栏后未挂载的工具状态为 `null`。
+`history` 接受 `closed` / `edits` / `git`；`zoom` 接受 0.1 到 10 的倍率，1 复用原有缩放重置。
+返回 `null` 的界面能力在当前宿主不可用。具体子视图也须由宿主提供，
+例如 Electron 尚无 Git adapter，Git 面板和 Git 历史会明确拒绝，不能以空界面冒充成功。
+Agent/Terminal 值表示面板是否打开，
 不表示焦点或被其他界面遮盖时的可见性。
 操作复用已有 controller 和焦点恢复逻辑，等待 React 提交所需状态后才返回；
 工作区变更、相反设置、取消和确认超时会结束等待，不回放旧请求或自动撤销已应用的状态。
-临时编辑器、IME 或结构拖动期间拒绝文档视图变更；打开侧栏不进入编译或文件导出队列。
-这组命令尚不包含侧栏子视图、History、设置、缩放、Presenter 或宿主窗口操作。
+临时编辑器、IME 或结构拖动期间拒绝模式切换及会移焦的 Agent、Terminal、模板、Git 和历史打开操作。
+命令不进入编译或文件导出队列；观察到面板打开不表示其异步历史、索引或缩略图已经加载完毕。
+这组命令尚不包含设置、Presenter 或宿主窗口操作。
 
 Electron 的控制请求在连接断开、超时或服务关闭时取消对应 renderer 等待。
 IPC 只传递 request id，renderer 自己创建 AbortSignal，不能把 signal 对象穿过 contextBridge。

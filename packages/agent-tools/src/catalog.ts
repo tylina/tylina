@@ -1,4 +1,5 @@
-import { TYLINA_BOOLEAN_VIEW_TARGETS, normalizeTylinaViewChange } from '@tylina/editor-host/view-control'
+import { TYLINA_BOOLEAN_VIEW_TARGETS, TYLINA_WORKSPACE_VIEWS, TYLINA_SIDEBAR_TOOLS, TYLINA_HISTORY_VIEWS,
+  TYLINA_PREVIEW_ZOOM_MIN, TYLINA_PREVIEW_ZOOM_MAX, normalizeTylinaViewChange } from '@tylina/editor-host/view-control'
 import { ToolRegistry } from './registry'
 import { DOCUMENT_NODE_KINDS } from '@tylina/document-intelligence'
 import { z } from 'zod'
@@ -48,16 +49,18 @@ export function createTylinaToolDefinitions() {
 function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
   const server = new ToolRegistry()
   server.registerTool(TYLINA_MCP_TOOLS.viewState, {
-    description: 'Read observed editor mode and open state of Slides, workspace sidebar, Agent, terminal and templates. Null means the host does not provide that surface. Does not compile or read workspace files.',
+    description: 'Read observed editor mode and open state of Slides, workspace sidebar/subviews, Agent, terminal, templates, version history and preview zoom. Null means the host does not provide that surface. Does not compile or read workspace files.',
     inputSchema: z.object({}).strict(),
     annotations: { title: 'Read application views', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }, async (_, context) => createStructuredResult(await service().viewState(context.signal)))
   server.registerTool(TYLINA_MCP_TOOLS.setView, {
     description: 'Set one application view through its existing controller, and return observed UI state. Uses explicit values, not toggles. Temporary edits/IME may prevent mode changes. Cancellation does not undo a change already applied; read view.state before retrying. Agent and terminal values represent open state, not focus or visibility when another surface covers them.',
     inputSchema: z.object({
-      target: z.enum(['mode', ...TYLINA_BOOLEAN_VIEW_TARGETS]),
-      value: z.union([z.boolean(), z.enum(['document', 'split'])]).describe('mode requires document or split; all other targets require a boolean.')
-    }).strict().refine((value) => normalizeTylinaViewChange(value) !== null, 'mode requires document or split; other targets require a boolean'),
+      target: z.enum(['mode', ...TYLINA_BOOLEAN_VIEW_TARGETS, 'workspaceView', 'sidebarTool', 'history', 'zoom']),
+      value: z.union([z.boolean(), z.number().min(TYLINA_PREVIEW_ZOOM_MIN).max(TYLINA_PREVIEW_ZOOM_MAX),
+        z.enum([...new Set(['document', 'split', ...TYLINA_WORKSPACE_VIEWS, ...TYLINA_SIDEBAR_TOOLS, ...TYLINA_HISTORY_VIEWS])])])
+        .describe('mode: document/split; workspaceView: workspaces/files; sidebarTool: none/outline/thumbnails/bibliography/labels/nodes/git; history: closed/edits/git; zoom: 0.1–10 (1 resets); other targets: boolean. Open workspace before selecting its tools.')
+    }).strict().refine((value) => normalizeTylinaViewChange(value) !== null, 'The view target does not accept this value'),
     annotations: { title: 'Set application view', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }, async (change, context) => createStructuredResult(await service().setView(normalizeTylinaViewChange(change)!, context.signal)))
   registerTool(server, TYLINA_MCP_TOOLS.editorContext, 'Read editor context',

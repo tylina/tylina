@@ -37,6 +37,7 @@ test('one command entry reads Document and Split selection after chat focus and 
     await input.send('Input.imeSetComposition', { text: 'ceshi', selectionStart: 5, selectionEnd: 5 })
     await expect(bridge).toHaveAttribute('data-composing', 'true')
     await expect(command('view.set', { target: 'mode', value: 'split' })).rejects.toThrow('composition')
+    await expect(command('view.set', { target: 'templates', value: true })).rejects.toThrow('composition')
     expect((await command('view.state')).structuredContent.mode).toBe('document')
     expect((await command('file.read', { file: 'main.typ' })).structuredContent.text).toBe('Human and Agent edit together.')
     await input.send('Input.imeSetComposition', { text: '', selectionStart: 0, selectionEnd: 0 })

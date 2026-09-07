@@ -1,3 +1,4 @@
+import { useOwnedViewState } from '../document-tools/use-view-control'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import IconFileText from '@tabler/icons-react/dist/esm/icons/IconFileText.mjs'
@@ -156,6 +157,11 @@ export function WorkspaceSidebar({
     useState<WorkspaceSidebarView>(() =>
       shouldAutoShowFiles ? 'files' : 'workspaces'
     )
+  useOwnedViewState('workspaceView', workspaceSidebarView, (value) => {
+    if (value === 'files' && !canShowFiles) throw new Error('Open a workspace before showing files')
+    if (value === 'workspaces' && !workspaceNavigation) throw new Error('Workspace navigation is unavailable in this host')
+    setWorkspaceSidebarView(value)
+  })
   const [isWorkspaceSidebarChromeRevealed, setIsWorkspaceSidebarChromeRevealed] =
     useState(false)
   const [isWorkspaceSidebarToolDockRevealed, setIsWorkspaceSidebarToolDockRevealed] =

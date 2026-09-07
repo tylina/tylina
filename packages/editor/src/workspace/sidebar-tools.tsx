@@ -1,3 +1,4 @@
+import { useOwnedViewState } from '../document-tools/use-view-control'
 import IconGitBranch from '@tabler/icons-react/dist/esm/icons/IconGitBranch.mjs'
 import { useEditorHost } from '../app/editor-host'
 import { GitPanel } from '../git/panel'
@@ -158,6 +159,18 @@ export function WorkspaceSidebarTools({
     if (activeTool === 'git' && tool === null && gitReturnFocus.current?.isConnected) gitReturnFocus.current.focus({ preventScroll: true })
     setActiveTool(tool)
   }
+
+  useOwnedViewState('sidebarTool', activeTool === 'outline' ? resolvedOutlineView : activeView ?? 'none', (value) => {
+    if (value === 'git' && !git) throw new Error('Git is unavailable in this host')
+    if (value === 'thumbnails' && (!slidesAvailable || !onOutlineViewChange)) throw new Error('Slide thumbnails are unavailable')
+    if (value === 'outline' || value === 'thumbnails') {
+      onOutlineViewChange?.(value)
+      toggleTool('outline')
+    } else if (value === 'bibliography' || value === 'labels') {
+      references.setView(value)
+      toggleTool('bibliography')
+    } else toggleTool(value === 'none' ? null : value)
+  })
 
   useEffect(() => {
     if (nodesOpenRequestId > 0) setActiveTool('nodes')

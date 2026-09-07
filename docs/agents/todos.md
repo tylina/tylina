@@ -17,7 +17,7 @@
       会话隔离和销毁，不把已存在的基础接入重新列为未实现。
 - [ ] 在已接通的 Electron canonical 文件命令上补齐无 main 工作区修改、main 删除和 Draft 真实窗口矩阵；
       完成 Web/DSH/Electron 全部命令的一致性验收，覆盖持久化失败和并发用户编辑期间的验证回执。
-- [ ] 在已接入的 `view.state` / `view.set` 上补齐侧栏子视图、History、缩放、Presenter、窗口、
+- [ ] 在已接入侧栏子视图、History 和缩放的 `view.state` / `view.set` 上补齐 Presenter、窗口、
       受支持设置与粘贴；读取真实状态，保留焦点、IME、History 和用户手势限制。
 - [ ] 在已接入模板与 Skill 运行时的独立磁盘 SDK/CLI/stdio 上补齐可视化窗口连接，发布匹配 SDK；
       通过 npm SDK 自包含使用，真实外部 Agent 验收发现、选区、编辑、编译、渲染与 PDF/PNG/SVG 导出。
@@ -120,6 +120,8 @@
       保留当前 source 供 ZIP 恢复，不覆盖工作副本，覆盖资源、History 和模板流程。
 - [ ] 完成自包含导出的关联资源与转换产物收集；用真实 HTML/Markdown/TeX 输出核对资源保真。
       其余导出、语言工具与恢复流程沿下文 Source、Split 与 Tinymist 工具任务验收。
+- [ ] 为 Electron 接入实际 Native Git adapter，复用共享 Git 面板与提交历史；
+      当前桌面宿主未提供 `workspaceGit`，不能把 Web Git 验收算作桌面能力。
 - [ ] 验收浏览器 profiling 的真实 provider 与 UI 闭环；菜单入口存在不代表功能对齐。
 - [ ] 对照 Electron 验收 Web 菜单与上下文操作：模板浏览、内置 Slides、插入模板、History、
       Presenter 和 Help；保持紧凑工具栏、caret、selection、键盘访问与焦点恢复。

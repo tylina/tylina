@@ -11,7 +11,10 @@ test('browser Agent operates the real view controllers and can close and reopen 
     { target: 'mode', value: 'split' }, { target: 'templates', value: true },
     { target: 'templates', value: false }, { target: 'slides', value: true },
     { target: 'slides', value: false }, { target: 'agent', value: false },
-    { target: 'agent', value: true }, { target: 'workspace', value: true }
+    { target: 'agent', value: true }, { target: 'workspace', value: true },
+    { target: 'workspaceView', value: 'files' }, { target: 'sidebarTool', value: 'labels' },
+    { target: 'sidebarTool', value: 'git' }, { target: 'sidebarTool', value: 'none' }, { target: 'zoom', value: 1.3 },
+    { target: 'history', value: 'git' }, { target: 'history', value: 'edits' }, { target: 'history', value: 'closed' }, { target: 'zoom', value: 1 }
   ]
   const api = await startAgentApi((round, body) => {
     const last = body.messages.findLast((message: any) => message.role === 'tool')

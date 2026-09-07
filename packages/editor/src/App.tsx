@@ -1,3 +1,4 @@
+import { EMPTY_TYLINA_OWNED_VIEWS } from '@tylina/editor-host/view-control'
 import { createEditorWorkspaceInspection } from './document-tools/workspace-inspection'
 import { createEditorFileCommandHandler } from './document-tools/file-commands'
 import { useAppViewControl } from './app/use-app-view-control'
@@ -800,7 +801,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   })
   const viewControl = useAppViewControl({
     scope: browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath,
-    state: { mode: editorState.mode, slides: isSlidesModeEnabled, workspace: !isWorkspaceSidebarCollapsed,
+    state: { ...EMPTY_TYLINA_OWNED_VIEWS, mode: editorState.mode, slides: isSlidesModeEnabled, workspace: !isWorkspaceSidebarCollapsed,
       agent: workspaceAgent ? isWorkspaceAgentOpen : null, terminal: workspaceTerminal ? isWorkspaceTerminalOpen : null,
       templates: templateGallery ? isTemplateGalleryOpen : null },
     editorStateRef, setEditorState, setSlidesModeEnabled, setWorkspaceSidebarCollapsed,

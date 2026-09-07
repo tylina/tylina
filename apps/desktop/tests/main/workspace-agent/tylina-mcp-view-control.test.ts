@@ -1,3 +1,4 @@
+import { EMPTY_TYLINA_OWNED_VIEWS } from '@tylina/editor-host/view-control'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { once } from 'node:events'
 import { tmpdir } from 'node:os'
@@ -9,7 +10,7 @@ import type { TylinaMcpRendererControl } from '../../../src/main/workspace-agent
 test('authenticated view control stays responsive while a document mutation is pending', async () => {
   const rootPath = await mkdtemp(join(tmpdir(), 'tylina-view-control-'))
   await writeFile(join(rootPath, 'main.typ'), '= Main')
-  const state = { mode: 'document' as const, slides: false, workspace: true, agent: false, terminal: true, templates: false }
+  const state = { ...EMPTY_TYLINA_OWNED_VIEWS, mode: 'document' as const, slides: false, workspace: true, agent: false, terminal: true, templates: false }
   let start!: () => void, finish!: () => void
   const started = { promise: new Promise<void>((resolve) => { start = resolve }), resolve: () => start() }
   const release = { promise: new Promise<void>((resolve) => { finish = resolve }), resolve: () => finish() }

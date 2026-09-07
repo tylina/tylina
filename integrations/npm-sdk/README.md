@@ -286,6 +286,8 @@ import type { TylinaViewState } from 'tylina-sdk/client'
 const views = await tylina.query<TylinaViewState>('view.state')
 await tylina.query('view.set', { target: 'mode', value: 'split' })
 await tylina.query('view.set', { target: 'workspace', value: true })
+await tylina.query('view.set', { target: 'sidebarTool', value: 'outline' })
+await tylina.query('view.set', { target: 'zoom', value: 1 }) // Reset preview zoom
 if (views.agent !== null) await tylina.query('view.set', { target: 'agent', value: true })
 ```
 
@@ -297,7 +299,13 @@ Commands reuse UI controllers and return after the requested state is observed i
 They do not wait behind document compilation or file exports. A mode change during IME or a temporary
 editor is rejected so the Agent cannot interrupt an uncommitted edit. Cancellation ends the wait;
 it does not roll back an already applied view change. Query `view.state` before retrying an uncertain result.
-Sidebar subviews, History, zoom, settings, Presenter and host windows are not yet part of this command set.
+Additional targets are `workspaceView` (`workspaces` / `files`), `sidebarTool` (`none`, `outline`,
+`thumbnails`, `bibliography`, `labels`, `nodes`, `git`), `history` (`closed` / `edits` / `git`),
+and `zoom` (a ratio from 0.1 to 10; 1 resets zoom). Open `workspace` before selecting its tools.
+The base workspace view may be covered by a sidebar tool. Opening a panel does not wait for its
+asynchronous contents to load. Unsupported subviews return an error: for example, the desktop host
+currently provides edit history but no Git adapter. Focus-moving panel opens also respect IME and drafts.
+Settings, Presenter and host windows are not yet part of this command set.
 
 Scripts can use variables, conditions and loops with these promises. `execute` preserves the complete
 receipt including images and `isError`; `query` returns structured data and throws on tool failure.

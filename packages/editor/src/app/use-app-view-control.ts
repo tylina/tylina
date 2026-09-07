@@ -15,7 +15,10 @@ export function useAppViewControl(options: {
   setTemplateGalleryInitialSelectedSpec(value: string | null): void
 }) {
   const control = useViewControl({ scope: options.scope, state: options.state, apply(change) {
-    if (change.target === 'mode' || change.target === 'slides') {
+    if (change.target === 'mode' || change.target === 'slides' ||
+      (change.target === 'history' && change.value !== 'closed') ||
+      (change.target === 'sidebarTool' && change.value === 'git') ||
+      (['templates', 'agent', 'terminal'].includes(change.target) && change.value === true)) {
       const editor = options.editorStateRef.current
       if (options.hasTransientEditor() || editor.documentComposition || editor.documentNodeDragPreview ||
         editor.activeEditingSurface === 'preamble') {
@@ -30,7 +33,8 @@ export function useAppViewControl(options: {
         if (change.value) options.setTemplateGalleryInitialSelectedSpec(null)
         options.setIsTemplateGalleryOpen(change.value)
         break
-      case 'agent': case 'terminal': control.applyOwned(change.target, change.value); break
+      case 'agent': case 'terminal': case 'workspaceView': case 'sidebarTool': case 'history': case 'zoom':
+        control.applyOwned(change.target, change.value); break
     }
   } })
   return control
