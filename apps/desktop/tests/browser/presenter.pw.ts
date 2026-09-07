@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
 import { savedMain, webMenuAction } from './helpers'
 
@@ -97,4 +98,50 @@ test('an audience that cannot load reports a bounded error and remains retryable
   await expect.poll(() => audience.isClosed()).toBe(true)
   await page.keyboard.press('Escape')
   expect(await savedMain(page)).toBe(source)
+})
+
+
+test('switching main through the shared Agent command ends the old presentation and permits a fresh one', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route('**/presenter-host', (route) => route.fulfill({ contentType: 'text/html', body:
+    '<!doctype html><html><body style="margin:0"><div id="editor" style="height:100vh"></div></body></html>' }))
+  await page.goto('/presenter-host')
+  const sdk = process.env.TYLINA_WEB_PRODUCTION === '1' ? '/tylina-embed.js'
+    : `/@fs/${fileURLToPath(new URL('../../../../packages/embed/src/index.ts', import.meta.url))}`
+  await page.evaluate(async ({ sdk, source }) => {
+    const { createTylinaEditor } = await import(/* @vite-ignore */ sdk)
+    Object.assign(window, { presentationEditor: await createTylinaEditor(document.getElementById('editor'), {
+      editorUrl: '/embed.html', locale: 'en', tools: true,
+      workspace: { name: 'Presentations', mainFile: 'main.typ', files: { 'main.typ': source, 'second.typ': '= Replacement presentation' } },
+      async onSave() {}
+    }) })
+  }, { sdk, source })
+  const frame = page.frameLocator('#editor iframe')
+  await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+  await frame.getByTestId('document-input-bridge').focus()
+  const popup = page.waitForEvent('popup')
+  await page.keyboard.press('F5')
+  const audience = await popup
+  await expect(frame.getByTestId('presenter-speaker')).toBeVisible()
+  await expect(audience.getByAltText('Slide 1')).toBeVisible()
+  const result = await page.evaluate(async () => (window as any).presentationEditor.callTool('tylina', {
+    command: 'document.setMain', args: { file: 'second.typ' }
+  }))
+  expect(result.isError).not.toBe(true)
+  await expect(frame.getByTestId('presenter-speaker')).toBeHidden()
+  await expect.poll(() => audience.isClosed()).toBe(true)
+  await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+  await frame.getByTestId('document-input-bridge').focus()
+  const nextPopup = page.waitForEvent('popup')
+  await page.keyboard.press('F5')
+  const nextAudience = await nextPopup
+  await expect(frame.getByTestId('presenter-speaker')).toBeVisible()
+  await expect(frame.locator('.presenterSpeakerStatus')).toContainText('1 / 1')
+  await expect(nextAudience.getByAltText('Slide 1')).toBeVisible()
+  await page.bringToFront()
+  await page.screenshot({ path: '../../.benchmarks/web-presenter-main-change.png' })
+  await page.evaluate(() => (window as any).presentationEditor.dispose())
+  await expect.poll(() => nextAudience.isClosed()).toBe(true)
+  expect(errors).toEqual([])
 })

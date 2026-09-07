@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 
 import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
@@ -9,7 +9,7 @@ import type {
   PresenterState
 } from '@tylina/editor-host/presenter'
 import type { ExportApi } from '@tylina/editor-host/export'
-import { createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
+import { createWorkspacePathBasename, createWorkspacePathKey } from '@tylina/editor-host/workspace-path'
 import {
   createWorkspaceProviderInput,
   type EditorState
@@ -65,7 +65,26 @@ export function usePresenterController({
   const preparingRef = useRef(false)
   const preparationRef = useRef<{ cancel(): void } | null>(null)
   const presenterStateRef = useRef<PresenterState | null>(null)
-  presenterStateRef.current = controllerState.presenterState
+
+  const endSession = useCallback((error: string | null = null, startedSession?: PresenterState) => {
+    const requestId = ++requestRef.current
+    const session = startedSession ?? presenterStateRef.current
+    const preparation = preparationRef.current
+    preparingRef.current = false
+    presenterStateRef.current = null
+    preparationRef.current = null
+    setControllerState({ stage: error ? 'error' : 'idle', deck: null, presenterState: null, error })
+    preparation?.cancel()
+    if (api && session) void api.stop(session.sessionId).catch((failure: unknown) => {
+      if (requestRef.current !== requestId) return
+      setControllerState({ stage: 'error', deck: null, presenterState: null,
+        error: failure instanceof Error ? failure.message : 'The audience could not close.' })
+    })
+  }, [api])
+  const rootPath = createWorkspacePathKey(editorStateRef.current.workspace.rootPath)
+  const mainFilePath = createWorkspacePathKey(editorStateRef.current.workspace.mainFilePath)
+  // A presentation belongs to the captured workspace/main, not to the lifetime of the shared React shell.
+  useLayoutEffect(() => () => endSession(), [endSession, rootPath, mainFilePath])
 
   const start = useCallback(async (initialPage = 0): Promise<void> => {
     if (preparingRef.current || presenterStateRef.current) return
@@ -100,6 +119,7 @@ export function usePresenterController({
     })
     preparingRef.current = true
     let preparation: { cancel(): void } | undefined
+    let startedSession: PresenterState | undefined
     try {
       preparation = api.prepare?.()
       preparationRef.current = preparation ?? null
@@ -122,10 +142,12 @@ export function usePresenterController({
         notesByPageIndex: Object.fromEntries(notes)
       }
       const presenterState = await api.start(deck)
+      startedSession = presenterState
       if (requestRef.current !== requestId) {
         await api.stop(presenterState.sessionId)
         return
       }
+      presenterStateRef.current = presenterState
       const requestedPage = Math.min(
         Math.max(0, Math.floor(initialPage)),
         pages.length - 1
@@ -135,20 +157,19 @@ export function usePresenterController({
         : await api.command({
             sessionId: presenterState.sessionId,
             command: { kind: 'jump', page: requestedPage }
-          }) ?? presenterState
+          })
+      if (!activePresenterState) throw new Error('The audience session ended while starting the presentation.')
       if (requestRef.current !== requestId) {
         await api.stop(activePresenterState.sessionId)
         return
       }
+      presenterStateRef.current = activePresenterState
       setControllerState({
         stage: 'active', deck, presenterState: activePresenterState, error: null
       })
     } catch (error) {
       if (requestRef.current !== requestId) return
-      setControllerState({
-        stage: 'error', deck: null, presenterState: null,
-        error: error instanceof Error ? error.message : 'Presenter could not start.'
-      })
+      endSession(error instanceof Error ? error.message : 'Presenter could not start.', startedSession)
     } finally {
       if (requestRef.current === requestId) preparingRef.current = false
       if (preparationRef.current === preparation) preparationRef.current = null
@@ -158,6 +179,7 @@ export function usePresenterController({
     api,
     documentIntelligence,
     editorStateRef,
+    endSession,
     exportApi,
     hasTransientEditor,
     languageServiceSession,
@@ -167,16 +189,7 @@ export function usePresenterController({
 
   useEffect(() => api?.onShow(() => void start()), [api, start])
 
-  useEffect(() => api?.onError?.((error) => {
-    requestRef.current += 1
-    preparingRef.current = false
-    setControllerState({ stage: 'error', deck: null, presenterState: null, error })
-    preparationRef.current?.cancel()
-    preparationRef.current = null
-    const session = presenterStateRef.current
-    presenterStateRef.current = null
-    if (session) void api.stop(session.sessionId)
-  }), [api])
+  useEffect(() => api?.onError?.((error) => endSession(error)), [api, endSession])
 
   useEffect(() => {
     if (!api) return
@@ -190,6 +203,8 @@ export function usePresenterController({
           : current)
         return
       }
+      if (!preparingRef.current && !presenterStateRef.current) return
+      if (presenterStateRef.current && presenterStateRef.current.sessionId !== presenterState.sessionId) return
       presenterStateRef.current = presenterState
       setControllerState((current) => current.deck
         ? { ...current, stage: 'active', presenterState }
@@ -197,35 +212,22 @@ export function usePresenterController({
     })
   }, [api])
 
-  useEffect(() => () => {
-    requestRef.current += 1
-    preparingRef.current = false
-    preparationRef.current?.cancel()
-    const session = presenterStateRef.current
-    if (session) void api?.stop(session.sessionId)
-  }, [api])
-
   return {
     ...controllerState,
     start,
-    closeError() {
-      requestRef.current += 1
-      setControllerState({ stage: 'idle', deck: null, presenterState: null, error: null })
-    },
+    closeError() { endSession() },
     command(command) {
       const presenterState = presenterStateRef.current
       if (!api || !presenterState) return
-      void api.command({ sessionId: presenterState.sessionId, command })
+      const requestId = requestRef.current
+      void api.command({ sessionId: presenterState.sessionId, command }).then((state) => {
+        if (!state && requestRef.current === requestId && presenterStateRef.current?.sessionId === presenterState.sessionId) endSession()
+      }).catch((error: unknown) => {
+        if (requestRef.current !== requestId || presenterStateRef.current?.sessionId !== presenterState.sessionId) return
+        endSession(error instanceof Error ? error.message : 'Presenter navigation failed.')
+      })
     },
-    stop() {
-      const presenterState = presenterStateRef.current
-      requestRef.current += 1
-      preparingRef.current = false
-      preparationRef.current?.cancel()
-      preparationRef.current = null
-      if (api && presenterState) void api.stop(presenterState.sessionId)
-      setControllerState({ stage: 'idle', deck: null, presenterState: null, error: null })
-    }
+    stop() { endSession() }
   }
 }
 

@@ -977,8 +977,13 @@ Audience 获得焦点时，普通应用菜单命令仍发给 editor owner，
 不按页面横竖比筛选，audience 与 speaker preview 按每页真实宽高比完整适配。
 
 放映页严格对应编译得到的 physical page index。
-`←/↑/PageUp` 返回，`→/↓/PageDown/Space/Enter` 前进，`Home/End` 到首尾，`G` 输入一基页码跳转，`F` 切换 audience 全屏，`Esc` 从任一窗口结束整场演示。
+`←/↑/PageUp` 返回，`→/↓/PageDown/Space/Enter` 前进，`Home/End` 到首尾，
+`G` 输入一基页码跳转，`F` 切换 audience 全屏，`Esc` 从任一窗口结束整场演示。
 关闭 editor 或 audience 也结束同一个 session；页面导航不修改 source、selection、history 或 compile queue。
+切换工作区或主文件会结束当前放映并释放准备中的观众窗口；同一主文件的正文修改不改变已捕获的 deck。
+迟到的编译或导航结果不能重新打开已结束的会话，旧会话的请求失败不能结束新的放映。
+初始跳页或后续导航失败时关闭对应 audience，保留明确错误并允许重试；
+宿主已结束的会话不能回退为旧的活动页状态。
 准备完成后焦点留在 speaker overlay，结束后返回启动入口。
 跳页对话框独立管理 Tab、Enter 和 Escape；关闭跳页框先返回放映，
 按钮自己的 Enter 与 Space 不被翻页快捷键抢占。
