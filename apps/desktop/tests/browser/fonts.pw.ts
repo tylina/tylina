@@ -116,3 +116,32 @@ test('the font catalog stays lazy and a failed sample can retry without editing 
   expect(await savedMain(page)).toBe(original)
   await page.screenshot({ path: '../../.benchmarks/web-expanded-fonts.png' })
 })
+
+test('independent font downloads overlap and the slow notice reports actual loading progress', async ({ page }, info) => {
+  await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+  await page.goto('./')
+  await expect(page.locator('.typst-doc')).toBeVisible()
+  let release!: () => void
+  const gate = new Promise<void>(resolve => { release = resolve })
+  const pending = new Set<string>()
+  await page.route('**/IBMPlex*.otf', async (route) => {
+    pending.add(route.request().url())
+    await gate
+    await route.continue().catch(() => {})
+  })
+  const picker = page.waitForEvent('filechooser')
+  await webMenuAction(page, 'File', 'Open…')
+  const source = '#set text(font: "IBM Plex Serif")\nRegular *Bold* _Italic_ *_Bold italic_*'
+  await (await picker).setFiles({ name: 'parallel-fonts.typ', mimeType: 'text/plain', buffer: Buffer.from(source) })
+  try {
+    await expect.poll(() => pending.size).toBeGreaterThanOrEqual(2)
+    const notice = page.getByTestId('engine-operation').filter({ hasText: 'Loading fonts' }).first()
+    await expect(notice).toBeVisible()
+    await expect(notice.locator('.engineOperationCount')).toHaveText(/\d+\/\d+/)
+    await page.screenshot({ path: info.outputPath('font-progress.png') })
+  } finally { release() }
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 20_000 })
+  await expect(page.getByTestId('engine-operation')).toHaveCount(0)
+  expect(await savedMain(page)).toBe(source)
+  await expect(page.locator('.typst-doc')).toBeVisible()
+})

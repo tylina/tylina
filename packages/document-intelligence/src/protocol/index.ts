@@ -1,4 +1,4 @@
-export { EngineOperationCancelled, type ObserveEngineOperation } from './engine-operation'
+export { EngineOperationCancelled, isEngineProgress, type EngineProgress, type EngineOperationHandle, type ObserveEngineOperation } from './engine-operation'
 export { createTinymistClient, type TinymistTransport } from './tinymist-client'
 export { createWorkerTransport, type WorkerEndpoint } from './worker-transport'
 export { createSupervisedWorkerTransport } from './supervised-worker-transport'

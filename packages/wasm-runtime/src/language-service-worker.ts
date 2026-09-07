@@ -4,6 +4,7 @@ import { createTinymistWorkspaceConfigurationResponse } from '@tylina/editor-hos
 import { isFontPath, loadCompilerAssets, type AssetChanges, type CompilerAssets } from './compiler-assets'
 import type { LanguageServiceMessage, LanguageServiceResponse } from './language-service-protocol'
 import type { SourceEditorLanguageServiceServerNotification } from '@tylina/editor-host/source-editor-language-service'
+import type { EngineProgress } from '@tylina/document-intelligence/protocol'
 
 const worker = self as unknown as DedicatedWorkerGlobalScope
 let runtime: Promise<void> | undefined
@@ -55,10 +56,11 @@ function drainEvents() {
   while (events.length) server.event(events.shift()!)
 }
 
-async function settle() {
+async function settle(progress?: (progress: EngineProgress) => void) {
   for (let attempt = 0; attempt < 64; attempt++) {
+    progress?.({ phase: 'running' })
     drainEvents()
-    const changed = await assets.resolveMissing(publishAssets)
+    const changed = await assets.resolveMissing(publishAssets, progress)
     if (!changed.fonts && !changed.packages) {
       // Only diagnostics from the final dependency state reach the editor.
       const finalDiagnostics = new Map<string, SourceEditorLanguageServiceServerNotification>()
@@ -114,10 +116,14 @@ function syncFonts(params: unknown) {
 }
 
 worker.addEventListener('message', ({ data }: MessageEvent<LanguageServiceMessage>) => {
+  const progress = (progress: EngineProgress) => post({ id: data.id, type: 'progress', progress })
+  progress({ phase: 'queued' })
   enqueue(async () => {
     try {
+      if (!runtime) progress({ phase: 'initializing' })
       try { await (runtime ??= initialize()) }
       catch (error) { runtime = undefined; throw error }
+      progress({ phase: 'running' })
       const recovering = assets.recoverFailedQueries()
       if (data.method === 'tinymist/fsChange') syncFonts(data.params)
       const invoke = () => data.type === 'request' ? server.request(data.method, data.params) : server.notify(data.method, data.params)
@@ -127,8 +133,8 @@ worker.addEventListener('message', ({ data }: MessageEvent<LanguageServiceMessag
       if (data.method === 'initialized' || recovering) server.set_fonts(assets.compiler)
       drainEvents()
       // Query responses computed before dependencies arrive must be queried again.
-      const changed = await assets.resolveMissing(publishAssets)
-      await settle()
+      const changed = await assets.resolveMissing(publishAssets, progress)
+      await settle(progress)
       if (data.type === 'request' && data.method !== 'initialize' && data.method !== 'workspace/executeCommand'
         && data.method !== 'tinymist/fsChange' && (recovering || changed.fonts || changed.packages)) result = await invoke()
       if (isResponseError(result)) post({ id: data.id, error: result })

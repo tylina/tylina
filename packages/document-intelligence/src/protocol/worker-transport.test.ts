@@ -73,3 +73,22 @@ describe('Worker query transport', () => {
     expect(worker.terminated).toBe(1)
   })
 })
+
+test('progress is correlated without completing requests or extending their deadlines', async () => {
+  const { vi } = await import('vitest')
+  vi.useFakeTimers()
+  const worker = new Endpoint(), update = vi.fn(), finish = Object.assign(vi.fn(), { update })
+  const transport = createWorkerTransport(worker, { startupTimeoutMs: 1000, observeOperation: () => finish })
+  const result = expect(transport.request(request)).rejects.toThrow('stopped responding')
+  worker.respond({ id: 99, type: 'progress', progress: { phase: 'running' } })
+  worker.respond({ id: 1, type: 'progress', progress: { phase: 'fonts', completed: 4, total: 3 } })
+  expect(update).not.toHaveBeenCalled()
+  worker.respond({ id: 1, type: 'progress', progress: { phase: 'fonts', completed: 1, total: 3 } })
+  expect(update).toHaveBeenCalledWith({ phase: 'fonts', completed: 1, total: 3 })
+  expect(finish).not.toHaveBeenCalled()
+  vi.advanceTimersByTime(1000)
+  await result
+  expect(finish).toHaveBeenCalledOnce()
+  transport.dispose()
+  vi.useRealTimers()
+})

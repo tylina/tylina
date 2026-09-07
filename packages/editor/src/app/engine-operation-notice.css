@@ -13,6 +13,7 @@
 }
 .engineOperationRow { display: flex; align-items: center; gap: 8px; padding: 6px 7px 6px 11px; }
 .engineOperationRow span { flex: 1; }
+.engineOperationCount { margin-inline-start: 8px; font-size: inherit; font-variant-numeric: tabular-nums; }
 .engineOperationRow button {
   display: grid; place-items: center; width: 28px; height: 28px;
   border: 0; border-radius: 5px; color: inherit; background: transparent; cursor: pointer;

@@ -1,4 +1,4 @@
-import { EngineOperationCancelled, type ObserveEngineOperation } from '@tylina/document-intelligence/protocol'
+import { EngineOperationCancelled, isEngineProgress, type EngineOperationHandle, type ObserveEngineOperation } from '@tylina/document-intelligence/protocol'
 import type {
   SourceEditorLanguageServiceApi, SourceEditorLanguageServiceServerNotification, SourceEditorLanguageServiceReset
 } from '@tylina/editor-host/source-editor-language-service'
@@ -15,7 +15,7 @@ export function createBrowserLanguageService(options: { observeOperation?: Obser
   const resetHandlers = new Set<(event: SourceEditorLanguageServiceReset) => void>()
   let generation = 0
   const handlers = new Set<(notification: SourceEditorLanguageServiceServerNotification) => void>()
-  const pending = new Map<number, { resolve(value: unknown): void; reject(error: Error): void; timeout: ReturnType<typeof setTimeout>; finish(): void }>()
+  const pending = new Map<number, { resolve(value: unknown): void; reject(error: Error): void; timeout: ReturnType<typeof setTimeout>; finish: EngineOperationHandle }>()
 
   function stop(error: Error, event: SourceEditorLanguageServiceReset = {}) {
     generation++
@@ -36,7 +36,9 @@ export function createBrowserLanguageService(options: { observeOperation?: Obser
     current.onmessage = ({ data }: MessageEvent<LanguageServiceResponse>) => {
       if (worker !== current) return
       if ('type' in data) {
-        for (const handler of handlers) handler(data.notification)
+        if (data.type === 'progress') {
+          if (isEngineProgress(data.progress)) pending.get(data.id)?.finish.update?.(data.progress)
+        } else for (const handler of handlers) handler(data.notification)
         return
       }
       const request = pending.get(data.id)

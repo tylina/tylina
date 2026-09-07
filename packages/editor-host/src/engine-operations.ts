@@ -1,7 +1,7 @@
-import type { ObserveEngineOperation } from '@tylina/document-intelligence/protocol'
+import type { ObserveEngineOperation, EngineProgress } from '@tylina/document-intelligence/protocol'
 
 export type EngineLane = 'document' | 'commands' | 'language'
-export interface SlowEngineOperation { id: number; lane: EngineLane; kind: string }
+export interface SlowEngineOperation { id: number; lane: EngineLane; kind: string; progress?: EngineProgress }
 export interface EngineOperationsApi {
   getSnapshot(): readonly SlowEngineOperation[]
   subscribe(listener: () => void): () => void
@@ -38,13 +38,21 @@ export function createEngineOperations(delayMs = 1000) {
       return ({ kind, cancel }) => {
         if (disposed) return () => {}
         const id = ++nextId
-        const entry = { operation: { id, lane, kind }, cancel, visible: false,
+        const entry = { operation: { id, lane, kind } as SlowEngineOperation, cancel, visible: false,
           timer: setTimeout(() => { entry.visible = true; publish() }, delayMs) }
         pending.set(id, entry)
-        return () => {
+        const finish = () => {
           clearTimeout(entry.timer)
           if (pending.delete(id) && entry.visible) publish()
         }
+        finish.update = (progress: EngineProgress) => {
+          if (!pending.has(id)) return
+          const previous = entry.operation.progress
+          if (previous?.phase === progress.phase && previous.completed === progress.completed && previous.total === progress.total) return
+          entry.operation = { ...entry.operation, progress: { ...progress } }
+          if (entry.visible) publish()
+        }
+        return finish
       }
     },
     dispose() {

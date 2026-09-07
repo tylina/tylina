@@ -18,6 +18,7 @@ for (const variant of ['canvas', 'rich']) test(`Aurora Borealis ${variant} stays
         const pending = new Map<number, { kind: string; at: number }>()
         events.push({ name, event: 'start', at: start })
         this.addEventListener('message', ({ data }) => {
+          if (data?.type) return
           if (data?.id === undefined) return
           const sent = pending.get(data.id)
           events.push({ name, event: 'response', ...sent, duration: sent ? performance.now() - sent.at : null, error: data.error })
@@ -26,7 +27,7 @@ for (const variant of ['canvas', 'rich']) test(`Aurora Borealis ${variant} stays
         this.addEventListener('error', (event) => events.push({ name, event: 'error', error: event.message }))
         const send = this.postMessage.bind(this)
         this.postMessage = (data: any) => {
-          if (data?.id !== undefined) {
+          if (data?.id !== undefined && data?.type !== 'workspace-files') {
             const item = { kind: data.query?.kind ?? data.method, query: data.query, at: performance.now() };
             pending.set(data.id, item); events.push({ name, event: 'request', ...item, id: data.id })
           }

@@ -41,6 +41,8 @@ checks queued presentation is cleared without losing newer edits, and resumes po
 `node apps/desktop/tests/integrations/electron-engine-cancellation.mjs` pauses a release sidecar with SIGSTOP,
 cancels it through the shared UI, then edits, compiles and saves again (Unix fault injection).
 These are recovery checks, not evidence of faster individual compiler queries.
+`fonts.pw.ts` holds real font downloads to verify bounded overlap and actual slow-task loading feedback.
+Worker timing observers count only final query receipts, excluding progress and dependency-file messages.
 
 ## Package footprint
 

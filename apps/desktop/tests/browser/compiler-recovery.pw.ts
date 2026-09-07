@@ -222,7 +222,7 @@ test('cancelling a blocked double click releases pending navigation in the same 
   await page.mouse.dblclick(box!.x + 140, box!.y + 130)
   await expect.poll(() => page.evaluate(() => (window as any).silentlyStopped)).toBe(1)
   for (let i = 0; i < 12; i++) await page.mouse.click(box!.x + 145 + i, box!.y + 130)
-  const notice = page.getByTestId('engine-operation').filter({ hasText: 'Processing' })
+  const notice = page.getByTestId('engine-operation').filter({ hasText: 'Locating cursor' })
   await expect(notice).toBeVisible({ timeout: 2_000 })
   await notice.getByRole('button', { name: 'Cancel engine task (keep edits)' }).click()
   await expect(notice).toHaveCount(0, { timeout: 1_000 })

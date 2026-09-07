@@ -1,4 +1,4 @@
-import { EngineOperationCancelled, type ObserveEngineOperation } from './engine-operation'
+import { EngineOperationCancelled, isEngineProgress, type EngineOperationHandle, type ObserveEngineOperation } from './engine-operation'
 import type { SidecarRequest, SidecarServeRequest } from './sidecar-request'
 import type { TinymistTransport } from './tinymist-client'
 
@@ -35,7 +35,7 @@ export function createWorkerTransport(worker: WorkerEndpoint, options: WorkerTra
   let ready = false
   const pending = new Map<number, {
     rootPath: string;
-    finish(): void;
+    finish: EngineOperationHandle;
     resolve(value: unknown): void; reject(error: Error): void; timer: ReturnType<typeof setTimeout>
   }>()
 
@@ -65,6 +65,10 @@ export function createWorkerTransport(worker: WorkerEndpoint, options: WorkerTra
     }
     const request = pending.get(data.id)
     if (!request) return
+    if ('type' in data && data.type === 'progress') {
+      if ('progress' in data && isEngineProgress(data.progress)) request.finish.update?.(data.progress)
+      return
+    }
     if ('type' in data && data.type === 'workspace-files') {
       if (!('paths' in data) || !Array.isArray(data.paths) || data.paths.length > 4096 || data.paths.some((path) => typeof path !== 'string')) {
         stop(new CompilerWorkerError('Invalid compiler file request')); return

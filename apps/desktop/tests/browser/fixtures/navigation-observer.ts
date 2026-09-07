@@ -15,6 +15,7 @@ export async function observeDocumentNavigation(page: Page, delayMs: number,
         super(url, options)
         if (options?.name !== 'Tylina compiler') return
         super.addEventListener('message', (event) => {
+          if (event.data?.type) return // Progress and file requests are not query receipts.
           const kind = this.requests.get(event.data.id)
           if (!kind) return
           this.requests.delete(event.data.id)

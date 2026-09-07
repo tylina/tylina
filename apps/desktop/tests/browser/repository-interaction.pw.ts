@@ -14,8 +14,9 @@ test('undergradmath responds after rapid clicks and double-clicks', async ({ pag
   page.on('pageerror', (error) => errors.push(error.message))
   try {
     await page.goto('./?repo=https%3A%2F%2Fgithub.com%2Fjohanvx%2Ftypst-undergradmath&provider=github&ref=main&load=dependencies&main=undergradmath.typ&file=undergradmath.typ&view=document')
+    // Wait for the requested repository, not the initial blank draft's successful compile.
+    await expect.poll(() => savedMain(page), { timeout: 90_000 }).toContain('Typst Math for Undergrads')
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 90_000 })
-    await expect.poll(() => savedMain(page)).toContain('Typst Math for Undergrads')
     console.log('loaded', await page.locator('.typstPage').count())
     await page.screenshot({ path: info.outputPath('initial.png') })
     for (let i = 0; i < 36; i++) {

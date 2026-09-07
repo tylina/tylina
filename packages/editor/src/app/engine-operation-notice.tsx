@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import IconLoader2 from '@tabler/icons-react/dist/esm/icons/IconLoader2.mjs'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
+import { engineOperationLabel } from '@tylina/editor-host/engine-operation-label'
 import type { SlowEngineOperation } from '@tylina/editor-host/engine-operations'
 import { useEditorHost } from './editor-host'
 import { useI18n } from './locale'
@@ -22,14 +23,13 @@ export function EngineOperationNotice() {
   if (!operations.length) return null
   return <aside className="engineOperationNotice" aria-label={t('engine.working')}>
     {operations.map((operation) => {
-      const label = operation.lane === 'language' ? t('engine.source')
-        : ['compileToIncrementalSvgFrame', 'compileToSvgPages', 'renderPngPage', 'renderPngOverview'].includes(operation.kind)
-          ? t('engine.typesetting')
-          : t('engine.document')
+      const label = t(engineOperationLabel(operation))
+      const progress = operation.progress
       const cancel = t('engine.cancel')
       return <div key={operation.id} className="engineOperationRow" data-testid="engine-operation">
         <IconLoader2 size={15} className="engineOperationSpinner" aria-hidden="true" />
-        <span role="status">{label}</span>
+        <span role="status">{label}{progress?.total !== undefined && progress.phase !== 'files'
+          ? <small className="engineOperationCount">{progress.completed}/{progress.total}</small> : null}</span>
         <button type="button" aria-label={cancel} title={t('engine.cancelDetail')}
           onFocus={(event) => {
             if (event.relatedTarget instanceof HTMLElement && !event.currentTarget.parentElement?.parentElement?.contains(event.relatedTarget)) {

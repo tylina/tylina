@@ -34,3 +34,23 @@ test('cancellation releases all LSP waiters and stale initialize rejection canno
   await expect(next).resolves.toBe('new server')
   api.dispose()
 })
+
+test('LSP progress does not become a notification or settle the request, and cancellation removes it', async () => {
+  vi.stubGlobal('Worker', WorkerStub)
+  const update = vi.fn(), finish = Object.assign(vi.fn(), { update }), notify = vi.fn()
+  let cancel = () => {}
+  const api = createBrowserLanguageService({ observeOperation(operation) { cancel = operation.cancel; return finish } })
+  api.onNotification(notify)
+  const result = expect(api.request({ method: 'textDocument/hover', params: {} })).rejects.toMatchObject({ name: 'AbortError' })
+  const worker = WorkerStub.instances[0]
+  worker.onmessage!({ data: { id: 1, type: 'progress', progress: { phase: 'packages', completed: 0, total: 2 } } })
+  expect(update).toHaveBeenCalledWith({ phase: 'packages', completed: 0, total: 2 })
+  expect(finish).not.toHaveBeenCalled()
+  expect(notify).not.toHaveBeenCalled()
+  cancel()
+  await result
+  worker.onmessage!({ data: { id: 1, type: 'progress', progress: { phase: 'running' } } })
+  expect(update).toHaveBeenCalledOnce()
+  expect(finish).toHaveBeenCalledOnce()
+  api.dispose()
+})
