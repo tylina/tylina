@@ -136,7 +136,7 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(authoring).toContain('successful validation receipt')
     expect(authoring).toContain('A distinct new artifact beside a populated document')
     expect(authoring).toMatch(
-      /Prefer semantic Typst structure over\s+visual imitation/u
+      /Prefer semantic structure/u
     )
     expect(authoring).toMatch(
       /Never infer a scaffold from a filename alone/u
@@ -150,7 +150,7 @@ describe('workspace Agent bundled Skill resources', () => {
     )
     expect(authoring).toContain('keep one validated entrypoint')
     expect(authoring).toMatch(
-      /Report any verification\s+that could not be completed/u
+      /Report incomplete verification/u
     )
     expect(authoring).toContain('## High-Frequency Typst Boundaries')
     expect(authoring).toContain('table(columns: 2, [Item], [Value])')
@@ -200,9 +200,9 @@ describe('workspace Agent bundled Skill resources', () => {
       'utf8'
     )
     expect(templatesAndPackages).toMatch(
-      /call `tylina_list_templates` before Web\s+search/u
+      /call `template.list` before Web\s+search/u
     )
-    expect(templatesAndPackages).toContain('`tylina_materialize_template`')
+    expect(templatesAndPackages).toContain('`template.create`')
     expect(templatesAndPackages).toContain('Inspection is read-only')
     expect(templatesAndPackages).toContain('thumbnail only when')
     expect(templatesAndPackages).toContain('For bundled resources only')
@@ -220,7 +220,7 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(slides).toMatch(
       /read `theme\.md` and `demo\.typ`, keep the demo as the working API\s+example/u
     )
-    expect(slides).toContain('`tylina_set_main_file`')
+    expect(slides).toContain('`document.setMain`')
     expect(slides).toMatch(/not a filename\s+alone/u)
     expect(slides).toContain('does not prove that its files exist')
     expect(slides).toMatch(/bundled\s+slide-theme convention/u)
@@ -326,7 +326,7 @@ describe('workspace Agent bundled Skill resources', () => {
     for (const scenario of scenarios) {
       const skill = await readFile(`${skillsRootPath}/${scenario.skill}/SKILL.md`, 'utf8')
       expect(skill).toContain(`_shared/scenarios/${scenario.id}/index.json`)
-      expect(skill).toContain('`tylina_materialize_template`')
+      expect(skill).toContain('`template.create`')
       expect(skill).toContain('not a slide deck')
       const guide = await readFile(
         `${skillsRootPath}/typst-slides/references/seaslides/references/scenarios/${
