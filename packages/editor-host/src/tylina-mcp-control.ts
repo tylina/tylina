@@ -1,3 +1,4 @@
+import { normalizeWorkspaceFileCommand, type WorkspaceFileCommand } from './workspace-file-commands'
 import {
   isCanonicalVirtualWorkspaceRelativePath
 } from './virtual-workspace-path'
@@ -32,6 +33,7 @@ interface TylinaMcpRendererMainRequestBase extends TylinaMcpRendererRequestBase 
 }
 
 export type TylinaMcpRendererRequest =
+  | (TylinaMcpRendererRequestBase & WorkspaceFileCommand)
   | (TylinaMcpRendererRequestBase & { kind: 'get-view-state' })
   | (TylinaMcpRendererRequestBase & { kind: 'set-view'; change: TylinaViewChange })
   | (TylinaMcpRendererRequestBase & { kind: 'get-editor-context' })
@@ -53,6 +55,7 @@ export type TylinaMcpRendererRequest =
     })
 
 export type TylinaMcpRendererResult =
+  | { kind: 'file-command'; data: Record<string, unknown> }
   | { kind: 'get-view-state'; state: TylinaViewState }
   | { kind: 'set-view'; state: TylinaViewState }
   | { kind: 'get-editor-context'; context: TylinaEditorContext }
@@ -88,6 +91,10 @@ export function normalizeTylinaMcpRendererRequest(
   const workspaceIdentityPath = boundedString(candidate.workspaceIdentityPath, 8_192)
   if (!requestId || !workspaceIdentityPath) return null
   const base = { requestId, workspaceIdentityPath }
+  if (candidate.kind === 'file-command') {
+    const command = normalizeWorkspaceFileCommand(candidate)
+    return command ? { ...base, ...command } : null
+  }
   if (candidate.kind === 'get-view-state') return { ...base, kind: 'get-view-state' }
   if (candidate.kind === 'set-view') {
     const change = normalizeTylinaViewChange(candidate.change)
@@ -152,6 +159,10 @@ export function normalizeTylinaMcpRendererResponse(
 function normalizeRendererResult(value: unknown): TylinaMcpRendererResult | null {
   if (!value || typeof value !== 'object') return null
   const candidate = value as Record<string, unknown>
+  if (candidate.kind === 'file-command') {
+    return candidate.data && typeof candidate.data === 'object' && !Array.isArray(candidate.data)
+      ? { kind: 'file-command', data: candidate.data as Record<string, unknown> } : null
+  }
   if (candidate.kind === 'get-view-state' || candidate.kind === 'set-view') {
     const state = normalizeTylinaViewState(candidate.state)
     return state ? { kind: candidate.kind, state } : null

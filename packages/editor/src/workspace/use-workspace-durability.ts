@@ -29,6 +29,7 @@ export interface WorkspaceDurabilityController {
   issue: WorkspaceSaveIssue | null
   save(): Promise<boolean>
   saveAs(): Promise<boolean>
+  persistCurrent(): Promise<boolean>
   resolveConflictWithExternal(): boolean
   resolveConflictWithCurrent(): Promise<boolean>
   reportError(error: unknown): void
@@ -462,6 +463,16 @@ export function useWorkspaceDurability({
     }
   }, [diskWorkspaceRef, reportError, saveExternal, writeQueue, persistSessionChecked])
 
+  const persistCurrent = useCallback(async (): Promise<boolean> => {
+    if (issueRef.current && issueRef.current.kind !== 'error') return false
+    const current = getCurrentWorkspaceRef.current()
+    if (activeRecentEntryKindRef.current === 'untitled') {
+      const persist = persistDraftWorkspaceRef.current
+      return persist ? persistSessionChecked(persist) : false
+    }
+    return saveExternal(current)
+  }, [persistSessionChecked, saveExternal])
+
   useWorkspaceAutosave({
     workspace: api && enabled && workspace.mainFilePath && !isDraft && !issue &&
       diskWorkspaceRef.current && isWorkspaceContentDirty({ current: workspace, baseline: diskWorkspaceRef.current })
@@ -474,6 +485,7 @@ export function useWorkspaceDurability({
     issue,
     save,
     saveAs,
+    persistCurrent,
     resolveConflictWithExternal,
     resolveConflictWithCurrent,
     reportError,

@@ -43,13 +43,20 @@ Lens 草稿以 draft 标记，没有 canonical SHA-256，范围只属于该临�
 `file.edit` 对应内部 `tylina_edit_file`，要求最新完整文件 SHA-256 与最多 64 个范围替换。
 范围全部相对于同一原始 source，拒绝重叠、越界、拆分 UTF-16 surrogate pair 和过期版本；
 验证后经既有 workspace write transaction 一次提交，保留 History、换行策略和 Visual Diff。
-Web/DSH 使用 canonical memory；Electron 的文件操作接入仍需独立完成，不能隐瞒宿主能力差异。
+Web/DSH 与 Electron 的文件命令均读取 canonical memory；Electron 通过受认证控制通道进入 renderer owner。
+Electron 的原生持久化和浏览器工作区事务仍由各自宿主负责，不共用磁盘路径或建立第二份可写状态。
+`file.list` 按目录获取直接子项的 metadata，`file.read` 才按需载入文件；首次读取保留已有 Undo。
+文件读取、hash 计算后再次核对 workspace lifetime，最终同步提交前校验文件内容与 transient editor。
+Electron 写入回执区分 `applied` 与 `saved`；保存失败保留已应用修改，不能重放命令或静默回滚。
+当前 Electron 文件修改要求已打开 main；删除当前 main 前需显式切换另一个 main。
+无 main 工作区的修改与完整生命周期验收仍在任务清单中。
 
 ## 定位
 
 Electron 为每个新建或恢复的 Agent session 注入一个内置 stdio MCP server。
-它读取该 session 对应 workspace 的最新持久化文件，
-同时通过受认证的主进程通道查询当前窗口的 live main file。
+文件命令读取该 session 对应编辑器的 canonical source；
+文档 inspection 仍读取最新持久化文件，通过受认证主进程通道查询当前窗口的 live main file。
+Inspection 的未保存内容对齐仍需完成，不能把文件命令的验收扩展为全部工具对齐。
 
 工具参数、默认值、annotations、结构化结果和图像投影由 `packages/agent-tools` 共用。
 浏览器 function calling 使用同一 registry；memory snapshot adapter 捕获当前 canonical bytes，
@@ -60,8 +67,9 @@ MCP initialize instructions 同时加载一次 `typst-authoring/SKILL.md`，
 普通用户 prompt 不重复携带该正文；显式选择领域 Skill 时，
 Agent 再通过 `tylina_read_skill_resource` 渐进读取对应资源。
 
-Electron 当前除显式模板物化外，不通过 MCP 直接修改 Typst source；
-Web/DSH 的文件命令复用 canonical workspace transaction。所有宿主都不建立第二份 workspace state。
+Electron 的文件修改通过 renderer 现有 external-edit transaction 接入 History 和 Visual Diff；
+自动保存与显式工具保存复用 workspace durability owner，Draft 原地保存不打开 Save As。
+Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立第二份 workspace state。
 切换 main 复用 renderer 的 workspace session transaction；
 导出复用 renderer 的 Tinymist export pipeline 与 main process 文件写入边界。
 模板 inspection 只读取 Template Registry 选中的精确版本；

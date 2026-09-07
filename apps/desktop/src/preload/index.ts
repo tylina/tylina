@@ -631,6 +631,9 @@ const api: TylinaApi = {
         request
       )
     },
+    readWorkspaceDirectoryEntries(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.readWorkspaceDirectoryEntries, request)
+    },
     readWorkspaceFile(request) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.readWorkspaceFile, request)
     },

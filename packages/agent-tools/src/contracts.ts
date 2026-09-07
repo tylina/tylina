@@ -178,6 +178,7 @@ export type TylinaMcpRenderOverviewResult =
   | TylinaMcpRenderPageFailure
 
 export interface TylinaMcpToolService extends TylinaMcpTemplateToolMethods {
+  fileCommand?: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommandHandler
   viewState(signal?: AbortSignal): Promise<import('@tylina/editor-host/view-control').TylinaViewState>
   setView(change: import('@tylina/editor-host/view-control').TylinaViewChange, signal?: AbortSignal): Promise<import('@tylina/editor-host/view-control').TylinaViewState>
   workspaceInfo(): Promise<TylinaMcpWorkspaceInfo>

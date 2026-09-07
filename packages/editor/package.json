@@ -40,7 +40,8 @@
     "react-dom": "^19.2.7",
     "vscode-oniguruma": "1.7.0",
     "vscode-textmate": "9.2.0",
-    "vscode-uri": "3.1.0"
+    "vscode-uri": "3.1.0",
+    "@tylina/agent-tools": "workspace:*"
   },
   "devDependencies": {
     "@types/hast": "3.0.4",

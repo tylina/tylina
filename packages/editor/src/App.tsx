@@ -1,3 +1,4 @@
+import { createEditorFileCommandHandler } from './document-tools/file-commands'
 import { useAppViewControl } from './app/use-app-view-control'
 import { SourceLensInputHandoffContext } from './source-lens/input-handoff-context'
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
@@ -159,6 +160,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] = useState<string | null>(null)
   const externalEditTransition = useExternalEditTransition({ provider: documentIntelligence, mode: externalEditAnimationMode, editorState, editorStateRef, setEditorState, replaceEditorState })
   const {
+    agentFileOwner,
     workspaceRecentEntries,
     browsingWorkspaceRecord,
     activeRecentEntryKind,
@@ -197,6 +199,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     handleCopyWorkspaceText
   } = useWorkspaceSession({
     workspacePersistence,
+    workspaceIdentity: () => editorSourceRuntimeRef.current.repository.getSnapshot().id,
     editorState,
     editorStateRef,
     setEditorState,
@@ -805,6 +808,9 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
       hasPendingMonacoComposition() || editorSourceRuntimeRef.current!.repository.hasActiveComposition())
   })
   useDocumentToolControl({
+    fileCommand: createEditorFileCommandHandler(agentFileOwner, () => Boolean(sourceLensDraftRef.current ||
+      documentInputHandlers.hasPendingComposition() || hasPendingMonacoComposition() ||
+      editorSourceRuntimeRef.current.repository.hasActiveComposition())),
     viewControl,
     readEditorContext: () => readTylinaEditorContext(
       editorStateRef.current, readActiveMonacoCommandSelection(), sourceLensDraftRef.current,

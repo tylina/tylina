@@ -396,6 +396,9 @@ importers:
       '@tabler/icons-react':
         specifier: ^3.44.0
         version: 3.44.0(react@19.2.7)
+      '@tylina/agent-tools':
+        specifier: workspace:*
+        version: link:../agent-tools
       '@tylina/document-intelligence':
         specifier: workspace:*
         version: link:../document-intelligence

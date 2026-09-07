@@ -1,0 +1,120 @@
+import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
+import type { MutableRefObject } from 'react'
+import type { CanonicalFileOwner } from '@tylina/agent-tools/canonical-files'
+import type { PersistedWorkspaceRecord, WorkspacePersistenceApi } from '@tylina/editor-host/workspace-persistence'
+import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
+import { encodeBase64 } from '@tylina/editor-host/base64'
+import type { EditorState } from '../editor/state'
+import type { WorkspaceRefreshOptions } from '../editor/source-repository/editor-source-runtime'
+import { createPersistedWorkspaceRecord } from './persistence-model'
+import { applyWorkspaceFolderRefreshToEditorState } from './workspace-folder-refresh'
+
+export interface EditorFileOwnerOptions {
+  api: WorkspacePersistenceApi
+  editorStateRef: MutableRefObject<EditorState>
+  browsingWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
+  diskWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
+  folderPathsRef: MutableRefObject<string[]>
+  identity(): unknown
+  setFolderPaths(paths: string[]): void
+  setBrowsingWorkspace(record: PersistedWorkspaceRecord): void
+  replaceEditorState(state: EditorState, options?: WorkspaceRefreshOptions): void
+  applyExternalRefresh(current: EditorState, next: EditorState, paths: readonly string[]): void
+  persist(): Promise<boolean>
+}
+
+/** The workspace session owns canonical state, disk baselines and History; Agent commands only invoke it. */
+export function createEditorFileOwner(options: EditorFileOwnerOptions): CanonicalFileOwner {
+  const { api, editorStateRef, browsingWorkspaceRef, diskWorkspaceRef, folderPathsRef } = options
+  const snapshot = () => {
+    const state = editorStateRef.current
+    return browsingWorkspaceRef.current ?? createPersistedWorkspaceRecord({ workspace: state.workspace,
+      activeSourceFilePath: state.activeSourceFilePath, documentFileNavigationPolicy: state.documentFileNavigationPolicy,
+      folders: folderPathsRef.current })
+  }
+  const canEdit = () => {
+    const state = editorStateRef.current
+    return !browsingWorkspaceRef.current && !(state.sourceComposition || state.documentComposition ||
+      state.sourceLensPreview || state.preamblePreview || state.documentNodeDragPreview || state.documentInlineMarkupProjection)
+  }
+  const hasEntry = (record: PersistedWorkspaceRecord, path: string) => Boolean(record.files[path] || record.resources[path] || record.filePaths?.includes(path))
+  return {
+    identity: options.identity, snapshot, canEdit, persist: options.persist,
+    async materialize(path, signal) {
+      signal?.throwIfAborted()
+      const before = snapshot(), identity = options.identity()
+      const baseline = diskWorkspaceRef.current
+      // A canonical deletion wins over a still-existing disk file awaiting persistence.
+      if (!hasEntry(before, path) && baseline?.rootPath === before.rootPath && hasEntry(baseline, path)) return
+      if (!api.readWorkspaceFile) throw new Error('This host cannot read unloaded workspace files')
+      const file = await api.readWorkspaceFile({ rootPath: before.rootPath, path })
+      signal?.throwIfAborted()
+      const current = snapshot()
+      if (options.identity() !== identity || current.rootPath !== before.rootPath) throw new Error('The Agent workspace is no longer open')
+      if (!file || current.files[path] || current.resources[path]?.contentsBase64 !== undefined) return
+      if (hasEntry(before, path) && !hasEntry(current, path)) return
+      const text = decodeEditableUtf8Text(file.bytes, path)
+      const files = { ...current.files }, resources = { ...current.resources }
+      if (text !== null) { files[path] = { path, contents: text }; delete resources[path] }
+      else resources[path] = { path, kind: current.resources[path]?.kind ?? 'other', contentsBase64: encodeBase64(file.bytes) }
+      const next = { ...current, files, resources,
+        filePaths: [...new Set([...(current.filePaths ?? []), path])] }
+      if (browsingWorkspaceRef.current) {
+        browsingWorkspaceRef.current = next
+        options.setBrowsingWorkspace(next)
+      } else {
+        if (!canEdit()) throw new Error('Finish the current composition or source draft before loading another file')
+        const state = editorStateRef.current
+        options.replaceEditorState(applyWorkspaceFolderRefreshToEditorState(state, next), { history: 'admission' })
+      }
+      // Only admitted original bytes become a comparison baseline. A rejection must not advance it.
+      const disk = diskWorkspaceRef.current
+      if (disk?.rootPath === current.rootPath) {
+        diskWorkspaceRef.current = { ...disk,
+          files: text === null ? disk.files : { ...disk.files, [path]: files[path] },
+          resources: text === null ? { ...disk.resources, [path]: resources[path] } : disk.resources,
+          filePaths: [...new Set([...(disk.filePaths ?? []), path])] }
+      }
+    },
+    async discoverDirectory(path, signal) {
+      if (!api.readWorkspaceDirectoryEntries) return
+      signal?.throwIfAborted()
+      const before = snapshot(), identity = options.identity()
+      const entries = await api.readWorkspaceDirectoryEntries({ rootPath: before.rootPath, path })
+      signal?.throwIfAborted()
+      const current = snapshot(), baseline = diskWorkspaceRef.current
+      if (options.identity() !== identity || current.rootPath !== before.rootPath) throw new Error('The Agent workspace is no longer open')
+      const filePaths = new Set(current.filePaths ?? Object.keys(current.files)), folders = new Set(current.folders ?? [])
+      for (const entry of entries) {
+        const child = createWorkspacePathChild({ rootPath: path, relativePath: entry.name })
+        if (!hasEntry(current, child) && baseline?.rootPath === current.rootPath && hasEntry(baseline, child)) continue
+        if (entry.kind === 'directory') folders.add(child)
+        else filePaths.add(child)
+      }
+      const next = { ...current, filePaths: [...filePaths], folders: [...folders] }
+      if (browsingWorkspaceRef.current) {
+        browsingWorkspaceRef.current = next; options.setBrowsingWorkspace(next)
+      } else {
+        if (!canEdit()) throw new Error('Finish the current composition or source draft before loading a directory')
+        options.replaceEditorState(applyWorkspaceFolderRefreshToEditorState(editorStateRef.current, next), { history: 'admission' })
+      }
+      folderPathsRef.current = next.folders; options.setFolderPaths(next.folders)
+    },
+    commit(changes) {
+      if (!canEdit()) throw new Error('Finish the current source draft and open a main document before changing files')
+      const current = snapshot(), state = editorStateRef.current
+      const files = { ...current.files }, resources = { ...current.resources }
+      const filePaths = new Set(current.filePaths ?? [...Object.keys(files), ...Object.keys(resources)])
+      for (const change of changes) {
+        if (change.path === current.mainFilePath && change.contents === null) {
+          throw new Error('Select another main document before deleting the current main file')
+        }
+        delete files[change.path]; delete resources[change.path]; filePaths.delete(change.path)
+        if (change.contents !== null) { files[change.path] = { path: change.path, contents: change.contents }; filePaths.add(change.path) }
+      }
+      const next = { ...current, files, resources, filePaths: [...filePaths] }
+      const refreshed = applyWorkspaceFolderRefreshToEditorState(state, next)
+      options.applyExternalRefresh(state, refreshed, changes.map(({ path }) => path))
+    }
+  }
+}

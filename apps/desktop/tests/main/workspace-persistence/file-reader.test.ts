@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'vitest'
 import { mkdtemp, mkdir, realpath, rm, symlink, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readWorkspaceFileContent } from '../../../src/main/workspace-persistence/file-reader'
+import { readWorkspaceFileContent, readWorkspaceDirectoryEntries } from '../../../src/main/workspace-persistence/file-reader'
 
 const roots: string[] = []
 afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))) })
@@ -48,4 +48,17 @@ test('rejects escaping, metadata, symlink and oversized reads through the shared
   await expect(readWorkspaceFileContent({ rootPath: root, path: join(root, 'link.typ') }, drafts)).rejects.toThrow()
   const huge = join(root, 'huge.bin'); await writeFile(huge, ''); await truncate(huge, 65 * 1024 * 1024)
   await expect(readWorkspaceFileContent({ rootPath: root, path: huge }, drafts)).rejects.toThrow()
+})
+
+test('discovers only direct metadata and skips repository internals and unsupported symlinks', async () => {
+  const { root, drafts } = await setup()
+  await mkdir(join(root, 'chapters')); await writeFile(join(root, 'chapters', 'child.typ'), 'Not loaded')
+  await mkdir(join(root, '.git')); await writeFile(join(root, '.git', 'config'), 'Never listed')
+  await symlink(join(root, 'chapters'), join(root, 'linked-chapters'))
+  const entries = await readWorkspaceDirectoryEntries({ rootPath: root, path: root }, drafts)
+  expect(entries.map(({ name }) => name).sort()).toEqual(['chapters', 'drafts'])
+  expect(entries.every((entry) => entry.kind === 'directory' && !('bytes' in entry))).toBe(true)
+  const children = await readWorkspaceDirectoryEntries({ rootPath: root, path: join(root, 'chapters') }, drafts)
+  expect(children).toHaveLength(1); expect(children[0]).toMatchObject({ name: 'child.typ', kind: 'file', size: 10 })
+  await expect(readWorkspaceDirectoryEntries({ rootPath: root, path: join(root, '.git') }, drafts)).rejects.toThrow()
 })

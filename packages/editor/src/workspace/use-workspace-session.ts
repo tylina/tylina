@@ -1,3 +1,4 @@
+import { createEditorFileOwner } from './agent-file-owner'
 import { flushSync } from 'react-dom'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
@@ -76,6 +77,7 @@ export type { WorkspaceSessionController } from './workspace-session-controller'
 
 export function useWorkspaceSession({
   workspacePersistence,
+  workspaceIdentity,
   editorState,
   editorStateRef,
   setEditorState,
@@ -87,6 +89,7 @@ export function useWorkspaceSession({
   finishExternalEditTransition
 }: {
   workspacePersistence: WorkspacePersistenceApi | undefined
+  workspaceIdentity?(): unknown
   editorState: EditorState
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
@@ -106,13 +109,19 @@ export function useWorkspaceSession({
   const [workspaceRecentEntries, setWorkspaceRecentEntries] = useState<
     PersistedRecentEntry[]
   >([])
-  const [browsingWorkspaceRecord, setBrowsingWorkspaceRecord] =
+  const [browsingWorkspaceRecord, setRenderedBrowsingWorkspaceRecord] =
     useState<PersistedWorkspaceRecord | null>(null)
   const [workspaceFolderPaths, setWorkspaceFolderPaths] = useState<string[]>([])
   const workspaceFolderPathsRef = useRef(workspaceFolderPaths)
   workspaceFolderPathsRef.current = workspaceFolderPaths
   const browsingWorkspaceRecordRef = useRef(browsingWorkspaceRecord)
   browsingWorkspaceRecordRef.current = browsingWorkspaceRecord
+  const setBrowsingWorkspaceRecord = useCallback<Dispatch<SetStateAction<PersistedWorkspaceRecord | null>>>((update) => {
+    const next = typeof update === 'function' ? update(browsingWorkspaceRecordRef.current) : update
+    browsingWorkspaceRecordRef.current = next
+    setRenderedBrowsingWorkspaceRecord(next)
+  }, [])
+  const workspaceAgentEpochRef = useRef(0)
   const diskWorkspaceRecordRef = useRef<PersistedWorkspaceRecord | null>(null)
   const draftContentPersistenceGateRef = useRef(
     createDraftContentPersistenceGate()
@@ -582,6 +591,7 @@ export function useWorkspaceSession({
   }
 
   function applyPersistedWorkspaceOpenResult(result: PersistedWorkspaceOpenResult): void {
+    workspaceAgentEpochRef.current += 1
     opening.invalidate()
     workspaceDurability.acceptOpenedWorkspace(result)
     setWorkspaceFolderPaths(
@@ -878,6 +888,12 @@ export function useWorkspaceSession({
   }
 
   return {
+    agentFileOwner: workspacePersistence?.readWorkspaceFile && hasLoadedWorkspaceSession && applyExternalEditorRefresh
+      ? createEditorFileOwner({ api: workspacePersistence, editorStateRef, browsingWorkspaceRef: browsingWorkspaceRecordRef,
+        diskWorkspaceRef: diskWorkspaceRecordRef, folderPathsRef: workspaceFolderPathsRef,
+        identity: () => `${workspaceIdentity?.()}\u0000${workspaceAgentEpochRef.current}`,
+        setBrowsingWorkspace: setBrowsingWorkspaceRecord, setFolderPaths: setWorkspaceFolderPaths, replaceEditorState,
+        applyExternalRefresh: applyExternalEditorRefresh, persist: workspaceDurability.persistCurrent }) : undefined,
     workspaceRecentEntries,
     browsingWorkspaceRecord,
     activeRecentEntryKind,

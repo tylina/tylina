@@ -1706,6 +1706,8 @@ Draft 内容单独写入 `drafts/`，不塞进 settings/recent JSON。显式 wor
 任何 session、compile 或 recent IPC 都不能携带未 materialize 的文件内容或 Base64 目录副本。
 显式单文件读取通过 `WorkspacePersistenceApi.readWorkspaceFile` 复用宿主 `WorkspaceFileSystem`；
 只返回该文件的原始 bytes 与 opaque version，不递归发现同级内容。
+`readWorkspaceDirectoryEntries` 单独返回指定目录的直接子项 metadata，最多 4096 项；
+列目录不读取 bytes，遇到 `.git` 等排除目录和 symlink 时遵守共享 Node FS 策略。
 Native 将虚拟 Draft root 映射到物理存储，并复用 64 MiB 上限、版本校验与 symlink/metadata 拒绝策略。
 这个接口读取持久化 bytes；Agent 读取仍须先由 canonical owner 处理未保存内容，不能用磁盘替代内存。
 Sidebar tree 由 root、entry set、resource index、folder set、main/active file 与 navigation policy 决定；
@@ -1882,6 +1884,8 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
 Admission 只增加新文件或补齐未知资源 bytes，保留现有 Monaco model、已知内容与原子外部编辑历史。
 旧内容、类型冲突、越界路径和由 Undo 保留的已删除文件不能经由读取覆盖或复活；
 读取被拒绝时不推进磁盘比较基线。普通读取不成为可撤销的文件创建操作。
+磁盘刷新首次发现未载入资源时只补充 metadata，不增加 Undo 步骤；
+它不能挡在先前的人类或 Agent 编辑之前，也不能通过撤销移除尚未知晓原始 bytes 的文件。
 跨 LF/CRLF 的快照 Undo 在固定版本的 Monaco adapter 中分开发出 EOL 与正文事件，
 保持原生 alternative version 和 selection；不能把不同快照的重叠范围合成一个 content event。
 

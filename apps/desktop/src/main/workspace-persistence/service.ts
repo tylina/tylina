@@ -1,4 +1,4 @@
-import { readWorkspaceFileContent } from './file-reader'
+import { readWorkspaceFileContent, readWorkspaceDirectoryEntries } from './file-reader'
 import { normalizeWorkspaceFolderRefreshRequest } from './refresh-request'
 import type { IpcMain } from 'electron'
 import { trashRecentContents } from './recent-entry-deletion'
@@ -120,6 +120,7 @@ export interface WorkspacePersistenceService
     WorkspacePersistenceApi,
     'saveSession' | 'setWorkspaceFolderWatch' | 'onWorkspaceFolderChanged' | 'resolveDroppedFilePath'
   > {
+  readWorkspaceDirectoryEntries: NonNullable<WorkspacePersistenceApi['readWorkspaceDirectoryEntries']>
   readWorkspaceFile: NonNullable<WorkspacePersistenceApi['readWorkspaceFile']>
   revealWorkspacePath: NonNullable<WorkspacePersistenceApi['revealWorkspacePath']>
   saveSession(
@@ -543,6 +544,7 @@ export function createWorkspacePersistenceService({
     async restoreWorkspaceMainFile(request) {
       return workspaceDiskController.restore(request)
     },
+    readWorkspaceDirectoryEntries: (request) => readWorkspaceDirectoryEntries(request, draftsDirPath),
     readWorkspaceFile: (request) => readWorkspaceFileContent(request, draftsDirPath),
     async readWorkspaceTextFile(request) {
       return workspaceDiskController.readText(request)
@@ -719,6 +721,10 @@ export function registerWorkspacePersistenceIpc(
     WORKSPACE_PERSISTENCE_CHANNELS.restoreWorkspaceMainFile,
     (_event, request: unknown) =>
       service.restoreWorkspaceMainFile(request as WorkspaceSaveRequest)
+  )
+  ipcMain.handle(
+    WORKSPACE_PERSISTENCE_CHANNELS.readWorkspaceDirectoryEntries,
+    (_event, request: unknown) => service.readWorkspaceDirectoryEntries(request as WorkspacePathActionRequest)
   )
   ipcMain.handle(
     WORKSPACE_PERSISTENCE_CHANNELS.readWorkspaceFile,

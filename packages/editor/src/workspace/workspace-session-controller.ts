@@ -14,6 +14,7 @@ import type { WorkspaceSidebarRecentEntry } from './ui-model'
 import type { WorkspaceSaveIssue } from './use-workspace-durability'
 
 export interface WorkspaceSessionController {
+  agentFileOwner?: import('@tylina/agent-tools/canonical-files').CanonicalFileOwner
   workspaceRecentEntries: PersistedRecentEntry[]
   browsingWorkspaceRecord: PersistedWorkspaceRecord | null
   activeRecentEntryKind: PersistedRecentEntry['kind']

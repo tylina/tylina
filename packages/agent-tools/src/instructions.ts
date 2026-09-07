@@ -9,6 +9,7 @@ export function createTylinaMcpSessionInstructions(
       + 'Dotted names in Skills refer to these commands, not separate MCP tools. '
       + 'For questions about what the user selected, call editor.state; do not assume selection is unavailable. '
       + 'A draft selection is not canonical source. Use file.read and SHA-256 guarded file.edit for precise edits. '
+      + 'If an edit receipt reports applied: true and saved: false, the edit is already in the editor; report the save failure and never replay it. '
       + 'Calls run in the connected workspace; no Bash or local service is required in a browser.',
 
     [
@@ -22,7 +23,7 @@ export function createTylinaMcpSessionInstructions(
       'read selected domain Skill resources. Document tools query the live current main file.',
       storage === 'memory'
         ? 'Workspace tools read the latest canonical browser workspace bytes, including unsaved edits.'
-        : 'Workspace tools read the latest persisted workspace files.'
+        : 'File commands read canonical editor contents, including unsaved input. Native document inspection currently reads persisted files; a saved edit receipt is required before verifying those changes.'
     ].join(' '),
     [
       'For an explicit template request without an existing selected scaffold, call',

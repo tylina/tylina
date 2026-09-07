@@ -49,6 +49,48 @@ describe('workspace durability', () => {
     expect(saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({ workspace: latest, baseline: before }))
   })
 
+  test('Agent persistence saves synchronous changes without using the render-time dirty flag or Save As', async () => {
+    const before = createWorkspace('Before')
+    let latest = before
+    const saveWorkspace = vi.fn(async (request) => ({ status: 'saved', workspace: request.workspace }))
+    const saveWorkspaceAs = vi.fn()
+    let controller: WorkspaceDurabilityController
+    const root = createRoot(document.createElement('div')); roots.push(root)
+    function Harness() {
+      controller = useWorkspaceDurability({ api: { saveWorkspace, saveWorkspaceAs } as unknown as WorkspacePersistenceApi,
+        enabled: true, workspace: before, getCurrentWorkspace: () => latest, activeRecentEntryKind: 'file',
+        recentEntry: createRecentEntry(), diskWorkspaceRef: { current: before }, writeQueue: createWorkspaceWriteQueue(),
+        onSaveAsSuccess() {}, onMainFileRestored() {} })
+      return null
+    }
+    await act(async () => root.render(<Harness />))
+    expect(controller!.hasUnsavedChanges).toBe(false)
+    latest = createWorkspace('Agent transaction before render')
+    await act(async () => { expect(await controller.persistCurrent()).toBe(true) })
+    expect(saveWorkspace).toHaveBeenCalledWith(expect.objectContaining({ workspace: latest, baseline: before }))
+    expect(saveWorkspaceAs).not.toHaveBeenCalled()
+  })
+
+  test('Agent persistence saves drafts in place and reports draft conflicts without a Save As dialog', async () => {
+    const draft = createWorkspace('Draft', undefined, '/drafts/current')
+    const persistDraftWorkspace = vi.fn(async () => ({ status: 'conflict' as const, rootPath: draft.rootPath }))
+    const saveWorkspaceAs = vi.fn(), onConflict = vi.fn()
+    let controller: WorkspaceDurabilityController
+    const root = createRoot(document.createElement('div')); roots.push(root)
+    function Harness() {
+      controller = useWorkspaceDurability({ api: { saveWorkspaceAs } as unknown as WorkspacePersistenceApi,
+        enabled: true, workspace: draft, getCurrentWorkspace: () => draft, activeRecentEntryKind: 'untitled', recentEntry: null,
+        diskWorkspaceRef: { current: draft }, writeQueue: createWorkspaceWriteQueue(), persistDraftWorkspace,
+        onSaveAsSuccess() {}, onMainFileRestored() {}, onDraftConflictStateChange: onConflict })
+      return null
+    }
+    await act(async () => root.render(<Harness />))
+    await act(async () => { expect(await controller.persistCurrent()).toBe(false) })
+    expect(persistDraftWorkspace).toHaveBeenCalledOnce()
+    expect(saveWorkspaceAs).not.toHaveBeenCalled()
+    expect(onConflict).toHaveBeenCalledWith(draft.rootPath, true)
+  })
+
   test('does not postpone dirty source saves when preview or navigation refreshes the record', async () => {
     vi.useFakeTimers()
     const baseline = { current: createWorkspace('Before') }

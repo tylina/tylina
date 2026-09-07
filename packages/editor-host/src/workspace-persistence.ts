@@ -29,6 +29,7 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
   restoreWorkspaceMainFile: 'tylina:workspace-persistence:restore-workspace-main-file',
   readWorkspaceTextFile: 'tylina:workspace-persistence:read-workspace-text-file',
   readWorkspaceFile: 'tylina:workspace-persistence:read-workspace-file',
+  readWorkspaceDirectoryEntries: 'tylina:workspace-persistence:read-directory-entries',
   setWorkspaceFolderWatch: 'tylina:workspace-persistence:set-workspace-folder-watch',
   workspaceFolderChanged: 'tylina:workspace-persistence:workspace-folder-changed'
 } as const
@@ -353,6 +354,7 @@ export interface WorkspacePersistenceApi {
   readWorkspaceTextFile(request: WorkspaceTextFileReadRequest): Promise<WorkspaceFile | null>
   /** Read one file through the host filesystem without scanning or snapshotting its workspace. */
   readWorkspaceFile?(request: WorkspacePathActionRequest): Promise<import('./workspace-file-system').WorkspaceFileContent | null>
+  readWorkspaceDirectoryEntries?(request: WorkspacePathActionRequest): Promise<import('./workspace-file-system').WorkspaceDirectoryEntry[]>
   /** Populate only the requested directory's metadata, without reading file contents. */
   readWorkspaceDirectory?(request: WorkspacePathActionRequest, signal?: AbortSignal): Promise<void>
   setWorkspaceFolderWatch(rootPath: string | null): Promise<void>

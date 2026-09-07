@@ -1,0 +1,76 @@
+// @vitest-environment happy-dom
+import { afterEach, expect, test, vi } from 'vitest'
+import { createWorkspaceState } from '@tylina/document-intelligence'
+import type { PersistedWorkspaceRecord, WorkspacePersistenceApi } from '@tylina/editor-host/workspace-persistence'
+import { createEditorFileOwner } from '../../../../../packages/editor/src/workspace/agent-file-owner'
+import { createEditorFileCommandHandler } from '../../../../../packages/editor/src/document-tools/file-commands'
+import { createInitialEditorStateFromWorkspace } from '../../../../../packages/editor/src/editor/state'
+import { EditorSourceRuntime, type WorkspaceRefreshOptions } from '../../../../../packages/editor/src/editor/source-repository/editor-source-runtime'
+import { projectWorkspaceSourceSnapshot, projectWorkspaceSourceChange } from '../../../../../packages/editor/src/editor/source-repository/editor-state-projection'
+
+const runtimes: EditorSourceRuntime[] = []
+afterEach(() => { for (const runtime of runtimes.splice(0)) runtime.dispose() })
+function setup() {
+  const workspace = createWorkspaceState({ rootPath: '/workspace', mainFilePath: '/workspace/main.typ',
+    files: { '/workspace/main.typ': 'Main' }, filePaths: ['/workspace/main.typ', '/workspace/chapter.typ'] })
+  const runtime = new EditorSourceRuntime({ workspace }); runtimes.push(runtime)
+  const state = { current: createInitialEditorStateFromWorkspace(workspace) }
+  runtime.setChangeHandler((change) => { state.current = projectWorkspaceSourceChange(state.current, change) })
+  const disk: { current: PersistedWorkspaceRecord | null } = { current: { rootPath: workspace.rootPath,
+    mainFilePath: workspace.mainFilePath, activeSourceFilePath: workspace.mainFilePath,
+    files: workspace.files, resources: {}, filePaths: workspace.filePaths } }
+  const readWorkspaceFile = vi.fn(async () => ({ bytes: new TextEncoder().encode('Original chapter'), version: 'disk-v1' }))
+  const persist = vi.fn(async () => true)
+  const replace = (next: typeof state.current, options?: WorkspaceRefreshOptions) => { runtime.syncWorkspace(next.workspace, options); state.current = projectWorkspaceSourceSnapshot(next, runtime.repository.getSnapshot()) }
+  let epoch = 0
+  const owner = createEditorFileOwner({ api: { readWorkspaceFile } as unknown as WorkspacePersistenceApi,
+    editorStateRef: state, browsingWorkspaceRef: { current: null }, diskWorkspaceRef: disk, folderPathsRef: { current: [] },
+    identity: () => epoch, setBrowsingWorkspace: vi.fn(), setFolderPaths: vi.fn(), replaceEditorState: replace,
+    applyExternalRefresh: (_before, next) => replace(next, { history: 'external' }), persist })
+  const command = createEditorFileCommandHandler(owner, () => runtime.repository.hasActiveComposition())!
+  const run = (tool: Parameters<typeof command>[0]['tool'], args: Record<string, unknown>, signal?: AbortSignal) => command({ kind: 'file-command', tool, args }, signal)
+  return { owner, runtime, state, disk, readWorkspaceFile, persist, run, changeLifetime: () => { epoch++ } }
+}
+
+test('lazy Agent reads retain active file, baseline and original bytes for exact-edit Undo', async () => {
+  const { run, runtime, state, disk, persist } = setup()
+  const read = await run('tylina_read_file', { file: 'chapter.typ' })
+  expect(read.text).toBe('Original chapter')
+  expect(state.current.activeSourceFilePath).toBe('/workspace/main.typ')
+  expect(disk.current?.files['/workspace/chapter.typ'].contents).toBe('Original chapter')
+  const write = await run('tylina_edit_file', { file: 'chapter.typ', expectedSha256: read.sha256,
+    edits: [{ start: 0, end: 8, text: 'Edited' }] })
+  expect(write).toMatchObject({ applied: true, saved: true })
+  expect(state.current.workspace.files['/workspace/chapter.typ'].contents).toBe('Edited chapter')
+  expect((await runtime.repository.undo('/workspace/main.typ')).status).toBe('applied')
+  expect(runtime.repository.getSnapshot().files.get('/workspace/chapter.typ')?.text.getText()).toBe('Original chapter')
+  expect(state.current.workspace.files['/workspace/chapter.typ'].contents).toBe('Original chapter')
+  expect(persist).toHaveBeenCalledOnce()
+})
+
+test('same-root lifecycle replacement discards read bytes before admission or baseline updates', async () => {
+  const { run, readWorkspaceFile, changeLifetime, disk, state } = setup()
+  const baseline = disk.current
+  readWorkspaceFile.mockImplementationOnce(async () => {
+    changeLifetime(); return { bytes: new TextEncoder().encode('Late'), version: 'late' }
+  })
+  await expect(run('tylina_read_file', { file: 'chapter.typ' })).rejects.toThrow('no longer open')
+  expect(disk.current).toBe(baseline)
+  expect(state.current.workspace.files['/workspace/chapter.typ']).toBeUndefined()
+})
+
+test('a canonical deletion does not resurrect from pending disk contents', async () => {
+  const { owner, state, disk, readWorkspaceFile } = setup()
+  disk.current = { ...disk.current!, files: { ...disk.current!.files, '/workspace/deleted.typ': { path: '/workspace/deleted.typ', contents: 'Deleted' } } }
+  await owner.materialize('/workspace/deleted.typ')
+  expect(readWorkspaceFile).not.toHaveBeenCalled()
+  expect(state.current.workspace.files['/workspace/deleted.typ']).toBeUndefined()
+})
+
+test('deleting the active main is rejected before changing any other file', async () => {
+  const { owner, state, persist } = setup()
+  const before = state.current
+  expect(() => owner.commit([{ path: '/workspace/created.typ', contents: 'Should not be applied', expectedSha256: null },
+    { path: '/workspace/main.typ', contents: null, expectedSha256: null }])).toThrow('Select another main')
+  expect(state.current).toBe(before); expect(persist).not.toHaveBeenCalled()
+})
