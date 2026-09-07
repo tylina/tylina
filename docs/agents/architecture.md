@@ -345,7 +345,7 @@ SDK 可额外提供 readDirectory，文件树按目录展开读取，Agent 使�
 未选择 main 的工作区也建立持久化刷新基线；Agent 可以先按需读取并验证候选文档，再设置 main。
 显式重命名、移动、删除与导出先枚举并物化所选文件或目录；
 缺失或超限时拒绝操作，不能静默生成不完整 ZIP。
-WASM DSH 使用 provider 的 readBytes，打开项目只扫描 metadata 并读取所选 main/active file；
+WASM DSH 使用 provider 的 readBytes，打开项目只读取根目录 metadata 和所选 main/active file；
 与文档无关的大文件不占浏览器内存，枚举跳过 symlink 与特殊文件。
 Node partial store 仅枚举根目录和明确访问过的目录；刷新不递归进入其它目录。
 目录 discovery 不改变 storage revision，已经观察到的外部修改仍使旧保存失效。
@@ -355,6 +355,8 @@ Node partial store 仅枚举根目录和明确访问过的目录；刷新不递�
 Node workspace pool 通过 acquire/release 为独立视图管理所有权，同一真实目录共用写入队列。
 最后一个视图释放后，等待已接纳的操作结束，再清理文件字节与 metadata；重新打开必须创建新 store。
 get 明确固定 store 到 pool 销毁；可独立关闭的文档视图使用 lease，隐藏视图或重连工具不释放工作区。
+DSH 的视图 lease 与 Agent 工具连接分离；关闭视图显式释放，未再联络的视图由空闲期限兜底清理。
+正在执行的请求不计入空闲回收，关闭等待其结束；过期回调不能向当前文档显示旧错误。
 单目录最多 4096 项，整个 metadata 索引最多 16384 项、512 个已访问目录；
 原生枚举逐项读取，超限明确报错，不把截断列表冒充完整目录。
 已加载工作集保留 4096 文件、128 MiB 总量与 64 MiB 单文件限制。

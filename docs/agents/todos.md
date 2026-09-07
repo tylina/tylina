@@ -75,7 +75,9 @@
 - [ ] 构建并发布匹配的跨平台 Native runtime、SDK 与 Web assets，再为 Native DSH 启用按需工作区。
 - [x] SDK、共享浏览器文件树与 Node partial store 按目录读取 metadata，取消自动递归扫描；
       文件内容、目录项和已访问目录分别设预算，保存使用独立的明确删除集合。
-- [ ] DSH 接入新版目录与保存接口，更新匹配的 SDK/Web assets 和两种 bundle。
+- [x] DSH 接入新版目录与保存接口，发布匹配的 SDK、Web assets 和 WASM bundle；
+      普通侧栏与 Better Sidebar 通过实际安装验收。
+- [ ] Native bundle 更新等待配套跨平台运行时；本机 macOS arm64 已通过实际安装验收。
 - [x] Node workspace pool 以视图 lease 释放旧工作集，共享视图保留同一队列，关闭等待已接纳的操作。
 - [ ] 为单层超大目录增加分页，并补充跨项目缓存总预算。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
