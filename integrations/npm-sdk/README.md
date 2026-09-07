@@ -3,7 +3,10 @@
 This private build directory publishes only the SDK API and compiled product artifacts:
 
 - `tylina-sdk`: minified client/Node adapters and bundled public `.d.ts` declarations.
-- `tylina-web-assets`: built Web editor, WASM, lazy fonts, templates and authoring Skills.
+- `tylina-web-assets`: built Web editor, WASM, templates and authoring Skills.
+- `tylina-font-assets-*`: bounded resource packages with original font filenames and licenses.
+  `tylina-web-assets` resolves their read-only roots; both dsh variants reuse them without copying.
+  Browser fetches remain lazy; installing a dsh bundle installs its complete resource dependencies.
 - `tylina-native-<os>-<arch>`: platform-specific compiler and language-server executables.
 
 Prepare the Web and native runtime with the root build commands, then run:
