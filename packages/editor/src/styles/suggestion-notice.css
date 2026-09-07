@@ -1,7 +1,7 @@
 .suggestionNoticeStack {
   position: fixed;
   z-index: 38;
-  top: 18px;
+  top: 48px;
   left: 50%;
   display: flex;
   flex-direction: column;
