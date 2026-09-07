@@ -49,20 +49,23 @@ export function createLazyWorkspaceStore(rootPath: string, fs: WorkspaceFileSyst
     if (!info) { loaded.delete(path); catalog.delete(path); return null }
     if (info.kind !== 'file') return null
     if (info.size !== undefined && info.size > fileSizeLimit) throw new Error(`The requested file exceeds 64 MB: ${path}`)
-    catalog.set(path, info)
     let file = loaded.get(path)
     if (file?.version !== info.version) {
-      const result = await fs.readFile(path, signal)
-      if (!result) { loaded.delete(path); catalog.delete(path); return null }
-      const bytes = Buffer.from(result.bytes)
-      const total = [...loaded].reduce((size, [key, value]) => size + (key === path ? 0 : value.bytes.length), bytes.length)
-      if (bytes.length > fileSizeLimit || total > 128 * 1024 * 1024 || (!loaded.has(path) && loaded.size >= 4096)) {
+      const retainedBytes = [...loaded].reduce((size, [key, value]) => size + (key === path ? 0 : value.bytes.length), 0)
+      if ((!file && loaded.size >= 4096) || (info.size !== undefined && retainedBytes + info.size > 128 * 1024 * 1024)) {
         throw new Error('The loaded document dependencies exceed the memory limit')
       }
+      const result = await fs.readFile(path, signal)
+      if (!result) { loaded.delete(path); catalog.delete(path); return null }
+      const total = retainedBytes + result.bytes.byteLength
+      if (result.bytes.byteLength > fileSizeLimit || total > 128 * 1024 * 1024 || (!loaded.has(path) && loaded.size >= 4096)) {
+        throw new Error('The loaded document dependencies exceed the memory limit')
+      }
+      const bytes = Buffer.from(result.bytes)
       file = { bytes, hash: createHash('sha256').update(bytes).digest('hex'), version: result.version, mode: 0o666 }
       loaded.set(path, file)
-      catalog.set(path, { ...info, version: result.version })
     }
+    catalog.set(path, { ...info, version: file.version })
     return file
   }
   const refresh = async (force = false, signal?: AbortSignal) => {
@@ -89,7 +92,6 @@ export function createLazyWorkspaceStore(rootPath: string, fs: WorkspaceFileSyst
       return etag === `"${result.revision}"` ? null : result
     }),
     readFile: (path, signal) => serialize(async () => {
-      if (!catalogAt) await discover(signal)
       const file = await materialize(path, signal)
       return file ? { bytes: Uint8Array.from(file.bytes), version: file.version } : null
     }),

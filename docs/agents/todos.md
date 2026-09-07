@@ -71,8 +71,10 @@
 
 ## P1: 文件、Draft 与 Workspace
 
-- [ ] 将按需文件读取扩展到原生 embedding transport；目前 WASM 使用宿主 FS，原生连接仍发送完整 memory snapshot。
-- [ ] 将宿主 metadata 索引扩展为文件树展开时的按目录读取，保留明确的目录与工作集预算。
+- [x] 原生 embedding transport 按真实缺失文件请求调用宿主 FS；验证与 PDF、PNG、SVG 导出通过真实浏览器验收。
+- [ ] 构建并发布匹配的跨平台 Native runtime、SDK 与 Web assets，再为 Native DSH 启用按需工作区。
+- [ ] 将宿主 metadata 索引扩展为文件树展开时的按目录读取，取消打开与定时刷新时的递归扫描。
+      文件、目录 metadata 与缓存分别设预算；不枚举 .git 等内部目录，切换后释放旧工作集。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
 - [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步与可撤销 durability transaction。
 - [ ] 把 binary resource 生命周期纳入统一可撤销 durability transaction；Version History 仍只记录 canonical text，不复制资源 bytes。

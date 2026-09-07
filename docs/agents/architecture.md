@@ -333,7 +333,8 @@ Better Sidebar 是可选集成，通过公开的 `registerTab` 与 `registerFile
 项目名称来自宿主 metadata，文件列表与主文件切换不得显示内部虚拟目录 identity。
 两种 bundle 均以浏览器当前 source/resources 为编辑状态，通过版本化保存回调写入实际项目。
 SDK 的 workspace-relative FS capability 分离 stat、目录 metadata 与精确 bytes；
-宿主可只给嵌入页面 readFile，WASM 从真实缺失文件请求补齐依赖，不解析源码猜测 import。
+宿主可只给嵌入页面 readFile，WASM 与原生 transport 从真实缺失文件请求补齐依赖，
+不解析源码猜测 import，也不因精确文件读取而枚举工作区。
 filePaths 是包括未物化文件的目录索引，files/resources 仅代表已物化工作集。
 补齐已有文件不触发保存或用户编辑；旧读取受 workspace lifetime 与持久化 epoch 限制，
 不能覆盖后来的编辑、删除或外部刷新。Agent 文件工具复用同一按需读取与目录索引。
@@ -343,9 +344,13 @@ WASM DSH 使用 provider 的 readBytes，打开项目只扫描 metadata 并读�
 与文档无关的大文件不占浏览器内存，枚举跳过 symlink 与特殊文件。
 Node partial store 保存时保留未加载的索引条目，只把明确的索引删除解释为删除；
 已加载工作集保留 4096 文件、128 MiB 总量与 64 MiB 单文件限制。
-当前原生 transport 仍接收完整 memory snapshot，不假称其已支持 WASM 的 missing-file 回调。
+原生 sidecar 通过显式 resolveWorkspaceFiles 接受不完整 memory snapshot，拒绝同时开启磁盘读取。
+缺失文件响应保留原始诊断；宿主只补齐本次请求的路径，无法读取时返回原始结果。
+每个 transport 串行完成有界依赖补齐，不让后续 source revision 越过仍在读取的请求；
+销毁 transport 会取消宿主读取并拒绝所有排队请求，迟到的结果不能重启编译。
+已发布的 Native DSH 仍使用完整 snapshot；启用按需模式需要同时更新匹配的原生包与 Web assets。
 Node 仅接受 Agent 文件系统 provider 明确映射到宿主的目录，不从 provider key 猜测路径。
-外部修改进入相同的 SDK refresh、冲突与原子 History；原生编译仍只接收 memory snapshot。
+外部修改进入相同的 SDK refresh、冲突与原子 History；原生编译只接收宿主授权的 memory files。
 独立 `/tylina/` 页面继续使用浏览器 Draft，保存位置由打开入口明确决定。
 
 插件通过 Agent 子 context 声明所需服务并注册共享文档、文件与 Skill 工具。
@@ -989,6 +994,10 @@ Web 使用同一 source 构建的完整 Tinymist language server，按需启动�
 保留已打开的源码，只发布依赖解析完成后的 diagnostics。
 Web 虚拟文件 URI 必须保留中文、空格、`#`、`?` 与字面百分号；
 内存文件也必须进入 analysis workspace inventory，新增文件与批量资源变化必须推进 VFS snapshot revision。
+客户端资源使用独立的 memory resource 层，不能被磁盘监听报告的缺失状态覆盖。
+打开的 Source 优先于资源缓冲区；关闭 Source 后恢复最新资源，项目重载保留两层及其优先级。
+被内存缓冲区遮蔽的磁盘事件只更新底层内容，不推进可见 VFS revision；
+移除缓冲区时再使该路径失效并显示最新磁盘内容，避免缺失文件通知造成重复编译。
 浏览器 Source 的 completion、hover、跨文件与包 definition、rename、tokens、colors、formatting
 和 diagnostics 均使用真实 WASM LSP；能力和解析限制与固定的原生 Tinymist 保持一致。
 

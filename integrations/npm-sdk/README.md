@@ -128,6 +128,10 @@ await projects.dispose()
 The Node store indexes metadata, reads only chosen/requested files, and performs guarded atomic
 file writes. It preserves unmaterialized files and limits the loaded working set to 4096 files /
 128 MiB, with a 64 MiB limit per loaded file. An unrelated large file does not prevent opening.
+An exact `readFile` does not enumerate directories. Known size/count limits are checked before
+requesting bytes from the provider; returned bytes are checked again before entering the working set.
+Snapshot opening and refresh currently still enumerate directory metadata recursively; directory
+expansion on demand is not yet implemented. Prefer a project subdirectory for very large trees.
 It does not follow symlink directories while enumerating. A provider can be supplied as the second
 argument to `projects.get(directory, fs)` for reads; this **Node store's writer still requires an
 explicitly authorized local host directory**. Remote filesystem hosts should implement their own
@@ -194,9 +198,14 @@ createRuntime: () => createWebSocketRuntime(new URL('wss://your-app.example/tyli
 ```
 
 `tylina-sdk/node` exports `createNativeEmbeddingRuntime` for server-side compiler and language-server
-processes. The current native transport receives memory snapshots and never grants disk access
-based on browser-supplied paths. Supply all native compilation inputs; automatic missing-file
-resolution through the new host reader is currently implemented by the WASM transport.
+processes. Native host-backed reads require matching compiler, LSP and Web assets built from the
+current source. With `fileSystem`, the compiler reports actual missing paths and the editor requests
+only those bytes from the host. It never grants disk access based on browser-supplied paths.
+The complete dependency round trip preserves source revision order and is cancelled on disposal.
+Unavailable dependencies retain the original compiler diagnostics.
+
+Published native runtime 0.4.1 and DSH Native 0.4.4 still require complete input snapshots. Do not
+enable partial native workspaces with those binaries; use WASM until the matching native release.
 
 ## Agent and MCP tools
 

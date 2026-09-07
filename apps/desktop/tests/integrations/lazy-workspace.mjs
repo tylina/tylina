@@ -66,3 +66,33 @@ test('an index-only rename cannot delete the source before its bytes have been r
   assert.equal(await readFile(join(directory, 'part.typ'), 'utf8'), '\uFEFF= 内容\r\n')
   await assert.rejects(readFile(join(directory, 'renamed.typ')), { code: 'ENOENT' })
 })
+
+test('an exact file read does not enumerate the workspace or any sibling directory', async (t) => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-exact-read-')))
+  const pool = createNodeWorkspacePool({ lazy: true })
+  t.after(async () => { await pool.dispose(); await rm(directory, { recursive: true, force: true }) })
+  await mkdir(join(directory, 'chapters'))
+  await writeFile(join(directory, 'chapters', 'part.typ'), 'Requested dependency')
+  const fs = createNodeWorkspaceFileSystem(directory)
+  fs.readDirectory = async () => { throw new Error('An exact read must not scan directories') }
+  const store = await pool.get(directory, fs)
+  assert.equal(Buffer.from((await store.readFile('chapters/part.typ')).bytes).toString(), 'Requested dependency')
+  assert.equal(await store.readFile('chapters/missing.typ'), null)
+})
+
+test('the materialized file budget is checked before asking the provider for more bytes', async (t) => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-read-budget-')))
+  const pool = createNodeWorkspacePool({ lazy: true })
+  t.after(async () => { await pool.dispose(); await rm(directory, { recursive: true, force: true }) })
+  let reads = 0
+  const store = await pool.get(directory, {
+    async stat() { return { kind: 'file', version: 'one', size: 1 } },
+    async readDirectory() { throw new Error('Exact reads must not enumerate the project') },
+    async readFile() { reads++; return { bytes: new Uint8Array([42]), version: 'one' } }
+  })
+  for (let index = 0; index < 4096; index++) await store.readFile(`dependency-${index}.bin`)
+  await assert.rejects(store.readFile('over-budget.bin'), /memory limit/)
+  assert.equal(reads, 4096, 'do not allocate and transfer bytes which cannot be admitted')
+  assert.equal((await store.readFile('dependency-0.bin')).bytes[0], 42, 'already admitted bytes remain usable')
+  assert.equal(reads, 4096)
+})
