@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 
 import type { CompileStatus } from '../editor/state'
 import { useI18n } from '../app/locale'
+import '../styles/suggestion-notice.css'
 
 export const SLIDES_MODE_SUGGESTION_DURATION_MS = 6_500
 
@@ -100,13 +101,13 @@ export function SlidesModeSuggestionNotice({
 
   return (
     <div
-      className="slidesModeSuggestion"
+      className="editorSuggestion slidesModeSuggestion"
       data-slides-mode-suggestion
       role="status"
     >
       <IconPresentation size={17} stroke={1.8} aria-hidden="true" />
       <span>{t('slides.suggestion.message')}</span>
-      <div className="slidesModeSuggestionActions">
+      <div className="editorSuggestionActions slidesModeSuggestionActions">
         <button
           data-slides-mode-suggestion-action="switch"
           type="button"
