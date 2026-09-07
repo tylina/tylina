@@ -1,3 +1,4 @@
+import { useOwnedViewAction } from '../document-tools/use-view-control'
 import IconArrowsMaximize from '@tabler/icons-react/dist/esm/icons/IconArrowsMaximize.mjs'
 import IconArrowsMinimize from '@tabler/icons-react/dist/esm/icons/IconArrowsMinimize.mjs'
 import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
@@ -392,6 +393,8 @@ export function ConnectedWorkspaceTerminalLayout({
     ]
     return () => disposers.forEach((dispose) => dispose())
   }, [api, closeActiveSession, createSession, cycleSession, setPanelOpen, toggleMaximized])
+
+  useOwnedViewAction('terminal', api ? setPanelOpen : undefined)
 
   const panelStyle = {
     '--workspace-terminal-height': `${panelHeight}px`,

@@ -1,4 +1,4 @@
-import bundledSkillsCatalog from '../resources/skills/catalog.json'
+import bundledSkillsCatalog from '../resources/skills/catalog.json' with { type: 'json' }
 
 export const WORKSPACE_AGENT_SKILL_IDS = [
   'continue-writing',

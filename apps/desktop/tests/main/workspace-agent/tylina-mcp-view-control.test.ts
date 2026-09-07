@@ -1,0 +1,42 @@
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, test, vi } from 'vitest'
+import { createTylinaMcpAppControlClient, createTylinaMcpAppControlServer } from '../../../src/main/workspace-agent/tylina-mcp-app-control'
+import type { TylinaMcpRendererControl } from '../../../src/main/workspace-agent/tylina-mcp-renderer-control'
+
+test('authenticated view control stays responsive while a document mutation is pending', async () => {
+  const rootPath = await mkdtemp(join(tmpdir(), 'tylina-view-control-'))
+  await writeFile(join(rootPath, 'main.typ'), '= Main')
+  const state = { mode: 'document' as const, slides: false, workspace: true, agent: false, terminal: true, templates: false }
+  let start!: () => void, finish!: () => void
+  const started = { promise: new Promise<void>((resolve) => { start = resolve }), resolve: () => start() }
+  const release = { promise: new Promise<void>((resolve) => { finish = resolve }), resolve: () => finish() }
+  const request = vi.fn<TylinaMcpRendererControl['request']>(async (request) => {
+    if (request.kind === 'set-main-file') {
+      started.resolve()
+      await release.promise
+      return { kind: 'set-main-file', previousMainFile: 'main.typ', mainFile: 'main.typ' }
+    }
+    if (request.kind === 'get-view-state') return { kind: request.kind, state }
+    if (request.kind === 'set-view') return { kind: request.kind, state: { ...state, workspace: false } }
+    throw new Error('Unexpected request')
+  })
+  const server = createTylinaMcpAppControlServer({ rendererControl: { request, dispose() {} } })
+  try {
+    const session = await server.createSession({ rootPath, workspaceIdentityPath: '/drafts/view-control' })
+    const client = createTylinaMcpAppControlClient({ ...session, timeoutMs: 2_000 })
+    const mutation = client.setMainFile({ mainFile: 'main.typ' })
+    try {
+      await started.promise
+      await expect(client.getViewState()).resolves.toEqual({ kind: 'get-view-state', state })
+      await expect(client.setView({ target: 'workspace', value: false })).resolves.toEqual({ kind: 'set-view', state: { ...state, workspace: false } })
+      expect(request).toHaveBeenLastCalledWith(expect.objectContaining({ workspaceIdentityPath: '/drafts/view-control' }))
+      const invalid = await fetch(session.endpoint, { method: 'POST', headers: {
+        authorization: `Bearer ${session.token}`, 'content-type': 'application/json'
+      }, body: JSON.stringify({ kind: 'set-view', change: { target: 'mode', value: true } }) })
+      expect(invalid.status).toBe(400)
+      expect(request).toHaveBeenCalledTimes(3)
+    } finally { release.resolve(); await mutation }
+  } finally { await server.dispose(); await rm(rootPath, { recursive: true, force: true }) }
+})

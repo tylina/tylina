@@ -1,11 +1,12 @@
 import {
   isCanonicalVirtualWorkspaceRelativePath
 } from './virtual-workspace-path'
+import { normalizeTylinaViewChange, normalizeTylinaViewState, type TylinaViewChange, type TylinaViewState } from './view-control'
 import { normalizeEditorContext, type TylinaEditorContext } from './editor-context'
 
 /** Document control remains available when the host owns its own Agent UI. */
 export interface DocumentToolControlApi {
-  onRequest(handler: (request: TylinaMcpRendererRequest) => Promise<TylinaMcpRendererResult>): () => void
+  onRequest(handler: (request: TylinaMcpRendererRequest, signal?: AbortSignal) => Promise<TylinaMcpRendererResult>): () => void
 }
 
 export const TYLINA_MCP_CONTROL_CHANNELS = {
@@ -28,6 +29,8 @@ interface TylinaMcpRendererMainRequestBase extends TylinaMcpRendererRequestBase 
 }
 
 export type TylinaMcpRendererRequest =
+  | (TylinaMcpRendererRequestBase & { kind: 'get-view-state' })
+  | (TylinaMcpRendererRequestBase & { kind: 'set-view'; change: TylinaViewChange })
   | (TylinaMcpRendererRequestBase & { kind: 'get-editor-context' })
   | (TylinaMcpRendererRequestBase & {
       kind: 'get-current-main-file'
@@ -47,6 +50,8 @@ export type TylinaMcpRendererRequest =
     })
 
 export type TylinaMcpRendererResult =
+  | { kind: 'get-view-state'; state: TylinaViewState }
+  | { kind: 'set-view'; state: TylinaViewState }
   | { kind: 'get-editor-context'; context: TylinaEditorContext }
   | {
       kind: 'get-current-main-file'
@@ -80,6 +85,11 @@ export function normalizeTylinaMcpRendererRequest(
   const workspaceIdentityPath = boundedString(candidate.workspaceIdentityPath, 8_192)
   if (!requestId || !workspaceIdentityPath) return null
   const base = { requestId, workspaceIdentityPath }
+  if (candidate.kind === 'get-view-state') return { ...base, kind: 'get-view-state' }
+  if (candidate.kind === 'set-view') {
+    const change = normalizeTylinaViewChange(candidate.change)
+    return change ? { ...base, kind: 'set-view', change } : null
+  }
   if (candidate.kind === 'get-editor-context') return { ...base, kind: 'get-editor-context' }
   if (candidate.kind === 'get-current-main-file') {
     return { ...base, kind: 'get-current-main-file' }
@@ -139,6 +149,10 @@ export function normalizeTylinaMcpRendererResponse(
 function normalizeRendererResult(value: unknown): TylinaMcpRendererResult | null {
   if (!value || typeof value !== 'object') return null
   const candidate = value as Record<string, unknown>
+  if (candidate.kind === 'get-view-state' || candidate.kind === 'set-view') {
+    const state = normalizeTylinaViewState(candidate.state)
+    return state ? { kind: candidate.kind, state } : null
+  }
   if (candidate.kind === 'get-editor-context') {
     const context = normalizeEditorContext(candidate.context)
     return context ? { kind: 'get-editor-context', context } : null

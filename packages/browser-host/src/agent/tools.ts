@@ -13,7 +13,7 @@ import type { BrowserAgentOptions } from './index'
 
 /** The HTTP Agent and embedding hosts operate on the same current source and transactions. */
 export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
-  control(request: TylinaMcpRendererRequest): Promise<TylinaMcpRendererResult>
+  control(request: TylinaMcpRendererRequest, signal?: AbortSignal): Promise<TylinaMcpRendererResult>
 }, rootPath: string, signal: AbortSignal, mutated: () => void = () => undefined) {
   signal.throwIfAborted()
   const files = createAgentWorkspace(rootPath, options.store, options.lifecycle, options.resolveFiles, options.resolveDirectory)
@@ -28,6 +28,22 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
       return createMemoryMcpWorkspaceSnapshot(files.snapshot(), request)
     },
     appControl: {
+      async getViewState(requestSignal) {
+        const combined = requestSignal ? AbortSignal.any([signal, requestSignal]) : signal
+        combined.throwIfAborted()
+        const result = await options.control({ kind: 'get-view-state', requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath }, combined)
+        combined.throwIfAborted()
+        if (result.kind !== 'get-view-state') throw new Error('The editor returned an invalid view state')
+        return result
+      },
+      async setView(change, requestSignal) {
+        const combined = requestSignal ? AbortSignal.any([signal, requestSignal]) : signal
+        combined.throwIfAborted()
+        const result = await options.control({ kind: 'set-view', change, requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath }, combined)
+        combined.throwIfAborted()
+        if (result.kind !== 'set-view') throw new Error('The editor returned an invalid view result')
+        return result
+      },
       async getEditorContext() {
         signal.throwIfAborted()
         const result = await options.control({ kind: 'get-editor-context', requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath })

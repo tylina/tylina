@@ -32,7 +32,7 @@ type ServiceApi = Pick<WorkspaceAgentApi, 'listAgents' | 'testAgentConnection' |
 export function createBrowserAgentService(options: BrowserAgentOptions & {
   emit(event: WorkspaceAgentEvent): void
   changed(): void
-  control(request: TylinaMcpRendererRequest): Promise<TylinaMcpRendererResult>
+  control(request: TylinaMcpRendererRequest, signal?: AbortSignal): Promise<TylinaMcpRendererResult>
 }) {
   const http = createModelHttp(), accounts = createAgentConnections(options.storageName, http)
   const storage = createAgentSessionStorage(options.storageName), sessions = new Map<string, Session>()

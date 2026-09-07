@@ -23,6 +23,7 @@ import { isNativeProcessKeyEvent } from './keyboard-shortcuts'
 
 export interface DocumentInputHandlers {
   compositionActive: boolean
+  hasPendingComposition(): boolean
   handleDocumentKeyDown(event: ReactKeyboardEvent<HTMLElement>): void
   handleDocumentCompositionStart(): void
   handleDocumentCompositionUpdate(event: ReactCompositionEvent<HTMLElement>): void
@@ -259,6 +260,7 @@ export function useDocumentInputHandlers({
 
   return {
     compositionActive,
+    hasPendingComposition: () => documentCompositionActiveRef.current || documentCompositionSessionRef.current !== null,
     handleDocumentKeyDown,
     handleDocumentCompositionStart,
     handleDocumentCompositionUpdate,

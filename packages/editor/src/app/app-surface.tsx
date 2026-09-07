@@ -1,3 +1,4 @@
+import { ViewControlContext } from '../document-tools/use-view-control'
 import { WorkspaceLinks } from '../workspace/links-ui'
 import { TYLINA_RENDERED_EVENT, activateSourceEditingSurface } from "../editor/state";
 import { SplitSurface } from "../split/surface-ui";
@@ -73,6 +74,7 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
     }
   }, [activeWorkspaceRootPath, workspaceHistoryRequests.requestOpen])
   return (
+    <ViewControlContext value={view.viewControl}>
     <HistoryNavigationContext value={openGitHistory}>
     <main
       className={`app mode-${editorState.mode}`}
@@ -291,5 +293,6 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
       <PresenterSpeakerView controller={presenterController} />
     </main>
     </HistoryNavigationContext>
+    </ViewControlContext>
   )
 }

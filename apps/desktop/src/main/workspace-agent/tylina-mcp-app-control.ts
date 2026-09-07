@@ -1,3 +1,4 @@
+import { normalizeTylinaViewChange, type TylinaViewChange } from '@tylina/editor-host/view-control'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { lstat, realpath, stat } from 'node:fs/promises'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
@@ -47,6 +48,8 @@ export const TYLINA_MCP_CONTROL_ENV = {
 } as const
 
 export type TylinaMcpAppControlRequest =
+  | { kind: 'get-view-state' }
+  | { kind: 'set-view'; change: TylinaViewChange }
   | { kind: 'get-editor-context' }
   | {
       kind: 'get-current-main-file'
@@ -92,6 +95,8 @@ export interface TylinaMcpAppControlServer {
 }
 
 export interface TylinaMcpAppControlClient {
+  getViewState(signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-view-state' }>>
+  setView(change: TylinaViewChange, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-view' }>>
   getEditorContext(): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-editor-context' }>>
   getCurrentMainFile(): Promise<Extract<
     TylinaMcpRendererResult,
@@ -227,7 +232,8 @@ export function createTylinaMcpAppControlServer({
       return
     }
     try {
-      const result = controlRequest.kind === 'get-editor-context' || controlRequest.kind === 'get-current-main-file' ||
+      // View changes own no filesystem transaction and must not wait behind compilation or exports.
+      const result = controlRequest.kind === 'get-view-state' || controlRequest.kind === 'set-view' || controlRequest.kind === 'get-editor-context' || controlRequest.kind === 'get-current-main-file' ||
         controlRequest.kind === 'get-tool-runtime' ||
         controlRequest.kind === 'list-templates' ||
         controlRequest.kind === 'inspect-template'
@@ -256,7 +262,7 @@ export function createTylinaMcpAppControlServer({
 
   async function executeControlRequest(
     session: ControlSessionRecord,
-    request: TylinaMcpAppControlRequest
+    request: TylinaMcpAppControlRequest, signal?: AbortSignal
   ): Promise<TylinaMcpAppControlResult> {
     const { rootPath, workspaceIdentityPath } = session
     if (request.kind === 'get-tool-runtime') {
@@ -309,6 +315,7 @@ export function createTylinaMcpAppControlServer({
       requestId: randomUUID(),
       workspaceIdentityPath
     }
+    if (request.kind === 'get-view-state' || request.kind === 'set-view') return rendererControl.request({ ...requestBase, ...request })
     if (request.kind === 'get-editor-context') return rendererControl.request({ ...requestBase, kind: 'get-editor-context' })
     if (request.kind === 'get-current-main-file') {
       const result = await rendererControl.request({
@@ -414,7 +421,7 @@ export function createTylinaMcpAppControlClient({
   timeoutMs?: number
 }): TylinaMcpAppControlClient {
   const execute = async (
-    request: TylinaMcpAppControlRequest
+    request: TylinaMcpAppControlRequest, signal?: AbortSignal
   ): Promise<TylinaMcpAppControlResult> => {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), timeoutMs)
@@ -426,7 +433,7 @@ export function createTylinaMcpAppControlClient({
           'content-type': 'application/json'
         },
         body: JSON.stringify(request),
-        signal: controller.signal
+        signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
       })
       const value: unknown = await response.json()
       if (!value || typeof value !== 'object') {
@@ -451,6 +458,16 @@ export function createTylinaMcpAppControlClient({
   }
 
   return {
+    async getViewState(signal) {
+      const result = await execute({ kind: 'get-view-state' }, signal)
+      if (result.kind !== 'get-view-state') throw new Error('Tylina returned the wrong view result')
+      return result
+    },
+    async setView(change, signal) {
+      const result = await execute({ kind: 'set-view', change }, signal)
+      if (result.kind !== 'set-view') throw new Error('Tylina returned the wrong view result')
+      return result
+    },
     async getEditorContext() {
       const result = await execute({ kind: 'get-editor-context' })
       if (result.kind !== 'get-editor-context') throw new Error('Tylina returned the wrong context result')
@@ -511,6 +528,11 @@ export function createTylinaMcpAppControlClient({
 function normalizeControlRequest(value: unknown): TylinaMcpAppControlRequest | null {
   if (!value || typeof value !== 'object') return null
   const candidate = value as Record<string, unknown>
+  if (candidate.kind === 'get-view-state') return { kind: 'get-view-state' }
+  if (candidate.kind === 'set-view') {
+    const change = normalizeTylinaViewChange(candidate.change)
+    return change ? { kind: 'set-view', change } : null
+  }
   if (candidate.kind === 'get-editor-context') return { kind: 'get-editor-context' }
   if (candidate.kind === 'get-current-main-file') {
     return { kind: 'get-current-main-file' }

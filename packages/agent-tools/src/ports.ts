@@ -22,6 +22,8 @@ export interface TylinaMcpSnapshotRequest {
 export type TylinaMcpIntelligence = Pick<TinymistClient,
   'validateWorkspace' | 'documentNodes' | 'renderPageSummary' | 'renderPngOverview' | 'renderPngPage'>
 export interface TylinaMcpToolAppControl extends TylinaMcpTemplateToolAppControl {
+  getViewState?(signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-view-state' }>>
+  setView?(change: import('@tylina/editor-host/view-control').TylinaViewChange, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-view' }>>
   getEditorContext?(): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-editor-context' }>>
   getCurrentMainFile(): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-current-main-file' }>>
   setMainFile(request: { mainFile: string }): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-main-file' }>>

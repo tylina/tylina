@@ -58,6 +58,7 @@ interface MonacoCommandTarget {
 }
 
 export interface MonacoCommandTargetMetadata {
+  hasPendingComposition?(): boolean
   surface: 'source' | 'preamble' | 'lens'
   getFilePath?(): string
 }
@@ -98,6 +99,10 @@ export interface MonacoCommandTargetHandle {
 
 const targets: MonacoCommandTarget[] = []
 let activeTarget: MonacoCommandTarget | null = null
+
+export function hasPendingMonacoComposition(): boolean {
+  return targets.some((target) => target.metadata?.hasPendingComposition?.() === true)
+}
 
 export function registerMonacoCommandTarget(
   editor: MonacoCommandEditor,

@@ -56,6 +56,13 @@ SHA-256 的乐观并发检查在最终 workspace mutation boundary 再执行，�
 
 ## 应用操作的接入标准
 
+已实现的视图命令以 [MCP 契约](../../agents/mcp-tools.md) 为准。
+共享 renderer 观察 React 已提交的状态；Agent 和 Terminal 自己注册打开/关闭回调，
+沿用原有焦点生命周期，外层不能直接修改仅用于显示按钮高亮的状态镜像。
+`view.set` 等待状态确认，取消、工作区更换和相反设置结束旧等待，不重放已经应用的 UI 操作。
+输入法保护读取 Document 输入层与 Monaco composition gate 的同步状态，
+不能只看稍后才由 provider 或 source transaction 建立的 composition。
+
 后续命令应直接复用现有 controller/action，不能模拟点击或另写一套 React 状态：
 
 - 视图：Document/Split、Slides、页码、缩放与 reset。
@@ -85,6 +92,16 @@ SHA-256 的乐观并发检查在最终 workspace mutation boundary 再执行，�
 CLI、外部 Skill、应用操作和字体覆盖仍须各自实现与真实验收，不能仅凭接口设计声明完成。
 
 ## 验收
+
+当前视图覆盖由下列检查分别承担；它们不能替代尚未实现的全应用能力验收：
+
+- `apps/desktop/tests/renderer/workspace-agent/view-control.test.ts`：观察回执、作用域、取消及替代请求。
+- `apps/desktop/tests/main/workspace-agent/tylina-mcp-view-control.test.ts`：认证通道和独立于文档操作的视图请求。
+- `apps/desktop/tests/browser/agent-context.pw.ts`：真实 WASM、选区、精确修改，以及 Document/Source 原生 IME。
+- `apps/desktop/tests/browser/agent-views.pw.ts`：浏览器 Agent 循环开关实际界面，源码不变。
+- `apps/desktop/tests/integrations/electron-view-control.mjs`：真实 Electron 窗口、模板、Agent 与 Terminal 控制器。
+
+完整目标仍包括：
 
 - 三宿主对模型只公开一个 Tylina 工具，help 与执行能力一致。
 - 真实 MCP 往返保留图片、错误、取消和 scope isolation。

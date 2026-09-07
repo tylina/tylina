@@ -1,3 +1,4 @@
+import { useAppViewControl } from './app/use-app-view-control'
 import { SourceLensInputHandoffContext } from './source-lens/input-handoff-context'
 import { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react'
 import type { InsertImageCommand } from '@tylina/editor-host/editor-commands'
@@ -95,7 +96,7 @@ import { createSelectedVisualStructure } from './document/selected-visual-struct
 import { useWorkspaceAgentSelectionBridge } from './workspace-agent/selection-context'
 import { useWorkspaceAgentAppContext } from './workspace-agent/use-app-context'
 import { readTylinaEditorContext } from './document-tools/editor-context'
-import { readActiveMonacoCommandSelection } from './source-editor/monaco/active-editor-command'
+import { readActiveMonacoCommandSelection, hasPendingMonacoComposition } from './source-editor/monaco/active-editor-command'
 import { useDocumentToolControl } from './document-tools/use-control'
 import { AppSettingsSurface } from './settings/surface'
 import { createAppHostServices } from './app/host-services'
@@ -513,24 +514,6 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     ).workspace,
     canExport: !isBrowsingWorkspaceWithoutMain && editorState.preview.kind === 'typst'
   })
-  useDocumentToolControl({
-    readEditorContext: () => readTylinaEditorContext(
-      editorStateRef.current, readActiveMonacoCommandSelection(), sourceLensDraftRef.current,
-      undefined, editorSourceRuntimeRef.current!.repository.getSnapshot()
-    ),
-    api: documentToolControl,
-    activeWorkspace: {
-      rootPath: browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath,
-      mainFilePath:
-        browsingWorkspaceRecord
-          ? browsingWorkspaceRecord.mainFilePath
-          : editorState.workspace.mainFilePath
-    },
-    editorStateRef,
-    switchMainFile: handleSwitchWorkspaceMainFile,
-    exportApi,
-    languageServiceSession: sourceEditorLanguageServiceSession
-  })
   const hasTransientPresenterEditor = useCallback(() => {
     const repository = editorSourceRuntimeRef.current!.repository
     return Boolean(
@@ -811,6 +794,35 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     pendingAnchoredSourceLensTriggerRef,
     hasSourceLensInput: sourceLensInputHandoff.isActive
   })
+  const viewControl = useAppViewControl({
+    scope: browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath,
+    state: { mode: editorState.mode, slides: isSlidesModeEnabled, workspace: !isWorkspaceSidebarCollapsed,
+      agent: workspaceAgent ? isWorkspaceAgentOpen : null, terminal: workspaceTerminal ? isWorkspaceTerminalOpen : null,
+      templates: templateGallery ? isTemplateGalleryOpen : null },
+    editorStateRef, setEditorState, setSlidesModeEnabled, setWorkspaceSidebarCollapsed,
+    setIsTemplateGalleryOpen, setTemplateGalleryInitialSelectedSpec,
+    hasTransientEditor: () => Boolean(sourceLensDraftRef.current || documentInputHandlers.hasPendingComposition() ||
+      hasPendingMonacoComposition() || editorSourceRuntimeRef.current!.repository.hasActiveComposition())
+  })
+  useDocumentToolControl({
+    viewControl,
+    readEditorContext: () => readTylinaEditorContext(
+      editorStateRef.current, readActiveMonacoCommandSelection(), sourceLensDraftRef.current,
+      undefined, editorSourceRuntimeRef.current!.repository.getSnapshot()
+    ),
+    api: documentToolControl,
+    activeWorkspace: {
+      rootPath: browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath,
+      mainFilePath:
+        browsingWorkspaceRecord
+          ? browsingWorkspaceRecord.mainFilePath
+          : editorState.workspace.mainFilePath
+    },
+    editorStateRef,
+    switchMainFile: handleSwitchWorkspaceMainFile,
+    exportApi,
+    languageServiceSession: sourceEditorLanguageServiceSession
+  })
   const renderDocumentChromeSurface = (surface: JSX.Element): JSX.Element => (
     <SourceLensInputHandoffContext.Provider value={{ handoff: sourceLensInputHandoff, commandsPending: documentCommands.pending, compositionActive: documentInputHandlers.compositionActive }}>
     <DocumentChromeSurface
@@ -960,6 +972,6 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     workspaceFileRevealRequest, workspaceHistory, workspaceHistoryRequests,
     workspacePersistence, workspaceSaveIssue, workspaceSaveIssueMessage,
     workspaceSessionSurfaceKind, workspaceSidebarModel, workspaceSidebarTooling, setWorkspaceSidebarCollapsed,
-    workspaceTerminal
+    workspaceTerminal, viewControl
   }
 }

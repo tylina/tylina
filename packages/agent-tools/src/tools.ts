@@ -71,6 +71,14 @@ export function createTylinaMcpToolService({
   })
   return {
     ...templateTools,
+    async viewState(signal) {
+      if (!appControl?.getViewState) throw new Error('View control is unavailable in this host')
+      return (await appControl.getViewState(signal)).state
+    },
+    async setView(change, signal) {
+      if (!appControl?.setView) throw new Error('View control is unavailable in this host')
+      return (await appControl.setView(change, signal)).state
+    },
     async editorContext() {
       if (!appControl?.getEditorContext) throw new Error('Live editor context is unavailable in this host')
       return (await appControl.getEditorContext()).context

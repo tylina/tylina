@@ -21,12 +21,13 @@ export interface BrowserAgentOptions {
 }
 export function createBrowserAgent(options: BrowserAgentOptions) {
   const events = createEvent<WorkspaceAgentEvent>(), catalog = createEvent(), show = createEvent(), panel = createEvent<boolean>()
-  let control: ((request: TylinaMcpRendererRequest) => Promise<TylinaMcpRendererResult>) | null = null
+  let control: ((request: TylinaMcpRendererRequest, signal?: AbortSignal) => Promise<TylinaMcpRendererResult>) | null = null
   let loaded: Promise<ReturnType<typeof import('./service')['createBrowserAgentService']>> | null = null
   let disposed = false
-  const controlRequest = async (request: TylinaMcpRendererRequest) => {
+  const controlRequest = async (request: TylinaMcpRendererRequest, signal?: AbortSignal) => {
     if (disposed || !control) throw new Error('The editor is not ready for this action')
-    return control(request)
+    signal?.throwIfAborted()
+    return control(request, signal)
   }
   const load = () => {
     if (disposed) return Promise.reject(new Error('The Agent was closed'))

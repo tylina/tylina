@@ -9,6 +9,16 @@
 不再逐个注册到模型上下文。新增能力增加子命令，不增加对外 MCP 工具。
 聚合入口不能声明为只读；单个操作的只读、写入及外部资源属性在 help 中独立说明。
 
+`view.state`（内部 `tylina_view_state`）读取当前已提交的界面状态，不触发编译或文件读取。
+`view.set`（内部 `tylina_set_view`）使用 `{target, value}` 显式设置视图：
+`mode` 接受 `document` 或 `split`，`slides`、`workspace`、`agent`、`terminal`、`templates` 接受布尔值。
+返回 `null` 的界面能力在当前宿主不可用。Agent/Terminal 值表示面板是否打开，
+不表示焦点或被其他界面遮盖时的可见性。
+操作复用已有 controller 和焦点恢复逻辑，等待 React 提交所需状态后才返回；
+工作区变更、相反设置、取消和确认超时会结束等待，不回放旧请求或自动撤销已应用的状态。
+临时编辑器、IME 或结构拖动期间拒绝文档视图变更；打开侧栏不进入编译或文件导出队列。
+这组命令尚不包含侧栏子视图、History、设置、缩放、Presenter 或宿主窗口操作。
+
 `editor.state` 对应内部 `tylina_editor_context`，通过当前编辑器读取 mode、surface、active/main file、
 revision 和 selection/caret。正文选区返回完整文件 SHA-256、零基 UTF-16 半开范围与最多 32768 字符；
 超长选区明确截断。Source 使用当前 Monaco model，Document 使用真实 source-backed range。

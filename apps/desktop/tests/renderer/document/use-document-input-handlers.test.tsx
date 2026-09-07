@@ -23,6 +23,34 @@ afterEach(() => {
 })
 
 describe('Document input handlers', () => {
+  test('reports native composition synchronously before its queued source transaction starts', async () => {
+    const queued: (() => unknown)[] = []
+    const beginComposition = vi.fn(() => true), cancelComposition = vi.fn()
+    let handlers: ReturnType<typeof useDocumentInputHandlers>
+    function Harness() {
+      handlers = useDocumentInputHandlers({ sourceSelection: null,
+        sourceCommands: { beginComposition, cancelComposition } as unknown as DocumentSourceCommands,
+        pendingAnchoredSourceLensTriggerRef: useRef(null),
+        scheduleDocumentInput: (action) => queued.push(action) })
+      return null
+    }
+    container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    await act(async () => root?.render(<Harness />))
+    const captured = handlers!
+    act(() => {
+      captured.handleDocumentCompositionStart()
+      expect(captured.hasPendingComposition()).toBe(true)
+      expect(beginComposition).not.toHaveBeenCalled()
+      captured.handleDocumentCompositionEnd({ nativeEvent: { data: '' } } as Parameters<typeof captured.handleDocumentCompositionEnd>[0])
+      expect(captured.hasPendingComposition()).toBe(true)
+      queued[0]!()
+      expect(captured.hasPendingComposition()).toBe(false)
+    })
+    expect(cancelComposition).toHaveBeenCalledOnce()
+  })
+
   test('sends every non-empty compositionupdate directly to the compile draft', async () => {
     const beginComposition = vi.fn()
     const updateComposition = vi.fn()

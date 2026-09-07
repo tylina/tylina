@@ -13,8 +13,8 @@
 - [ ] 完成 one MCP/function tool + SDK command client 的三宿主真实验收；
       覆盖选区移焦、精确编辑、能力发现、图片结果、取消和会话切换。
 - [ ] 统一 Electron 与 Web/DSH 的 canonical 文件编辑入口，消除只能全文件写入和持久化版本差异。
-- [ ] 将侧栏、视图、Slides、Presenter、窗口、受支持设置与粘贴接到同一产品命令层；
-      读取真实状态，保留焦点、IME、History 和用户手势限制。
+- [ ] 在已接入的 `view.state` / `view.set` 上补齐侧栏子视图、History、缩放、Presenter、窗口、
+      受支持设置与粘贴；读取真实状态，保留焦点、IME、History 和用户手势限制。
 - [ ] 提供 CLI 和独立 `tylina/tylina-skill` 仓库/submodule，供 Codex、Claude Code 等外部 Agent 安装；
       通过 npm SDK 自包含使用，真实验收发现、选区、编辑、编译、渲染与 PDF/PNG/SVG 导出。
 - [ ] 梳理全部 Skills 的渐进发现、核心约束、领域资源和脚本；用实际 Agent 验证任务闭环。

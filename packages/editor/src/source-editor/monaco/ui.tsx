@@ -172,6 +172,7 @@ export function MonacoSourceEditor({
       domNode: overflowWidgetsHost.domNode
     })
     const commandTarget = registerMonacoCommandTarget(editor, {
+      hasPendingComposition: () => compositionGateRef.current.isActive || compositionEndPendingRef.current !== 0,
       surface: 'source',
       getFilePath: () => sourceDocumentRef.current.filePath
     })

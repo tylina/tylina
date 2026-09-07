@@ -24,6 +24,7 @@ export interface TylinaMcpActiveWorkspace {
 }
 
 interface TylinaMcpRendererHandlerOptions {
+  viewControl?: Pick<ReturnType<typeof import('./view-control').createViewControl>, 'read' | 'set'>
   readEditorContext?(): Promise<import('@tylina/editor-host/editor-context').TylinaEditorContext>
   activeWorkspaceRef: MutableRefObject<TylinaMcpActiveWorkspace>
   editorStateRef: MutableRefObject<{ workspace: WorkspaceState }>
@@ -39,7 +40,7 @@ export function useDocumentToolControl({
   switchMainFile,
   exportApi,
   languageServiceSession,
-  readEditorContext
+  readEditorContext, viewControl
 }: Omit<TylinaMcpRendererHandlerOptions, 'activeWorkspaceRef'> & {
   api: DocumentToolControlApi | undefined
   activeWorkspace: TylinaMcpActiveWorkspace
@@ -52,7 +53,7 @@ export function useDocumentToolControl({
     switchMainFile,
     exportApi,
     languageServiceSession,
-    readEditorContext
+    readEditorContext, viewControl
   }))
   handlerRef.current = createTylinaMcpRendererRequestHandler({
     activeWorkspaceRef,
@@ -60,12 +61,12 @@ export function useDocumentToolControl({
     switchMainFile,
     exportApi,
     languageServiceSession,
-    readEditorContext
+    readEditorContext, viewControl
   })
 
   useEffect(() => {
     if (!api) return
-    return api.onRequest((request) => handlerRef.current(request))
+    return api.onRequest((request, signal) => handlerRef.current(request, signal))
   }, [api])
 }
 
@@ -75,11 +76,12 @@ export function createTylinaMcpRendererRequestHandler({
   switchMainFile,
   exportApi,
   languageServiceSession,
-  readEditorContext
+  readEditorContext, viewControl
 }: TylinaMcpRendererHandlerOptions): (
-  request: TylinaMcpRendererRequest
+  request: TylinaMcpRendererRequest, signal?: AbortSignal
 ) => Promise<TylinaMcpRendererResult> {
-  return async (request) => {
+  return async (request, signal) => {
+    signal?.throwIfAborted()
     const activeWorkspace = requireActiveWorkspace(
       activeWorkspaceRef.current,
       request.workspaceIdentityPath
@@ -91,6 +93,13 @@ export function createTylinaMcpRendererRequestHandler({
       })
     )
 
+    if (request.kind === 'get-view-state' || request.kind === 'set-view') {
+      if (!viewControl) throw new Error('View control is unavailable in this host')
+      const state = request.kind === 'get-view-state' ? viewControl.read(activeWorkspace.rootPath) : await viewControl.set(request.change, signal, activeWorkspace.rootPath)
+      signal?.throwIfAborted()
+      requireActiveWorkspace(activeWorkspaceRef.current, request.workspaceIdentityPath)
+      return { kind: request.kind, state }
+    }
     if (request.kind === 'get-current-main-file') {
       return { kind: 'get-current-main-file', mainFile: currentMainFile }
     }

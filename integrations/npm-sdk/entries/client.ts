@@ -5,3 +5,5 @@ export type { EmbeddedFileReader, WorkspaceFileSystem, WorkspaceFileStat, Worksp
 export type { EmbeddedWorkspace, EmbeddedWorkspaceRemovals } from '@tylina/editor-host/embedded-workspace'
 
 export { createTylinaCommandClient } from '@tylina/agent-tools/commands'
+export type { TylinaViewState, TylinaViewChange } from '@tylina/editor-host/view-control'
+export type { TylinaEditorContext } from '@tylina/editor-host/editor-context'

@@ -1,3 +1,4 @@
+import { useOwnedViewAction } from '../document-tools/use-view-control'
 import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
 import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
 import {
@@ -132,6 +133,8 @@ export function WorkspaceAgentDock({
       if (previousFocus?.isConnected) previousFocus.focus()
     })
   }, [onOpenChange])
+
+  useOwnedViewAction('agent', useCallback((open: boolean) => { if (open) reveal(); else hide() }, [reveal, hide]))
 
   const revealWithAttachment = useCallback((
     attachment: WorkspaceAgentPromptAttachment | null,

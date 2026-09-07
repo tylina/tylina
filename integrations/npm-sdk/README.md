@@ -263,6 +263,27 @@ SHA-256, through one existing workspace transaction. `file.write` creates/replac
 Validate after source changes; use `render.page`/`render.overview` to inspect layout. `document.export`
 supports **PDF, PNG and SVG**; PDF takes an output file, PNG/SVG take a directory.
 
+### Control application views
+
+```ts
+import type { TylinaViewState } from 'tylina-sdk/client'
+
+const views = await tylina.query<TylinaViewState>('view.state')
+await tylina.query('view.set', { target: 'mode', value: 'split' })
+await tylina.query('view.set', { target: 'workspace', value: true })
+if (views.agent !== null) await tylina.query('view.set', { target: 'agent', value: true })
+```
+
+`mode` accepts `document` or `split`. The boolean targets are `slides`, `workspace`, `agent`,
+`terminal` and `templates`. A `null` state means the current host does not provide that surface.
+Agent and terminal values describe open state, not focus or visibility beneath another surface.
+Opening the terminal uses its normal controller, which may start the user's configured shell.
+Commands reuse UI controllers and return after the requested state is observed in a committed render.
+They do not wait behind document compilation or file exports. A mode change during IME or a temporary
+editor is rejected so the Agent cannot interrupt an uncommitted edit. Cancellation ends the wait;
+it does not roll back an already applied view change. Query `view.state` before retrying an uncertain result.
+Sidebar subviews, History, zoom, settings, Presenter and host windows are not yet part of this command set.
+
 Scripts can use variables, conditions and loops with these promises. `execute` preserves the complete
 receipt including images and `isError`; `query` returns structured data and throws on tool failure.
 The browser embedding requires no Bash, Node process or Tylina server. The host owns model requests,
