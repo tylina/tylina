@@ -1,9 +1,10 @@
 # Web development
 
-The standalone Web application now runs the shared editor with a real WASM compiler,
-browser workspaces, real Tinymist language services, file imports, and ZIP downloads.
-The Web port is still under active implementation; authenticated Git, browser AI, additional
-export workflows and harness workspace/session integration have remaining work. The acceptance checklist is [the Web plan](plans/web-version.md).
+The standalone Web application runs the shared editor with a real WASM compiler,
+browser workspaces, Tinymist language services, GitHub/GitLab import, browser AI, and export.
+It is statically hosted: document tools and agent orchestration run in the browser; model
+requests go directly to the configured API provider. See the [architecture contract](agents/architecture.md)
+for runtime boundaries and [current tasks](agents/todos.md) for outstanding acceptance work.
 
 Tylina uses one pinned `vendor/tinymist` submodule for the native sidecar, native LSP, and
 WebAssembly compiler. Changes to that dependency are committed and pushed to
@@ -33,13 +34,19 @@ the current workspace without requiring a successful save. Cache Storage contain
 rebuildable compiler, font, and package assets. Clearing site data removes browser workspaces;
 keep ZIP backups for documents you need outside this browser.
 
-Use **File → Open from URL…** for a public GitHub repository or file URL, or a saved Tylina
-workspace link. The shared dialog accepts an optional branch/tag/commit and a main file relative
-to the repository root. With multiple candidates and no `main.typ`, select Main in Files after
-opening. Source files, images, fonts and other repository files are imported together.
-Downloads are bounded to 4096 files, 64 MiB per file and 128 MiB total. Symlinks, submodules,
-LFS-expanded blobs and truncated trees are rejected instead of silently importing an incomplete
-project. Private repositories and authenticated push/pull are still in development.
+Use the globe button in Workspaces or **File → Open from URL…** to open a GitHub repository,
+a GitLab repository (including a configured instance), or a saved Tylina workspace link.
+The dialog offers complete-repository, subdirectory, and dependency-only loading. Branch and
+main-file options are expandable; the main file is relative to the selected workspace root.
+Dependency-only loading fetches files as Typst requests them. Partial copies can be edited and
+exported; direct push is available only for supported complete repositories.
+
+For GitHub, **Connect GitHub · optional** accepts a token in the same dialog. An access or
+rate-limit error expands that control and offers retry without losing the opening options.
+Credentials use the shared account service and never enter workspace or share URLs. GitLab
+authentication and account actions follow the selected instance. With multiple main-file
+candidates, select Main in Files after opening. Repository limits and rejected entry types are
+defined by the [repository implementation](../packages/repository/src).
 
 Addresses work under any static deployment directory without a server rewrite:
 

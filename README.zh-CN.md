@@ -1,0 +1,45 @@
+<p align="center"><img src="docs/media/tylina.svg" width="72" alt="Tylina"></p>
+<h1 align="center">Tylina</h1>
+<p align="center"><strong>直接在页面上写作，用 Typst 完成排版。</strong></p>
+<p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
+<p align="center"><a href="https://tylina.github.io/app/">打开 Web 编辑器</a> · <a href="https://tylina.github.io/download/">下载桌面版</a> · <a href="https://tylina.github.io/demo/">观看演示</a></p>
+
+Tylina 是一款以文档为中心的 [Typst](https://typst.app/) 编辑器，可以在浏览器和桌面使用。
+直接在排版后的页面上写作，需要精细调整时，再打开旁边的源码。
+
+[![在 Tylina 中编辑 Typst 文档](https://tylina.github.io/demo.gif)](https://tylina.github.io/demo/)
+
+## 从想法到完整文档
+
+**简历、海报、学术 Slides、图表、论文、笔记、报告、书籍**，都可以从这里开始。
+浏览模板库，打开已有 Typst 项目，或让 AI 助手帮你完成初稿。
+
+- **自然地写作。** 默认在文档上编辑；Split 提供完整源码编辑器，Source Lens 可以就地修改一小段源码。
+- **与 Agent 一起创作。** 会话与文档工具就在侧边栏。浏览器直接连接你配置的模型服务，桌面版还支持 ACP Agent。
+- **演示与交付。** Slides Mode、演讲者视图、公式和图表工具，以及 PDF 和工作区导出，都在同一个编辑器中。
+- **保留自己的文件。** 项目始终是普通 Typst 源码与资源，支持本地工作区、版本历史和 GitHub/GitLab 导入。支持的完整仓库还可以通过 Git 同步。
+- **适应你的习惯。** 浅色与深色模式、中文与英文界面，字体随文档需要加载。
+
+[浏览模板与示例 →](https://tylina.github.io/#scenes)
+
+## 选择你的使用方式
+
+| | 开始使用 | 编译在哪里运行 |
+| --- | --- | --- |
+| **Web** | [打开 Tylina](https://tylina.github.io/app/) | 浏览器内的 WASM Worker，无需 Tylina 服务器或本地安装 |
+| **桌面版** | [下载 macOS、Windows 或 Linux 版本](https://tylina.github.io/download/) | 电脑上的原生 Typst/Tinymist 进程 |
+| **DeepSeek Harness** | [dsh-tylina](https://github.com/tylina/dsh-tylina) | 浏览器 WASM 或 Harness 主机上的原生进程，与当前会话共享工作区 |
+
+Web 工作区保存在当前浏览器中，可以下载工作区 ZIP 留存副本。
+AI 是可选功能，使用你配置的服务和 API key；模型请求直接发给相应服务商。
+
+## 开发与接入
+
+Web 与 Electron 共用编辑器，通过独立的宿主适配层处理存储、菜单和运行时能力。
+其他 Web 平台也可以通过嵌入 SDK 接入同一个编辑器。
+
+[开发指南](docs/development.md) · [Web 开发](docs/web-development.md) · [嵌入 API](packages/embed/README.md) · [版本发布](docs/releasing.md)
+
+Tylina 仍在持续开发中。欢迎[反馈问题](https://github.com/OrangeX4/tylina/issues)，尽可能附上复现步骤和示例文档。
+
+<sub>Tylina 是专有软件。源码公开不代表授予开源许可；第三方组件、模板和字体保留各自的许可证。</sub>
