@@ -70,7 +70,7 @@ packages/browser-host/          Browser storage, file workflows, menus, and life
 packages/repository/            Portable GitHub client and verified repository downloads
 packages/node-runtime/          Shared native compiler/LSP sessions outside Electron
 packages/embed/                 Lightweight editor embedding SDK
-integrations/deepseek-harness/   Independent dsh-tylina submodule (native and WASM bundles)
+integrations/dsh-tylina/   Independent dsh-tylina submodule (native and WASM bundles)
 packages/document-intelligence/ TypeScript provider contracts and editing boundary
 crates/tylina-tinymist/         Native Typst/Tinymist sidecar
 packages/wasm-runtime/          Browser WASM build and real-runtime tests

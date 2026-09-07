@@ -281,7 +281,7 @@ Electron 只注入其网络和路径适配，宿主销毁必须等待自己启�
 
 ### DeepSeek Harness
 
-`integrations/deepseek-harness` 是 `tylina/dsh-tylina` 的独立 submodule，
+`integrations/dsh-tylina` 是 `tylina/dsh-tylina` 的独立 submodule，
 以两个 profile bundle 分发相同 Web 应用。
 集成仓库拥有自己的 lockfile、测试和打包流程，通过 `tylina-source.json` 固定共用源码 revision，
 可独立 clone 和构建，不依赖父仓库目录或未发布的 workspace 包。

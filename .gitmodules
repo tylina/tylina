@@ -2,6 +2,6 @@
 	path = vendor/tinymist
 	url = https://github.com/OrangeX4/tinymist.git
 	branch = feat/tylina-web
-[submodule "integrations/deepseek-harness"]
-	path = integrations/deepseek-harness
+[submodule "integrations/dsh-tylina"]
+	path = integrations/dsh-tylina
 	url = https://github.com/tylina/dsh-tylina.git
