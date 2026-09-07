@@ -44,3 +44,36 @@ for (const example of REPOSITORY_EXAMPLES) test(`public example ${example.name} 
   await expect(page.locator('#web-notice')).toBeHidden()
   await page.screenshot({ path: `../../.benchmarks/web-example-${example.name}.png` })
 })
+
+test('repository rate-limit recovery connects GitHub in place and retries with session credentials', async ({ page }) => {
+  const token = 'test-only-github-token'
+  const requests: (string | undefined)[] = []
+  await page.route('https://api.github.com/**', async (route) => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/user') {
+      expect(route.request().headers().authorization).toBe(`Bearer ${token}`)
+      await route.fulfill({ json: { login: 'writer', id: 42, name: 'Writer' } })
+    } else {
+      requests.push(route.request().headers().authorization)
+      await route.fulfill({ status: 403, json: { message: 'API rate limit exceeded' } })
+    }
+  })
+  await page.goto('./')
+  await webMenuAction(page, 'File', 'Open from GitHub / GitLab…')
+  const dialog = page.getByRole('dialog', { name: 'Open a workspace', exact: true })
+  await dialog.getByLabel('Repository or workspace URL').fill('https://github.com/testing/private')
+  await dialog.getByRole('button', { name: 'Open workspace', exact: true }).click()
+  await expect(dialog.getByRole('alert').first()).toContainText('rate limit')
+  await dialog.getByLabel('Personal access token', { exact: true }).fill(token)
+  await dialog.getByRole('button', { name: 'Connect GitHub', exact: true }).click()
+  await expect(dialog).toContainText('writer')
+  await expect(dialog.getByLabel('Repository or workspace URL')).toHaveValue('https://github.com/testing/private')
+  await dialog.getByRole('button', { name: 'Retry opening', exact: true }).click()
+  await expect.poll(() => requests.at(-1)).toBe(`Bearer ${token}`)
+  expect(requests[0]).toBeUndefined()
+  expect(page.url()).not.toContain(token)
+  await expect(dialog.getByLabel('Personal access token', { exact: true })).toHaveCount(0)
+  await page.reload()
+  await webMenuAction(page, 'File', 'Open from GitHub / GitLab…')
+  await expect(dialog).toContainText('writer')
+})

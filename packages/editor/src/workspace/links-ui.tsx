@@ -8,6 +8,7 @@ import { repositoryInputAddress, type RepositoryInputPlatform } from '@tylina/ed
 import type { WorkspaceLinkOpenRequest } from '@tylina/editor-host/workspace-links'
 import { RepositoryExamples } from './repository-examples'
 import { RepositoryFields } from './repository-fields'
+import { RepositoryAccount } from './repository-account'
 import './links.css'
 
 export function WorkspaceLinks() {
@@ -16,15 +17,17 @@ export function WorkspaceLinks() {
   const { t } = useI18n()
   const [mode, setMode] = useState<'open' | 'share' | null>(null)
   const [error, setError] = useState('')
+  const [platform, setPlatform] = useState<RepositoryInputPlatform>('link')
   const [busy, setBusy] = useState(false)
   const [progress, setProgress] = useState<{ completed: number; total: number } | null>(null)
   const [backgroundProgress, setBackgroundProgress] = useState<{ id: string; completed: number; total: number } | null>(null)
   const [links, setLinks] = useState<{ local: string; remote?: string } | null>(null)
   const request = useRef<string | null>(null)
+  const lastTarget = useRef<Omit<WorkspaceLinkOpenRequest, 'id'> | null>(null)
   const dialog = useRef<HTMLElement>(null)
   const close = () => { if (request.current) api?.cancel(request.current); request.current = null; setMode(null); setBusy(false) }
   useDialogFocus(mode !== null, dialog, close)
-  useEffect(() => api?.onShow((next) => { setError(''); setProgress(null); setLinks(null); setMode(next) }), [api])
+  useEffect(() => api?.onShow((next) => { setError(''); setProgress(null); setLinks(null); lastTarget.current = null; setPlatform('link'); setMode(next) }), [api])
   useEffect(() => api?.onProgress((value) => {
     if (value.id === request.current) setProgress(value.total ? value : null)
     else setBackgroundProgress((current) => value.finished ? current?.id === value.id ? null : current : value)
@@ -42,6 +45,8 @@ export function WorkspaceLinks() {
     <button type="button" onClick={() => api.cancel(backgroundProgress.id)}>{t('links.cancel')}</button>
   </div> : null
   const open = async (target: Omit<WorkspaceLinkOpenRequest, 'id'>) => {
+    if (request.current) return
+    lastTarget.current = target
     const id = crypto.randomUUID()
     request.current = id
     setBusy(true); setError(''); setProgress(null)
@@ -76,9 +81,12 @@ export function WorkspaceLinks() {
         <button type="button" aria-label={t('common.close')} onClick={close}><IconX size={17} /></button></header>
       {mode === 'open' ? <form className="workspaceLinksBody" onSubmit={(event) => { void submit(event) }}>
         <p>{t('links.description')}</p>
-        <RepositoryFields busy={busy} />
+        <RepositoryFields busy={busy} onPlatform={setPlatform} />
         {busy && <p role="status">{progress ? t('links.progress', progress) : t('links.opening')}</p>}
-        {error && <p role="alert" className="workspaceLinksError">{error}</p>}
+        {error && <div className="workspaceRepositoryFailure"><p role="alert" className="workspaceLinksError">{error}</p>
+          {lastTarget.current && <button type="button" disabled={busy} onClick={() => { if (lastTarget.current) void open(lastTarget.current) }}>{t('links.retry')}</button>}
+        </div>}
+        {platform !== 'gitlab' && host.workspaceGit?.account && <RepositoryAccount api={host.workspaceGit} reveal={Boolean(error)} disabled={busy} />}
         <footer><button type="button" onClick={close}>{t('links.cancel')}</button><button type="submit" disabled={busy}>{t('links.submit')}</button></footer>
         <RepositoryExamples busy={busy} onOpen={(target) => { void open(target) }} />
       </form> : <div className="workspaceLinksBody">{links && <>{link('local', links.local)}{links.remote && link('remote', links.remote)}</>}
