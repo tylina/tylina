@@ -297,6 +297,8 @@ Tylina 主仓库不再把集成包纳入自己的 pnpm workspace 或版本一致
 不在插件产物内重复复制编辑器、字体或 Skills。npm 安装包含完整资源，浏览器仍按需加载。
 WASM bundle 使用浏览器 Worker；native bundle 按 OS 和架构解析可选的 Tinymist binary 包，
 通过宿主注入的同源 endpoint 连接共用 Node 运行时。
+平台依赖使用固定版本的 npm 包或公开 Release 编译归档；锁文件记录内容完整性，
+安装不需要核心源码或 Rust 工具链。
 每条连接独立拥有 preview、command 与 LSP 会话；关闭连接或卸载插件时销毁进程并拒绝 pending requests。
 普通 URL 参数不能选择原生进程、命令、cwd 或编译的磁盘权限。
 
