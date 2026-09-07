@@ -1,3 +1,4 @@
+import { SOURCE_EDITOR_LANGUAGE_SERVICE_RESET_NOTIFICATION, type SourceEditorLanguageServiceReset, type SourceEditorLanguageServiceServerNotification } from '@tylina/editor-host/source-editor-language-service'
 import { createTinymistClient, createWorkspaceFileTransport, type WorkspaceFileResolver } from '@tylina/document-intelligence/protocol'
 import type { EmbeddedRuntime } from '@tylina/embed/types'
 
@@ -13,9 +14,18 @@ export function createRemoteBrowserRuntime(runtime: EmbeddedRuntime, resolveFile
   return {
     compiler: compiler('compiler'), sourceCommands: compiler('commands'),
     languageService: {
-      request: (payload: { method: string; params: unknown }) => runtime.request({ channel: 'language', type: 'request', payload }),
+      request: (payload: { method: string; params: unknown }, signal?: AbortSignal) => runtime.request({ channel: 'language', type: 'request', payload }, signal),
       async notify(payload: { method: string; params: unknown }) { await runtime.request({ channel: 'language', type: 'notification', payload }) },
-      onNotification: runtime.onNotification,
+      onNotification(handler: (notification: SourceEditorLanguageServiceServerNotification) => void) {
+        return runtime.onNotification((notification) => {
+          if (notification.method !== SOURCE_EDITOR_LANGUAGE_SERVICE_RESET_NOTIFICATION) handler(notification)
+        })
+      },
+      onReset(handler: (event: SourceEditorLanguageServiceReset) => void) {
+        return runtime.onNotification((notification) => {
+          if (notification.method === SOURCE_EDITOR_LANGUAGE_SERVICE_RESET_NOTIFICATION) handler({})
+        })
+      },
       dispose() { runtime.dispose() }
     }
   }

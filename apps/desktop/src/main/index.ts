@@ -185,7 +185,8 @@ if (userDataOverride) app.setPath('userData', userDataOverride)
 const hasSingleInstanceLock = app.requestSingleInstanceLock()
 if (!hasSingleInstanceLock) app.quit()
 const remoteDebuggingPort = process.env.TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT?.trim()
-const { sourceEditorLanguageService, templateLanguageService } = createDesktopLanguageServices()
+const engineOperations = createDesktopEngineOperations()
+const { sourceEditorLanguageService, templateLanguageService } = createDesktopLanguageServices(engineOperations.observe('language'))
 const workspacePersistencePaths = createWorkspacePersistencePaths(
   createTylinaUserDataDir({
     appDataPath: app.getPath('appData'),
@@ -430,7 +431,6 @@ if (isDev && remoteDebuggingPort) {
   app.commandLine.appendSwitch('remote-debugging-port', remoteDebuggingPort)
 }
 
-const engineOperations = createDesktopEngineOperations()
 registerDocumentIntelligenceIpc(
   ipcMain,
   createDocumentIntelligenceService(sidecarProcessOptions, engineOperations.observe)

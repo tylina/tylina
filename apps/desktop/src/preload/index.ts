@@ -13,7 +13,7 @@ import {
   normalizeSmoothCaretAnimation,
   normalizeWhitespaceHintDisplay
 } from '@tylina/editor-host/editor-settings'
-import { SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS } from '@tylina/editor-host/source-editor-language-service'
+import { createLanguageServicePreload } from './source-editor-language-service'
 import { EXPORT_CHANNELS } from '@tylina/editor-host/export'
 import { TEMPLATE_GALLERY_CHANNELS } from '@tylina/editor-host/template-gallery'
 import { SYMBOL_PALETTE_CHANNELS } from '@tylina/editor-host/symbol-palette'
@@ -362,26 +362,7 @@ const api: TylinaApi = {
   },
   engineOperations: createEngineOperationsPreload(ipcRenderer),
   documentIntelligence: createDocumentIntelligencePreloadApi(ipcRenderer),
-  sourceEditorLanguageService: {
-    request(request) {
-      return ipcRenderer.invoke(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.request, request)
-    },
-    notify(notification) {
-      return ipcRenderer.invoke(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.notify, notification)
-    },
-    onNotification(handler) {
-      const listener = (_event: IpcRendererEvent, notification: unknown): void => {
-        handler(notification as Parameters<typeof handler>[0])
-      }
-      ipcRenderer.on(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.serverNotification, listener)
-      return () => {
-        ipcRenderer.removeListener(
-          SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.serverNotification,
-          listener
-        )
-      }
-    }
-  },
+  sourceEditorLanguageService: createLanguageServicePreload(ipcRenderer),
   editorSettings: {
     showSettings(section) {
       return ipcRenderer.invoke(

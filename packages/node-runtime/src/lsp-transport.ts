@@ -46,7 +46,7 @@ export interface TinymistLspTransport {
   request(method: string, params: unknown): Promise<unknown>
   onNotification(handler: (notification: LspJsonRpcMessage) => void): () => void
   onRequest(handler: (request: LspJsonRpcMessage) => unknown | Promise<unknown>): () => void
-  dispose(): void
+  dispose(reason?: Error): void
 }
 
 const headerSeparator = Buffer.from('\r\n\r\n', 'ascii')
@@ -200,7 +200,7 @@ export function createTinymistLspTransport({
     rejectAll(error)
     notificationHandlers.clear()
     requestHandlers.clear()
-    if (kill) child.kill()
+    if (kill) child.kill('SIGKILL')
   }
 
   function rejectAll(error: Error): void {
@@ -266,8 +266,8 @@ export function createTinymistLspTransport({
       }
     },
 
-    dispose() {
-      finish(new Error('Tinymist LSP transport disposed'), true)
+    dispose(reason) {
+      finish(reason ?? new Error('Tinymist LSP transport disposed'), true)
     }
   }
 }

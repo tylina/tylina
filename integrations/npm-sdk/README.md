@@ -229,11 +229,16 @@ processes. Native host-backed reads require matching compiler, LSP and Web asset
 current source. With `fileSystem`, the compiler reports actual missing paths and the editor requests
 only those bytes from the host. It never grants disk access based on browser-supplied paths.
 The complete dependency round trip preserves source revision order and is cancelled on disposal.
-Compiler and document-command calls also carry per-request cancellation through MessagePort and the
+Compiler, document-command and language-service calls carry per-request cancellation through MessagePort and the
 runtime WebSocket. A custom `EmbeddedRuntime.request(request, signal?)` must forward that signal to
 its compiler owner. Cancelling an active native query stops its owned sidecar and rejects that
 engine's pending requests; a later explicit request starts a fresh engine. The other compiler channel
-remains independent. In-flight native LSP request cancellation is not yet implemented.
+remains independent. Cancelling an active native LSP request stops the language-service process and
+its pending requests; the pinned Tinymist does not implement `$/cancelRequest`. A shared initialization
+continues while another caller still needs it. The runtime emits `tylina/languageServiceReset` through
+`onNotification`, so the editor discards initialization, open-file and resource mirrors. The next
+source synchronization initializes a fresh service with current source. Custom runtimes that reset
+their LSP must emit this lifecycle notification too; resetting only the caller's promise is insufficient.
 
 `fileSystem` callbacks receive a signal for their active consumers. Reads of the same path are shared;
 the final consumer's cancellation aborts host I/O, and late bytes or directory entries are not admitted.

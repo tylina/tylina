@@ -258,7 +258,8 @@ MessagePort 以请求 ID 传递取消，接收端创建自己的 AbortSignal；�
 无超时的保存和工具调用仍等待真实确认，取消不提前释放已经开始的持久化操作。
 远程 compiler/commands 请求通过 SDK、认证 WebSocket 与 Native transport 传递 signal；
 停止对应 sidecar 时，同一引擎的等待请求一并取消，独立 preview/commands 引擎继续可用。
-取消类型使用显式协议字段传递，不将它降级成普通编译诊断。原生 LSP 的在途逐请求取消仍待接入。
+取消类型使用显式协议字段传递，不将它降级成普通编译诊断。
+原生 LSP 请求也传递 signal；停止语言服务进程后通过 `tylina/languageServiceReset` 通知编辑器重建镜像。
 宿主未启用时拒绝工具调用，不能由普通 URL 参数扩大权限。
 文档工具的 renderer control 独立于 Agent 会话 API；
 宿主接管聊天界面不能中断 main file transaction 或真实导出。
@@ -2004,19 +2005,24 @@ Web 编译、源码命令与 LSP 使用独立 Worker，实例之间可并行；
 引擎 transport 在请求进入时登记任务，完成、失败或销毁时结束任务。
 共享任务模型仅在等待达到 1000ms 后发布 UI 状态，快请求不触发视图更新；
 每个引擎只显示最早的慢任务，包含排队时间。
-Web 编译、源码命令、LSP 与 Electron 文档 sidecar 接入同一模型和编辑器浮层。
+Web 编译、源码命令、LSP 与 Electron 文档 sidecar、原生 LSP 接入同一模型和编辑器浮层。
 
 取消由引擎所有者执行：Web 终止对应 Worker 并中止其文件下载，
-Electron 终止对应文档 sidecar 进程；两者立即拒绝该实例全部等待请求。
+Electron 终止对应文档 sidecar 或 LSP 进程；两者立即拒绝该实例全部等待请求。
 主动取消不进入崩溃自动重试，也不回放已经取消的编辑计划。
 取消编译同时清除尚未提交给 transport 的下一次排版请求，保留该请求对应的 canonical source；
 后续新的编辑重新编译，取消本身不展示编译错误或删除最后成功预览。
 Electron IPC 以显式协议值传递取消，再恢复为同一取消错误类型，不解析错误消息。
+源码功能适配层将该类型视为正常结束，不记录为错误日志；其它真实失败仍保留错误报告。
 
-Web LSP 重置后通知共享会话清除 initialize、已打开文件及资源镜像和 readiness，
+Web 与原生 LSP 重置后通知共享会话清除 initialize、已打开文件及资源镜像和 readiness，
 下一次源码同步重新初始化并提交当前文档，不能沿用已死亡服务的镜像。
-旧 initialize 请求的迟到拒绝不能重置新一代 Worker。
-Electron 原生 LSP 尚未接入此手动取消入口。
+旧 initialize 请求的迟到拒绝不能重置新一代引擎，即使两次初始化使用同一工作区路径。
+当前固定版本 Tinymist 未实现 `$/cancelRequest`；原生取消必须停止实际进程，不能只发送通知或结束等待。
+共享初始化按等待者管理；一个调用者取消时，仍有其它等待者的初始化继续，最后一个等待者取消才停止进程。
+手动取消引擎则结束该引擎全部等待任务；已完成调用的 signal 不能影响后续请求。
+真实覆盖包括 native LSP cancellation smoke、`embedding-cancellation.pw.ts` 与
+`tests/integrations/electron-lsp-cancellation.mjs`；分别验证进程退出、跨宿主重建和窗口内继续补全、编辑与保存。
 
 Worker 按请求 ID 报告排队、初始化、执行与依赖加载阶段；进度消息不完成请求，也不延长超时。
 仅已经显示的慢任务更新视图；完成或重置后的旧进度不得重新打开提示。

@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
+import { EngineOperationCancelled } from '@tylina/document-intelligence/protocol'
 
 import {
   SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS,
@@ -8,6 +9,34 @@ import { forwardSourceEditorLanguageServiceNotifications, registerSourceEditorLa
 import { createSourceEditorLanguageService, type SourceEditorLanguageService } from '@tylina/node-runtime/language-service'
 
 describe('source editor language service IPC', () => {
+  test('preserves explicit cancellation through Electron serialization without masking failures', async () => {
+    const handlers = new Map<string, (...args: unknown[]) => unknown>()
+    const service: SourceEditorLanguageService = {
+      request: vi.fn().mockRejectedValueOnce(new EngineOperationCancelled()).mockRejectedValueOnce(new Error('LSP failed')),
+      notify: vi.fn(), onNotification: vi.fn()
+    }
+    registerSourceEditorLanguageServiceIpc({ handle: (channel, handler) => { handlers.set(channel, handler) } }, service)
+    const request = () => handlers.get(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.request)!({}, { method: 'textDocument/hover', params: {} })
+    await expect(request()).resolves.toEqual({ '$tylina:engine-cancelled': true })
+    await expect(request()).rejects.toThrow('LSP failed')
+  })
+
+  test('forwards reset independently from ordinary notifications and releases both subscriptions', () => {
+    let reset!: () => void
+    const stopReset = vi.fn(), stopNotifications = vi.fn()
+    const service: SourceEditorLanguageService = {
+      request: vi.fn(), notify: vi.fn(), onNotification: () => stopNotifications,
+      onReset: (handler) => { reset = () => handler({}); return stopReset }
+    }
+    const webContents = { send: vi.fn() }
+    const stop = forwardSourceEditorLanguageServiceNotifications({ service, webContents })
+    reset()
+    expect(webContents.send).toHaveBeenCalledExactlyOnceWith(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.reset, {})
+    stop()
+    expect(stopReset).toHaveBeenCalledTimes(1)
+    expect(stopNotifications).toHaveBeenCalledTimes(1)
+  })
+
   test('starts the Tinymist transport lazily when renderer sends LSP traffic', async () => {
     const transportNotificationHandlers: Array<
       (notification: SourceEditorLanguageServiceServerNotification) => void

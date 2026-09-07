@@ -1,3 +1,4 @@
+import { unwrapEngineCancellation } from '@tylina/editor-host/engine-cancellation-ipc'
 import type {
   SourceEditorLanguageServiceApi,
   SourceEditorLanguageServiceServerNotification
@@ -143,7 +144,7 @@ export function createSourceEditorLanguageServiceIpcTransport(
       return api.notify({ method, params })
     },
     request(method, params) {
-      return api.request({ method, params })
+      return api.request({ method, params }).then(unwrapEngineCancellation)
     }
   }
 }

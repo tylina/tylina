@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from 'vitest'
+import { EngineOperationCancelled } from '@tylina/document-intelligence/protocol'
 
 import { createWorkspaceState } from '@tylina/document-intelligence'
 
@@ -17,6 +18,14 @@ import {
 import { createSourceEditorDocument } from '../../../../../../packages/editor/src/source-editor/model'
 
 describe('source editor language service IPC transport', () => {
+  test('restores cancellation identity in the renderer after crossing contextBridge', async () => {
+    const api = createLanguageServiceApi()
+    vi.mocked(api.request).mockResolvedValueOnce({ '$tylina:engine-cancelled': true }).mockResolvedValueOnce(null)
+    const transport = createSourceEditorLanguageServiceIpcTransport(api)
+    await expect(transport.request!('textDocument/hover', {})).rejects.toBeInstanceOf(EngineOperationCancelled)
+    await expect(transport.request!('textDocument/hover', {})).resolves.toBeNull()
+  })
+
   test('lets the renderer client send document lifecycle and request traffic through preload API', async () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({ contents: 'hover result' })

@@ -13,7 +13,7 @@ export type RuntimeRequest =
 
 /** One owned runtime per embedding. A Node integration implements this over its authenticated transport. */
 export interface EmbeddedRuntime {
-  /** Forward compiler/command cancellation to the engine owner; native LSP cancellation is not yet available. */
+  /** Forward cancellation to the engine owner. LSP resets must notify clients to discard their old mirrors. */
   request(request: RuntimeRequest, signal?: AbortSignal): Promise<unknown>
   onNotification(handler: (notification: SourceEditorLanguageServiceServerNotification) => void): () => void
   dispose(): void

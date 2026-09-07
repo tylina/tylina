@@ -1,4 +1,5 @@
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
+import { reportLanguageServiceError } from '../language-service/errors'
 
 import {
   createMonacoCodeActionList,
@@ -125,7 +126,7 @@ export function registerMonacoSourceEditorLanguageProviders({
             }
           })
         } catch (error) {
-          console.error('Source editor completion failed', error)
+          reportLanguageServiceError('Source editor completion failed', error)
           return { suggestions: [] }
         }
       },
@@ -168,7 +169,7 @@ export function registerMonacoSourceEditorLanguageProviders({
             }
           }) as monaco.languages.CompletionItem
         } catch (error) {
-          console.error('Source editor completion resolve failed', error)
+          reportLanguageServiceError('Source editor completion resolve failed', error)
           return item
         }
       }
@@ -197,7 +198,7 @@ export function registerMonacoSourceEditorLanguageProviders({
             uri: request.sourceDocument.uri
           })
         } catch (error) {
-          console.error('Source editor hover failed', error)
+          reportLanguageServiceError('Source editor hover failed', error)
           return createSourceEditorHover({
             response: null,
             diagnosticMarkers: diagnosticMarkersRef.current,
@@ -227,7 +228,7 @@ export function registerMonacoSourceEditorLanguageProviders({
           })
           return createMonacoSignatureHelp({ response })
         } catch (error) {
-          console.error('Source editor signature help failed', error)
+          reportLanguageServiceError('Source editor signature help failed', error)
           return null
         }
       }
@@ -259,7 +260,7 @@ export function registerMonacoSourceEditorLanguageProviders({
             }
           })
         } catch (error) {
-          console.error('Source editor document highlights failed', error)
+          reportLanguageServiceError('Source editor document highlights failed', error)
           return []
         }
       }
@@ -284,7 +285,7 @@ export function registerMonacoSourceEditorLanguageProviders({
             createResource: (uri) => monaco.Uri.parse(uri)
           })
         } catch (error) {
-          console.error('Source editor document links failed', error)
+          reportLanguageServiceError('Source editor document links failed', error)
           return { links: [] }
         }
       }
@@ -313,7 +314,7 @@ export function registerMonacoSourceEditorLanguageProviders({
             }
           })
         } catch (error) {
-          console.error('Source editor folding ranges failed', error)
+          reportLanguageServiceError('Source editor folding ranges failed', error)
           return []
         }
       }
@@ -335,7 +336,7 @@ export function registerMonacoSourceEditorLanguageProviders({
           })
           return createMonacoDocumentColors({ response })
         } catch (error) {
-          console.error('Source editor document colors failed', error)
+          reportLanguageServiceError('Source editor document colors failed', error)
           return []
         }
       },
@@ -359,7 +360,7 @@ export function registerMonacoSourceEditorLanguageProviders({
             })
           return createMonacoColorPresentations({ response })
         } catch (error) {
-          console.error('Source editor color presentations failed', error)
+          reportLanguageServiceError('Source editor color presentations failed', error)
           return []
         }
       }
@@ -401,7 +402,7 @@ export function registerMonacoSourceEditorLanguageProviders({
             })
           })
         } catch (error) {
-          console.error('Source editor inlay hints failed', error)
+          reportLanguageServiceError('Source editor inlay hints failed', error)
           return (
             inlayHintsCache.restore({
               uri: request.sourceDocument.uri,
@@ -436,7 +437,7 @@ export function registerMonacoSourceEditorLanguageProviders({
             createResource: (uri) => monaco.Uri.parse(uri)
           }) as monaco.languages.InlayHint
         } catch (error) {
-          console.error('Source editor inlay hint resolve failed', error)
+          reportLanguageServiceError('Source editor inlay hint resolve failed', error)
           return hint
         }
       }
@@ -463,7 +464,7 @@ export function registerMonacoSourceEditorLanguageProviders({
             createResource: (uri) => monaco.Uri.parse(uri)
           })
         } catch (error) {
-          console.error('Source editor definition failed', error)
+          reportLanguageServiceError('Source editor definition failed', error)
           return []
         }
       }
@@ -491,7 +492,7 @@ export function registerMonacoSourceEditorLanguageProviders({
             createResource: (uri) => monaco.Uri.parse(uri)
           })
         } catch (error) {
-          console.error('Source editor references failed', error)
+          reportLanguageServiceError('Source editor references failed', error)
           return []
         }
       }
@@ -514,7 +515,7 @@ export function registerMonacoSourceEditorLanguageProviders({
           })
           return createMonacoDocumentSymbols({ response })
         } catch (error) {
-          console.error('Source editor document symbols failed', error)
+          reportLanguageServiceError('Source editor document symbols failed', error)
           return []
         }
       }
@@ -537,7 +538,7 @@ export function registerMonacoSourceEditorLanguageProviders({
           })
           return createMonacoSelectionRanges({ response })
         } catch (error) {
-          console.error('Source editor selection ranges failed', error)
+          reportLanguageServiceError('Source editor selection ranges failed', error)
           return []
         }
       }
@@ -575,7 +576,7 @@ export function registerMonacoSourceEditorLanguageProviders({
             text: renameLocation.placeholder ?? model.getValueInRange(renameLocation.range)
           }
         } catch (error) {
-          console.error('Source editor prepare rename failed', error)
+          reportLanguageServiceError('Source editor prepare rename failed', error)
           return createMonacoRenameRejection({
             position,
             reason: RENAME_PREPARE_FAILED_REASON
@@ -604,7 +605,7 @@ export function registerMonacoSourceEditorLanguageProviders({
             createResource: (uri) => monaco.Uri.parse(uri)
           }) ?? createMonacoRenameEditRejection()
         } catch (error) {
-          console.error('Source editor rename failed', error)
+          reportLanguageServiceError('Source editor rename failed', error)
           return createMonacoRenameEditRejection()
         }
       }
@@ -628,7 +629,7 @@ export function registerMonacoSourceEditorLanguageProviders({
           })
           return createMonacoTextEdits({ response })
         } catch (error) {
-          console.error('Source editor formatting failed', error)
+          reportLanguageServiceError('Source editor formatting failed', error)
           return []
         }
       }
@@ -653,7 +654,7 @@ export function registerMonacoSourceEditorLanguageProviders({
           })
           return createMonacoTextEdits({ response })
         } catch (error) {
-          console.error('Source editor range formatting failed', error)
+          reportLanguageServiceError('Source editor range formatting failed', error)
           return []
         }
       }
@@ -682,7 +683,7 @@ export function registerMonacoSourceEditorLanguageProviders({
             createResource: (uri) => monaco.Uri.parse(uri)
           })
         } catch (error) {
-          console.error('Source editor code action failed', error)
+          reportLanguageServiceError('Source editor code action failed', error)
           return emptyMonacoCodeActionList()
         }
       },
@@ -708,7 +709,7 @@ export function registerMonacoSourceEditorLanguageProviders({
             createResource: (uri) => monaco.Uri.parse(uri)
           }) as monaco.languages.CodeAction
         } catch (error) {
-          console.error('Source editor code action resolve failed', error)
+          reportLanguageServiceError('Source editor code action resolve failed', error)
           return action
         }
       }
@@ -749,7 +750,7 @@ export function registerMonacoSourceEditorLanguageProviders({
           ) return null
           return createMonacoSemanticTokens(response, { source: modelSnapshot.source })
         } catch (error) {
-          console.error('Source editor semantic tokens failed', error)
+          reportLanguageServiceError('Source editor semantic tokens failed', error)
           return null
         }
       },

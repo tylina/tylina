@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRuntimeSocket } from '../../../../integrations/dsh-tylina/plugin/src/socket'
 
@@ -38,11 +39,21 @@ for (const mode of ['WASM', 'Native'] as const) test(`${mode} embedding cancels 
     await page.evaluate(async ({ sdk, socketSdk, endpoint }) => {
       const { createTylinaEditor } = await import(/* @vite-ignore */ sdk)
       const { createWebSocketRuntime } = await import(/* @vite-ignore */ socketSdk)
-      const state = { startedRead: false, abortedRead: false, completedRead: false, errors: [] as string[] }
+      const state = { startedRead: false, abortedRead: false, completedRead: false, errors: [] as string[], language: [] as any[], resets: 0 }
       Object.assign(window, { cancelState: state })
       const editor = await createTylinaEditor(document.getElementById('editor'), {
         editorUrl: '/embed.html', locale: 'en', tools: true,
-        createRuntime: endpoint ? () => createWebSocketRuntime(endpoint, (error: Error) => state.errors.push(error.message)) : undefined,
+        createRuntime: endpoint ? () => {
+          const runtime = createWebSocketRuntime(endpoint, (error: Error) => state.errors.push(error.message))
+          runtime.onNotification((notification: { method: string }) => {
+            if (notification.method === 'tylina/languageServiceReset') state.resets++
+          })
+          Object.assign(window, { nativeRuntime: runtime })
+          return { ...runtime, request(request: any, signal?: AbortSignal) {
+            if (request.channel === 'language') state.language.push(request)
+            return runtime.request(request, signal)
+          } }
+        } : undefined,
         workspace: { name: 'Cancellation recovery', mainFile: 'main.typ',
           files: { 'main.typ': '= Ready\n\nKeep editing.', 'slow.typ': '#lorem(100000)' },
           filePaths: ['main.typ', 'slow.typ', 'wait.typ'] },
@@ -93,17 +104,59 @@ for (const mode of ['WASM', 'Native'] as const) test(`${mode} embedding cancels 
     await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     await expect(frame.getByTestId('external-edit-transition')).toHaveCount(0)
     await page.evaluate(() => (window as any).editor.setMode('split'))
+    await expect(frame.getByTestId('monaco-source-editor')).toBeVisible()
+    await frame.getByTestId('monaco-source-editor').click({ position: { x: 90, y: 12 } })
+    let initializations = 0
+    if (mode === 'Native') {
+      await expect.poll(() => page.evaluate(() => (window as any).cancelState.language.some((request: any) =>
+        request.payload.params?.command === 'tinymist.pinMain'))).toBe(true)
+      const mainPath = await page.evaluate(() => (window as any).cancelState.language.find((request: any) =>
+        request.payload.params?.command === 'tinymist.pinMain').payload.params.arguments[0])
+      initializations = await page.evaluate(() => (window as any).cancelState.language.filter((request: any) => request.payload.method === 'initialize').length)
+      const outcome = await page.evaluate(async (file) => {
+        const controller = new AbortController()
+        const request = (window as any).nativeRuntime.request({ channel: 'language', type: 'request', payload: {
+          method: 'workspace/executeCommand', params: { command: 'tinymist.exportPdf', arguments: [file, {}, { write: false, open: false }] }
+        } }, controller.signal)
+        const timer = setTimeout(() => controller.abort(), 100)
+        try { await request; return 'unexpected success' }
+        catch (error) { return (error as Error).name }
+        finally { clearTimeout(timer) }
+      }, posix.join(posix.dirname(mainPath), 'slow.typ'))
+      expect(outcome).toBe('AbortError')
+      await expect.poll(() => page.evaluate(() => (window as any).cancelState.resets)).toBe(1)
+    }
     await frame.getByTestId('monaco-source-editor').click({ position: { x: 90, y: 12 } })
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
     await page.keyboard.insertText('\n\nHuman editing after cancellation.')
     await expect.poll(async () => (await call('file.read', { file: 'main.typ' })).structuredContent.text)
       .toContain('Human editing after cancellation.')
     await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+    if (mode === 'Native') {
+      await expect.poll(() => page.evaluate(() => (window as any).cancelState.language.filter((request: any) => request.payload.method === 'initialize').length))
+        .toBeGreaterThan(initializations)
+      await expect.poll(() => page.evaluate(() => (window as any).cancelState.language.filter((request: any) => request.payload.method === 'textDocument/didOpen')
+        .some((request: any) => request.payload.params.textDocument.text.includes('Human editing after cancellation.')))).toBe(true)
+      await page.keyboard.type('\n#tex', { delay: 30 })
+      await page.keyboard.press('Control+Space')
+      await expect(frame.locator('.suggest-widget')).toBeVisible()
+      await expect(frame.locator('.suggest-widget')).toContainText('text')
+      await page.keyboard.press('Escape')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.press('Backspace')
+      await page.keyboard.press('Backspace')
+      await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+    }
     await page.evaluate(() => (window as any).editor.setMode('document'))
     await expect(frame.locator('.typst-doc')).toBeVisible()
     await page.screenshot({ path: info.outputPath(`embedding-${mode.toLowerCase()}-cancel-recovery.png`) })
     expect(await page.evaluate(() => (window as any).cancelState.errors)).toEqual([])
     expect(errors).toEqual([])
+  } catch (error) {
+    await info.attach('runtime-state', { body: JSON.stringify(await page.evaluate(() => (window as any).cancelState)), contentType: 'application/json' })
+    await page.screenshot({ path: info.outputPath('before-disposal.png') })
+    throw error
   } finally {
     await info.attach('native-socket-events', { body: JSON.stringify(serverEvents), contentType: 'application/json' })
     await page.evaluate(() => (window as any).editor?.dispose()).catch(() => undefined)

@@ -1,13 +1,16 @@
-import type { SourceEditorLanguageServiceServerNotification } from '@tylina/editor-host/source-editor-language-service'
+import { EngineOperationCancelled, type ObserveEngineOperation } from '@tylina/document-intelligence/protocol'
+import { createOwnedLspRequest } from './owned-lsp-request'
+import type { SourceEditorLanguageServiceReset, SourceEditorLanguageServiceServerNotification } from '@tylina/editor-host/source-editor-language-service'
 import { createTinymistWorkspaceConfigurationResponse } from '@tylina/editor-host/tinymist-client-config'
 import { createTinymistLspTransport, type LspJsonRpcMessage, type LspProcessOptions, type TinymistLspTransport } from './lsp-transport'
 
 export interface SourceEditorLanguageService {
-  request(method: string, params: unknown): Promise<unknown>
+  request(method: string, params: unknown, signal?: AbortSignal): Promise<unknown>
   notify(method: string, params: unknown): Promise<void>
   onNotification(
     handler: (notification: SourceEditorLanguageServiceServerNotification) => void
   ): () => void
+  onReset?(handler: (event: SourceEditorLanguageServiceReset) => void): () => void
   dispose?(): void
 }
 
@@ -17,27 +20,30 @@ export type CreateTinymistLspTransport = (options: {
 
 export function createSourceEditorLanguageService(
   process: LspProcessOptions,
-  createTransport: CreateTinymistLspTransport = createTinymistLspTransport
+  createTransport: CreateTinymistLspTransport = createTinymistLspTransport,
+  observeOperation?: ObserveEngineOperation
 ): SourceEditorLanguageService {
   let disposed = false
   let transport: TinymistLspTransport | null = null
   let stopTransportNotifications: (() => void) | null = null
   let stopTransportRequests: (() => void) | null = null
-  let initializePromise: Promise<unknown> | null = null
+  let initialization: ReturnType<typeof createOwnedLspRequest> | null = null
+  const resetHandlers = new Set<(event: SourceEditorLanguageServiceReset) => void>()
   let initializeSessionKey: string | null = null
   let initializedNotificationSent = false
   const notificationHandlers = new Set<
     (notification: SourceEditorLanguageServiceServerNotification) => void
   >()
 
-  function disposeTransport(): void {
+  function disposeTransport(reason?: Error): void {
     stopTransportNotifications?.()
     stopTransportNotifications = null
     stopTransportRequests?.()
     stopTransportRequests = null
-    transport?.dispose()
+    const previous = transport
     transport = null
-    initializePromise = null
+    previous?.dispose(reason)
+    initialization = null
     initializeSessionKey = null
     initializedNotificationSent = false
   }
@@ -63,33 +69,47 @@ export function createSourceEditorLanguageService(
     return transport
   }
 
+  function ownRequest(current: TinymistLspTransport, kind: string, request: Promise<unknown>) {
+    let settled = false
+    const cancel = () => {
+      if (settled || transport !== current) return
+      // The pinned Tinymist does not handle $/cancelRequest. Stop the owner and invalidate client mirrors.
+      disposeTransport(new EngineOperationCancelled())
+      for (const handler of resetHandlers) handler({})
+    }
+    const finish = observeOperation?.({ kind, cancel })
+    return createOwnedLspRequest(request.finally(() => { settled = true; finish?.() }), cancel)
+  }
+
   return {
-    request(method, params) {
+    request(method, params, signal) {
+      if (signal?.aborted) return Promise.reject(signal.reason)
       if (disposed) return Promise.reject(new Error('Tinymist language service disposed'))
       if (method === 'initialize') {
         const nextInitializeSessionKey = createInitializeSessionKey(params)
-        if (initializePromise && initializeSessionKey !== nextInitializeSessionKey) {
+        if (initialization && initializeSessionKey !== nextInitializeSessionKey) {
           disposeTransport()
         }
 
-        if (!initializePromise) {
+        if (!initialization) {
           initializeSessionKey = nextInitializeSessionKey
-          const initializingSessionKey = nextInitializeSessionKey
-          const initializeRequest = getTransport().request(method, params)
-          initializePromise = initializeRequest.catch((error: unknown) => {
-            if (initializeSessionKey === initializingSessionKey) {
-              initializePromise = null
+          const current = getTransport()
+          const initializeRequest = current.request(method, params)
+          initialization = ownRequest(current, method, initializeRequest.catch((error: unknown) => {
+            if (transport === current) {
+              initialization = null
               initializeSessionKey = null
               initializedNotificationSent = false
             }
             throw error
-          })
+          }))
         }
 
-        return initializePromise
+        return initialization.wait(signal)
       }
 
-      return getTransport().request(method, params)
+      const current = getTransport()
+      return ownRequest(current, method, current.request(method, params)).wait(signal)
     },
     notify(method, params) {
       if (disposed) return Promise.reject(new Error('Tinymist language service disposed'))
@@ -110,10 +130,16 @@ export function createSourceEditorLanguageService(
         notificationHandlers.delete(handler)
       }
     },
+    onReset(handler) {
+      if (disposed) return () => undefined
+      resetHandlers.add(handler)
+      return () => { resetHandlers.delete(handler) }
+    },
     dispose() {
       disposed = true
       disposeTransport()
       notificationHandlers.clear()
+      resetHandlers.clear()
     }
   }
 }

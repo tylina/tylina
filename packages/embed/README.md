@@ -76,11 +76,13 @@ callback API and cannot request an external refresh.
 
 Enable `tools: true` at initialization to let your application's Agent use
 `editor.listTools()` and `editor.callTool(name, input, { signal })`. These are
-the same document, template, resource and workspace tools used by Tylina's Agent.
-Read `tylina_read_file` before writing and pass its exact `sha256` as
-`expectedSha256` to `tylina_write_file`; use `null` only to create a missing file.
+the same single `tylina` command tool used by Tylina's Agent. Call it with
+`{ command: 'help', args: {} }` to discover available commands, then load only the
+Skills and resources needed for the task. Read `file.read` before writing and pass
+its exact `sha256` as `expectedSha256` to `file.edit` or `file.write`;
+use `null` only to create a missing file.
 Reads include current unsaved source, stale writes fail, and changes enter the
-normal editor history. After edits, call `tylina_validate_document` and inspect
+normal editor history. After edits, call `document.validate` and inspect
 its result before claiming success. Cancellation waits for the operation to
 settle; the iframe cancels outstanding calls when its workspace closes.
 
@@ -101,5 +103,6 @@ save before closing. Unexpected frame navigation closes the connection as well.
 The default runtime is client WASM. `createRuntime` is the typed extension point
 for an owned compiler and language-service connection. Its request vocabulary
 uses the shared Tinymist protocol, and its notifications carry real LSP messages.
-The Node server and deepseek-harness provider are tracked in the Web acceptance
-plan. They do not require another editor implementation.
+The Node runtime and DSH integration use this same editor. See the
+[SDK guide](../../integrations/npm-sdk/README.md) for host filesystems, runtime
+cancellation and the shared command client.

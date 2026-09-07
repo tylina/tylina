@@ -1,7 +1,11 @@
+/** Runtime lifecycle notification, consumed by the host adapter before ordinary LSP notifications. */
+export const SOURCE_EDITOR_LANGUAGE_SERVICE_RESET_NOTIFICATION = 'tylina/languageServiceReset'
+
 export const SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS = {
   request: 'tylina:source-editor-language-service:request',
   notify: 'tylina:source-editor-language-service:notify',
-  serverNotification: 'tylina:source-editor-language-service:server-notification'
+  serverNotification: 'tylina:source-editor-language-service:server-notification',
+  reset: 'tylina:source-editor-language-service:reset'
 } as const
 
 export interface SourceEditorLanguageServiceRequest {
