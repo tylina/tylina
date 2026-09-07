@@ -1,3 +1,4 @@
+import { assertWorkspaceAdmission } from './workspace-admission'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 import './monaco-builtin-languages'
 
@@ -174,6 +175,13 @@ export class MonacoWorkspaceSourceRepository {
     }
     this.#documentHistory.reset()
     return this.#repository.replaceBaseline(baseline)
+  }
+
+  admitSnapshot(baseline: WorkspaceSourceBaseline): WorkspaceSourceSnapshot {
+    assertWorkspaceAdmission(this.#repository.getSnapshot(), baseline, (path) => this.#repository.hasDetachedFile(path))
+    const snapshot = this.#repository.replaceBaseline(baseline)
+    this.#documentHistory.reset()
+    return snapshot
   }
 
   applyExternalSnapshot(baseline: WorkspaceSourceBaseline): WorkspaceSourceSnapshot {

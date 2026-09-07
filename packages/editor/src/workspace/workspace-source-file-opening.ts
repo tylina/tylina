@@ -19,7 +19,7 @@ interface OpenWorkspaceSourceFileOptions {
   setBrowsingWorkspace: Dispatch<SetStateAction<PersistedWorkspaceRecord | null>>
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
-  replaceEditorState(state: EditorState): void
+  replaceEditorState(state: EditorState, options?: { history: 'admission' }): void
   diskWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
   requestGenerationRef: MutableRefObject<number>
   onBrowsingWorkspaceFileOpened?(workspace: PersistedWorkspaceRecord): void
@@ -188,8 +188,8 @@ async function readAndOpenEditorWorkspaceFile({
       editorFileTarget === 'main' &&
       nextState.workspace.mainFilePath !== filePath
     ) return false
+    replaceEditorState(nextState, { history: 'admission' })
     addMaterializedFileToDiskBaseline(diskWorkspaceRef, rootPath, file)
-    replaceEditorState(nextState)
     return true
   } catch (error) {
     if (signal?.aborted) return false

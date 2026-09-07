@@ -217,6 +217,10 @@ export class WorkspaceSourceRepository {
     return file?.kind === 'model' ? file.model : null
   }
 
+  hasDetachedFile(path: string): boolean {
+    return [...this.#detachedFiles].some((file) => file.path === path)
+  }
+
   discardDetachedFiles(): void {
     this.#assertActive()
     for (const file of this.#detachedFiles) {

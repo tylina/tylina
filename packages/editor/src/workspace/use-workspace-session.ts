@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import type { EditorState } from '../editor/state'
+import type { WorkspaceRefreshOptions } from '../editor/source-repository/editor-source-runtime'
 import { remapWorkspaceCollectionEntry } from './collections-storage'
 import {
   openEditorSourceFile,
@@ -89,7 +90,7 @@ export function useWorkspaceSession({
   editorState: EditorState
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
-  replaceEditorState(state: EditorState): void
+  replaceEditorState(state: EditorState, options?: WorkspaceRefreshOptions): void
   isWorkspaceSidebarCollapsed: boolean
   onLoadSidebarCollapsed(sidebarCollapsed: boolean): void
   hasDocumentIntelligence: boolean

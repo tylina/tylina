@@ -10,7 +10,7 @@ import { createSourceEditorUri } from '../../source-editor/model'
 import { isSameMonacoSourceEditorUri } from '../../source-editor/uri'
 import type { WorkspaceSourceBaseline } from './types'
 
-export interface WorkspaceRefreshOptions { history?: 'external' }
+export interface WorkspaceRefreshOptions { history?: 'external' | 'admission' }
 
 let workspaceGeneration = 0
 
@@ -71,7 +71,6 @@ export class EditorSourceRuntime {
       return this.openWorkspace(workspace)
     }
 
-    this.#workspace = workspace
     const baseline: WorkspaceSourceBaseline = {
       mainFilePath: workspace.mainFilePath,
       files: Object.fromEntries(
@@ -80,7 +79,9 @@ export class EditorSourceRuntime {
       resources: workspace.resources
     }
     if (options.history === 'external') this.#repository.applyExternalSnapshot(baseline)
+    else if (options.history === 'admission') this.#repository.admitSnapshot(baseline)
     else this.#repository.replaceBaseline(baseline)
+    this.#workspace = workspace
     return this.#repository
   }
 

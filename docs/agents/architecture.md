@@ -1874,7 +1874,10 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
 
 同一工作区的已确认外部快照通过一个原子 WorkspaceEdit 接收，不能用替换 baseline 清空既有 Undo。
 正文、资源替换或删除、文件增删和 text/binary 转换共同撤销；资源已再次改变时拒绝旧原子操作。
-打开新会话或 materialize 文件仍使用独立基线边界，不把普通文件读取记作外部编辑。
+打开新会话使用独立基线；同一工作区按需载入文件使用 additive admission，不能清空既有 Undo。
+Admission 只增加新文件或补齐未知资源 bytes，保留现有 Monaco model、已知内容与原子外部编辑历史。
+旧内容、类型冲突、越界路径和由 Undo 保留的已删除文件不能经由读取覆盖或复活；
+读取被拒绝时不推进磁盘比较基线。普通读取不成为可撤销的文件创建操作。
 跨 LF/CRLF 的快照 Undo 在固定版本的 Monaco adapter 中分开发出 EOL 与正文事件，
 保持原生 alternative version 和 selection；不能把不同快照的重叠范围合成一个 content event。
 

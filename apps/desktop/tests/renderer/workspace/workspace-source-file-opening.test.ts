@@ -32,6 +32,26 @@ describe('workspace source file opening', () => {
     expect(replaceEditorState).not.toHaveBeenCalled()
     expect(diskWorkspaceRef.current).toBe(baseline)
   })
+  test('a rejected admission leaves the disk comparison baseline untouched', async () => {
+    const rootPath = '/workspace', filePath = '/workspace/chapter.typ'
+    const state = createInitialEditorStateFromWorkspace(createWorkspaceState({ rootPath,
+      mainFilePath: '/workspace/main.typ', files: { '/workspace/main.typ': '= Main' } }))
+    const baseline: PersistedWorkspaceRecord = { rootPath, mainFilePath: state.workspace.mainFilePath,
+      activeSourceFilePath: state.activeSourceFilePath, files: state.workspace.files, resources: {} }
+    const diskWorkspaceRef = { current: baseline }
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      await expect(openWorkspaceSourceFile({ filePath,
+        workspacePersistence: { readWorkspaceTextFile: async () => ({ path: filePath, contents: 'Late disk bytes' }) } as unknown as WorkspacePersistenceApi,
+        browsingWorkspaceRef: { current: null }, setBrowsingWorkspace: vi.fn(), editorStateRef: { current: state },
+        setEditorState: vi.fn(), replaceEditorState: () => { throw new Error('An active composition prevents admission') },
+        diskWorkspaceRef, requestGenerationRef: { current: 0 },
+      })).resolves.toBe(false)
+      expect(diskWorkspaceRef.current).toBe(baseline)
+      expect(state.workspace.files[filePath]).toBeUndefined()
+    } finally { error.mockRestore() }
+  })
+
   test('materializes an unloaded browsing file before handing it to main-file selection', async () => {
     const rootPath = '/workspace'
     const filePath = `${rootPath}/slides.typ`
@@ -124,7 +144,7 @@ describe('workspace source file opening', () => {
           [filePath]: { path: filePath, contents: '= Slides\n' }
         })
       })
-    }))
+    }), { history: 'admission' })
   })
 
   test('reports a blocked main-file switch instead of claiming success', async () => {
