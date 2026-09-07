@@ -99,6 +99,9 @@ describe('host-backed files', () => {
     expect(result.workspace.filePaths).toContain('/workspaces/test/big.bin')
     expect(result.workspace.filePaths).not.toContain('/workspaces/test/part.typ')
     expect(onSave).toHaveBeenCalledOnce()
+    expect(onSave).toHaveBeenCalledWith(expect.anything(), {
+      revision: 'initial', removals: { removedFiles: ['part.typ'], removedFolders: [] }
+    })
     files.dispose(); store.dispose()
   })
 })

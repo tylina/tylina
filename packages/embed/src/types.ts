@@ -4,8 +4,8 @@ import type { ToolRegistry, ToolResult } from '@tylina/agent-tools/registry'
 import type { EmbeddedFileReader } from '@tylina/editor-host/workspace-file-system'
 export type { EmbeddedFileReader, WorkspaceFileSystem, WorkspaceFileStat, WorkspaceDirectoryEntry, WorkspaceFileContent } from '@tylina/editor-host/workspace-file-system'
 
-import type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult } from '@tylina/editor-host/embedded-workspace'
-export type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult } from '@tylina/editor-host/embedded-workspace'
+import type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult, EmbeddedWorkspaceRemovals } from '@tylina/editor-host/embedded-workspace'
+export type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult, EmbeddedWorkspaceRemovals } from '@tylina/editor-host/embedded-workspace'
 
 export type RuntimeRequest =
   | { channel: 'compiler' | 'commands'; payload: SidecarRequest }
@@ -28,7 +28,7 @@ export interface EmbeddingOptions {
   workspaceRevision?: string
   /** Host-backed reads for compiler dependencies and explicitly opened files. */
   fileSystem?: EmbeddedFileReader
-  onSave(workspace: EmbeddedWorkspace, context: { signal: AbortSignal; revision?: string }): Promise<EmbeddedWorkspaceSaveResult | void>
+  onSave(workspace: EmbeddedWorkspace, context: { signal: AbortSignal; revision?: string; removals: EmbeddedWorkspaceRemovals }): Promise<EmbeddedWorkspaceSaveResult | void>
   /** Fresh source/resource snapshots are available through getWorkspace(). */
   onChange?(): void
   onError?(error: Error): void
@@ -63,4 +63,5 @@ export type EmbeddingInitialization = Pick<EmbeddingOptions, 'workspace' | 'work
   runtime: 'wasm' | 'remote'
   agent?: 'host'
   fileSystem?: boolean
+  directoryReader?: boolean
 }

@@ -13,3 +13,6 @@ export interface EmbeddedWorkspace {
 /** Opaque storage versions supplied by the host; these are not editor source revisions. */
 export interface EmbeddedWorkspaceRevision { expectedRevision: string; revision: string }
 export interface EmbeddedWorkspaceSaveResult { revision: string }
+
+/** Explicit removals relative to the workspace root. An incomplete index never implies deletion. */
+export interface EmbeddedWorkspaceRemovals { removedFiles: string[]; removedFolders: string[] }

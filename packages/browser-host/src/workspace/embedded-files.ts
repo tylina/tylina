@@ -8,6 +8,31 @@ export function createEmbeddedWorkspaceFiles(database: CallbackWorkspaceDatabase
   notify: (rootPath: string, paths: string[]) => void) {
   const lifetime = new AbortController()
   const pending = new Map<string, Promise<void>>()
+  const directories = new Map<string, Promise<void>>()
+  const directoryCache = new Map<string, number>()
+  const discover = reader.readDirectory ? async (rootPath: string, path: string, signal?: AbortSignal, refresh = false) => {
+    signal?.throwIfAborted()
+    lifetime.signal.throwIfAborted()
+    const relative = path === rootPath ? '' : createWorkspacePathRelative({ rootPath, path })
+    if (relative === null) throw new Error('The directory is outside the workspace')
+    if (!refresh && Date.now() - (directoryCache.get(path) ?? 0) < 5000) return
+    let request = directories.get(path)
+    if (!request) {
+      request = (async () => {
+        if (!directoryCache.has(path) && directoryCache.size >= 512) throw new Error('Too many directories are open in this workspace')
+        const epoch = database.materializationEpoch()
+        const entries = await reader.readDirectory!(relative, lifetime.signal)
+        const changed = await database.discoverDirectory(path, entries, lifetime.signal, epoch)
+        if (epoch !== database.materializationEpoch()) throw new DOMException('The workspace changed during directory discovery', 'AbortError')
+        directoryCache.set(path, Date.now())
+        if (changed) notify(rootPath, [path])
+      })()
+      directories.set(path, request)
+      void request.finally(() => directories.delete(path)).catch(() => undefined)
+    }
+    await request
+    signal?.throwIfAborted()
+  } : undefined
   const read = async (rootPath: string, paths: string[], signal?: AbortSignal) => {
     signal = AbortSignal.any([lifetime.signal, ...signal ? [signal] : []])
     for (const path of new Set(paths)) {
@@ -37,5 +62,5 @@ export function createEmbeddedWorkspaceFiles(database: CallbackWorkspaceDatabase
       ? [{ path, contentsBase64: encodeBase64(new TextEncoder().encode(current.files[path].contents)) }]
       : current?.resources[path] ? [{ path, contentsBase64: current.resources[path].contentsBase64! }] : [])
   }
-  return { read, dispose() { lifetime.abort(); pending.clear() } }
+  return { read, discover, dispose() { lifetime.abort(); pending.clear(); directories.clear(); directoryCache.clear() } }
 }

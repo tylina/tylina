@@ -2,15 +2,18 @@ import type { GitObject, GitRepositoryState } from '@tylina/repository'
 import type { WorkspaceAddressRecord } from '@tylina/editor-host/workspace-address'
 import type { PersistedWorkspaceRecord, WorkspaceSessionSaveRequest } from '@tylina/editor-host/workspace-persistence'
 import type { BrowserWorkspaceDatabase } from './database'
-import { validateWorkspace } from './model'
-import type { EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult } from '@tylina/editor-host/embedded-workspace'
+import { requireWorkspacePath, validateWorkspace } from './model'
+import type { EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult, EmbeddedWorkspaceRemovals } from '@tylina/editor-host/embedded-workspace'
 import { addFiles, WORKSPACE_SIZE_LIMIT, WORKSPACE_FILE_LIMIT, decodeBase64 } from './bytes'
 import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
+import type { WorkspaceDirectoryEntry } from '@tylina/editor-host/workspace-file-system'
+import { discoverWorkspaceDirectory } from './directory-discovery'
 
 export interface CallbackWorkspaceDatabase extends BrowserWorkspaceDatabase {
   /** Discover already persisted bytes without saving them back or advancing the host version. */
   materializationEpoch(): number
   materialize(files: { path: string; bytes: Uint8Array }[], signal?: AbortSignal, epoch?: number): Promise<string[]>
+  discoverDirectory(path: string, entries: WorkspaceDirectoryEntry[], signal?: AbortSignal, epoch?: number): Promise<boolean>
   /** Admit an already persisted host snapshot; the caller then notifies the shared external-edit coordinator. */
   refresh(workspace: PersistedWorkspaceRecord, revision: EmbeddedWorkspaceRevision): Promise<{
     before: PersistedWorkspaceRecord; workspace: PersistedWorkspaceRecord
@@ -26,13 +29,14 @@ export function createCallbackWorkspaceDatabase(initial: {
   workspace: PersistedWorkspaceRecord
   session: WorkspaceSessionSaveRequest
   revision?: string
-  onSave(workspace: PersistedWorkspaceRecord, context: { revision?: string }): Promise<EmbeddedWorkspaceSaveResult | void>
+  onSave(workspace: PersistedWorkspaceRecord, context: { revision?: string; removals: EmbeddedWorkspaceRemovals }): Promise<EmbeddedWorkspaceSaveResult | void>
 }): CallbackWorkspaceDatabase {
   let git: GitRepositoryState | null = null
   let objects = new Map<string, GitObject>()
   let address: WorkspaceAddressRecord = { rootPath: initial.workspace.rootPath, id: crypto.randomUUID() }
   let workspace = structuredClone(initial.workspace)
   const materialized = new Set([...Object.keys(workspace.files), ...Object.keys(workspace.resources)])
+  const removedDirectories = new Set<string>()
   let session = structuredClone(initial.session)
   let revision = initial.revision
   let materializationEpoch = 0
@@ -50,6 +54,17 @@ export function createCallbackWorkspaceDatabase(initial: {
   }
   return {
     materializationEpoch: () => materializationEpoch,
+    discoverDirectory(path, entries, signal, epoch = materializationEpoch) { return serialize(async () => {
+      signal?.throwIfAborted()
+      if (epoch !== materializationEpoch) return false
+      const next = { ...workspace }
+      discoverWorkspaceDirectory(next, path, entries,
+        new Set([...materialized].filter((path) => !next.files[path] && !next.resources[path])), removedDirectories)
+      const same = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((path, index) => path === b[index])
+      if (same(next.filePaths, workspace.filePaths) && same(next.folders, workspace.folders)) return false
+      workspace = next
+      return true
+    }) },
     materialize(files, signal, epoch = materializationEpoch) { return serialize(async () => {
       signal?.throwIfAborted()
       if (epoch !== materializationEpoch) return []
@@ -91,6 +106,7 @@ export function createCallbackWorkspaceDatabase(initial: {
         const before = structuredClone(workspace)
         snapshot.diskRevision = crypto.randomUUID()
         workspace = snapshot
+        for (const path of snapshot.folders ?? []) removedDirectories.delete(path)
         materializationEpoch++
         // An authoritative host refresh can recreate a formerly deleted file without sending its bytes.
         for (const path of snapshot.filePaths ?? []) if (!snapshot.files[path] && !snapshot.resources[path]) materialized.delete(path)
@@ -123,7 +139,16 @@ export function createCallbackWorkspaceDatabase(initial: {
         })
         let nextRevision = revision
         if (written) {
-          const acknowledgment = await initial.onSave(structuredClone(nextWorkspace), { revision })
+          const paths = (record: PersistedWorkspaceRecord) => new Set([
+            ...record.filePaths ?? [], ...Object.keys(record.files), ...Object.keys(record.resources)
+          ])
+          const retained = paths(nextWorkspace)
+          const folders = new Set(nextWorkspace.folders)
+          const removals: EmbeddedWorkspaceRemovals = {
+            removedFiles: [...paths(workspace)].filter((path) => !retained.has(path)).map((path) => requireWorkspacePath(workspace, path)),
+            removedFolders: (workspace.folders ?? []).filter((path) => !folders.has(path)).map((path) => requireWorkspacePath(workspace, path))
+          }
+          const acknowledgment = await initial.onSave(structuredClone(nextWorkspace), { revision, removals })
           if (revision !== undefined) {
             requireRevision(acknowledgment?.revision)
             nextRevision = acknowledgment.revision
@@ -136,6 +161,9 @@ export function createCallbackWorkspaceDatabase(initial: {
         if (written) {
           const retained = new Set(nextWorkspace.filePaths)
           for (const path of workspace.filePaths ?? []) if (!retained.has(path)) materialized.add(path)
+          const folders = new Set(nextWorkspace.folders)
+          for (const path of workspace.folders ?? []) if (!folders.has(path)) removedDirectories.add(path)
+          for (const path of folders) removedDirectories.delete(path)
           materializationEpoch++
         }
         workspace = nextWorkspace

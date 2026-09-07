@@ -9,6 +9,7 @@ import type { BrowserAgentTemplates } from './templates'
 
 export interface BrowserAgentOptions {
   resolveFiles?: import('@tylina/document-intelligence/protocol').WorkerTransportOptions['resolveFiles']
+  resolveDirectory?: (rootPath: string, path: string, signal?: AbortSignal) => Promise<void>
   storageName: string
   store: BrowserWorkspaceStore
   lifecycle: ReturnType<typeof createBrowserLifecycle>

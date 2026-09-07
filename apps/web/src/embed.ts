@@ -42,19 +42,21 @@ function releaseEditor() {
 async function openWorkspace(workspace: EmbeddedWorkspace, revision?: string) {
   const initial = readEmbeddedWorkspace(workspace)
   const nextDatabase = createCallbackWorkspaceDatabase({ ...initial, revision,
-    onSave: (workspace, { revision }) => peer!.request<EmbeddedWorkspaceSaveResult | void>('save', {
-      ...writeEmbeddedWorkspace(workspace, initial.session.currentWorkspace.entry.label), hostRevision: revision
+    onSave: (workspace, { revision, removals }) => peer!.request<EmbeddedWorkspaceSaveResult | void>('save', {
+      ...writeEmbeddedWorkspace(workspace, initial.session.currentWorkspace.entry.label), hostRevision: revision, hostRemovals: removals
     }, { timeoutMs: 0 }) })
   if (browser && !await browser.lifecycle.flush()) { nextDatabase.close(); throw new Error('Save the current changes before opening another workspace') }
   releaseEditor()
   notice.hidden = true
   if (stopped) throw new Error('The embedding was disposed')
   const files = config!.fileSystem ? createEmbeddedWorkspaceFiles(nextDatabase,
-    { readFile: (path) => peer!.request('readFile', path) },
+    { readFile: (path) => peer!.request('readFile', path),
+      readDirectory: config!.directoryReader ? (path) => peer!.request('readDirectory', path) : undefined },
     (rootPath, changedPaths) => browser?.notifyExternalWorkspaceChange({ rootPath, changedPaths })) : undefined
   if (files) disposers.push(files.dispose)
   remote = config!.runtime === 'remote' ? createEmbeddedRemoteRuntime(peer!, files?.read) : undefined
   const next = await createBrowserHost({ database: nextDatabase, storageName: `tylina-embed-${crypto.randomUUID()}`, workspaceNavigation: false, runtime: remote, helpAssets, onError: report, resolveFiles: files?.read,
+    resolveDirectory: files?.discover,
     agentNavigation: config!.agent === 'host' ? { open: () => { void peer!.request('openAgent').catch(report) } } : undefined })
   if (stopped) { next.dispose(); throw new Error('The embedding was disposed') }
   browser = next

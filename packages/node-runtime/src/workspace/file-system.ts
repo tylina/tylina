@@ -1,4 +1,4 @@
-import { lstat, readdir } from 'node:fs/promises'
+import { lstat, opendir } from 'node:fs/promises'
 import { posix } from 'node:path'
 import type { WorkspaceFileSystem } from '@tylina/editor-host/workspace-file-system'
 import { checkWorkspacePath, excludedWorkspaceDirectories, isFileError, nativeWorkspacePath } from './paths'
@@ -17,9 +17,10 @@ export function createNodeWorkspaceFileSystem(root: string): WorkspaceFileSystem
     async readDirectory(path, signal) {
       await checkWorkspacePath(root, path || undefined)
       const entries = []
-      for (const entry of await readdir(native(path), { withFileTypes: true })) {
+      for await (const entry of await opendir(native(path))) {
         signal?.throwIfAborted()
         if (excludedWorkspaceDirectories.has(entry.name) || (!entry.isFile() && !entry.isDirectory())) continue
+        if (entries.length >= 4096) throw new Error('The requested directory exceeds 4096 entries')
         const info = await this.stat(posix.join(path, entry.name), signal)
         if (info) entries.push({ ...info, name: entry.name })
       }

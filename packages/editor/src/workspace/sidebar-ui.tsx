@@ -54,6 +54,7 @@ import type { SlidesSidebarModel } from '../document/slides-sidebar'
 import type { OutlineSidebarView } from './outline-view-preference'
 import { WorkspaceRecentItem, createRecentKindLabel } from './recent-item'
 import { WorkspaceCollectionList } from './collections-ui'
+import { useWorkspaceDirectoryLoading } from './use-workspace-directory-loading'
 
 type WorkspaceSidebarView = 'workspaces' | 'files'
 export interface WorkspaceSidebarFileRevealRequest {
@@ -169,6 +170,8 @@ export function WorkspaceSidebar({
   const [expandedFolderPaths, setExpandedFolderPaths] = useState<ReadonlySet<string>>(
     () => new Set()
   )
+  useWorkspaceDirectoryLoading(host?.workspacePersistence?.readWorkspaceDirectory,
+    activeWorkspaces.map((workspace) => workspace.rootPath), expandedFolderPaths)
   const [contextMenu, setContextMenu] = useState<WorkspaceContextMenuState | null>(null)
   const contextMenuRef = useRef<HTMLDivElement | null>(null)
   const handledFileRevealRequestIdRef = useRef(0)

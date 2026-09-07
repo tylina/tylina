@@ -349,6 +349,8 @@ export interface WorkspacePersistenceApi {
     request: WorkspaceSaveRequest
   ): Promise<WorkspaceMainFileRestoreResult>
   readWorkspaceTextFile(request: WorkspaceTextFileReadRequest): Promise<WorkspaceFile | null>
+  /** Populate only the requested directory's metadata, without reading file contents. */
+  readWorkspaceDirectory?(request: WorkspacePathActionRequest, signal?: AbortSignal): Promise<void>
   setWorkspaceFolderWatch(rootPath: string | null): Promise<void>
   onWorkspaceFolderChanged(handler: (event: WorkspaceFolderChangedEvent) => void): () => void
 }

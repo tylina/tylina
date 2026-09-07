@@ -47,7 +47,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       }
     }).catch(() => undefined)
   })
-  const workspace = (rootPath: string) => createAgentWorkspace(rootPath, options.store, options.lifecycle, options.resolveFiles)
+  const workspace = (rootPath: string) => createAgentWorkspace(rootPath, options.store, options.lifecycle, options.resolveFiles, options.resolveDirectory)
   const requireSession = (id: string) => {
     lifetime.signal.throwIfAborted()
     const session = sessions.get(id)

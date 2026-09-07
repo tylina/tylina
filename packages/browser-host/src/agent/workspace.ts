@@ -1,5 +1,5 @@
 import { sha256 } from '@tylina/agent-tools/crypto'
-import { createWorkspacePathChild, createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
+import { createWorkspacePathChild, createWorkspacePathRelative, createWorkspacePathParent } from '@tylina/editor-host/workspace-path'
 import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
 import { normalizeSourceFileLineEndings } from '@tylina/editor-host/source-line-endings'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
@@ -25,7 +25,8 @@ function sameEntry(left: PersistedWorkspaceRecord, right: PersistedWorkspaceReco
 
 /** Browser filesystem writes use the same external-change transaction as native Agent edits. */
 export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceStore,
-  lifecycle: ReturnType<typeof createBrowserLifecycle>, resolveFiles?: WorkerTransportOptions['resolveFiles']) {
+  lifecycle: ReturnType<typeof createBrowserLifecycle>, resolveFiles?: WorkerTransportOptions['resolveFiles'],
+  resolveDirectory?: (rootPath: string, path: string, signal?: AbortSignal) => Promise<void>) {
   const absolute = (file: string) => createWorkspacePathChild({ rootPath, relativePath: file })
   const snapshot = () => {
     const workspace = lifecycle.snapshot()
@@ -118,10 +119,18 @@ export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceSt
       if (!bytes) throw new Error(`Workspace file is unavailable: ${file}`)
       return { file, bytes, sha256: await sha256(bytes), text: workspace.files[path]?.contents ?? null }
     },
-    list() {
-      const workspace = snapshot()
-      return [...new Set([...workspace.filePaths ?? [], ...Object.keys(workspace.files), ...Object.keys(workspace.resources)])].map((path) => ({
-        file: createWorkspacePathRelative({ rootPath, path })!, kind: workspace.files[path] ? 'text' as const : workspace.resources[path] ? 'binary' as const : 'unloaded' as const
+    async list(directory?: string, signal?: AbortSignal) {
+      let workspace = snapshot()
+      if (directory === undefined && resolveDirectory) directory = ''
+      const parent = directory === undefined ? undefined : directory ? absolute(directory) : rootPath
+      if (parent && resolveDirectory) {
+        await resolveDirectory(rootPath, parent, signal)
+        workspace = await store.read(rootPath) ?? snapshot()
+      }
+      const folders = new Set(workspace.folders)
+      return [...new Set([...workspace.filePaths ?? [], ...Object.keys(workspace.files), ...Object.keys(workspace.resources), ...folders])]
+        .filter((path) => parent === undefined || createWorkspacePathParent(path) === parent).map((path) => ({
+        file: createWorkspacePathRelative({ rootPath, path })!, kind: folders.has(path) ? 'directory' as const : workspace.files[path] ? 'text' as const : workspace.resources[path] ? 'binary' as const : 'unloaded' as const
       })).sort((left, right) => left.file.localeCompare(right.file, 'en'))
     },
     async writeText(file: string, contents: string, expectedSha256: string | null, signal: AbortSignal) {

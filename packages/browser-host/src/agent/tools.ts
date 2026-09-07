@@ -15,7 +15,7 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
   control(request: TylinaMcpRendererRequest): Promise<TylinaMcpRendererResult>
 }, rootPath: string, signal: AbortSignal, mutated: () => void = () => undefined) {
   signal.throwIfAborted()
-  const files = createAgentWorkspace(rootPath, options.store, options.lifecycle, options.resolveFiles)
+  const files = createAgentWorkspace(rootPath, options.store, options.lifecycle, options.resolveFiles, options.resolveDirectory)
   const documentTools = createTylinaMcpToolService({ rootPath, mainFilePath: files.snapshot().mainFilePath,
     intelligence: options.intelligence, sha256, readSkillResource: options.readSkillResource,
     async loadSnapshot(request) {

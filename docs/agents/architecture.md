@@ -335,14 +335,22 @@ Better Sidebar 是可选集成，通过公开的 `registerTab` 与 `registerFile
 SDK 的 workspace-relative FS capability 分离 stat、目录 metadata 与精确 bytes；
 宿主可只给嵌入页面 readFile，WASM 与原生 transport 从真实缺失文件请求补齐依赖，
 不解析源码猜测 import，也不因精确文件读取而枚举工作区。
-filePaths 是包括未物化文件的目录索引，files/resources 仅代表已物化工作集。
+filePaths 是可不完整、包括未物化文件的目录索引，files/resources 仅代表已物化工作集。
+SDK 可额外提供 readDirectory，文件树按目录展开读取，Agent 使用同一目录入口逐层探索。
+仅有新 metadata 时不保存或生成编辑；相同列表不重复触发外部刷新。
 补齐已有文件不触发保存或用户编辑；旧读取受 workspace lifetime 与持久化 epoch 限制，
 不能覆盖后来的编辑、删除或外部刷新。Agent 文件工具复用同一按需读取与目录索引。
 未选择 main 的工作区也建立持久化刷新基线；Agent 可以先按需读取并验证候选文档，再设置 main。
-显式重命名、移动与导出先物化所选文件或目录；缺失或超限时拒绝操作，不能静默生成不完整 ZIP。
+显式重命名、移动、删除与导出先枚举并物化所选文件或目录；
+缺失或超限时拒绝操作，不能静默生成不完整 ZIP。
 WASM DSH 使用 provider 的 readBytes，打开项目只扫描 metadata 并读取所选 main/active file；
 与文档无关的大文件不占浏览器内存，枚举跳过 symlink 与特殊文件。
-Node partial store 保存时保留未加载的索引条目，只把明确的索引删除解释为删除；
+Node partial store 仅枚举根目录和明确访问过的目录；刷新不递归进入其它目录。
+目录 discovery 不改变 storage revision，已经观察到的外部修改仍使旧保存失效。
+保存单独携带 removedFiles 和 removedFolders，相对路径来自编辑器已接受的 transaction；
+不完整索引中缺少条目不代表删除，迟到的 discovery 也不能使保存删除未观察的文件。
+单目录最多 4096 项，整个 metadata 索引最多 16384 项、512 个已访问目录；
+原生枚举逐项读取，超限明确报错，不把截断列表冒充完整目录。
 已加载工作集保留 4096 文件、128 MiB 总量与 64 MiB 单文件限制。
 原生 sidecar 通过显式 resolveWorkspaceFiles 接受不完整 memory snapshot，拒绝同时开启磁盘读取。
 缺失文件响应保留原始诊断；宿主只补齐本次请求的路径，无法读取时返回原始结果。

@@ -130,6 +130,7 @@ export function createBrowserWorkspacePersistence(
       })
     },
     async deleteWorkspaceEntry(request) {
+      await materialize(await read(request.rootPath), request.path)
       return store.mutate(request.rootPath, (workspace) => {
         workspace.mainFilePath = request.currentMainFilePath
         return removeEntry(workspace, request.path)

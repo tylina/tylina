@@ -37,7 +37,7 @@ describe('versioned host workspace refresh', () => {
     const refresh = database.refresh(record('Old external read.'), { expectedRevision: 'opened', revision: 'external' })
     const rejected = expect(refresh).rejects.toThrow('revision')
     await vi.waitFor(() => expect(onSave).toHaveBeenCalledOnce())
-    expect(onSave.mock.calls[0]?.[1]).toEqual({ revision: 'opened' })
+    expect(onSave.mock.calls[0]?.[1]).toEqual({ revision: 'opened', removals: { removedFiles: [], removedFolders: [] } })
     acknowledge()
     await saving
     await rejected

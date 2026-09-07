@@ -22,4 +22,6 @@ export interface WorkspaceFileSystem {
  */
 export interface EmbeddedFileReader {
   readFile(path: string, signal?: AbortSignal): Promise<WorkspaceFileContent | null>
+  /** Optional lazy directory discovery. Only direct children, with a maximum of 4096 entries. */
+  readDirectory?(path: string, signal?: AbortSignal): Promise<WorkspaceDirectoryEntry[]>
 }

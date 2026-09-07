@@ -38,6 +38,7 @@ import type { SourceEditorLanguageServiceApi } from '@tylina/editor-host/source-
 
 export interface BrowserHostOptions {
   resolveFiles?: WorkerTransportOptions['resolveFiles']
+  resolveDirectory?: (rootPath: string, path: string, signal?: AbortSignal, refresh?: boolean) => Promise<void>
   helpAssets?: readonly HelpDocumentAsset[]
   storageName?: string
   database?: BrowserWorkspaceDatabase
@@ -72,7 +73,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const remoteFiles = createRemoteWorkspaceFiles(store, git?.reader ?? new RepositoryReader())
   const resolveFiles = options.resolveFiles ?? remoteFiles.read
   const fileLifetime = new AbortController()
-  const materialize = createWorkspaceMaterializer(store, resolveFiles, fileLifetime.signal)
+  const materialize = createWorkspaceMaterializer(store, resolveFiles, fileLifetime.signal, options.resolveDirectory)
   const engineOperations = createEngineOperations()
   const compiler = options.runtime?.compiler ?? createBrowserCompiler({ onFailure: onCompilerFailure, resolveFiles, observeOperation: engineOperations.observe('document') })
   const sourceCommands = options.runtime?.sourceCommands ?? createBrowserCompiler({ onFailure: onCompilerFailure, resolveFiles, observeOperation: engineOperations.observe('commands') })
@@ -98,11 +99,19 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const help = options.helpAssets ? createBrowserHelp({ store, lifecycle, assets: options.helpAssets,
     canNavigate: options.workspaceNavigation !== false }) : undefined
   const agent = createBrowserAgent({ storageName, store, lifecycle, templates, resolveFiles, intelligence: sourceCommands,
+    resolveDirectory: options.resolveDirectory,
     readSkillResource: skills.read, showSettings: () => { void settings.api.showSettings('agent') },
     workspaceLabel: (rootPath) => menus.getState().fileState.recentEntries.find((entry) => entry.rootPath === rootPath)?.label ?? 'Tylina' })
   const history = createBrowserHistory(options.database ? createMemoryHistoryStorage() : createHistoryStorage(`${storageName}-history`))
   history.api.storage = options.database ? 'session' : 'browser'
   const persistence = createBrowserWorkspacePersistence(store, surface, (files) => validateFontFiles(sourceCommands, files), materialize)
+  if (options.resolveDirectory) persistence.readWorkspaceDirectory = async ({ rootPath, path }, signal) => {
+    try { await options.resolveDirectory!(rootPath, path, AbortSignal.any([fileLifetime.signal, ...signal ? [signal] : []])) }
+    catch (error) {
+      if (!signal?.aborted && !fileLifetime.signal.aborted) options.onError?.(error instanceof Error ? error : new Error(String(error)))
+      throw error
+    }
+  }
   const readTextFile = persistence.readWorkspaceTextFile
   persistence.readWorkspaceTextFile = async (request) => {
     await resolveFiles(request.rootPath, [request.path], fileLifetime.signal)

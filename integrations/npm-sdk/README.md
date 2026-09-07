@@ -64,13 +64,13 @@ const editor = await createTylinaEditor(container, {
     name: 'Paper',
     mainFile: 'paper/main.typ',
     files: { 'paper/main.typ': new TextDecoder('utf-8', { ignoreBOM: true }).decode(main.bytes) },
-    filePaths: ['paper/main.typ', 'paper/sections.typ', 'data/results.csv', 'figures/plot.svg'],
-    folders: ['paper', 'data', 'figures'],
+    filePaths: ['paper/main.typ'], // Known entries only; no recursive scan is needed.
+    folders: ['paper'],
   },
   fileSystem: fs,
   workspaceRevision: initialStorageRevision,
-  async onSave(workspace, { revision, signal }) {
-    return savePartialWorkspace(workspace, { expectedRevision: revision, signal })
+  async onSave(workspace, { revision, signal, removals }) {
+    return savePartialWorkspace(workspace, { expectedRevision: revision, signal, removals })
     // Return { revision: acknowledgedStorageRevision } only after the write succeeds.
   },
 })
@@ -82,13 +82,16 @@ provider keys or file URIs. An empty path identifies the root for metadata queri
 | Operation | Result | Contract |
 | --- | --- | --- |
 | `stat(path, signal?)` | `{ kind, version, size? }` or `null` | Metadata only; versions are opaque |
-| `readDirectory(path, signal?)` | `{ name, kind, version, size? }[]` | Direct children, no content reads |
+| `readDirectory(path, signal?)` | `{ name, kind, version, size? }[]` | Direct children, no content reads; at most 4096 entries |
 | `readFile(path, signal?)` | `{ bytes, version }` or `null` | Exact bytes from one observed version |
 
 A host may supply only the `readFile` capability to the embedding when it already owns directory
 navigation. `WorkspaceFileSystem` extends that capability with metadata operations for adapters.
-The current editor receives the directory index through `workspace.filePaths` and `folders`;
-`readDirectory` is available to the host and is not called automatically when expanding the editor tree.
+With `readDirectory`, the editor discovers root metadata and reads child directories as the file
+tree expands. `workspace.filePaths` and `folders` may contain only previously discovered entries.
+Listings are coalesced and briefly cached; unchanged metadata does not trigger a document refresh.
+The Agent can explore the same directories with `tylina_list_files({ directory: 'paper' })`.
+Enumeration must skip internal repository/dependency directories and must not read file content.
 
 Typst's actual missing-file requests discover imports, images and data, including computed paths.
 Tylina does not scan source strings to guess dependencies. The WASM worker waits asynchronously for
@@ -106,9 +109,10 @@ cancellation. Symlink behavior belongs to the provider.
 `files` and `resources` contain materialized content. `filePaths` also includes unloaded files.
 `getWorkspace()` is a working snapshot, not a promise that all indexed bytes have been read.
 
-- Preserve indexed files that are absent from `files`/`resources`; their absence is not a deletion.
+- Preserve files outside the partial snapshot, whether or not their metadata has been discovered.
 - Apply only changes since the acknowledged baseline, checking storage versions before writing.
-- Treat removal from the index as explicit deletion. Never replace a directory with a partial snapshot.
+- Apply only `context.removals.removedFiles` and `removedFolders` as deletions. These are relative paths
+  derived from the editor's accepted transaction, separate from discovery metadata.
 - Return the acknowledged revision; reject conflicts so the editor can keep pending changes.
 - Refresh external changes through `refreshWorkspace`, rather than replacing the iframe or its input state.
 
@@ -120,8 +124,12 @@ import { createNodeWorkspacePool } from 'tylina-sdk/node'
 const projects = createNodeWorkspacePool({ lazy: true })
 const project = await projects.get(authorizedAbsoluteDirectory)
 const initial = await project.read({ mainFile: 'paper/main.typ' })
+const children = await project.readDirectory!('paper', signal) // Only this directory's metadata.
 const dependency = await project.readFile!('paper/sections.typ', signal)
-const saved = await project.save(editedWorkspace, initial.revision, signal)
+// In onSave(workspace, context):
+const saved = await project.save(editedWorkspace, initial.revision, signal, {
+  removedFiles: [], removedFolders: [], // Forward context.removals here.
+})
 await projects.dispose()
 ```
 
@@ -130,8 +138,12 @@ file writes. It preserves unmaterialized files and limits the loaded working set
 128 MiB, with a 64 MiB limit per loaded file. An unrelated large file does not prevent opening.
 An exact `readFile` does not enumerate directories. Known size/count limits are checked before
 requesting bytes from the provider; returned bytes are checked again before entering the working set.
-Snapshot opening and refresh currently still enumerate directory metadata recursively; directory
-expansion on demand is not yet implemented. Prefer a project subdirectory for very large trees.
+Opening indexes the root; refresh revisits only directories already read. Discovery does not advance
+the storage revision or invalidate an in-flight save. Observed external changes still reject stale writes.
+The metadata budget is 16,384 entries across at most 512 visited directories. Per-directory limits
+fail explicitly; the adapter never returns a silently truncated listing. Native enumeration streams
+directory entries instead of allocating an unrestricted array. Prefer a subdirectory for a root
+containing more than 4096 immediate children; directory pagination remains future work.
 It does not follow symlink directories while enumerating. A provider can be supplied as the second
 argument to `projects.get(directory, fs)` for reads; this **Node store's writer still requires an
 explicitly authorized local host directory**. Remote filesystem hosts should implement their own

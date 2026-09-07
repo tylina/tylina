@@ -45,7 +45,7 @@ test('opening a large project indexes metadata, skips symlinks and reads only th
   assert.ok(!reads.includes('unrelated.bin'))
   await assert.rejects(store.readFile('.agents/skills/outside.txt'), /Unsupported project entry/)
 })
-test('external changes reject stale writes; explicit index removals delete only the requested files', async (t) => {
+test('external changes reject stale writes; explicit removals delete only the requested files', async (t) => {
   const { directory, store } = await setup(t)
   const first = await store.read({ mainFile: 'main.typ' })
   await writeFile(join(directory, 'main.typ'), 'External')
@@ -54,9 +54,51 @@ test('external changes reject stale writes; explicit index removals delete only 
   assert.equal(await readFile(join(directory, 'main.typ'), 'utf8'), 'External')
   const current = await store.read({ mainFile: 'main.typ' })
   current.workspace.filePaths = current.workspace.filePaths.filter((path) => path !== 'part.typ')
-  await store.save(current.workspace, current.revision)
+  await store.save(current.workspace, current.revision, undefined, { removedFiles: ['part.typ'], removedFolders: [] })
   await assert.rejects(readFile(join(directory, 'part.typ')), { code: 'ENOENT' })
   assert.equal(await readFile(join(directory, 'main.typ'), 'utf8'), 'External')
+})
+
+test('missing entries in a partial index never authorize file or directory deletion', async (t) => {
+  const { directory, store } = await setup(t)
+  await mkdir(join(directory, 'unopened'))
+  const current = await store.read({ mainFile: 'main.typ' })
+  current.workspace.filePaths = ['main.typ']
+  current.workspace.folders = []
+  current.workspace.files['main.typ'] = 'Edited without enumerating every directory'
+  await store.save(current.workspace, current.revision)
+  assert.equal(await readFile(join(directory, 'part.typ'), 'utf8'), '\uFEFF= 内容\r\n')
+  assert.equal((await createNodeWorkspaceFileSystem(directory).stat('unopened')).kind, 'directory')
+})
+
+test('opening, refreshing and saving enumerate only the root and explicitly opened directories', async (t) => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-directory-index-')))
+  const pool = createNodeWorkspacePool({ lazy: true })
+  t.after(async () => { await pool.dispose(); await rm(directory, { recursive: true, force: true }) })
+  await mkdir(join(directory, 'chapters'))
+  await mkdir(join(directory, 'archive'))
+  await mkdir(join(directory, '.git'))
+  await writeFile(join(directory, 'main.typ'), 'Main')
+  await writeFile(join(directory, 'chapters', 'part.typ'), 'Part')
+  const fs = createNodeWorkspaceFileSystem(directory), listings = []
+  const list = fs.readDirectory.bind(fs)
+  fs.readDirectory = async (path, signal) => {
+    listings.push(path)
+    assert.ok(path === '' || path === 'chapters', 'unopened and internal directories must not be traversed')
+    return list(path, signal)
+  }
+  const store = await pool.get(directory, fs)
+  const first = await store.read({ mainFile: 'main.typ' })
+  assert.deepEqual(listings, [''])
+  assert.deepEqual(first.workspace.filePaths, ['main.typ'])
+  assert.deepEqual(first.workspace.folders, ['archive', 'chapters'])
+  assert.deepEqual((await store.readDirectory('chapters')).map((entry) => entry.name), ['part.typ'])
+  assert.deepEqual(listings, ['', 'chapters'])
+  assert.equal((await store.read({ mainFile: 'main.typ' })).revision, first.revision, 'metadata discovery is not a disk edit')
+  first.workspace.files['main.typ'] = 'Edited while directory discovery completes'
+  await store.save(first.workspace, first.revision)
+  assert.equal(await readFile(join(directory, 'chapters', 'part.typ'), 'utf8'), 'Part')
+  assert.ok(listings.every((path) => path === '' || path === 'chapters'))
 })
 test('an index-only rename cannot delete the source before its bytes have been read', async (t) => {
   const { directory, store } = await setup(t)

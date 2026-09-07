@@ -1,19 +1,20 @@
 import { lstat, realpath } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
-import type { WorkspaceFileContent, WorkspaceFileSystem } from '@tylina/editor-host/workspace-file-system'
+import type { WorkspaceDirectoryEntry, WorkspaceFileContent, WorkspaceFileSystem } from '@tylina/editor-host/workspace-file-system'
 import { createLazyWorkspaceStore } from './lazy-store'
 import { createNodeWorkspaceFileSystem } from './file-system'
-import type { EmbeddedWorkspace } from '@tylina/editor-host/embedded-workspace'
+import type { EmbeddedWorkspace, EmbeddedWorkspaceRemovals } from '@tylina/editor-host/embedded-workspace'
 import { commitProjectSnapshot, WorkspaceVersionConflict } from './commit'
 import { readProjectSnapshot, snapshotFromWorkspace, workspaceFromSnapshot, type DiskSnapshot } from './snapshot'
 
 export interface NodeWorkspaceSnapshot { revision: string; workspace: EmbeddedWorkspace }
 export interface NodeWorkspaceStore {
   readFile?(path: string, signal?: AbortSignal): Promise<WorkspaceFileContent | null>
+  readDirectory?(path: string, signal?: AbortSignal): Promise<WorkspaceDirectoryEntry[]>
   readonly rootPath: string
   read(selection?: Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>, signal?: AbortSignal): Promise<NodeWorkspaceSnapshot>
   readIfChanged(etag: string | undefined, selection?: Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>, signal?: AbortSignal): Promise<NodeWorkspaceSnapshot | null>
-  save(workspace: EmbeddedWorkspace, expectedRevision: string, signal?: AbortSignal): Promise<{ revision: string }>
+  save(workspace: EmbeddedWorkspace, expectedRevision: string, signal?: AbortSignal, removals?: EmbeddedWorkspaceRemovals): Promise<{ revision: string }>
   dispose(): Promise<void>
 }
 

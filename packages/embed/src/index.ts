@@ -1,7 +1,7 @@
 import { createRpcPeer, type RpcPeer } from '@tylina/editor-host/message-port-rpc'
-import type { EmbeddedWorkspace, EmbeddingInitialization, EmbeddingOptions, RuntimeRequest, TylinaEditor } from './types'
+import type { EmbeddedWorkspace, EmbeddedWorkspaceRemovals, EmbeddingInitialization, EmbeddingOptions, RuntimeRequest, TylinaEditor } from './types'
 import type { ToolResult } from '@tylina/agent-tools/registry'
-export type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult, EmbeddedRuntime, EmbeddingOptions, RuntimeRequest, TylinaEditor } from './types'
+export type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult, EmbeddedWorkspaceRemovals, EmbeddedRuntime, EmbeddingOptions, RuntimeRequest, TylinaEditor } from './types'
 export type { EmbeddedFileReader, WorkspaceFileSystem, WorkspaceFileStat, WorkspaceDirectoryEntry, WorkspaceFileContent } from './types'
 
 /** Mount in any page without sharing its DOM, styles, Monaco globals, or storage. */
@@ -43,13 +43,19 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
         peer = createRpcPeer(channel.port1, {
           async request(method, params) {
             if (method === 'save') {
-              const { hostRevision, ...workspace } = params as EmbeddedWorkspace & { hostRevision?: string }
-              return options.onSave(workspace, { signal: abort.signal, revision: hostRevision })
+              const { hostRevision, hostRemovals, ...workspace } = params as EmbeddedWorkspace & {
+                hostRevision?: string; hostRemovals: EmbeddedWorkspaceRemovals
+              }
+              return options.onSave(workspace, { signal: abort.signal, revision: hostRevision, removals: hostRemovals })
             }
             if (method === 'openAgent' && options.onOpenAgent) return options.onOpenAgent()
             if (method === 'readFile' && options.fileSystem) {
               if (typeof params !== 'string') throw new Error('Invalid workspace file path')
               return options.fileSystem.readFile(params, abort.signal)
+            }
+            if (method === 'readDirectory' && options.fileSystem?.readDirectory) {
+              if (typeof params !== 'string') throw new Error('Invalid workspace directory path')
+              return options.fileSystem.readDirectory(params, abort.signal)
             }
             if (method === 'runtime' && runtime) return runtime.request(params as RuntimeRequest)
             throw new Error(`Unsupported embedding request: ${method}`)
@@ -69,7 +75,8 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
       container.append(frame)
     })
     await peer!.request('initialize', { workspace: options.workspace, workspaceRevision: options.workspaceRevision, runtime: runtime ? 'remote' : 'wasm',
-      fileSystem: Boolean(options.fileSystem), agent: options.onOpenAgent ? 'host' : undefined, toolbar: options.toolbar, theme: options.theme, locale: options.locale, tools: options.tools } satisfies EmbeddingInitialization)
+      fileSystem: Boolean(options.fileSystem), directoryReader: Boolean(options.fileSystem?.readDirectory),
+      agent: options.onOpenAgent ? 'host' : undefined, toolbar: options.toolbar, theme: options.theme, locale: options.locale, tools: options.tools } satisfies EmbeddingInitialization)
     frame.addEventListener('load', () => { if (!disposed) peer?.close(new Error('The Tylina editor page navigated away')) }, { once: true })
     return {
       element: frame,
