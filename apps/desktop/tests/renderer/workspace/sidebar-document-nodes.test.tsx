@@ -416,7 +416,7 @@ describe('workspace document nodes tool', () => {
       container.querySelectorAll<HTMLButtonElement>('.workspaceSidebarToolDock button')
     )
     expect(dockButtons.map((button) => button.textContent)).toEqual([
-      'Outline', 'Labels', 'Bib', 'Nodes'
+      'Outline', 'Bib', 'Nodes'
     ])
     expect(container.textContent).not.toContain('Symbols')
 

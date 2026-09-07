@@ -66,4 +66,3 @@ const KNOWN_BINARY_EXTENSIONS = new Set([
   '.xlsx',
   '.zip'
 ])
-

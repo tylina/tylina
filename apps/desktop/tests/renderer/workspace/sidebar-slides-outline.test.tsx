@@ -33,9 +33,11 @@ describe('Slides Mode outline sidebar', () => {
     await act(async () => root?.render(<WorkspaceSidebarTools tooling={tooling} />))
     const labels = Array.from(container.querySelectorAll<HTMLButtonElement>(
       '.workspaceSidebarToolDock button'
-    )).find((button) => button.textContent === 'Labels')!
+    )).find((button) => button.textContent === 'Bib')!
     await act(async () => labels.click())
-    expect(activeTool(container)).toBe('labels')
+    await act(async () => container.querySelector<HTMLButtonElement>('.workspaceSidebarViewSwitch')!.click())
+    expect(container.querySelector('.workspaceSidebarToolPanel')?.getAttribute('aria-label')).toBe('Labels')
+    expect(activeTool(container)).toBe('bibliography')
 
     await act(async () => root?.render(
       <WorkspaceSidebarTools tooling={tooling} slides={createSlidesModel(true)} />
@@ -48,7 +50,8 @@ describe('Slides Mode outline sidebar', () => {
     await act(async () => root?.render(
       <WorkspaceSidebarTools tooling={tooling} slides={createSlidesModel(false)} />
     ))
-    expect(activeTool(container)).toBe('labels')
+    expect(activeTool(container)).toBe('bibliography')
+    expect(container.querySelector('.workspaceSidebarToolPanel')?.getAttribute('aria-label')).toBe('Labels')
     expect(container.querySelector('[data-testid="slides-sidebar"]')).toBeNull()
   })
 
