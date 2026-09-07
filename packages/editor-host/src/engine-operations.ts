@@ -9,7 +9,7 @@ export interface EngineOperationsApi {
 }
 
 /** Only slow operations publish UI state; fast queries never cause a React update. */
-export function createEngineOperations(delayMs = 500) {
+export function createEngineOperations(delayMs = 1000) {
   let nextId = 0
   let disposed = false
   let snapshot: readonly SlowEngineOperation[] = []

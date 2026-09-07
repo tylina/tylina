@@ -35,7 +35,7 @@ repeats clicks, double-clicks and drags, then checks exact persisted input and B
 It records full Worker query arguments and receipts; compare cold semantic-index hits separately from warm hits.
 These complement the release sidecar and real Electron interaction suites; they do not replace them.
 
-The compiler recovery suite also cancels a stopped engine through the actual 500ms notice,
+The compiler recovery suite also cancels a stopped engine through the actual 1000ms notice,
 checks queued presentation is cleared without losing newer edits, and resumes pointer/keyboard input.
 `language-service.pw.ts` verifies a cancelled real WASM LSP reinitializes with current source.
 `node apps/desktop/tests/integrations/electron-engine-cancellation.mjs` pauses a release sidecar with SIGSTOP,

@@ -4,16 +4,16 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { createEngineOperations } from '@tylina/editor-host/engine-operations'
 afterEach(() => vi.useRealTimers())
 
-test('fast operations never publish; slow work becomes visible at 500ms and settles without timers', () => {
+test('fast operations never publish; slow work becomes visible at 1000ms and settles without timers', () => {
   vi.useFakeTimers()
   const tasks = createEngineOperations()
   const changed = vi.fn()
   tasks.api.subscribe(changed)
   const finishFast = tasks.observe('document')({ kind: 'hit', cancel() {} })
-  vi.advanceTimersByTime(499); finishFast()
+  vi.advanceTimersByTime(999); finishFast()
   expect(changed).not.toHaveBeenCalled()
   const finishSlow = tasks.observe('document')({ kind: 'compile', cancel() {} })
-  vi.advanceTimersByTime(499)
+  vi.advanceTimersByTime(999)
   expect(tasks.api.getSnapshot()).toEqual([])
   vi.advanceTimersByTime(1)
   expect(tasks.api.getSnapshot()).toEqual([{ id: 2, lane: 'document', kind: 'compile' }])
@@ -30,7 +30,7 @@ test('shows the oldest slow operation per engine; cancellation reaches only its 
   const finish = tasks.observe('document')({ kind: 'compile', cancel })
   tasks.observe('document')({ kind: 'hit', cancel })
   tasks.observe('language')({ kind: 'hover', cancel: vi.fn() })
-  vi.advanceTimersByTime(500)
+  vi.advanceTimersByTime(1000)
   expect(tasks.api.getSnapshot().map(({ kind }) => kind)).toEqual(['compile', 'hover'])
   tasks.api.cancel(tasks.api.getSnapshot()[0].id)
   expect(cancel).toHaveBeenCalledOnce()
