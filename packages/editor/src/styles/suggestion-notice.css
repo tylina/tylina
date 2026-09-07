@@ -57,7 +57,7 @@
   font: inherit;
 }
 
-.suggestionNotice button:first-child {
+.suggestionNotice button[data-primary] {
   border-color: color-mix(in srgb, #5c82b5 46%, var(--tylina-border));
   color: #315f91;
   background: color-mix(in srgb, #dceafd 46%, var(--tylina-surface-raised));
@@ -65,6 +65,11 @@
 
 .suggestionNotice button:hover {
   background: var(--tylina-surface-subtle);
+}
+
+[data-color-theme="dark"] .suggestionNotice button[data-primary] {
+  color: var(--tylina-accent);
+  background: color-mix(in srgb, var(--tylina-accent) 14%, var(--tylina-surface-raised));
 }
 
 @media (max-width: 620px) {

@@ -17,6 +17,7 @@ await writeFile(join(native, 'runtime/manifest.json'), JSON.stringify({ platform
 await cp(join(root, 'vendor/tinymist/LICENSE'), join(native, 'LICENSE-tinymist'))
 await writeFile(join(native, 'package.json'), JSON.stringify({ ...metadata, name: `tylina-native-${process.platform}-${process.arch}`,
   description: `Tylina native document runtime for ${process.platform}-${process.arch}`, os: [process.platform], cpu: [process.arch],
+  ...(process.platform === 'linux' ? { libc: ['glibc'] } : {}),
   exports: { './package.json': './package.json' }, files: ['runtime', 'LICENSE-tinymist'],
   publishConfig: { access: 'public', executableFiles: executables.map((name) => `runtime/${name}`) } }, null, 2) + '\n')
   return native

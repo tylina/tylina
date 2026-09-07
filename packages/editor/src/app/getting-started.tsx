@@ -41,14 +41,14 @@ export function GettingStarted({ locale, onWorkspace, onTemplates, onAgent }: {
     }}
     icon={<IconSparkles size={17} stroke={1.8} aria-hidden="true" />}
     message={zh ? '从这里开始。' : 'Get started.'}>
-      {onWorkspace ? <button type="button" onClick={onWorkspace}>
-        {zh ? '打开工作区' : 'Open workspaces'}
-      </button> : null}
-      {onTemplates ? <button type="button" onClick={onTemplates}>
+      {onTemplates ? <button type="button" data-primary onClick={onTemplates}>
         {zh ? '浏览模板库' : 'Browse templates'}
       </button> : null}
       {onAgent ? <button type="button" onClick={onAgent}>
         {zh ? '打开 AI 助手' : 'Open AI assistant'}
+      </button> : null}
+      {onWorkspace ? <button type="button" onClick={onWorkspace}>
+        {zh ? '打开工作区' : 'Open workspaces'}
       </button> : null}
       <button type="button" title={zh ? '不再显示此提示' : 'Don’t show this again'} onClick={(event) => {
         try { localStorage.setItem(acknowledgementKey, 'true') } catch { /* Dismiss for this window when storage is unavailable. */ }

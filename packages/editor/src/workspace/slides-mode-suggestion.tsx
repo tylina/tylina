@@ -106,6 +106,7 @@ export function SlidesModeSuggestionNotice({
       message={t('slides.suggestion.message')}
     >
         <button
+          data-primary
           data-slides-mode-suggestion-action="switch"
           type="button"
           onClick={suggestion.switchToSlidesMode}
