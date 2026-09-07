@@ -31,6 +31,7 @@ impl tinymist_world::CompilerFeat for TylinaCompilerFeat {
 }
 
 pub(crate) type TylinaUniverse = tinymist_world::CompilerUniverse<TylinaCompilerFeat>;
+pub(crate) type WorkspaceFileRequests = Arc<Mutex<BTreeSet<String>>>;
 
 #[derive(Debug, Clone)]
 pub struct TylinaPathAccess {
@@ -39,24 +40,31 @@ pub struct TylinaPathAccess {
     pub(crate) allow_workspace_disk: bool,
     pub(crate) memory: MockPathAccess,
     pub(crate) packages: Option<MockPathAccess>,
-    pub(crate) missing_files: Option<Arc<Mutex<BTreeSet<String>>>>,
+    pub(crate) missing_files: Option<WorkspaceFileRequests>,
 }
 
 impl tinymist_world::vfs::PathAccessModel for TylinaPathAccess {
     fn content(&self, src: &Path) -> FileResult<Bytes> {
-        if let Some(packages) = &self.packages {
-            let result = self.memory.content(src).or_else(|_| packages.content(src));
-            if matches!(&result, Err(typst::diag::FileError::NotFound(_)))
-                && src.starts_with(&self.workspace_root)
-            {
-                if let Some(missing) = &self.missing_files {
-                    missing
-                        .lock()
-                        .unwrap()
-                        .insert(src.to_string_lossy().into_owned());
-                }
+        let result = self.read_content(src);
+        if matches!(&result, Err(typst::diag::FileError::NotFound(_)))
+            && src.starts_with(&self.workspace_root)
+        {
+            if let Some(missing) = &self.missing_files {
+                missing
+                    .lock()
+                    .unwrap()
+                    .insert(src.to_string_lossy().into_owned());
             }
-            return result;
+        }
+        result
+    }
+}
+
+impl TylinaPathAccess {
+    fn read_content(&self, src: &Path) -> FileResult<Bytes> {
+        use tinymist_world::vfs::PathAccessModel;
+        if let Some(packages) = &self.packages {
+            return self.memory.content(src).or_else(|_| packages.content(src));
         }
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -84,6 +92,7 @@ pub(crate) fn create_universe(
     main_file: &Path,
     allow_workspace_disk: bool,
     environment: Option<&CompilerEnvironment>,
+    missing_files: Option<WorkspaceFileRequests>,
 ) -> Result<TylinaUniverse, SourceMappingError> {
     if allow_workspace_disk && (environment.is_some() || cfg!(target_arch = "wasm32")) {
         return Err(SourceMappingError::new(
@@ -101,7 +110,7 @@ pub(crate) fn create_universe(
         allow_workspace_disk,
         memory: workspace.access_model(),
         packages: environment.map(|env| env.packages.access_model()),
-        missing_files: environment.map(|env| env.missing_files.clone()),
+        missing_files: missing_files.or_else(|| environment.map(|env| env.missing_files.clone())),
     };
 
     Ok(TylinaUniverse::new_raw(

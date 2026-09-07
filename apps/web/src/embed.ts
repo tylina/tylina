@@ -49,11 +49,11 @@ async function openWorkspace(workspace: EmbeddedWorkspace, revision?: string) {
   releaseEditor()
   notice.hidden = true
   if (stopped) throw new Error('The embedding was disposed')
-  remote = config!.runtime === 'remote' ? createEmbeddedRemoteRuntime(peer!) : undefined
   const files = config!.fileSystem ? createEmbeddedWorkspaceFiles(nextDatabase,
     { readFile: (path) => peer!.request('readFile', path) },
     (rootPath, changedPaths) => browser?.notifyExternalWorkspaceChange({ rootPath, changedPaths })) : undefined
   if (files) disposers.push(files.dispose)
+  remote = config!.runtime === 'remote' ? createEmbeddedRemoteRuntime(peer!, files?.read) : undefined
   const next = await createBrowserHost({ database: nextDatabase, storageName: `tylina-embed-${crypto.randomUUID()}`, workspaceNavigation: false, runtime: remote, helpAssets, onError: report, resolveFiles: files?.read,
     agentNavigation: config!.agent === 'host' ? { open: () => { void peer!.request('openAgent').catch(report) } } : undefined })
   if (stopped) { next.dispose(); throw new Error('The embedding was disposed') }

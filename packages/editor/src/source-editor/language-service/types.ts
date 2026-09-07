@@ -39,6 +39,8 @@ export interface SourceEditorFileSystemChangeParams {
   inserts: SourceEditorFileChange[]
   removes: string[]
   isSync: boolean
+  /** Canonical resource buffers must survive physical filesystem notifications. */
+  isMemory?: boolean
 }
 
 export interface SourceEditorFileChange {

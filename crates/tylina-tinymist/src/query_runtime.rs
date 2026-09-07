@@ -350,6 +350,7 @@ pub(crate) struct ServeSession {
     root_path: Option<String>,
     main_file_path: Option<String>,
     allow_workspace_disk: bool,
+    resolve_workspace_files: bool,
     disk_revision: Option<String>,
     source_revision: usize,
     files: BTreeMap<String, String>,
@@ -491,12 +492,14 @@ impl ServeSession {
         if self.root_path.as_deref() != Some(workspace.root_path.as_str())
             || self.main_file_path.as_deref() != Some(workspace.main_file_path.as_str())
             || self.allow_workspace_disk != workspace.allow_workspace_disk
+            || self.resolve_workspace_files != workspace.resolve_workspace_files
             || self.disk_revision != workspace.disk_revision
             || self.session.is_none()
         {
             self.root_path = Some(workspace.root_path.clone());
             self.main_file_path = Some(workspace.main_file_path.clone());
             self.allow_workspace_disk = workspace.allow_workspace_disk;
+            self.resolve_workspace_files = workspace.resolve_workspace_files;
             self.disk_revision = workspace.disk_revision.clone();
             self.source_revision = source_revision;
             self.files = workspace

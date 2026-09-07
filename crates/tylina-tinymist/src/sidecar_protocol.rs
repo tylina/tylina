@@ -36,10 +36,14 @@ pub(crate) struct ServeRequest {
 pub(crate) struct WorkspaceInput {
     #[serde(skip)]
     pub(crate) environment: Option<crate::CompilerEnvironment>,
+    #[serde(skip)]
+    pub(crate) missing_files: Option<crate::world::WorkspaceFileRequests>,
     pub(crate) root_path: String,
     pub(crate) main_file_path: String,
     #[serde(default)]
     pub(crate) allow_workspace_disk: bool,
+    #[serde(default)]
+    pub(crate) resolve_workspace_files: bool,
     #[serde(default)]
     pub(crate) disk_revision: Option<String>,
     #[serde(default)]

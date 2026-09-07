@@ -21,7 +21,7 @@ export function createNativeEmbeddingRuntime(options: {
           : language.request(request.payload.method, request.payload.params)
       }
       if (request.channel !== 'compiler' && request.channel !== 'commands') throw new Error('Unknown runtime channel')
-      // The browser supplies the complete memory workspace. It cannot grant disk access.
+      // The browser supplies canonical bytes, including resolved dependencies. It cannot grant disk access.
       const payload = { ...request.payload, workspace: { ...request.payload.workspace, allowWorkspaceDisk: false } }
       return (request.channel === 'compiler' ? compiler : commands).request(payload)
     },

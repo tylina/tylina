@@ -9,7 +9,11 @@ pub(super) fn create_memory_workspace(
     workspace: WorkspaceInput,
 ) -> Result<MemoryWorkspace, Box<dyn Error>> {
     let allow_workspace_disk = workspace.allow_workspace_disk;
+    if allow_workspace_disk && workspace.resolve_workspace_files {
+        return Err("host file resolution cannot be combined with compiler disk access".into());
+    }
     let mut memory_workspace = MemoryWorkspace::new(workspace.root_path, workspace.main_file_path);
+    memory_workspace.missing_files = workspace.missing_files;
     if let Some(environment) = workspace.environment {
         memory_workspace = memory_workspace.with_environment(environment);
     }

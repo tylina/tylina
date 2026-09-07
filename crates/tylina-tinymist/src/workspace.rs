@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone)]
 pub struct MemoryWorkspace {
     pub(crate) environment: Option<crate::CompilerEnvironment>,
+    pub(crate) missing_files: Option<crate::world::WorkspaceFileRequests>,
     pub(crate) root_path: PathBuf,
     pub(crate) main_file: PathBuf,
     pub(crate) allow_workspace_disk: bool,
@@ -27,6 +28,7 @@ impl MemoryWorkspace {
     pub fn new(root_path: impl AsRef<Path>, main_file: impl AsRef<Path>) -> Self {
         Self {
             environment: None,
+            missing_files: None,
             root_path: root_path.as_ref().to_path_buf(),
             main_file: main_file.as_ref().to_path_buf(),
             allow_workspace_disk: false,

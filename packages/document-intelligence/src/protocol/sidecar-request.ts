@@ -250,6 +250,8 @@ export interface SidecarRequest {
     rootPath: string
     mainFilePath: string
     allowWorkspaceDisk: boolean
+    /** Opt in to structured dependency requests; the caller supplies file bytes and retries. */
+    resolveWorkspaceFiles?: boolean
     diskRevision?: string
     sourceRevision: number
     files: Array<{ path: string; contents: string }>

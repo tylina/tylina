@@ -95,6 +95,7 @@ impl TinymistSourceSession {
             &main_file,
             allow_workspace_disk,
             workspace.environment.as_ref(),
+            workspace.missing_files,
         )?;
 
         Ok(Self {

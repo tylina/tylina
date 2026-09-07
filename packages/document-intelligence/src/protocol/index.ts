@@ -1,5 +1,6 @@
 export { EngineOperationCancelled, isEngineProgress, type EngineProgress, type EngineOperationHandle, type ObserveEngineOperation } from './engine-operation'
 export { createTinymistClient, type TinymistTransport } from './tinymist-client'
+export { createWorkspaceFileTransport, type WorkspaceFileResolver } from './workspace-file-transport'
 export { createWorkerTransport, type WorkerEndpoint } from './worker-transport'
 export { createSupervisedWorkerTransport } from './supervised-worker-transport'
 export { CompilerWorkerError, type WorkerTransportOptions } from './worker-transport'

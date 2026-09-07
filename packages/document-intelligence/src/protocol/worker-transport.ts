@@ -1,6 +1,7 @@
 import { EngineOperationCancelled, isEngineProgress, type EngineOperationHandle, type ObserveEngineOperation } from './engine-operation'
 import type { SidecarRequest, SidecarServeRequest } from './sidecar-request'
 import type { TinymistTransport } from './tinymist-client'
+import type { WorkspaceFileResolver } from './workspace-file-transport'
 
 type WorkerMessage = { data: unknown }
 type WorkerFailure = { message?: string }
@@ -12,7 +13,7 @@ export class CompilerWorkerError extends Error {
 export interface WorkerTransportOptions {
   timeoutMs?: number
   startupTimeoutMs?: number
-  resolveFiles?(rootPath: string, paths: string[], signal: AbortSignal): Promise<Array<{ path: string; contentsBase64: string }>>
+  resolveFiles?: WorkspaceFileResolver
   observeOperation?: ObserveEngineOperation
   onCancel?(): void
   onFailure?(error: CompilerWorkerError): void
