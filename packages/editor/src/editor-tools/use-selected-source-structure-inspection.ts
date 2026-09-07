@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLatestInspection } from '../async/latest-inspection'
 import type { RefObject } from 'react'
 import type {
   MermaidEditorInspection,
@@ -39,6 +40,7 @@ export function useSelectedSourceStructureInspection({
   sourceRepository(): MonacoWorkspaceSourceRepository
   selectionInspectionSuspended?: boolean
 }): SourceStructureInspection | null {
+  const schedule = useLatestInspection(documentIntelligence, editorState.workspace.rootPath, editorState.workspace.mainFilePath)
   const selectionKey = selectionInspectionSuspended
     ? null
     : createInspectableSelectionKey(editorState)
@@ -66,23 +68,25 @@ export function useSelectedSourceStructureInspection({
     }
     let disposed = false
 
-    const inspection = kind === 'table'
-      ? documentIntelligence.inspectTable?.(request)
-      : documentIntelligence.inspectMermaid?.(request)
-    if (!inspection) return
-    void inspection.then((value) => {
-      if (
-        disposed ||
-        createInspectableSelectionKey(editorStateRef.current) !== selectionKey ||
-        sourceRepository().getSnapshot().revision !== snapshot.revision
-      ) return
-      setResult({ selectionKey, inspection: value })
-    }).catch(() => {
-      // Contextual discovery is optional; explicit tool commands still report errors.
-    })
+    const cancel = schedule(async () => {
+      const inspection = kind === 'table'
+        ? documentIntelligence.inspectTable?.(request)
+        : documentIntelligence.inspectMermaid?.(request)
+      if (!inspection) return
+      await inspection.then((value) => {
+        if (
+          disposed ||
+          createInspectableSelectionKey(editorStateRef.current) !== selectionKey ||
+          sourceRepository().getSnapshot().revision !== snapshot.revision
+        ) return
+        setResult({ selectionKey, inspection: value })
+      }).catch(() => {
+        // Contextual discovery is optional; explicit tool commands still report errors.
+      })
 
-    return () => { disposed = true }
-  }, [documentIntelligence, kind, selectionKey])
+    })
+    return () => { disposed = true; cancel() }
+  }, [documentIntelligence, kind, selectionKey, schedule])
 
   return result?.selectionKey === selectionKey && result.inspection.existing
     ? result.inspection

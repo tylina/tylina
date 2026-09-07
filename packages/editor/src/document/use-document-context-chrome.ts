@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { useLatestInspection } from '../async/latest-inspection'
 import type { RefObject } from 'react'
 import type { DocumentContext, SourceRange } from '@tylina/document-intelligence'
 
@@ -46,6 +47,7 @@ export function useDocumentContextChrome({
   mode?: DocumentBlockControlMode
   selectionInspectionSuspension?: DocumentSelectionInspectionSuspension | null
 }) {
+  const schedule = useLatestInspection(api, state.workspace.rootPath, state.workspace.mainFilePath)
   const [hoverTarget, setHoverTarget] = useState<DocumentContextChromeTarget | null>(null)
   const [caretTarget, setCaretTarget] = useState<DocumentContextChromeTarget | null>(null)
   const [selectionContext, setSelectionContext] = useState<DocumentContext | null>(null)
@@ -190,40 +192,42 @@ export function useDocumentContextChrome({
     if (!range) return
     const workspace = createWorkspaceProviderInput(snapshot.workspace)
     let disposed = false
-    void api.inspectDocumentContext({
-      workspace,
-      filePath: range.filePath,
-      startOffset: range.start.offset,
-      endOffset: range.end.offset
-    }).then(async (context) => {
-      if (!context || disposed || createCaretInspectionKey(stateRef.current) !== caretKey) {
-        return
-      }
-      const boxes = await api.renderedSelectionBoxesForSourceRange({
+    const cancel = schedule(async () => {
+      await api.inspectDocumentContext({
         workspace,
-        filePath: context.range.filePath,
-        startOffset: context.range.start.offset,
-        endOffset: context.range.end.offset
-      })
-      const current = stateRef.current
-      if (
-        disposed ||
-        boxes.length === 0 ||
-        createCaretInspectionKey(current) !== caretKey ||
-        current.workspace.sourceRevision !== workspace.sourceRevision ||
-        current.workspace.renderGeneration !== workspace.renderGeneration
-      ) return
-      setCaretTarget({
-        activation: 'caret',
-        context,
-        triggerRange: range,
-        sourceRevision: workspace.sourceRevision,
-        renderGeneration: workspace.renderGeneration,
-        boxes
-      })
-    }).catch(() => undefined)
-    return () => { disposed = true }
-  }, [api, caretKey, stateRef])
+        filePath: range.filePath,
+        startOffset: range.start.offset,
+        endOffset: range.end.offset
+      }).then(async (context) => {
+        if (!context || disposed || createCaretInspectionKey(stateRef.current) !== caretKey) {
+          return
+        }
+        const boxes = await api.renderedSelectionBoxesForSourceRange({
+          workspace,
+          filePath: context.range.filePath,
+          startOffset: context.range.start.offset,
+          endOffset: context.range.end.offset
+        })
+        const current = stateRef.current
+        if (
+          disposed ||
+          boxes.length === 0 ||
+          createCaretInspectionKey(current) !== caretKey ||
+          current.workspace.sourceRevision !== workspace.sourceRevision ||
+          current.workspace.renderGeneration !== workspace.renderGeneration
+        ) return
+        setCaretTarget({
+          activation: 'caret',
+          context,
+          triggerRange: range,
+          sourceRevision: workspace.sourceRevision,
+          renderGeneration: workspace.renderGeneration,
+          boxes
+        })
+      }).catch(() => undefined)
+    })
+    return () => { disposed = true; cancel() }
+  }, [api, caretKey, schedule, stateRef])
 
   const selectionKey = selectionInspectionSuspension
     ? null
@@ -248,26 +252,28 @@ export function useDocumentContextChrome({
     if (!range) return
     const workspace = createWorkspaceProviderInput(snapshot.workspace)
     let disposed = false
-    void api.inspectDocumentContext({
-      workspace,
-      filePath: range.filePath,
-      startOffset: range.start.offset,
-      endOffset: range.end.offset,
-      includeStructuralActions: true
-    }).then((context) => {
-      if (
-        disposed ||
-        createSelectionInspectionKey(stateRef.current) !== selectionKey
-      ) return
-      preserveSelectionContextRef.current = false
-      setSelectionContext(context)
-    }).catch(() => {
-      if (disposed) return
-      preserveSelectionContextRef.current = false
-      setSelectionContext(null)
+    const cancel = schedule(async () => {
+      await api.inspectDocumentContext({
+        workspace,
+        filePath: range.filePath,
+        startOffset: range.start.offset,
+        endOffset: range.end.offset,
+        includeStructuralActions: true
+      }).then((context) => {
+        if (
+          disposed ||
+          createSelectionInspectionKey(stateRef.current) !== selectionKey
+        ) return
+        preserveSelectionContextRef.current = false
+        setSelectionContext(context)
+      }).catch(() => {
+        if (disposed) return
+        preserveSelectionContextRef.current = false
+        setSelectionContext(null)
+      })
     })
-    return () => { disposed = true }
-  }, [api, selectionInspectionSuspension, selectionKey, stateRef])
+    return () => { disposed = true; cancel() }
+  }, [api, selectionInspectionSuspension, selectionKey, schedule, stateRef])
 
   useEffect(clearHover, [clearHover, mode, state.workspace.renderGeneration, state.workspace.sourceRevision])
   useEffect(() => cancelHoverDwell, [cancelHoverDwell])

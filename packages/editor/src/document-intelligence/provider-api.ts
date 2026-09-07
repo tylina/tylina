@@ -3,6 +3,7 @@ import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import { createWorkspaceProviderInput } from '../editor/state'
+import { createInflightQueries } from './inflight-queries'
 
 type DocumentIntelligenceApi = TylinaApi['documentIntelligence']
 
@@ -19,6 +20,7 @@ export function createDocumentIntelligenceProviderApi(
   if (cached) return cached
 
   const methods = new Map<PropertyKey, (...args: unknown[]) => unknown>()
+  const queries = createInflightQueries()
   const providerApi = new Proxy(Object.create(null) as DocumentIntelligenceApi, {
     get(_target, property) {
       const value = Reflect.get(api, property, api)
@@ -33,8 +35,16 @@ export function createDocumentIntelligenceProviderApi(
               workspace: createWorkspaceProviderInput(request.workspace)
             }
           : request
-        const result: unknown = Reflect.apply(value, api, [providerRequest, ...rest])
-        return result instanceof Promise ? result.then(unwrapEngineCancellation) : result
+        const invoke = () => {
+          const result: unknown = Reflect.apply(value, api, [providerRequest, ...rest])
+          return result instanceof Promise ? result.then(unwrapEngineCancellation) : result
+        }
+        if (queries.isShareable(property) && isWorkspaceRequest(providerRequest)) {
+          const { workspace, ...params } = providerRequest
+          return queries.run(workspace, property, [params, ...rest], () => Promise.resolve(invoke()))
+        }
+        queries.barrier()
+        return invoke()
       }
       methods.set(property, method)
       return method

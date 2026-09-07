@@ -278,6 +278,43 @@ describe('useDocumentContextChrome', () => {
     })
   })
 
+  test('coalesces slow selection discovery to the newest selection and ignores obsolete results', async () => {
+    const base = createCompiledState('alpha beta gamma')
+    const filePath = base.workspace.mainFilePath
+    const selected = (start: number, end: number) => applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(base, sourceRange(filePath, start, end)),
+      [{ pageIndex: 0, x: 12, y: 18, width: 42, height: 10 }]
+    )
+    const first = deferred<Awaited<ReturnType<ContextTestApi['inspectDocumentContext']>>>()
+    const inspectDocumentContext = vi.fn().mockImplementationOnce(() => first.promise)
+      .mockResolvedValue({ kind: 'paragraph', range: sourceRange(filePath, 11, 16), styles: ['emphasis'] })
+    const api = { documentTargetForHit: vi.fn(), inspectDocumentContext, renderedSelectionBoxesForSourceRange: vi.fn() }
+    await renderHarness(selected(0, 5), api)
+    for (const range of [[6, 10], [11, 16]]) await act(async () => {
+      root!.render(<Harness state={selected(range[0], range[1])} api={api} mode="caret" />)
+    })
+    expect(inspectDocumentContext).toHaveBeenCalledTimes(1)
+    await act(async () => { first.resolve({ kind: 'paragraph', range: sourceRange(filePath, 0, 5), styles: ['strong'] }) })
+    expect(inspectDocumentContext).toHaveBeenCalledTimes(2)
+    expect(inspectDocumentContext.mock.calls[1][0]).toMatchObject({ startOffset: 11, endOffset: 16 })
+    expect(container!.querySelector('[data-testid="selection-styles"]')?.textContent).toBe('emphasis')
+  })
+
+  test('a replacement provider starts inspecting without waiting for the previous provider', async () => {
+    const base = createCompiledState('alpha')
+    const state = applySelectedRenderedSelectionBoxes(
+      applySelectedSourceRange(base, sourceRange(base.workspace.mainFilePath, 0, 5)),
+      [{ pageIndex: 0, x: 12, y: 18, width: 42, height: 10 }]
+    )
+    const pending = deferred<Awaited<ReturnType<ContextTestApi['inspectDocumentContext']>>>()
+    const api = { documentTargetForHit: vi.fn(), inspectDocumentContext: vi.fn(() => pending.promise), renderedSelectionBoxesForSourceRange: vi.fn() }
+    await renderHarness(state, api)
+    const replacement = { ...api, inspectDocumentContext: vi.fn().mockResolvedValue(null) }
+    await act(async () => { root!.render(<Harness state={state} api={replacement} mode="caret" />) })
+    expect(replacement.inspectDocumentContext).toHaveBeenCalledOnce()
+    await act(async () => { pending.resolve(null) })
+  })
+
   test('defers semantic selection inspection until pointer drag selection settles', async () => {
     const base = createCompiledState('alpha beta gamma')
     const filePath = base.workspace.mainFilePath
@@ -639,4 +676,10 @@ function sourceRange(filePath: string, start: number, end: number) {
     start: { path: filePath, offset: start, line: 0, column: start },
     end: { path: filePath, offset: end, line: 0, column: end }
   }
+}
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((accept) => { resolve = accept })
+  return { promise, resolve }
 }
