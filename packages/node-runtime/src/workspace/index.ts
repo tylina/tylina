@@ -2,6 +2,7 @@ import { lstat, realpath } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
 import type { WorkspaceDirectoryEntry, WorkspaceFileContent, WorkspaceFileSystem } from '@tylina/editor-host/workspace-file-system'
 import { createLazyWorkspaceStore } from './lazy-store'
+import { WorkspaceMemoryBudget } from './memory-budget'
 import { createNodeWorkspaceFileSystem } from './file-system'
 import type { EmbeddedWorkspace, EmbeddedWorkspaceRemovals } from '@tylina/editor-host/embedded-workspace'
 import { commitProjectSnapshot, WorkspaceVersionConflict } from './commit'
@@ -64,7 +65,9 @@ async function createStore(rootPath: string): Promise<NodeWorkspaceStore> {
 }
 
 /** One owner per canonical host directory; sessions sharing a directory share its write queue. */
-export function createNodeWorkspacePool(options: { lazy?: boolean } = {}) {
+export function createNodeWorkspacePool(options: { lazy?: boolean; maxCachedBytes?: number } = {}) {
+  if (!options.lazy && options.maxCachedBytes !== undefined) throw new Error('A shared memory budget requires lazy workspace stores')
+  const memory = new WorkspaceMemoryBudget(options.maxCachedBytes)
   interface Entry { store: Promise<NodeWorkspaceStore>; leases: number; pinned: boolean; closing?: Promise<void> }
   const roots = new Map<string, Entry>()
   let closed = false
@@ -77,7 +80,7 @@ export function createNodeWorkspacePool(options: { lazy?: boolean } = {}) {
       if (entry?.closing) { await entry.closing.catch(() => undefined); continue }
       if (!entry) {
         if (roots.size >= 32) throw new Error('Too many document projects are open in this Harness instance')
-        entry = { store: options.lazy ? Promise.resolve(createLazyWorkspaceStore(root, fileSystem ?? createNodeWorkspaceFileSystem(root))) : createStore(root),
+        entry = { store: options.lazy ? Promise.resolve(createLazyWorkspaceStore(root, fileSystem ?? createNodeWorkspaceFileSystem(root), memory)) : createStore(root),
           leases: 0, pinned: false }
         roots.set(root, entry)
       }

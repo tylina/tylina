@@ -4,15 +4,28 @@ import type { EmbeddedWorkspace } from '@tylina/editor-host/embedded-workspace'
 import type { WorkspaceFileSystem } from '@tylina/editor-host/workspace-file-system'
 import { commitProjectSnapshot, WorkspaceVersionConflict } from './commit'
 import { requireWorkspaceRelativePath } from './paths'
-import { fileSizeLimit, snapshotFromWorkspace, workspaceFromSnapshot, type WorkspaceFile, type DiskSnapshot } from './snapshot'
+import { fileSizeLimit, workspaceFileLimit, workspaceSizeLimit, snapshotFromWorkspace, workspaceFromSnapshot, type WorkspaceFile, type DiskSnapshot } from './snapshot'
 import type { NodeWorkspaceStore } from './index'
 import { WorkspaceDirectoryIndex } from './directory-index'
+import type { WorkspaceMemoryBudget } from './memory-budget'
 
 /** Metadata index plus a bounded materialized working set. Never equate missing bytes with deletion. */
-export function createLazyWorkspaceStore(rootPath: string, fs: WorkspaceFileSystem): NodeWorkspaceStore {
+export function createLazyWorkspaceStore(rootPath: string, fs: WorkspaceFileSystem, memory: WorkspaceMemoryBudget): NodeWorkspaceStore {
   const index = new WorkspaceDirectoryIndex(fs)
   const catalog = index.entries
   let loaded = new Map<string, WorkspaceFile>()
+  let loadedBytes = 0
+  const account = memory.account()
+  const reserve = (bytes: number, count: number) => {
+    if (bytes > workspaceSizeLimit || count > workspaceFileLimit) throw new Error('The loaded document dependencies exceed the memory limit')
+    // Keep the previous baseline charged until a replacement read/save succeeds.
+    account.resize(Math.max(bytes, loadedBytes))
+  }
+  const forgetFile = (path: string) => {
+    loadedBytes -= loaded.get(path)?.bytes.length ?? 0
+    loaded.delete(path)
+    account.resize(loadedBytes)
+  }
   let closed = false
   let tail = Promise.resolve()
   const serialize = <T>(action: () => Promise<T>): Promise<T> => {
@@ -24,24 +37,28 @@ export function createLazyWorkspaceStore(rootPath: string, fs: WorkspaceFileSyst
   const materialize = async (path: string, signal?: AbortSignal) => {
     requireWorkspaceRelativePath(path)
     const info = await fs.stat(path, signal)
-    if (!info) { loaded.delete(path); index.forget(path); return null }
-    if (info.kind !== 'file') return null
+    if (!info) { forgetFile(path); index.forget(path); return null }
+    if (info.kind !== 'file') { forgetFile(path); index.observeEntry(path, info); return null }
+    if (info.size !== undefined && (!Number.isSafeInteger(info.size) || info.size < 0)) throw new Error('The file provider returned an invalid byte size')
     if (info.size !== undefined && info.size > fileSizeLimit) throw new Error(`The requested file exceeds 64 MB: ${path}`)
     let file = loaded.get(path)
     if (file?.version !== info.version) {
-      const retainedBytes = [...loaded].reduce((size, [key, value]) => size + (key === path ? 0 : value.bytes.length), 0)
-      if ((!file && loaded.size >= 4096) || (info.size !== undefined && retainedBytes + info.size > 128 * 1024 * 1024)) {
-        throw new Error('The loaded document dependencies exceed the memory limit')
-      }
-      const result = await fs.readFile(path, signal)
-      if (!result) { loaded.delete(path); index.forget(path); return null }
-      const total = retainedBytes + result.bytes.byteLength
-      if (result.bytes.byteLength > fileSizeLimit || total > 128 * 1024 * 1024 || (!loaded.has(path) && loaded.size >= 4096)) {
-        throw new Error('The loaded document dependencies exceed the memory limit')
-      }
-      const bytes = Buffer.from(result.bytes)
-      file = { bytes, hash: createHash('sha256').update(bytes).digest('hex'), version: result.version, mode: 0o666 }
-      loaded.set(path, file)
+      const retainedBytes = loadedBytes - (file?.bytes.length ?? 0)
+      const count = loaded.size + (file ? 0 : 1)
+      // Unknown sizes require room for the largest permitted file; other roots cannot over-admit meanwhile.
+      reserve(retainedBytes + (info.size ?? fileSizeLimit), count)
+      try {
+        const result = await fs.readFile(path, signal)
+        signal?.throwIfAborted()
+        if (!result) { forgetFile(path); index.forget(path); return null }
+        if (result.bytes.byteLength > fileSizeLimit) throw new Error(`The requested file exceeds 64 MB: ${path}`)
+        const total = retainedBytes + result.bytes.byteLength
+        reserve(total, count)
+        const bytes = Buffer.from(result.bytes)
+        file = { bytes, hash: createHash('sha256').update(bytes).digest('hex'), version: result.version, mode: 0o666 }
+        loaded.set(path, file)
+        loadedBytes = total
+      } finally { account.resize(loadedBytes) }
     }
     index.observeEntry(path, { ...info, version: file.version })
     return file
@@ -53,10 +70,12 @@ export function createLazyWorkspaceStore(rootPath: string, fs: WorkspaceFileSyst
   }
   const snapshot = (): DiskSnapshot => ({ files: new Map(loaded),
     folders: new Set([...catalog].filter(([, info]) => info.kind === 'directory').map(([path]) => path)), revision: digest() })
-  const read = async (selection?: Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>, signal?: AbortSignal) => {
+  const refreshSelection = async (selection?: Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>, signal?: AbortSignal) => {
     signal?.throwIfAborted()
     await refresh(false, signal)
     for (const path of new Set([selection?.mainFile, selection?.activeFile])) if (path) await materialize(path, signal)
+  }
+  const readSnapshot = (selection?: Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>) => {
     const state = snapshot()
     const workspace = workspaceFromSnapshot(rootPath, state, selection)
     workspace.name = basename(rootPath)
@@ -66,10 +85,10 @@ export function createLazyWorkspaceStore(rootPath: string, fs: WorkspaceFileSyst
   return {
     rootPath,
     readDirectory: (path, signal) => serialize(() => index.readDirectory(path, signal)),
-    read: (selection, signal) => serialize(() => read(selection, signal)),
+    read: (selection, signal) => serialize(async () => { await refreshSelection(selection, signal); return readSnapshot(selection) }),
     readIfChanged: (etag, selection, signal) => serialize(async () => {
-      const result = await read(selection, signal)
-      return etag === `"${result.revision}"` ? null : result
+      await refreshSelection(selection, signal)
+      return etag === `"${digest()}"` ? null : readSnapshot(selection)
     }),
     readFile: (path, signal) => serialize(async () => {
       const file = await materialize(path, signal)
@@ -109,9 +128,14 @@ export function createLazyWorkspaceStore(rootPath: string, fs: WorkspaceFileSyst
       for (const path of desired.files.keys()) if (!before.files.has(path) && catalog.has(path)) {
         throw new WorkspaceVersionConflict()
       }
-      await commitProjectSnapshot(rootPath, before, desired, signal)
+      const desiredBytes = [...desired.files.values()].reduce((sum, file) => sum + file.bytes.length, 0)
+      reserve(desiredBytes, desired.files.size)
+      try { await commitProjectSnapshot(rootPath, before, desired, signal) }
+      catch (error) { account.resize(loadedBytes); throw error }
       index.changed()
       loaded = new Map(desired.files)
+      loadedBytes = desiredBytes
+      account.resize(loadedBytes)
       for (const path of desired.folders) {
         const info = await fs.stat(path, signal)
         if (info) index.observeEntry(path, info)
@@ -119,6 +143,6 @@ export function createLazyWorkspaceStore(rootPath: string, fs: WorkspaceFileSyst
       await refresh(true, signal)
       return { revision: digest() }
     }),
-    async dispose() { closed = true; await tail; index.clear(); loaded.clear() }
+    async dispose() { closed = true; await tail; index.clear(); loaded.clear(); loadedBytes = 0; account.clear() }
   }
 }

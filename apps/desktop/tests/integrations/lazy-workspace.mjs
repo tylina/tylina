@@ -202,3 +202,129 @@ test('reacquiring a closing workspace waits for admitted work to settle', async 
   assert.notEqual(next.store, first.store)
   await next.release()
 })
+
+test('one cache budget covers distinct roots and closing a view returns capacity', async (t) => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-shared-budget-')))
+  await mkdir(join(directory, 'other'))
+  const pool = createNodeWorkspacePool({ lazy: true, maxCachedBytes: 6 })
+  t.after(async () => { await pool.dispose(); await rm(directory, { recursive: true, force: true }) })
+  let reads = 0
+  const fs = {
+    async stat() { return { kind: 'file', version: 'one', size: 4 } },
+    async readDirectory() { throw new Error('Exact reads must not enumerate directories') },
+    async readFile() { reads++; return { bytes: new Uint8Array(4), version: 'one' } }
+  }
+  const first = await pool.acquire(directory, fs)
+  const second = await pool.acquire(join(directory, 'other'), fs)
+  await first.store.readFile('main.typ')
+  await assert.rejects(second.store.readFile('main.typ'), /memory limit/)
+  assert.equal(reads, 1, 'the second root cannot allocate bytes outside the shared budget')
+  await first.release()
+  await second.store.readFile('main.typ')
+  assert.equal(reads, 2)
+})
+
+test('pending reads reserve shared capacity and failed reads release their reservation', async (t) => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-pending-budget-')))
+  await mkdir(join(directory, 'other'))
+  const pool = createNodeWorkspacePool({ lazy: true, maxCachedBytes: 6 })
+  t.after(async () => { await pool.dispose(); await rm(directory, { recursive: true, force: true }) })
+  let start, finish
+  const started = new Promise((resolve) => { start = resolve })
+  const gate = new Promise((resolve) => { finish = resolve })
+  const fs = {
+    async stat() { return { kind: 'file', version: 'one', size: 4 } },
+    async readDirectory() { throw new Error('Exact reads must not enumerate directories') },
+    async readFile() { start(); await gate; throw new Error('Read failed') }
+  }
+  const first = await pool.acquire(directory, fs)
+  const second = await pool.acquire(join(directory, 'other'), { ...fs,
+    async readFile() { return { bytes: new Uint8Array(4), version: 'one' } } })
+  const pending = first.store.readFile('main.typ')
+  const rejected = assert.rejects(pending, /Read failed/)
+  await started
+  try { await assert.rejects(second.store.readFile('main.typ'), /memory limit/) }
+  finally { finish() }
+  await rejected
+  assert.equal((await second.store.readFile('main.typ')).bytes.length, 4)
+})
+
+test('a save checks the shared budget before changing any disk file', async (t) => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-save-budget-')))
+  const pool = createNodeWorkspacePool({ lazy: true, maxCachedBytes: 6 })
+  t.after(async () => { await pool.dispose(); await rm(directory, { recursive: true, force: true }) })
+  await writeFile(join(directory, 'main.typ'), 'Main')
+  const { store } = await pool.acquire(directory)
+  const initial = await store.read({ mainFile: 'main.typ' })
+  initial.workspace.files['main.typ'] = 'Too large for this cache'
+  await assert.rejects(store.save(initial.workspace, initial.revision), /memory limit/)
+  assert.equal(await readFile(join(directory, 'main.typ'), 'utf8'), 'Main')
+  initial.workspace.files['main.typ'] = 'Edited'
+  const saved = await store.save(initial.workspace, initial.revision)
+  assert.equal(await readFile(join(directory, 'main.typ'), 'utf8'), 'Edited')
+  const partial = { ...initial.workspace, mainFile: null, activeFile: null,
+    files: { 'new.typ': 'X' }, filePaths: ['main.typ', 'new.typ'] }
+  await assert.rejects(store.save(partial, saved.revision), /memory limit/)
+  await assert.rejects(readFile(join(directory, 'new.typ')), { code: 'ENOENT' })
+  assert.equal(await readFile(join(directory, 'main.typ'), 'utf8'), 'Edited')
+})
+
+test('a file replaced by a directory releases its bytes and does not leave stale source in snapshots', async (t) => {
+  const { directory, store } = await setup(t)
+  await store.read({ mainFile: 'main.typ' })
+  await rm(join(directory, 'main.typ'))
+  await mkdir(join(directory, 'main.typ'))
+  assert.equal(await store.readFile('main.typ'), null)
+  const current = await store.read({ mainFile: 'main.typ' })
+  assert.equal(current.workspace.mainFile, null)
+  assert.equal(current.workspace.files['main.typ'], undefined)
+  assert.ok(current.workspace.folders.includes('main.typ'))
+})
+
+test('a shrinking replacement cannot lend its old cache capacity to another root before it succeeds', async (t) => {
+  const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-replacement-budget-')))
+  await mkdir(join(directory, 'other'))
+  const pool = createNodeWorkspacePool({ lazy: true, maxCachedBytes: 6 })
+  t.after(async () => { await pool.dispose(); await rm(directory, { recursive: true, force: true }) })
+  let version = 'one', start, finish
+  const started = new Promise((resolve) => { start = resolve })
+  const gate = new Promise((resolve) => { finish = resolve })
+  const first = await pool.acquire(directory, {
+    async stat() { return { kind: 'file', version, size: version === 'one' ? 4 : 1 } },
+    async readDirectory() { return [] },
+    async readFile() {
+      if (version === 'one') return { bytes: new Uint8Array(4), version }
+      start(); await gate; throw new Error('Replacement failed')
+    }
+  })
+  const second = await pool.acquire(join(directory, 'other'), {
+    async stat() { return { kind: 'file', version: 'one', size: 4 } },
+    async readDirectory() { return [] },
+    async readFile() { return { bytes: new Uint8Array(4), version: 'one' } }
+  })
+  await first.store.readFile('main.typ')
+  version = 'two'
+  const rejected = assert.rejects(first.store.readFile('main.typ'), /Replacement failed/)
+  await started
+  try { await assert.rejects(second.store.readFile('main.typ'), /memory limit/) }
+  finally { finish() }
+  await rejected
+  version = 'one'
+  assert.equal((await first.store.readFile('main.typ')).bytes.length, 4)
+  await first.release()
+  assert.equal((await second.store.readFile('main.typ')).bytes.length, 4)
+})
+
+test('an unchanged conditional refresh does not copy resource bytes into a discarded snapshot', async (t) => {
+  const { directory, store } = await setup(t)
+  await writeFile(join(directory, 'image.bin'), new Uint8Array([0, 255]))
+  await store.readFile('image.bin')
+  const initial = await store.read({ mainFile: 'main.typ' })
+  const original = Uint8Array.from
+  let copies = 0
+  Uint8Array.from = function (...args) { copies++; return Reflect.apply(original, this, args) }
+  try {
+    assert.equal(await store.readIfChanged(`"${initial.revision}"`, { mainFile: 'main.typ' }), null)
+    assert.equal(copies, 0)
+  } finally { Uint8Array.from = original }
+})
