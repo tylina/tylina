@@ -58,7 +58,6 @@ export function useInitializeWorkspaceDiskBaseline({
         currentRecentEntry.kind === 'untitled' &&
         !isPersistedDraftWorkspaceRootPath(currentWorkspace.rootPath)
       ) ||
-      !currentWorkspace.mainFilePath ||
       diskWorkspaceRef.current?.rootPath === currentWorkspace.rootPath
     ) {
       return

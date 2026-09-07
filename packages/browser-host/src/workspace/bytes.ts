@@ -31,15 +31,16 @@ export async function readFiles(files: File[]): Promise<ImportedFile[]> {
   return result
 }
 
-export function addFiles(workspace: PersistedWorkspaceRecord, parentPath: string, files: ImportedFile[]) {
+export function addFiles(workspace: PersistedWorkspaceRecord, parentPath: string, files: ImportedFile[], options?: { materialize: true }) {
   for (const file of files) {
     const path = childPath(workspace, parentPath, file.path)
-    if (entryExists(workspace, path)) throw new Error(`A file or folder already exists: ${file.path}`)
+    if (workspace.files[path] || workspace.resources[path] || workspace.folders?.includes(path) ||
+      (!options?.materialize && entryExists(workspace, path))) throw new Error(`A file or folder already exists: ${file.path}`)
     if (file.bytes.length > FILE_SIZE_LIMIT) throw new Error('The file exceeds 64 MB')
     ensureParents(workspace, path)
     const text = decodeEditableUtf8Text(file.bytes, path)
     if (text !== null) workspace.files[path] = { path, contents: text }
     else workspace.resources[path] = createByteResource(path, file.bytes)
   }
-  workspace.filePaths = [...Object.keys(workspace.files), ...Object.keys(workspace.resources)].sort()
+  workspace.filePaths = [...new Set([...workspace.filePaths ?? [], ...Object.keys(workspace.files), ...Object.keys(workspace.resources)])].sort()
 }

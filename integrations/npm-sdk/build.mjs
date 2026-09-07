@@ -34,7 +34,8 @@ await writeFile(join(sdk, 'package.json'), JSON.stringify({ ...metadata, name: '
     ...Object.fromEntries(entries.map((name) => [`./${name}`, { types: `./dist/${name}.d.ts`, import: `./dist/${name}.js` }])) },
   files: ['dist', 'tool-names.json', 'licenses'], dependencies: { zod: '4.4.3' }
 }, null, 2) + '\n')
-await writeFile(join(sdk, 'README.md'), '# Tylina integration SDK\n\nCompiled client embedding, native-host adapters and Agent tools. Public API declarations are included; core implementation sources and source maps are not distributed.\n\nUse `tylina-sdk/client` in a browser and `tylina-sdk/node` on a Node.js host. The Web editor resources are distributed separately as `tylina-web-assets`.\n')
+await cp(join(base, 'README.md'), join(sdk, 'README.md'))
+if (process.argv.includes('--sdk-only')) process.exit(0)
 await packageWebResources()
 await packageNativeRuntime()
 console.log(`Built compiled npm artifacts in ${output}`)

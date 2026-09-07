@@ -4,8 +4,13 @@ import type { PersistedWorkspaceRecord, WorkspaceSessionSaveRequest } from '@tyl
 import type { BrowserWorkspaceDatabase } from './database'
 import { validateWorkspace } from './model'
 import type { EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult } from '@tylina/editor-host/embedded-workspace'
+import { addFiles, WORKSPACE_SIZE_LIMIT, WORKSPACE_FILE_LIMIT, decodeBase64 } from './bytes'
+import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
 
 export interface CallbackWorkspaceDatabase extends BrowserWorkspaceDatabase {
+  /** Discover already persisted bytes without saving them back or advancing the host version. */
+  materializationEpoch(): number
+  materialize(files: { path: string; bytes: Uint8Array }[], signal?: AbortSignal, epoch?: number): Promise<string[]>
   /** Admit an already persisted host snapshot; the caller then notifies the shared external-edit coordinator. */
   refresh(workspace: PersistedWorkspaceRecord, revision: EmbeddedWorkspaceRevision): Promise<{
     before: PersistedWorkspaceRecord; workspace: PersistedWorkspaceRecord
@@ -27,8 +32,10 @@ export function createCallbackWorkspaceDatabase(initial: {
   let objects = new Map<string, GitObject>()
   let address: WorkspaceAddressRecord = { rootPath: initial.workspace.rootPath, id: crypto.randomUUID() }
   let workspace = structuredClone(initial.workspace)
+  const materialized = new Set([...Object.keys(workspace.files), ...Object.keys(workspace.resources)])
   let session = structuredClone(initial.session)
   let revision = initial.revision
+  let materializationEpoch = 0
   if (revision !== undefined) requireRevision(revision)
   let tail = Promise.resolve()
   let closed = false
@@ -42,6 +49,30 @@ export function createCallbackWorkspaceDatabase(initial: {
     return result
   }
   return {
+    materializationEpoch: () => materializationEpoch,
+    materialize(files, signal, epoch = materializationEpoch) { return serialize(async () => {
+      signal?.throwIfAborted()
+      if (epoch !== materializationEpoch) return []
+      const next = structuredClone(workspace)
+      const index = next.filePaths
+      const added: string[] = []
+      for (const file of files) {
+        const absolute = createWorkspacePathChild({ rootPath: next.rootPath, relativePath: file.path })
+        if (materialized.has(absolute) || next.files[absolute] || next.resources[absolute]) continue
+        addFiles(next, next.rootPath, [file], { materialize: true })
+        added.push(absolute)
+      }
+      next.filePaths = [...new Set([...index ?? [], ...next.filePaths ?? []])].sort()
+      const total = Object.values(next.files).reduce((sum, file) => sum + new TextEncoder().encode(file.contents).length, 0)
+        + Object.values(next.resources).reduce((sum, file) => sum + decodeBase64(file.contentsBase64!).length, 0)
+      if (total > WORKSPACE_SIZE_LIMIT || Object.keys(next.files).length + Object.keys(next.resources).length > WORKSPACE_FILE_LIMIT) {
+        throw new Error('The loaded document dependencies exceed the memory limit')
+      }
+      signal?.throwIfAborted()
+      workspace = next
+      added.forEach((path) => materialized.add(path))
+      return added
+    }) },
     async readGit(root) { requireOpen(); return root === workspace.rootPath ? structuredClone(git) : null },
     async readGitObject(root, oid) { requireOpen(); return root === workspace.rootPath ? structuredClone(objects.get(oid) ?? null) : null },
     async readAddress(root) { requireOpen(); return root === address.rootPath ? structuredClone(address) : null },
@@ -60,6 +91,10 @@ export function createCallbackWorkspaceDatabase(initial: {
         const before = structuredClone(workspace)
         snapshot.diskRevision = crypto.randomUUID()
         workspace = snapshot
+        materializationEpoch++
+        // An authoritative host refresh can recreate a formerly deleted file without sending its bytes.
+        for (const path of snapshot.filePaths ?? []) if (!snapshot.files[path] && !snapshot.resources[path]) materialized.delete(path)
+        for (const path of [...Object.keys(snapshot.files), ...Object.keys(snapshot.resources)]) materialized.add(path)
         revision = versions.revision
         return { before, workspace: structuredClone(workspace) }
       })
@@ -98,7 +133,13 @@ export function createCallbackWorkspaceDatabase(initial: {
         git = nextGit
         objects = nextObjects
         address = nextAddress
+        if (written) {
+          const retained = new Set(nextWorkspace.filePaths)
+          for (const path of workspace.filePaths ?? []) if (!retained.has(path)) materialized.add(path)
+          materializationEpoch++
+        }
         workspace = nextWorkspace
+        for (const path of [...Object.keys(workspace.files), ...Object.keys(workspace.resources)]) materialized.add(path)
         session = nextSession
         revision = nextRevision
         return value as T

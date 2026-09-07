@@ -2,9 +2,11 @@ import { createRpcPeer, type RpcPeer } from '@tylina/editor-host/message-port-rp
 import type { EmbeddedWorkspace, EmbeddingInitialization, EmbeddingOptions, RuntimeRequest, TylinaEditor } from './types'
 import type { ToolResult } from '@tylina/agent-tools/registry'
 export type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult, EmbeddedRuntime, EmbeddingOptions, RuntimeRequest, TylinaEditor } from './types'
+export type { EmbeddedFileReader, WorkspaceFileSystem, WorkspaceFileStat, WorkspaceDirectoryEntry, WorkspaceFileContent } from './types'
 
 /** Mount in any page without sharing its DOM, styles, Monaco globals, or storage. */
 export async function createTylinaEditor(container: HTMLElement, options: EmbeddingOptions): Promise<TylinaEditor> {
+  options.signal?.throwIfAborted()
   const url = new URL(options.editorUrl, location.href)
   if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Tylina requires an HTTP(S) editor URL')
   url.searchParams.set('parentOrigin', location.origin)
@@ -21,16 +23,19 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
   const dispose = () => {
     if (disposed) return
     disposed = true
+    options.signal?.removeEventListener('abort', dispose)
     abort.abort()
     unsubscribe?.()
     peer?.close()
     runtime?.dispose()
     frame.remove()
   }
+  options.signal?.addEventListener('abort', dispose, { once: true })
   const report = (error: unknown) => options.onError?.(error instanceof Error ? error : new Error(String(error)))
   try {
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error('The Tylina editor page did not load')), 30_000)
+      abort.signal.addEventListener('abort', () => { clearTimeout(timer); reject(abort.signal.reason) }, { once: true })
       frame.addEventListener('error', () => { clearTimeout(timer); reject(new Error('The Tylina editor page could not load')) }, { once: true })
       frame.addEventListener('load', () => {
         clearTimeout(timer)
@@ -42,6 +47,10 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
               return options.onSave(workspace, { signal: abort.signal, revision: hostRevision })
             }
             if (method === 'openAgent' && options.onOpenAgent) return options.onOpenAgent()
+            if (method === 'readFile' && options.fileSystem) {
+              if (typeof params !== 'string') throw new Error('Invalid workspace file path')
+              return options.fileSystem.readFile(params, abort.signal)
+            }
             if (method === 'runtime' && runtime) return runtime.request(params as RuntimeRequest)
             throw new Error(`Unsupported embedding request: ${method}`)
           },
@@ -60,7 +69,7 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
       container.append(frame)
     })
     await peer!.request('initialize', { workspace: options.workspace, workspaceRevision: options.workspaceRevision, runtime: runtime ? 'remote' : 'wasm',
-      agent: options.onOpenAgent ? 'host' : undefined, toolbar: options.toolbar, theme: options.theme, locale: options.locale, tools: options.tools } satisfies EmbeddingInitialization)
+      fileSystem: Boolean(options.fileSystem), agent: options.onOpenAgent ? 'host' : undefined, toolbar: options.toolbar, theme: options.theme, locale: options.locale, tools: options.tools } satisfies EmbeddingInitialization)
     frame.addEventListener('load', () => { if (!disposed) peer?.close(new Error('The Tylina editor page navigated away')) }, { once: true })
     return {
       element: frame,

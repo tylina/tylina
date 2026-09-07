@@ -1,4 +1,5 @@
 export { createCallbackWorkspaceDatabase } from './workspace/callback-database'
+export { createEmbeddedWorkspaceFiles } from './workspace/embedded-files'
 export { readEmbeddedWorkspace, writeEmbeddedWorkspace } from './workspace/embedding'
 export { conflictingPaths as embeddedWorkspaceChangedPaths } from './workspace/model'
 export type { BrowserWorkspaceDatabase } from './workspace/database'

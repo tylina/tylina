@@ -1,14 +1,18 @@
 import { lstat, realpath } from 'node:fs/promises'
 import { isAbsolute } from 'node:path'
+import type { WorkspaceFileContent, WorkspaceFileSystem } from '@tylina/editor-host/workspace-file-system'
+import { createLazyWorkspaceStore } from './lazy-store'
+import { createNodeWorkspaceFileSystem } from './file-system'
 import type { EmbeddedWorkspace } from '@tylina/editor-host/embedded-workspace'
 import { commitProjectSnapshot, WorkspaceVersionConflict } from './commit'
 import { readProjectSnapshot, snapshotFromWorkspace, workspaceFromSnapshot, type DiskSnapshot } from './snapshot'
 
 export interface NodeWorkspaceSnapshot { revision: string; workspace: EmbeddedWorkspace }
 export interface NodeWorkspaceStore {
+  readFile?(path: string, signal?: AbortSignal): Promise<WorkspaceFileContent | null>
   readonly rootPath: string
-  read(selection?: Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>): Promise<NodeWorkspaceSnapshot>
-  readIfChanged(etag: string | undefined, selection?: Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>): Promise<NodeWorkspaceSnapshot | null>
+  read(selection?: Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>, signal?: AbortSignal): Promise<NodeWorkspaceSnapshot>
+  readIfChanged(etag: string | undefined, selection?: Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>, signal?: AbortSignal): Promise<NodeWorkspaceSnapshot | null>
   save(workspace: EmbeddedWorkspace, expectedRevision: string, signal?: AbortSignal): Promise<{ revision: string }>
   dispose(): Promise<void>
 }
@@ -59,18 +63,18 @@ async function createStore(rootPath: string): Promise<NodeWorkspaceStore> {
 }
 
 /** One owner per canonical host directory; sessions sharing a directory share its write queue. */
-export function createNodeWorkspacePool() {
+export function createNodeWorkspacePool(options: { lazy?: boolean } = {}) {
   const roots = new Map<string, Promise<NodeWorkspaceStore>>()
   let closed = false
   return {
-    async get(path: string): Promise<NodeWorkspaceStore> {
+    async get(path: string, fileSystem?: WorkspaceFileSystem): Promise<NodeWorkspaceStore> {
       if (closed || !isAbsolute(path)) throw new Error('An open native document project requires an absolute host directory')
       const root = await realpath(path)
       if (closed) throw new Error('The document project owner is closed')
       let store = roots.get(root)
       if (!store) {
         if (roots.size >= 32) throw new Error('Too many document projects are open in this Harness instance')
-        store = createStore(root)
+        store = options.lazy ? Promise.resolve(createLazyWorkspaceStore(root, fileSystem ?? createNodeWorkspaceFileSystem(root))) : createStore(root)
         roots.set(root, store)
       }
       return store
@@ -84,3 +88,4 @@ export function createNodeWorkspacePool() {
 }
 
 export { requireWorkspaceRelativePath, nativeWorkspacePath, checkWorkspacePath } from './paths'
+export { createNodeWorkspaceFileSystem } from './file-system'

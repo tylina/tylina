@@ -7,6 +7,7 @@ import type { BrowserWorkspaceStore } from '../workspace/store'
 import type { createBrowserLifecycle } from '../lifecycle'
 import { addFiles, decodeBase64, WORKSPACE_FILE_LIMIT, WORKSPACE_SIZE_LIMIT } from '../workspace/bytes'
 import { validateWorkspace } from '../workspace/model'
+import type { WorkerTransportOptions } from '@tylina/document-intelligence/protocol'
 
 export interface AgentFileChange { file: string; expectedSha256: string | null; bytes: Uint8Array<ArrayBuffer> | null }
 export const agentWorkspaceFileBytes = (workspace: PersistedWorkspaceRecord, path: string): Uint8Array<ArrayBuffer> | null => {
@@ -24,12 +25,23 @@ function sameEntry(left: PersistedWorkspaceRecord, right: PersistedWorkspaceReco
 
 /** Browser filesystem writes use the same external-change transaction as native Agent edits. */
 export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceStore,
-  lifecycle: ReturnType<typeof createBrowserLifecycle>) {
+  lifecycle: ReturnType<typeof createBrowserLifecycle>, resolveFiles?: WorkerTransportOptions['resolveFiles']) {
   const absolute = (file: string) => createWorkspacePathChild({ rootPath, relativePath: file })
   const snapshot = () => {
     const workspace = lifecycle.snapshot()
     if (!lifecycle.isReady() || workspace?.rootPath !== rootPath) throw new Error('The Agent workspace is no longer open')
     return workspace
+  }
+  const materialize = async (paths: string[], signal = new AbortController().signal) => {
+    const current = snapshot()
+    const missing = paths.filter((path) => !current.files[path] && !current.resources[path])
+    if (!resolveFiles || !missing.length) return
+    await resolveFiles(rootPath, missing, signal)
+    const stored = await store.database.readWorkspace(rootPath)
+    if (!stored) throw new Error('The Agent workspace was closed')
+    const available = missing.filter((path) => stored.files[path] || stored.resources[path])
+    if (available.length) await waitForExternalChange(stored, available, lifecycle)
+    signal.throwIfAborted()
   }
   const canWrite = () => {
     if (!lifecycle.canChangeWorkspace()) throw new Error('Finish the current composition or source draft before the Agent changes files')
@@ -37,7 +49,9 @@ export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceSt
   const apply = async (changes: AgentFileChange[], signal: AbortSignal) => {
     signal.throwIfAborted(); canWrite()
     if (!changes.length || changes.length > 2048) throw new Error('A workspace edit requires between 1 and 2048 file changes')
-    const before = snapshot(), paths = changes.map((change) => absolute(change.file))
+    const paths = changes.map((change) => absolute(change.file))
+    await materialize(paths, signal)
+    const before = snapshot()
     if (new Set(paths).size !== paths.length) throw new Error('The workspace edit repeats a file path')
     const prepared = changes.map((change, index) => {
       const bytes = change.bytes?.slice() ?? null
@@ -70,11 +84,12 @@ export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceSt
       next.activeSourceFilePath = live.activeSourceFilePath
       next.documentFileNavigationPolicy = live.documentFileNavigationPolicy
       for (const path of paths) { delete next.files[path]; delete next.resources[path] }
+      next.filePaths = next.filePaths?.filter((path) => !paths.includes(path))
       addFiles(next, rootPath, prepared.flatMap((change) => change.bytes ? [{ path: change.file, bytes: change.bytes }] : []))
-      next.filePaths = [...Object.keys(next.files), ...Object.keys(next.resources)].sort()
-      if (next.filePaths.length > WORKSPACE_FILE_LIMIT) throw new Error('The workspace exceeds its file limit')
+      const materializedPaths = [...Object.keys(next.files), ...Object.keys(next.resources)]
+      if (materializedPaths.length > WORKSPACE_FILE_LIMIT) throw new Error('The workspace exceeds its file limit')
       let size = 0
-      for (const path of next.filePaths) {
+      for (const path of materializedPaths) {
         size += bytesAt(next, path)!.length
         if (size > WORKSPACE_SIZE_LIMIT) throw new Error('The workspace exceeds its size limit')
       }
@@ -97,14 +112,16 @@ export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceSt
   }
   return { snapshot, apply,
     async read(file: string) {
-      const path = absolute(file), workspace = snapshot(), bytes = bytesAt(workspace, path)
+      const path = absolute(file)
+      await materialize([path])
+      const workspace = snapshot(), bytes = bytesAt(workspace, path)
       if (!bytes) throw new Error(`Workspace file is unavailable: ${file}`)
       return { file, bytes, sha256: await sha256(bytes), text: workspace.files[path]?.contents ?? null }
     },
     list() {
       const workspace = snapshot()
-      return [...Object.keys(workspace.files), ...Object.keys(workspace.resources)].map((path) => ({
-        file: createWorkspacePathRelative({ rootPath, path })!, kind: workspace.files[path] ? 'text' as const : 'binary' as const
+      return [...new Set([...workspace.filePaths ?? [], ...Object.keys(workspace.files), ...Object.keys(workspace.resources)])].map((path) => ({
+        file: createWorkspacePathRelative({ rootPath, path })!, kind: workspace.files[path] ? 'text' as const : workspace.resources[path] ? 'binary' as const : 'unloaded' as const
       })).sort((left, right) => left.file.localeCompare(right.file, 'en'))
     },
     async writeText(file: string, contents: string, expectedSha256: string | null, signal: AbortSignal) {

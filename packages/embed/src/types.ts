@@ -1,6 +1,8 @@
 import type { SidecarRequest } from '@tylina/document-intelligence/protocol'
 import type { SourceEditorLanguageServiceServerNotification } from '@tylina/editor-host/source-editor-language-service'
 import type { ToolRegistry, ToolResult } from '@tylina/agent-tools/registry'
+import type { EmbeddedFileReader } from '@tylina/editor-host/workspace-file-system'
+export type { EmbeddedFileReader, WorkspaceFileSystem, WorkspaceFileStat, WorkspaceDirectoryEntry, WorkspaceFileContent } from '@tylina/editor-host/workspace-file-system'
 
 import type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult } from '@tylina/editor-host/embedded-workspace'
 export type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult } from '@tylina/editor-host/embedded-workspace'
@@ -17,11 +19,15 @@ export interface EmbeddedRuntime {
 }
 
 export interface EmbeddingOptions {
+  /** Cancels initialization and disposes this embedding's requests/runtime on workspace switch. */
+  signal?: AbortSignal
   /** URL of the deployed embed.html, including a deployment subpath when applicable. */
   editorUrl: string | URL
   workspace: EmbeddedWorkspace
   /** Enable host refresh with an opaque initial storage version. Every save must return its acknowledged version. */
   workspaceRevision?: string
+  /** Host-backed reads for compiler dependencies and explicitly opened files. */
+  fileSystem?: EmbeddedFileReader
   onSave(workspace: EmbeddedWorkspace, context: { signal: AbortSignal; revision?: string }): Promise<EmbeddedWorkspaceSaveResult | void>
   /** Fresh source/resource snapshots are available through getWorkspace(). */
   onChange?(): void
@@ -56,4 +62,5 @@ export interface TylinaEditor {
 export type EmbeddingInitialization = Pick<EmbeddingOptions, 'workspace' | 'workspaceRevision' | 'toolbar' | 'theme' | 'locale' | 'tools'> & {
   runtime: 'wasm' | 'remote'
   agent?: 'host'
+  fileSystem?: boolean
 }

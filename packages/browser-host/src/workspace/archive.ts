@@ -28,6 +28,9 @@ export async function unpackWorkspace(bytes: Uint8Array, signal?: AbortSignal): 
 }
 
 export async function packWorkspace(workspace: PersistedWorkspaceRecord, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+  for (const path of workspace.filePaths ?? []) if (!workspace.files[path] && !workspace.resources[path]) {
+    throw new Error(`Read the file contents before exporting the workspace: ${requireWorkspacePath(workspace, path)}`)
+  }
   const files: Record<string, Uint8Array> = Object.create(null)
   for (const [path, file] of Object.entries(workspace.files)) files[requireWorkspacePath(workspace, path)] = new TextEncoder().encode(file.contents)
   for (const [path, resource] of Object.entries(workspace.resources)) {

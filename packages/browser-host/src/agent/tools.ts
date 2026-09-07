@@ -15,10 +15,17 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
   control(request: TylinaMcpRendererRequest): Promise<TylinaMcpRendererResult>
 }, rootPath: string, signal: AbortSignal, mutated: () => void = () => undefined) {
   signal.throwIfAborted()
-  const files = createAgentWorkspace(rootPath, options.store, options.lifecycle)
+  const files = createAgentWorkspace(rootPath, options.store, options.lifecycle, options.resolveFiles)
   const documentTools = createTylinaMcpToolService({ rootPath, mainFilePath: files.snapshot().mainFilePath,
     intelligence: options.intelligence, sha256, readSkillResource: options.readSkillResource,
-    loadSnapshot: (request) => createMemoryMcpWorkspaceSnapshot(files.snapshot(), request),
+    async loadSnapshot(request) {
+      for (const path of new Set([request.mainFilePath, request.materializedSourceFilePath])) if (path) {
+        const file = createWorkspacePathRelative({ rootPath, path })
+        if (!file) throw new Error('The requested source is not a workspace file')
+        await files.read(file)
+      }
+      return createMemoryMcpWorkspaceSnapshot(files.snapshot(), request)
+    },
     appControl: {
       ...createAgentTemplateTools(options.templates, files, signal, mutated),
       async getCurrentMainFile() {

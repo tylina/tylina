@@ -1,31 +1,238 @@
-# Compiled npm integration boundary
+# Tylina SDK
 
-This private build directory publishes only the SDK API and compiled product artifacts:
+Embed the Tylina document editor in your application. Use the same Document and Split surfaces,
+Typst rendering, templates, editing tools and Agent capabilities as [Tylina](https://tylina.github.io/).
 
-- `tylina-sdk`: minified client/Node adapters and bundled public `.d.ts` declarations.
-- `tylina-web-assets`: built Web editor, WASM, templates and authoring Skills.
-- `tylina-font-assets-*`: bounded resource packages with original font filenames and licenses.
-  `tylina-web-assets` resolves their read-only roots; both dsh variants reuse them without copying.
-  Browser fetches remain lazy; installing a dsh bundle installs its complete resource dependencies.
-- `tylina-native-<os>-<arch>`: platform-specific compiler and language-server executables. Linux builds target glibc (Ubuntu 22.04 baseline).
-
-Published npm versions are tracked independently in `versions.json`; unchanged font packages are reused
-when shipping a Web or native runtime patch. Prepare the Web and native runtime, then run:
+[Try the editor](https://tylina.github.io/app/) · [DSH integration](https://github.com/tylina/dsh-tylina)
 
 ```sh
-pnpm build:npm-sdk
-pnpm verify:npm-sdk
-pnpm --dir release/npm/sdk pack --pack-destination ..
-pnpm --dir release/npm/web-assets pack --pack-destination ..
-pnpm --dir release/npm/native-darwin-arm64 pack --pack-destination ..
+npm install tylina-sdk tylina-web-assets
 ```
 
-The build uses an explicit list of public adapter entry points. Declaration bundling includes only
-reachable API types; it does not require consumers to resolve private workspace packages.
-The verifier rejects original TS/Rust, source maps, private metadata, credentials and files outside
-the package allowlists. The original proprietary license is retained; compiled browser JavaScript
-remains inspectable. Fonts, templates and Skill scripts are intentionally distributable resources.
+The SDK contains compiled JavaScript and TypeScript declarations. `tylina-web-assets` supplies the
+editor page, workers, WASM, fonts, templates and Skills. Serve its Web asset roots at one URL prefix;
+see the asset handler in the DSH integration for a complete authenticated host example.
 
-`dsh-tylina` consumes exact npm versions and owns its own lockfile, build, tests and CI. It must never
-clone the private core, use a core deploy key or depend on a parent workspace checkout.
-Validate packed installs in the actual Harness before publishing the corresponding immutable versions.
+## Embed an editor
+
+```ts
+import { createTylinaEditor } from 'tylina-sdk/client'
+
+const editor = await createTylinaEditor(document.querySelector('#editor')!, {
+  editorUrl: '/tylina/embed.html',
+  workspace: {
+    name: 'Research notes',
+    mainFile: 'main.typ',
+    files: { 'main.typ': '= Research notes\n\nStart writing here.' },
+  },
+  locale: 'en',
+  theme: 'system',
+  async onSave(workspace) {
+    // Your storage owns persistence. Reject on failure: Tylina retains unsaved edits.
+    await saveToYourStorage(workspace)
+  },
+  onError(error) { showError(error.message) },
+})
+
+await editor.setMode('split')
+// Before removing this view:
+if (await editor.save()) editor.dispose()
+```
+
+Give the container a height, for example `height: 100vh`. The editor runs in an iframe so the host's
+CSS, React version and Monaco globals do not interfere with it. `editorUrl` supports a deployment
+subdirectory. The parent origin is checked when establishing the dedicated message channel.
+
+## Connect your filesystem
+
+A workspace is a document working set, not an archive of an entire repository. Start with the main
+file and a metadata index; give the editor a reader for everything else:
+
+```ts
+import { createTylinaEditor, type WorkspaceFileSystem } from 'tylina-sdk/client'
+
+// Implement this with HTTP, a Node host, OPFS, your application storage or another provider.
+const fs: WorkspaceFileSystem = yourFileSystem
+const main = await fs.readFile('paper/main.typ')
+if (!main) throw new Error('The main document is missing')
+
+const lifetime = new AbortController()
+const editor = await createTylinaEditor(container, {
+  editorUrl: '/tylina/embed.html',
+  signal: lifetime.signal,
+  workspace: {
+    name: 'Paper',
+    mainFile: 'paper/main.typ',
+    files: { 'paper/main.typ': new TextDecoder('utf-8', { ignoreBOM: true }).decode(main.bytes) },
+    filePaths: ['paper/main.typ', 'paper/sections.typ', 'data/results.csv', 'figures/plot.svg'],
+    folders: ['paper', 'data', 'figures'],
+  },
+  fileSystem: fs,
+  workspaceRevision: initialStorageRevision,
+  async onSave(workspace, { revision, signal }) {
+    return savePartialWorkspace(workspace, { expectedRevision: revision, signal })
+    // Return { revision: acknowledgedStorageRevision } only after the write succeeds.
+  },
+})
+```
+
+The filesystem contract uses canonical workspace-relative paths (`paper/main.typ`), not host paths,
+provider keys or file URIs. An empty path identifies the root for metadata queries.
+
+| Operation | Result | Contract |
+| --- | --- | --- |
+| `stat(path, signal?)` | `{ kind, version, size? }` or `null` | Metadata only; versions are opaque |
+| `readDirectory(path, signal?)` | `{ name, kind, version, size? }[]` | Direct children, no content reads |
+| `readFile(path, signal?)` | `{ bytes, version }` or `null` | Exact bytes from one observed version |
+
+A host may supply only the `readFile` capability to the embedding when it already owns directory
+navigation. `WorkspaceFileSystem` extends that capability with metadata operations for adapters.
+The current editor receives the directory index through `workspace.filePaths` and `folders`;
+`readDirectory` is available to the host and is not called automatically when expanding the editor tree.
+
+Typst's actual missing-file requests discover imports, images and data, including computed paths.
+Tylina does not scan source strings to guess dependencies. The WASM worker waits asynchronously for
+its host to provide the requested bytes, then retries compilation. The browser needs the bytes of
+files actually used; it never needs a copy of every repository file just to open a document.
+
+Reads join while in flight. Already edited or deleted files win over delayed host results. Admitting
+an existing dependency does not invoke `onSave` or create a user edit. A workspace switch/disposal
+invalidates old reads. Providers must distinguish absence (`null`) from permission, cancellation or
+I/O failure (reject), preserve BOM and line endings, enforce their workspace boundary, and honor
+cancellation. Symlink behavior belongs to the provider.
+
+### Save a partial working set safely
+
+`files` and `resources` contain materialized content. `filePaths` also includes unloaded files.
+`getWorkspace()` is a working snapshot, not a promise that all indexed bytes have been read.
+
+- Preserve indexed files that are absent from `files`/`resources`; their absence is not a deletion.
+- Apply only changes since the acknowledged baseline, checking storage versions before writing.
+- Treat removal from the index as explicit deletion. Never replace a directory with a partial snapshot.
+- Return the acknowledged revision; reject conflicts so the editor can keep pending changes.
+- Refresh external changes through `refreshWorkspace`, rather than replacing the iframe or its input state.
+
+A Node host can use the SDK's versioned workspace store instead of reimplementing these rules:
+
+```ts
+import { createNodeWorkspacePool } from 'tylina-sdk/node'
+
+const projects = createNodeWorkspacePool({ lazy: true })
+const project = await projects.get(authorizedAbsoluteDirectory)
+const initial = await project.read({ mainFile: 'paper/main.typ' })
+const dependency = await project.readFile!('paper/sections.typ', signal)
+const saved = await project.save(editedWorkspace, initial.revision, signal)
+await projects.dispose()
+```
+
+The Node store indexes metadata, reads only chosen/requested files, and performs guarded atomic
+file writes. It preserves unmaterialized files and limits the loaded working set to 4096 files /
+128 MiB, with a 64 MiB limit per loaded file. An unrelated large file does not prevent opening.
+It does not follow symlink directories while enumerating. A provider can be supplied as the second
+argument to `projects.get(directory, fs)` for reads; this **Node store's writer still requires an
+explicitly authorized local host directory**. Remote filesystem hosts should implement their own
+versioned save callback instead of pretending that a provider key is a local path.
+
+### Web, Electron and other hosts
+
+The document model, tools and filesystem contracts are shared. Choose an adapter at the host boundary:
+
+| Host | File access | Persistence |
+| --- | --- | --- |
+| Static Web app | Browser storage, OPFS or authenticated remote reads | Browser storage or a versioned API callback |
+| Electron | Preload forwards authorized reads to the main process | Main process owns guarded disk writes |
+| DeepSeek Harness | The current session's filesystem service | Versioned saves to its explicitly mapped project directory |
+
+For an Electron embedding, expose a narrow preload bridge for `readFile(relativePath)` and
+`saveWorkspace(workspace, revision)`; pass those functions as `fileSystem.readFile` and `onSave`.
+Keep native paths and Node access in the main process. A remote filesystem adapter uses the same
+browser API and does not require Node in the editor. Tylina's own desktop application uses its
+existing native host capabilities with the same document model, rather than an iframe.
+The iframe adapter requires an HTTP(S) `editorUrl`, including when its parent is an Electron window.
+
+To open a workspace before selecting a document, pass `mainFile: null`, `files: {}` and its index.
+The file tree is available immediately. With `tools: true`, an Agent can then call
+`tylina_set_main_file` with `{ file: 'paper/main.typ' }`; the editor reads and validates that file
+through the host reader. `tylina_validate_document` runs real compilation, and
+`tylina_export_document` supports PDF, PNG and SVG. Tool calls use the live source and shared Undo.
+
+The workspace download command reads all indexed files before producing a ZIP; an unavailable or
+oversized file produces an error instead of a silently incomplete archive. Folder exports and moves
+read only their selected subtree. Individual file writes preserve every other unloaded entry.
+
+## Receive external edits
+
+```ts
+const expectedRevision = currentStorageRevision
+const next = await readLatestHostSnapshot()
+await editor.refreshWorkspace(next.workspace, {
+  expectedRevision,
+  revision: next.revision,
+})
+currentStorageRevision = next.revision
+```
+
+Refresh keeps the editor, selection and history alive. It rejects an obsolete host revision and
+uses the shared conflict path for unsaved local edits. Serialize host refresh/save acknowledgements.
+`loadWorkspace(workspace, { revision })` saves the previous document first, then replaces it.
+A filesystem capability is bound to its embedding; create a fresh embedding when switching to a
+different filesystem owner. Cancel obsolete initialization with the supplied `signal`.
+
+## WASM or native execution
+
+WASM is the default: compilation and document tools execute in the browser. Host-backed files are
+read through `fileSystem`; a host server is only needed if that is where your files live. Tylina does
+not require an application server for browser-local storage.
+
+For a Node runtime, provide an authenticated WebSocket transport:
+
+```ts
+import { createWebSocketRuntime } from 'tylina-sdk/client'
+
+// Add to createTylinaEditor options:
+createRuntime: () => createWebSocketRuntime(new URL('wss://your-app.example/tylina/runtime'))
+```
+
+`tylina-sdk/node` exports `createNativeEmbeddingRuntime` for server-side compiler and language-server
+processes. The current native transport receives memory snapshots and never grants disk access
+based on browser-supplied paths. Supply all native compilation inputs; automatic missing-file
+resolution through the new host reader is currently implemented by the WASM transport.
+
+## Agent and MCP tools
+
+A host can keep its own chat UI and expose Tylina's document tools explicitly:
+
+```ts
+// Options:
+tools: true,
+onOpenAgent: () => host.openCurrentConversation(),
+
+// After initialization:
+const tools = await editor.listTools()
+const result = await editor.callTool('tylina_export_document', {
+  format: 'pdf', destination: 'exports/paper.pdf', overwrite: false,
+}, { signal })
+```
+
+`tylina_export_document` supports **PDF, PNG and SVG**. PDF takes an output file; PNG/SVG take an
+output directory. Tools also cover reading/editing files, compilation, page rendering, templates,
+semantic queries and packaged Skill resources. Use `listTools()` for current schemas.
+
+The host owns model requests, credentials, sessions and MCP transport. Tylina supplies document
+operations against the live working set, including unsaved edits. Tool cancellation is cooperative;
+do not automatically repeat a write whose result was lost. Dispose/rebind tool ownership when
+changing conversations. The DSH plugin demonstrates shared workspace files, session following,
+pinning, a docked editor, popout windows and a session-scoped MCP endpoint.
+
+## Public entry points
+
+| Import | Purpose |
+| --- | --- |
+| `tylina-sdk/client` | Browser embedding, filesystem types and WebSocket runtime |
+| `tylina-sdk/node` | Native processes, versioned Node workspace storage and script runtime |
+| `tylina-sdk/tools` | Shared tool definitions, schemas and Skill contracts |
+| `tylina-sdk/protocol` | Runtime protocol and binary encoding helpers |
+
+[DSH adapter source and integration guide](https://github.com/tylina/dsh-tylina) provide a complete
+host implementation. [Tylina's Web editor](https://tylina.github.io/app/) is also available without
+embedding or installing a plugin.

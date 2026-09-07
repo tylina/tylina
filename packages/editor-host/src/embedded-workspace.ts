@@ -6,6 +6,8 @@ export interface EmbeddedWorkspace {
   files: Record<string, string>
   resources?: Record<string, Uint8Array>
   folders?: string[]
+  /** Metadata index, including files whose bytes have not been loaded. */
+  filePaths?: string[]
 }
 
 /** Opaque storage versions supplied by the host; these are not editor source revisions. */

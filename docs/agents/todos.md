@@ -90,6 +90,9 @@
 
 ## P1: Agent、Skills 与 MCP
 
+- [ ] 后续评估单一 Tylina MCP 入口与 Skills 渐进式能力发现，减少常驻工具描述占用的上下文；
+      保留现有 PNG、SVG、PDF 导出及完整文档工具能力，本轮不改工具协议。
+
 - [x] 把内置 Skill 正文迁移到 packaged `resources/skills`，
       领域能力使用统一命名的真实 Skill 包，界面入口通过 catalog 映射到 `skill + mode`，
       由 main process 渐进加载共享 Typst core 与单一 domain resource；

@@ -312,10 +312,13 @@ Better Sidebar 是可选集成，通过公开的 `registerTab` 与 `registerFile
 宿主标签页已显示品牌时，插件自己的工具栏只保留操作图标，不再重复品牌和会话标题。
 文档用 React portal 独立挂载，只在可见时保留所需视口宽度，不替换 Harness 的布局或工具详情 slot。
 窄屏一次显示聊天或文档，隐藏的聊天界面不接受键盘焦点；隐藏侧栏保留编辑会话与 Undo。
-用户明确选择 Harness 会话及其工作目录内的项目，再选择 main 文件；
-侧栏跟随当前会话切换工作区；切换前先保存，失败时保留当前文档并显示错误。
-通过 API 创建的会话若只有 cwd，打开项目时补齐 Harness Workspace 注册并关联原会话，
-保证聊天输入和文档使用同一个真实目录，不创建第二个聊天会话。
+打开侧栏直接进入当前 Harness 会话的工作区，不经过项目选择界面；
+默认跟随会话切换，可固定当前项目，解除固定后恢复跟随。
+用户仍可选择工作目录内的项目子目录与 main 文件。切换前先保存，失败时保留当前文档并显示错误。
+打开文件不创建、收养或恢复 Agent；使用活动 Agent 的 FS，
+或根据宿主持有的 Session header 与 FS 访问冷会话工作区。
+文件访问与工具绑定分别拥有生命周期，子会话 routing ownership 不能阻止文档打开。
+快速切换取消旧项目读取与初始化，迟到结果不能替换新会话。
 独立窗口按钮先同步保留浏览器窗口，再保存并交接编辑器与工具连接；窗口被阻止或保存失败时保留原编辑器。
 弹出与返回侧栏会重建编译和编辑会话，保留已保存的源码、资源、main 与 active file；
 内存中的 Undo 不跨窗口交接。独立窗口保持绑定原会话，不跟随其他聊天的导航。
@@ -327,6 +330,18 @@ Better Sidebar 是可选集成，通过公开的 `registerTab` 与 `registerFile
 恢复联系后的独立窗口关闭时，原标签页重新打开绑定项目；恢复失败允许用户再次打开独立窗口。
 项目名称来自宿主 metadata，文件列表与主文件切换不得显示内部虚拟目录 identity。
 两种 bundle 均以浏览器当前 source/resources 为编辑状态，通过版本化保存回调写入实际项目。
+SDK 的 workspace-relative FS capability 分离 stat、目录 metadata 与精确 bytes；
+宿主可只给嵌入页面 readFile，WASM 从真实缺失文件请求补齐依赖，不解析源码猜测 import。
+filePaths 是包括未物化文件的目录索引，files/resources 仅代表已物化工作集。
+补齐已有文件不触发保存或用户编辑；旧读取受 workspace lifetime 与持久化 epoch 限制，
+不能覆盖后来的编辑、删除或外部刷新。Agent 文件工具复用同一按需读取与目录索引。
+未选择 main 的工作区也建立持久化刷新基线；Agent 可以先按需读取并验证候选文档，再设置 main。
+显式重命名、移动与导出先物化所选文件或目录；缺失或超限时拒绝操作，不能静默生成不完整 ZIP。
+WASM DSH 使用 provider 的 readBytes，打开项目只扫描 metadata 并读取所选 main/active file；
+与文档无关的大文件不占浏览器内存，枚举跳过 symlink 与特殊文件。
+Node partial store 保存时保留未加载的索引条目，只把明确的索引删除解释为删除；
+已加载工作集保留 4096 文件、128 MiB 总量与 64 MiB 单文件限制。
+当前原生 transport 仍接收完整 memory snapshot，不假称其已支持 WASM 的 missing-file 回调。
 Node 仅接受 Agent 文件系统 provider 明确映射到宿主的目录，不从 provider key 猜测路径。
 外部修改进入相同的 SDK refresh、冲突与原子 History；原生编译仍只接收 memory snapshot。
 独立 `/tylina/` 页面继续使用浏览器 Draft，保存位置由打开入口明确决定。
@@ -827,6 +842,12 @@ Long-lived sidecar client 把进程退出、stdin 管道失败和无效 JSON/pro
 达到上限后才把最终错误交给 renderer；显式 dispose 永不重启。
 
 ### Shared compiler runtime
+
+共享 renderer 对同一 immutable workspace 对象、同一参数的在途只读查询合并请求；
+完成或失败后清除，不缓存完成结果，不按 revision 数字合并不同 preview snapshot。
+每位调用方获得独立 DTO；编译、激活、导出与 edit planning 形成合并边界。
+选区和 caret 的自动 context、table、Mermaid 检查只保留一个执行项与最新等待项；
+切换 provider、root 或 main 后新检查不等待旧 owner。输入与编辑事务不进入这个可丢弃队列。
 
 语义内容索引按 snapshot 缓存真实 Typst trace 结果。主模块中 AST 确认为非 closure、非 context 的调用，
 只需在真实 Typst 求值阶段追踪；延迟执行或来自其它模块的调用保留完整编译追踪。

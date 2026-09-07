@@ -14,7 +14,7 @@ test('MCP path boundaries preserve literal punctuation across native and virtual
   }
 })
 
-test('memory tools capture exact source and resource bytes before asynchronous work and reject incomplete workspaces', async () => {
+test('memory tools capture exact bytes while retaining the index of dependencies the provider can read on demand', async () => {
   const rootPath = createPersistedDraftWorkspaceRootPath('agent-memory'), path = resolveTylinaMcpWorkspaceRelativePath(rootPath, 'main.typ')
   const image = resolveTylinaMcpWorkspaceRelativePath(rootPath, 'figure.png'), original = '\ufeff= Before\r\n'
   const current: PersistedWorkspaceRecord = { rootPath, rootAccess: 'memory', mainFilePath: path, activeSourceFilePath: path,
@@ -30,5 +30,9 @@ test('memory tools capture exact source and resource bytes before asynchronous w
   expect(await createMemoryMcpWorkspaceSnapshot(current, { rootPath, mainFilePath: null })).toMatchObject({ workspace: null, mainFileSha256: null })
   await expect(createMemoryMcpWorkspaceSnapshot(current, { rootPath: '/other', mainFilePath: path })).rejects.toThrow('no longer open')
   current.filePaths = [...Object.keys(current.files), resolveTylinaMcpWorkspaceRelativePath(rootPath, 'unloaded.typ')]
-  await expect(createMemoryMcpWorkspaceSnapshot(current, { rootPath, mainFilePath: path })).rejects.toThrow('unloaded')
+  const partial = await createMemoryMcpWorkspaceSnapshot(current, { rootPath, mainFilePath: path })
+  expect(partial.workspace?.filePaths).toContain(resolveTylinaMcpWorkspaceRelativePath(rootPath, 'unloaded.typ'))
+  expect(partial.workspace?.files[resolveTylinaMcpWorkspaceRelativePath(rootPath, 'unloaded.typ')]).toBeUndefined()
+  await expect(createMemoryMcpWorkspaceSnapshot(current, { rootPath,
+    mainFilePath: path, materializedSourceFilePath: resolveTylinaMcpWorkspaceRelativePath(rootPath, 'unloaded.typ') })).rejects.toThrow('not a workspace file')
 })

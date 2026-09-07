@@ -32,7 +32,8 @@ export function readEmbeddedWorkspace(input: EmbeddedWorkspace, rootPath = `/wor
   }
   validateWorkspace(workspace)
   if (workspace.activeSourceFilePath && !workspace.files[workspace.activeSourceFilePath]) throw new Error('The active source file is missing')
-  workspace.filePaths = [...Object.keys(workspace.files), ...Object.keys(workspace.resources)].sort()
+  workspace.filePaths = [...new Set([...(input.filePaths ?? []).map((file) => path(file)!), ...Object.keys(workspace.files), ...Object.keys(workspace.resources)])].sort()
+  for (const file of workspace.filePaths) requireWorkspacePath(workspace, file)
   const entry = { kind: 'workspace' as const, rootPath, mainFilePath: workspace.mainFilePath, label: input.name, updatedAt: Date.now() }
   return { workspace, session: {
     version: 2, updatedAt: Date.now(), sidebarCollapsed: workspace.mainFilePath !== null, mode: 'document', recentEntries: [entry],
@@ -45,5 +46,5 @@ export function writeEmbeddedWorkspace(workspace: PersistedWorkspaceRecord, name
   return { name, mainFile: path(workspace.mainFilePath), activeFile: path(workspace.activeSourceFilePath),
     files: Object.fromEntries(Object.values(workspace.files).map((file) => [path(file.path)!, file.contents])),
     resources: Object.fromEntries(Object.values(workspace.resources).map((resource) => [path(resource.path)!, decodeBase64(resource.contentsBase64!)])),
-    folders: workspace.folders?.map((folder) => path(folder)!) }
+    folders: workspace.folders?.map((folder) => path(folder)!), filePaths: workspace.filePaths?.map((file) => path(file)!) }
 }

@@ -1,5 +1,5 @@
 import { createBrowserHost } from '@tylina/browser-host'
-import { createCallbackWorkspaceDatabase, embeddedWorkspaceChangedPaths, readEmbeddedWorkspace, writeEmbeddedWorkspace } from '@tylina/browser-host/embedding'
+import { createCallbackWorkspaceDatabase, createEmbeddedWorkspaceFiles, embeddedWorkspaceChangedPaths, readEmbeddedWorkspace, writeEmbeddedWorkspace } from '@tylina/browser-host/embedding'
 import { mountEditorWindow } from '@tylina/editor'
 import { createRpcPeer, type RpcPeer } from '@tylina/editor-host/message-port-rpc'
 import type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult, EmbeddingInitialization } from '@tylina/embed/types'
@@ -50,7 +50,11 @@ async function openWorkspace(workspace: EmbeddedWorkspace, revision?: string) {
   notice.hidden = true
   if (stopped) throw new Error('The embedding was disposed')
   remote = config!.runtime === 'remote' ? createEmbeddedRemoteRuntime(peer!) : undefined
-  const next = await createBrowserHost({ database: nextDatabase, storageName: `tylina-embed-${crypto.randomUUID()}`, workspaceNavigation: false, runtime: remote, helpAssets, onError: report,
+  const files = config!.fileSystem ? createEmbeddedWorkspaceFiles(nextDatabase,
+    { readFile: (path) => peer!.request('readFile', path) },
+    (rootPath, changedPaths) => browser?.notifyExternalWorkspaceChange({ rootPath, changedPaths })) : undefined
+  if (files) disposers.push(files.dispose)
+  const next = await createBrowserHost({ database: nextDatabase, storageName: `tylina-embed-${crypto.randomUUID()}`, workspaceNavigation: false, runtime: remote, helpAssets, onError: report, resolveFiles: files?.read,
     agentNavigation: config!.agent === 'host' ? { open: () => { void peer!.request('openAgent').catch(report) } } : undefined })
   if (stopped) { next.dispose(); throw new Error('The embedding was disposed') }
   browser = next

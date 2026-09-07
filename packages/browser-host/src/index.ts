@@ -27,14 +27,17 @@ import { createBrowserExports } from './export'
 import { createHistoryStorage, createMemoryHistoryStorage } from './history/storage'
 import { createBrowserLifecycle } from './lifecycle'
 import { packWorkspace } from './workspace/archive'
+import { createWorkspaceMaterializer } from './workspace/materialization'
 import { createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
 import { translateBrowser } from './locale'
 import { validateFontFiles } from './font-import'
 import type { BrowserWorkspaceDatabase } from './workspace/database'
 import type { TinymistClient } from '@tylina/document-intelligence/protocol'
+import type { WorkerTransportOptions } from '@tylina/document-intelligence/protocol'
 import type { SourceEditorLanguageServiceApi } from '@tylina/editor-host/source-editor-language-service'
 
 export interface BrowserHostOptions {
+  resolveFiles?: WorkerTransportOptions['resolveFiles']
   helpAssets?: readonly HelpDocumentAsset[]
   storageName?: string
   database?: BrowserWorkspaceDatabase
@@ -67,9 +70,12 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const menus = createBrowserMenus()
   const git = options.workspaceNavigation === false ? undefined : createBrowserGit(store, lifecycle, storageName)
   const remoteFiles = createRemoteWorkspaceFiles(store, git?.reader ?? new RepositoryReader())
+  const resolveFiles = options.resolveFiles ?? remoteFiles.read
+  const fileLifetime = new AbortController()
+  const materialize = createWorkspaceMaterializer(store, resolveFiles, fileLifetime.signal)
   const engineOperations = createEngineOperations()
-  const compiler = options.runtime?.compiler ?? createBrowserCompiler({ onFailure: onCompilerFailure, resolveFiles: remoteFiles.read, observeOperation: engineOperations.observe('document') })
-  const sourceCommands = options.runtime?.sourceCommands ?? createBrowserCompiler({ onFailure: onCompilerFailure, resolveFiles: remoteFiles.read, observeOperation: engineOperations.observe('commands') })
+  const compiler = options.runtime?.compiler ?? createBrowserCompiler({ onFailure: onCompilerFailure, resolveFiles, observeOperation: engineOperations.observe('document') })
+  const sourceCommands = options.runtime?.sourceCommands ?? createBrowserCompiler({ onFailure: onCompilerFailure, resolveFiles, observeOperation: engineOperations.observe('commands') })
   const languageService = options.runtime?.languageService ?? createBrowserLanguageService({ observeOperation: engineOperations.observe('language') })
   const links = options.workspaceNavigation === false ? undefined : createBrowserWorkspaceLinks(store, lifecycle, menus, git?.reader, remoteFiles)
   if (links) git?.setBranchNavigation(async (url, ref, signal, provider) => {
@@ -91,15 +97,15 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const templates = createBrowserTemplates({ store, surface, lifecycle, canCreateWorkspace: options.workspaceNavigation !== false })
   const help = options.helpAssets ? createBrowserHelp({ store, lifecycle, assets: options.helpAssets,
     canNavigate: options.workspaceNavigation !== false }) : undefined
-  const agent = createBrowserAgent({ storageName, store, lifecycle, templates, intelligence: sourceCommands,
+  const agent = createBrowserAgent({ storageName, store, lifecycle, templates, resolveFiles, intelligence: sourceCommands,
     readSkillResource: skills.read, showSettings: () => { void settings.api.showSettings('agent') },
     workspaceLabel: (rootPath) => menus.getState().fileState.recentEntries.find((entry) => entry.rootPath === rootPath)?.label ?? 'Tylina' })
   const history = createBrowserHistory(options.database ? createMemoryHistoryStorage() : createHistoryStorage(`${storageName}-history`))
   history.api.storage = options.database ? 'session' : 'browser'
-  const persistence = createBrowserWorkspacePersistence(store, surface, (files) => validateFontFiles(sourceCommands, files))
+  const persistence = createBrowserWorkspacePersistence(store, surface, (files) => validateFontFiles(sourceCommands, files), materialize)
   const readTextFile = persistence.readWorkspaceTextFile
   persistence.readWorkspaceTextFile = async (request) => {
-    await remoteFiles.read(request.rootPath, [request.path])
+    await resolveFiles(request.rootPath, [request.path], fileLifetime.signal)
     return readTextFile(request)
   }
   const loadSession = persistence.loadSession
@@ -138,16 +144,17 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     notifyExternalWorkspaceChange: (event: Parameters<BrowserWorkspaceStore['notifyExternalChange']>[0]) => store.notifyExternalChange(event),
     async agentWorkspace(rootPath: string) {
       const { createAgentWorkspace } = await import('./agent/workspace')
-      return createAgentWorkspace(rootPath, store, lifecycle)
+      return createAgentWorkspace(rootPath, store, lifecycle, resolveFiles)
     },
     async downloadWorkspace() {
+      if (!await lifecycle.save()) throw new Error('Resolve the workspace save issue before exporting')
       const snapshot = lifecycle.snapshot()
       if (!snapshot) throw new Error('No workspace is open')
       const entry = menus.getState().fileState.recentEntries.find((entry) => entry.rootPath === snapshot.rootPath)
       const name = entry?.label ?? createWorkspacePathBasename(snapshot.mainFilePath ?? snapshot.rootPath)
-      surface.download(`${name}.zip`, await packWorkspace(snapshot), 'application/zip')
+      surface.download(`${name}.zip`, await packWorkspace(await materialize(snapshot), fileLifetime.signal), 'application/zip')
     },
-    dispose() { engineOperations.dispose(); remoteFiles.dispose(); help?.dispose(); agent.dispose(); skills.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
+    dispose() { fileLifetime.abort(); engineOperations.dispose(); remoteFiles.dispose(); help?.dispose(); agent.dispose(); skills.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
   }
 }
 

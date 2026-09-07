@@ -11,10 +11,12 @@ import { addFiles, decodeBase64, encodeBase64, readFiles, FILE_SIZE_LIMIT, type 
 import { packWorkspace } from './archive'
 import { importWorkspace, recentEntry } from './importing'
 import { translateBrowser } from '../locale'
+import type { createWorkspaceMaterializer } from './materialization'
 
 export function createBrowserWorkspacePersistence(
   store: BrowserWorkspaceStore, surface: BrowserWorkspaceSurface,
-  validateFontFiles?: (files: ImportedFile[]) => Promise<void>
+  validateFontFiles?: (files: ImportedFile[]) => Promise<void>,
+  materialize: ReturnType<typeof createWorkspaceMaterializer> = async (workspace) => workspace
 ): WorkspacePersistenceApi {
   const read = async (rootPath: string) => {
     const workspace = await store.read(rootPath)
@@ -38,7 +40,10 @@ export function createBrowserWorkspacePersistence(
         initialValue: suggestedName
       })
       if (!name) return { status: 'cancelled' }
-      const copy = rebaseWorkspace(workspace, `/workspaces/${crypto.randomUUID()}`)
+      const loaded = await materialize(workspace)
+      const copy = rebaseWorkspace({ ...loaded, ...workspace,
+        files: { ...loaded.files, ...workspace.files }, resources: { ...loaded.resources, ...workspace.resources } },
+      `/workspaces/${crypto.randomUUID()}`)
       await store.create(copy)
       return { status: 'saved', result: { workspace: copy, recentEntry: recentEntry(copy, name) } }
     },
@@ -49,7 +54,7 @@ export function createBrowserWorkspacePersistence(
       const session = await store.database.readSession()
       const entry = session?.recentEntries.find((entry) => containsPath(entry.rootPath, path))
       if (!entry) return null
-      const workspace = await read(entry.rootPath)
+      const workspace = await materialize(await read(entry.rootPath), path)
       if (!workspace.files[path]) return null
       workspace.mainFilePath = path
       workspace.activeSourceFilePath = path
@@ -69,11 +74,12 @@ export function createBrowserWorkspacePersistence(
         if (request.kind === 'folder') workspace.folders = [...workspace.folders ?? [], path]
         else workspace.files[path] = { path, contents: '' }
         workspace.mainFilePath = request.currentMainFilePath
-        workspace.filePaths = [...Object.keys(workspace.files), ...Object.keys(workspace.resources)].sort()
+        workspace.filePaths = [...new Set([...workspace.filePaths ?? [], ...Object.keys(workspace.files), ...Object.keys(workspace.resources)])].sort()
         return workspace
       })
     },
     async renameWorkspaceEntry(request) {
+      await materialize(await read(request.rootPath), request.path)
       let destination = ''
       const workspace = await store.mutate(request.rootPath, (workspace) => {
         destination = childPath(workspace, createWorkspacePathParent(request.path), request.name)
@@ -83,6 +89,7 @@ export function createBrowserWorkspacePersistence(
       return { workspace, pathMove: { fromPath: request.path, toPath: destination } }
     },
     async moveWorkspaceEntry(request) {
+      await materialize(await read(request.rootPath), request.path)
       let destination = ''
       const workspace = await store.mutate(request.rootPath, (workspace) => {
         destination = childPath(workspace, request.targetParentPath, createWorkspacePathBasename(request.path))
@@ -142,7 +149,7 @@ export function createBrowserWorkspacePersistence(
         ensureParents(workspace, path)
         const resource = { path, kind: 'image' as const, contentsBase64: encodeBase64(bytes) }
         workspace.resources[path] = resource
-        workspace.filePaths = [...Object.keys(workspace.files), ...Object.keys(workspace.resources)].sort()
+        workspace.filePaths = [...new Set([...workspace.filePaths ?? [], ...Object.keys(workspace.files), ...Object.keys(workspace.resources)])].sort()
         result = { resource, relativePath }
         return workspace
       })
@@ -181,7 +188,8 @@ export function createBrowserWorkspacePersistence(
       return { images }
     },
     async showWorkspacePathInfo({ rootPath, path }) {
-      const workspace = await read(rootPath)
+      let workspace = await read(rootPath)
+      if (workspace.filePaths?.includes(path)) workspace = await materialize(workspace, path)
       const relative = requireWorkspacePath(workspace, path)
       const file = workspace.files[path]
       const resource = workspace.resources[path]
@@ -189,7 +197,7 @@ export function createBrowserWorkspacePersistence(
       await surface.showInfo(createWorkspacePathBasename(path), `${relative || '/'}\n${bytes === null ? translateBrowser('folder') : `${bytes.toLocaleString()} ${translateBrowser('bytes')}`}\n${translateBrowser('saved')}`)
     },
     async openWorkspacePath({ rootPath, path }) {
-      const workspace = await read(rootPath)
+      const workspace = await materialize(await read(rootPath), path)
       requireWorkspacePath(workspace, path)
       const file = workspace.files[path]
       const resource = workspace.resources[path]
@@ -199,6 +207,7 @@ export function createBrowserWorkspacePersistence(
       } else if (path === rootPath || workspace.folders?.includes(path)) {
         const folder: PersistedWorkspaceRecord = { ...workspace, rootPath: path,
           mainFilePath: null, activeSourceFilePath: null,
+          filePaths: workspace.filePaths?.filter((candidate) => containsPath(path, candidate)),
           files: Object.fromEntries(Object.entries(workspace.files).filter(([candidate]) => containsPath(path, candidate))),
           resources: Object.fromEntries(Object.entries(workspace.resources).filter(([candidate]) => containsPath(path, candidate))),
           folders: workspace.folders?.filter((candidate) => candidate !== path && containsPath(path, candidate)) }

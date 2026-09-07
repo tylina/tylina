@@ -8,6 +8,7 @@ import { createEvent } from '../events'
 import type { BrowserAgentTemplates } from './templates'
 
 export interface BrowserAgentOptions {
+  resolveFiles?: import('@tylina/document-intelligence/protocol').WorkerTransportOptions['resolveFiles']
   storageName: string
   store: BrowserWorkspaceStore
   lifecycle: ReturnType<typeof createBrowserLifecycle>

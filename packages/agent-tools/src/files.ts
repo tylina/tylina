@@ -3,7 +3,7 @@ import { isCanonicalVirtualWorkspaceRelativePath } from '@tylina/editor-host/vir
 import { ToolRegistry, type ToolAnnotations, type ToolResult } from './registry'
 export interface WorkspaceFileTools {
   read(file: string): Promise<{ file: string; sha256: string; bytes: Uint8Array; text: string | null }>
-  list(): Array<{ file: string; kind: 'text' | 'binary' }>
+  list(): Array<{ file: string; kind: 'text' | 'binary' | 'unloaded' }>
   writeText(file: string, contents: string, expectedSha256: string | null, signal: AbortSignal): Promise<object>
   apply(changes: Array<{ file: string; expectedSha256: string | null; bytes: Uint8Array<ArrayBuffer> | null }>, signal: AbortSignal): Promise<object>
 }

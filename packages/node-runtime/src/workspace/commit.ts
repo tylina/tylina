@@ -19,7 +19,10 @@ export async function commitProjectSnapshot(root: string, before: DiskSnapshot, 
   for (const path of [...changed, ...addedFolders, ...removedFolders]) await checkWorkspacePath(root, path)
   for (const path of changed) {
     signal?.throwIfAborted()
-    if (!sameFile(await readProjectFile(root, path), before.files.get(path))) throw new WorkspaceVersionConflict()
+    const current = await readProjectFile(root, path)
+    if (!sameFile(current, before.files.get(path))) throw new WorkspaceVersionConflict()
+    // Filesystem readers need not expose native permission bits; rollback uses the actual host metadata.
+    if (current) before.files.set(path, current)
   }
   const applied: AppliedChange[] = [], created: string[] = [], removed: string[] = []
   try {

@@ -21,7 +21,7 @@ export function containsPath(parent: string, path: string): boolean {
 }
 
 export function entryExists(workspace: PersistedWorkspaceRecord, path: string): boolean {
-  return Boolean(workspace.files[path] || workspace.resources[path] || workspace.folders?.includes(path))
+  return Boolean(workspace.files[path] || workspace.resources[path] || workspace.filePaths?.includes(path) || workspace.folders?.includes(path))
 }
 
 export function ensureParents(workspace: PersistedWorkspaceRecord, path: string) {
@@ -59,7 +59,7 @@ export function moveEntry(workspace: PersistedWorkspaceRecord, from: string, to:
     }
   }
   ensureParents(next, to)
-  next.filePaths = [...Object.keys(next.files), ...Object.keys(next.resources)].sort()
+  next.filePaths = [...new Set([...(workspace.filePaths ?? []).map((path) => remap(path)!), ...Object.keys(next.files), ...Object.keys(next.resources)])].sort()
   return next
 }
 
@@ -76,7 +76,7 @@ export function removeEntry(workspace: PersistedWorkspaceRecord, path: string): 
     policy.focusFilePath = policy.focusFilePath && containsPath(path, policy.focusFilePath) ? null : policy.focusFilePath
     policy.visibilityOverrides = Object.fromEntries(Object.entries(policy.visibilityOverrides).filter(([candidate]) => !containsPath(path, candidate)))
   }
-  next.filePaths = [...Object.keys(next.files), ...Object.keys(next.resources)].sort()
+  next.filePaths = [...new Set([...(workspace.filePaths ?? []).filter((candidate) => !containsPath(path, candidate)), ...Object.keys(next.files), ...Object.keys(next.resources)])].sort()
   return next
 }
 
@@ -134,7 +134,11 @@ export function mergeWorkspaceChanges(
   next.mainFilePath = desired.mainFilePath && next.files[desired.mainFilePath] ? desired.mainFilePath : null
   next.activeSourceFilePath = desired.activeSourceFilePath && next.files[desired.activeSourceFilePath] ? desired.activeSourceFilePath : null
   next.documentFileNavigationPolicy = desired.documentFileNavigationPolicy
-  next.filePaths = [...Object.keys(next.files), ...Object.keys(next.resources)].sort()
+  const index = new Set(current.filePaths ?? [...Object.keys(current.files), ...Object.keys(current.resources)])
+  const desiredIndex = new Set(desired.filePaths ?? [...Object.keys(desired.files), ...Object.keys(desired.resources)])
+  for (const path of baseline.filePaths ?? []) if (!desiredIndex.has(path)) index.delete(path)
+  for (const path of desiredIndex) index.add(path)
+  next.filePaths = [...new Set([...index, ...Object.keys(next.files), ...Object.keys(next.resources)])].sort()
   if (!conflicts.length) validateWorkspace(next)
   return { workspace: next, conflicts }
 }
@@ -156,6 +160,6 @@ export function rebaseWorkspace(workspace: PersistedWorkspaceRecord, rootPath: s
     visibilityOverrides: Object.fromEntries(Object.entries(workspace.documentFileNavigationPolicy.visibilityOverrides)
       .map(([path, visibility]) => [remap(path)!, visibility]))
   }
-  next.filePaths = [...Object.keys(next.files), ...Object.keys(next.resources)].sort()
+  next.filePaths = [...new Set([...(workspace.filePaths ?? []).map((path) => remap(path)!), ...Object.keys(next.files), ...Object.keys(next.resources)])].sort()
   return next
 }

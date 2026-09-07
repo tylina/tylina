@@ -22,7 +22,6 @@ export async function createMemoryMcpWorkspaceSnapshot(
     !snapshot.files[materializedSourceFilePath])) throw new Error('The requested Typst source is not a workspace file')
   for (const path of filePaths) {
     createTylinaMcpDisplayRelativePath(rootPath, path)
-    if (!snapshot.files[path] && !snapshot.resources[path]) throw new Error('The Agent workspace contains an unloaded file')
   }
   const workspace = createWorkspaceState({ rootPath, mainFilePath, rootAccess: 'memory', filePaths,
     files: Object.fromEntries(Object.entries(snapshot.files).map(([path, file]) => [path, file.contents])),

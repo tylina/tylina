@@ -43,7 +43,7 @@ export function createRemoteWorkspaceFiles(store: BrowserWorkspaceStore, reader:
       }
       signal.throwIfAborted()
       if (added.length) {
-        addFiles(current, rootPath, added)
+        addFiles(current, rootPath, added, { materialize: true })
         added.forEach((file) => known.add(file.path))
         transaction.writeWorkspace(current)
         transaction.writeAddress({ ...latest, checkout: { ...latest.checkout, materialized: [...known] } })
