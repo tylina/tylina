@@ -727,6 +727,13 @@ const api: TylinaApi = {
     }
   },
   documentToolControl: {
+    onCancel(handler) {
+      const listener = (_event: IpcRendererEvent, requestId: unknown): void => {
+        if (typeof requestId === 'string' && requestId.length > 0 && requestId.length <= 256) handler(requestId)
+      }
+      ipcRenderer.on(TYLINA_MCP_CONTROL_CHANNELS.cancel, listener)
+      return () => ipcRenderer.removeListener(TYLINA_MCP_CONTROL_CHANNELS.cancel, listener)
+    },
     onRequest(handler) {
       const listener = (_event: IpcRendererEvent, value: unknown): void => {
         const request = normalizeTylinaMcpRendererRequest(value)

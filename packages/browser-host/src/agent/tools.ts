@@ -56,14 +56,17 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
         const current = files.snapshot()
         return { kind: 'get-current-main-file', mainFile: current.mainFilePath ? createWorkspacePathRelative({ rootPath, path: current.mainFilePath }) : null }
       },
-      async setMainFile({ mainFile }) {
-        signal.throwIfAborted()
-        const result = await options.control({ kind: 'set-main-file', requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath, mainFileRelativePath: mainFile })
+      async setMainFile({ mainFile }, requestSignal) {
+        const combined = requestSignal ? AbortSignal.any([signal, requestSignal]) : signal
+        combined.throwIfAborted()
+        const result = await options.control({ kind: 'set-main-file', requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath, mainFileRelativePath: mainFile }, combined)
+        combined.throwIfAborted()
         if (result.kind !== 'set-main-file') throw new Error('The editor returned an invalid main-file result')
         return result
       },
-      async exportDocument(request) {
-        const result = await createAgentExport(files, options.control, signal)(request)
+      async exportDocument(request, requestSignal) {
+        const combined = requestSignal ? AbortSignal.any([signal, requestSignal]) : signal
+        const result = await createAgentExport(files, options.control, combined)(request)
         mutated()
         return result
       }

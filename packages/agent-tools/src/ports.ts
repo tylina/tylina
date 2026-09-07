@@ -25,10 +25,10 @@ export interface TylinaMcpToolAppControl extends TylinaMcpTemplateToolAppControl
   getViewState?(signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-view-state' }>>
   setView?(change: import('@tylina/editor-host/view-control').TylinaViewChange, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-view' }>>
   getEditorContext?(): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-editor-context' }>>
-  getCurrentMainFile(): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-current-main-file' }>>
-  setMainFile(request: { mainFile: string }): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-main-file' }>>
+  getCurrentMainFile(signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-current-main-file' }>>
+  setMainFile(request: { mainFile: string }, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-main-file' }>>
   exportDocument(request: { mainFile: string; format: TylinaMcpExportFormat; destination: string;
-    overwrite: boolean; ppi: number }): Promise<Extract<TylinaMcpRendererResult, { kind: 'export-document' }>>
+    overwrite: boolean; ppi: number }, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'export-document' }>>
   toolRuntime?(request?: { retry?: boolean }): Promise<Omit<TylinaMcpToolRuntimeResult, 'workspaceRoot' | 'skillsRoot'> & { kind: 'tool-runtime' }>
 }
 export interface TylinaMcpToolServiceOptions {

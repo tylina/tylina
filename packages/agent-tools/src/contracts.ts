@@ -183,13 +183,13 @@ export interface TylinaMcpToolService extends TylinaMcpTemplateToolMethods {
   workspaceInfo(): Promise<TylinaMcpWorkspaceInfo>
   editorContext(): Promise<import('@tylina/editor-host/editor-context').TylinaEditorContext>
   toolRuntime(request?: { retry?: boolean }): Promise<TylinaMcpToolRuntimeResult>
-  setMainFile(request: { file: string }): Promise<TylinaMcpSetMainFileResult>
+  setMainFile(request: { file: string }, signal?: AbortSignal): Promise<TylinaMcpSetMainFileResult>
   exportDocument(request: {
     format: TylinaMcpExportFormat
     destination: string
     overwrite: boolean
     ppi: number
-  }): Promise<TylinaMcpExportDocumentResult>
+  }, signal?: AbortSignal): Promise<TylinaMcpExportDocumentResult>
   validateDocument(): Promise<TylinaMcpValidationResult>
   documentOutline(): Promise<TylinaMcpDocumentOutlineResult>
   semanticTargets(request: {

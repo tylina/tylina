@@ -27,6 +27,13 @@ stdout 只输出协议；连接错误使用不反射凭据的诊断。最多允�
 临时编辑器、IME 或结构拖动期间拒绝文档视图变更；打开侧栏不进入编译或文件导出队列。
 这组命令尚不包含侧栏子视图、History、设置、缩放、Presenter 或宿主窗口操作。
 
+Electron 的控制请求在连接断开、超时或服务关闭时取消对应 renderer 等待。
+IPC 只传递 request id，renderer 自己创建 AbortSignal，不能把 signal 对象穿过 contextBridge。
+`document.setMain` 和 `document.export` 从命令入口传递取消信号；
+尚未执行的操作、迟到的文件读取和导出编译结果不能在取消后切换 main 或开始写出文件。
+已开始的编译可能继续结束，已经执行的 UI 操作或文件写入不自动回滚，也不自动重试。
+已开始的文件写入由原有持久化边界完成；视图查询与设置继续独立于文件操作队列。
+
 `editor.state` 对应内部 `tylina_editor_context`，通过当前编辑器读取 mode、surface、active/main file、
 revision 和 selection/caret。正文选区返回完整文件 SHA-256、零基 UTF-16 半开范围与最多 32768 字符；
 超长选区明确截断。Source 使用当前 Monaco model，Document 使用真实 source-backed range。

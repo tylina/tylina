@@ -7,10 +7,13 @@ import { normalizeEditorContext, type TylinaEditorContext } from './editor-conte
 /** Document control remains available when the host owns its own Agent UI. */
 export interface DocumentToolControlApi {
   onRequest(handler: (request: TylinaMcpRendererRequest, signal?: AbortSignal) => Promise<TylinaMcpRendererResult>): () => void
+  /** IPC carries cancellation ids; AbortSignal objects cannot cross Electron's contextBridge. */
+  onCancel?(handler: (requestId: string) => void): () => void
 }
 
 export const TYLINA_MCP_CONTROL_CHANNELS = {
   request: 'tylina:mcp-control:request',
+  cancel: 'tylina:mcp-control:cancel',
   response: 'tylina:mcp-control:response'
 } as const
 

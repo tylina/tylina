@@ -13,6 +13,7 @@ import type {
 interface OpenWorkspaceSourceFileOptions {
   filePath: string
   editorFileTarget?: 'source' | 'main'
+  signal?: AbortSignal
   workspacePersistence: WorkspacePersistenceApi | undefined
   browsingWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
   setBrowsingWorkspace: Dispatch<SetStateAction<PersistedWorkspaceRecord | null>>
@@ -35,8 +36,10 @@ export function openWorkspaceSourceFile({
   replaceEditorState,
   diskWorkspaceRef,
   requestGenerationRef,
-  onBrowsingWorkspaceFileOpened
+  onBrowsingWorkspaceFileOpened,
+  signal
 }: OpenWorkspaceSourceFileOptions): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false)
   const requestGeneration = ++requestGenerationRef.current
   const browsingWorkspace = browsingWorkspaceRef.current
   if (browsingWorkspace) {
@@ -58,7 +61,7 @@ export function openWorkspaceSourceFile({
       diskWorkspaceRef,
       requestGeneration,
       requestGenerationRef,
-      onBrowsingWorkspaceFileOpened
+      onBrowsingWorkspaceFileOpened, signal
     })
   }
 
@@ -85,7 +88,7 @@ export function openWorkspaceSourceFile({
     diskWorkspaceRef,
     editorFileTarget,
     requestGeneration,
-    requestGenerationRef
+    requestGenerationRef, signal
   })
 }
 
@@ -98,7 +101,7 @@ async function readAndOpenBrowsingWorkspaceFile({
   diskWorkspaceRef,
   requestGeneration,
   requestGenerationRef,
-  onBrowsingWorkspaceFileOpened
+  onBrowsingWorkspaceFileOpened, signal
 }: Pick<
   OpenWorkspaceSourceFileOptions,
   | 'filePath'
@@ -106,6 +109,7 @@ async function readAndOpenBrowsingWorkspaceFile({
   | 'diskWorkspaceRef'
   | 'requestGenerationRef'
   | 'onBrowsingWorkspaceFileOpened'
+  | 'signal'
 > & {
   rootPath: string
   browsingWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
@@ -116,7 +120,7 @@ async function readAndOpenBrowsingWorkspaceFile({
     const file = await workspacePersistence?.readWorkspaceTextFile({ rootPath, path: filePath })
     const current = browsingWorkspaceRef.current
     if (
-      !file ||
+      signal?.aborted || !file ||
       requestGenerationRef.current !== requestGeneration ||
       !current ||
       current.rootPath !== rootPath
@@ -134,6 +138,7 @@ async function readAndOpenBrowsingWorkspaceFile({
     }
     return true
   } catch (error) {
+    if (signal?.aborted) return false
     console.error('Open workspace text file failed', error)
     return false
   }
@@ -148,7 +153,7 @@ async function readAndOpenEditorWorkspaceFile({
   diskWorkspaceRef,
   editorFileTarget,
   requestGeneration,
-  requestGenerationRef
+  requestGenerationRef, signal
 }: Pick<
   OpenWorkspaceSourceFileOptions,
   | 'filePath'
@@ -158,12 +163,13 @@ async function readAndOpenEditorWorkspaceFile({
   | 'diskWorkspaceRef'
   | 'editorFileTarget'
   | 'requestGenerationRef'
+  | 'signal'
 > & { rootPath: string; requestGeneration: number }): Promise<boolean> {
   try {
     const file = await workspacePersistence?.readWorkspaceTextFile({ rootPath, path: filePath })
     const latestState = editorStateRef.current
     if (
-      !file ||
+      signal?.aborted || !file ||
       requestGenerationRef.current !== requestGeneration ||
       latestState.workspace.rootPath !== rootPath
     ) return false
@@ -186,6 +192,7 @@ async function readAndOpenEditorWorkspaceFile({
     replaceEditorState(nextState)
     return true
   } catch (error) {
+    if (signal?.aborted) return false
     console.error('Open workspace text file failed', error)
     return false
   }

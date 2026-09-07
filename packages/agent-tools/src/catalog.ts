@@ -103,8 +103,8 @@ function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
       'Set the active Tylina main file after successful compilation.',
       false
     )
-  }, async ({ file }) => createStructuredResult(
-    await service().setMainFile({ file })
+  }, async ({ file }, context) => createStructuredResult(
+    await service().setMainFile({ file }, context.signal)
   ))
   server.registerTool(TYLINA_MCP_TOOLS.exportDocument, {
     description:
@@ -131,8 +131,8 @@ function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
       'Export the current Tylina document to workspace files.',
       true
     )
-  }, async ({ format, destination, overwrite, ppi }) => createStructuredResult(
-    await service().exportDocument({ format, destination, overwrite, ppi })
+  }, async ({ format, destination, overwrite, ppi }, context) => createStructuredResult(
+    await service().exportDocument({ format, destination, overwrite, ppi }, context.signal)
   ))
   server.registerTool(TYLINA_MCP_TOOLS.listTemplates, {
     description:

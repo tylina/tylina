@@ -221,7 +221,7 @@ describe('Tylina MCP tools', () => {
     expect(validateWorkspace).toHaveBeenCalledWith({
       workspace: expect.objectContaining({ mainFilePath: slidesFilePath })
     })
-    expect(setMainFile).toHaveBeenCalledWith({ mainFile: 'slides.typ' })
+    expect(setMainFile).toHaveBeenCalledWith({ mainFile: 'slides.typ' }, undefined)
 
     validateWorkspace.mockResolvedValueOnce({
       valid: false,
@@ -272,7 +272,7 @@ describe('Tylina MCP tools', () => {
       destination: 'exports/slides.pdf',
       overwrite: false,
       ppi: 144
-    })
+    }, undefined)
   })
 
   test('reads bounded semantic targets from a requested workspace source', async () => {

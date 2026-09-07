@@ -20,6 +20,21 @@ try {
   const page = await application.firstWindow(), errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 60_000 })
+  // Cancellation crosses contextBridge as an id, never as an AbortSignal object.
+  // The renderer listener's state tests cover aborting the matching pending operation.
+  await page.evaluate(() => {
+    window.cancelledDocumentRequests = []
+    window.unsubscribeDocumentCancel = window.tylina.documentToolControl.onCancel((id) => {
+      window.cancelledDocumentRequests.push(id)
+    })
+  })
+  await application.evaluate(({ BrowserWindow }) => {
+    const contents = BrowserWindow.getAllWindows()[0].webContents
+    contents.send('tylina:mcp-control:cancel', { invalid: true })
+    contents.send('tylina:mcp-control:cancel', 'real-context-bridge-cancel')
+  })
+  await expect.poll(() => page.evaluate(() => window.cancelledDocumentRequests)).toEqual(['real-context-bridge-cancel'])
+  await page.evaluate(() => window.unsubscribeDocumentCancel())
   // Exercise the real main/preload/renderer control channel, without a second renderer state or test-only command API.
   const control = (request) => application.evaluate(async ({ BrowserWindow, ipcMain }, { request, directory }) => {
     const window = BrowserWindow.getAllWindows()[0]
@@ -58,7 +73,7 @@ try {
   assert.equal(await readFile(path, 'utf8'), original)
   await page.screenshot({ path: join(root, '.benchmarks/electron-view-control.png') })
   assert.deepEqual(errors, [])
-  console.log('PASS: real Electron view controls, Agent/terminal owners, templates and unchanged source')
+  console.log('PASS: real Electron cancellation bridge, view controls, Agent/terminal owners, templates and unchanged source')
 } finally {
   await application?.close()
   await rm(directory, { recursive: true, force: true })

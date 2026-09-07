@@ -71,7 +71,7 @@ describe('shared document tool renderer control', () => {
       previousMainFile: 'main.typ',
       mainFile: 'slides.typ'
     })
-    expect(switchMainFile).toHaveBeenCalledWith('/drafts/test/slides.typ')
+    expect(switchMainFile).toHaveBeenCalledWith('/drafts/test/slides.typ', undefined)
     expect(activeWorkspaceRef.current.mainFilePath)
       .toBe('/drafts/test/slides.typ')
   })
@@ -205,7 +205,7 @@ describe('shared document tool renderer control', () => {
       paths: ['exports/slides.pdf']
     })
     expect(executeExport).toHaveBeenCalledWith(expect.objectContaining({
-      api: exportApi,
+      api: expect.objectContaining({ writeResult: expect.any(Function) }),
       session: languageServiceSession,
       workspace,
       settings: expect.objectContaining({ format: 'pdf', ppi: 180 }),

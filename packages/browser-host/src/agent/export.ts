@@ -6,14 +6,14 @@ import { createExportDownloads } from '../export'
 import { agentWorkspaceFileBytes, type createAgentWorkspace } from './workspace'
 
 export function createAgentExport(workspace: ReturnType<typeof createAgentWorkspace>,
-  control: (request: TylinaMcpRendererRequest) => Promise<TylinaMcpRendererResult>, signal: AbortSignal): TylinaMcpToolAppControl['exportDocument'] {
+  control: (request: TylinaMcpRendererRequest, signal?: AbortSignal) => Promise<TylinaMcpRendererResult>, signal: AbortSignal): TylinaMcpToolAppControl['exportDocument'] {
   return async ({ mainFile, format, destination, overwrite, ppi }) => {
     const before = workspace.snapshot(), rootPath = before.rootPath
     const target = createWorkspacePathChild({ rootPath, relativePath: destination })
     if (format === 'pdf' && createWorkspacePathExtension(target).toLowerCase() !== '.pdf') throw new Error('A PDF export requires a .pdf destination')
     signal.throwIfAborted()
     const result = await control({ kind: 'export-document', requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath,
-      mainFileRelativePath: mainFile, format, destinationPath: target, destinationRelativePath: destination, overwrite, ppi, delivery: 'bytes' })
+      mainFileRelativePath: mainFile, format, destinationPath: target, destinationRelativePath: destination, overwrite, ppi, delivery: 'bytes' }, signal)
     signal.throwIfAborted()
     if (result.kind !== 'export-document' || result.format !== format || result.prepared?.workspaceRootPath !== rootPath ||
       result.prepared.format !== format) throw new Error('The editor did not return the requested export')

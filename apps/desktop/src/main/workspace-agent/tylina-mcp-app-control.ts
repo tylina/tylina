@@ -98,11 +98,11 @@ export interface TylinaMcpAppControlClient {
   getViewState(signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-view-state' }>>
   setView(change: TylinaViewChange, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-view' }>>
   getEditorContext(): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-editor-context' }>>
-  getCurrentMainFile(): Promise<Extract<
+  getCurrentMainFile(signal?: AbortSignal): Promise<Extract<
     TylinaMcpRendererResult,
     { kind: 'get-current-main-file' }
   >>
-  setMainFile(request: { mainFile: string }): Promise<Extract<
+  setMainFile(request: { mainFile: string }, signal?: AbortSignal): Promise<Extract<
     TylinaMcpRendererResult,
     { kind: 'set-main-file' }
   >>
@@ -112,7 +112,7 @@ export interface TylinaMcpAppControlClient {
     destination: string
     overwrite: boolean
     ppi: number
-  }): Promise<Extract<
+  }, signal?: AbortSignal): Promise<Extract<
     TylinaMcpRendererResult,
     { kind: 'export-document' }
   >>
@@ -157,6 +157,8 @@ export function createTylinaMcpAppControlServer({
   now?: () => number
 }): TylinaMcpAppControlServer {
   const sessions = new Map<string, ControlSessionRecord>()
+  const activeRequests = new Set<AbortController>()
+  let disposed = false
   const server = createServer((request, response) => {
     void handleHttpRequest(request, response).catch((error) => {
       writeJson(response, 500, {
@@ -169,10 +171,12 @@ export function createTylinaMcpAppControlServer({
 
   return {
     async createSession({ rootPath, workspaceIdentityPath }) {
+      if (disposed) throw new Error('Tylina MCP control is disposed')
       const canonicalRootPath = await realpath(rootPath)
       if (!(await stat(canonicalRootPath)).isDirectory()) {
         throw new Error('Tylina MCP control root is not a directory')
       }
+      if (disposed) throw new Error('Tylina MCP control is disposed')
       if (!workspaceIdentityPath || workspaceIdentityPath.length > 8_192) {
         throw new Error('Tylina MCP workspace identity is invalid')
       }
@@ -194,6 +198,8 @@ export function createTylinaMcpAppControlServer({
     },
 
     async dispose() {
+      disposed = true
+      for (const controller of activeRequests) controller.abort(new Error('Tylina MCP control disposed'))
       sessions.clear()
       if (!server.listening) return
       await new Promise<void>((resolveClose, rejectClose) => {
@@ -219,32 +225,58 @@ export function createTylinaMcpAppControlServer({
       return
     }
     session.expiresAt = currentTime + CONTROL_SESSION_TTL_MS
-    let requestValue: unknown
-    try {
-      requestValue = JSON.parse(await readBoundedBody(request))
-    } catch {
-      writeJson(response, 400, { ok: false, error: 'Invalid JSON request' })
+    if (disposed || activeRequests.size >= 128) {
+      writeJson(response, 503, { ok: false, error: 'Tylina MCP control is busy or closed' })
       return
     }
-    const controlRequest = normalizeControlRequest(requestValue)
-    if (!controlRequest) {
-      writeJson(response, 400, { ok: false, error: 'Invalid control request' })
-      return
+    const controller = new AbortController()
+    activeRequests.add(controller)
+    const disconnected = () => {
+      if (!response.writableFinished) controller.abort(new Error('Tylina MCP client disconnected'))
     }
+    const cancelled = () => {
+      request.destroy()
+      response.destroy()
+    }
+    response.once('close', disconnected)
+    controller.signal.addEventListener('abort', cancelled, { once: true })
+    const deadline = setTimeout(() => controller.abort(new Error('Tylina MCP control timed out')), 120_000)
+    const bodyDeadline = setTimeout(() => controller.abort(new Error('Tylina MCP request body timed out')), 10_000)
     try {
-      // View changes own no filesystem transaction and must not wait behind compilation or exports.
-      const result = controlRequest.kind === 'get-view-state' || controlRequest.kind === 'set-view' || controlRequest.kind === 'get-editor-context' || controlRequest.kind === 'get-current-main-file' ||
-        controlRequest.kind === 'get-tool-runtime' ||
-        controlRequest.kind === 'list-templates' ||
-        controlRequest.kind === 'inspect-template'
-        ? await executeControlRequest(session, controlRequest)
-        : await executeSessionMutation(
-            session,
-            () => executeControlRequest(session, controlRequest)
-          )
-      writeJson(response, 200, { ok: true, result })
-    } catch (error) {
-      writeJson(response, 409, { ok: false, error: formatError(error) })
+      let requestValue: unknown
+      try {
+        requestValue = JSON.parse(await readBoundedBody(request))
+      } catch {
+        writeJson(response, 400, { ok: false, error: 'Invalid JSON request' })
+        return
+      }
+      clearTimeout(bodyDeadline)
+      const controlRequest = normalizeControlRequest(requestValue)
+      if (!controlRequest) {
+        writeJson(response, 400, { ok: false, error: 'Invalid control request' })
+        return
+      }
+      try {
+        // View changes own no filesystem transaction and must not wait behind compilation or exports.
+        const result = controlRequest.kind === 'get-view-state' || controlRequest.kind === 'set-view' || controlRequest.kind === 'get-editor-context' || controlRequest.kind === 'get-current-main-file' ||
+          controlRequest.kind === 'get-tool-runtime' ||
+          controlRequest.kind === 'list-templates' ||
+          controlRequest.kind === 'inspect-template'
+          ? await executeControlRequest(session, controlRequest, controller.signal)
+          : await executeSessionMutation(
+              session,
+              () => executeControlRequest(session, controlRequest, controller.signal)
+            )
+        writeJson(response, 200, { ok: true, result })
+      } catch (error) {
+        writeJson(response, 409, { ok: false, error: formatError(error) })
+      }
+    } finally {
+      clearTimeout(deadline)
+      clearTimeout(bodyDeadline)
+      response.off('close', disconnected)
+      controller.signal.removeEventListener('abort', cancelled)
+      activeRequests.delete(controller)
     }
   }
 
@@ -264,6 +296,7 @@ export function createTylinaMcpAppControlServer({
     session: ControlSessionRecord,
     request: TylinaMcpAppControlRequest, signal?: AbortSignal
   ): Promise<TylinaMcpAppControlResult> {
+    signal?.throwIfAborted()
     const { rootPath, workspaceIdentityPath } = session
     if (request.kind === 'get-tool-runtime') {
       const status = toolRuntime
@@ -296,10 +329,11 @@ export function createTylinaMcpAppControlServer({
         requestId: randomUUID(),
         workspaceIdentityPath,
         kind: 'get-current-main-file'
-      })
+      }, signal)
       if (active.kind !== 'get-current-main-file') {
         throw new Error('Tylina did not confirm the active workspace')
       }
+      signal?.throwIfAborted()
       return {
         kind: 'materialize-template',
         result: await templates.materializeTemplate({
@@ -315,13 +349,13 @@ export function createTylinaMcpAppControlServer({
       requestId: randomUUID(),
       workspaceIdentityPath
     }
-    if (request.kind === 'get-view-state' || request.kind === 'set-view') return rendererControl.request({ ...requestBase, ...request })
-    if (request.kind === 'get-editor-context') return rendererControl.request({ ...requestBase, kind: 'get-editor-context' })
+    if (request.kind === 'get-view-state' || request.kind === 'set-view') return rendererControl.request({ ...requestBase, ...request }, signal)
+    if (request.kind === 'get-editor-context') return rendererControl.request({ ...requestBase, kind: 'get-editor-context' }, signal)
     if (request.kind === 'get-current-main-file') {
       const result = await rendererControl.request({
         ...requestBase,
         kind: 'get-current-main-file'
-      })
+      }, signal)
       if (result.kind !== 'get-current-main-file') {
         throw new Error('Tylina did not return the current main file')
       }
@@ -342,6 +376,7 @@ export function createTylinaMcpAppControlServer({
       relativePath: request.mainFile,
       expectedKind: 'file'
     })
+    signal?.throwIfAborted()
     if (extname(mainFilePath).toLocaleLowerCase() !== '.typ') {
       throw new Error('Tylina main file must be a .typ file')
     }
@@ -353,7 +388,7 @@ export function createTylinaMcpAppControlServer({
       const result = await rendererControl.request({
         ...base,
         kind: 'set-main-file'
-      })
+      }, signal)
       if (result.kind !== 'set-main-file' || result.mainFile !== request.mainFile) {
         throw new Error('Tylina did not confirm the requested main file')
       }
@@ -366,6 +401,7 @@ export function createTylinaMcpAppControlServer({
       format: request.format,
       overwrite: request.overwrite
     })
+    signal?.throwIfAborted()
     const rendererRequest: TylinaMcpRendererRequest = {
       ...base,
       kind: 'export-document',
@@ -375,7 +411,7 @@ export function createTylinaMcpAppControlServer({
       overwrite: request.overwrite,
       ppi: request.ppi
     }
-    const result = await rendererControl.request(rendererRequest)
+    const result = await rendererControl.request(rendererRequest, signal)
     if (result.kind !== 'export-document' || result.format !== request.format) {
       throw new Error('Tylina did not confirm the requested export')
     }
@@ -473,22 +509,22 @@ export function createTylinaMcpAppControlClient({
       if (result.kind !== 'get-editor-context') throw new Error('Tylina returned the wrong context result')
       return result
     },
-    async getCurrentMainFile() {
-      const result = await execute({ kind: 'get-current-main-file' })
+    async getCurrentMainFile(signal) {
+      const result = await execute({ kind: 'get-current-main-file' }, signal)
       if (result.kind !== 'get-current-main-file') {
         throw new Error('Tylina MCP control returned the wrong result kind')
       }
       return result
     },
-    async setMainFile({ mainFile }) {
-      const result = await execute({ kind: 'set-main-file', mainFile })
+    async setMainFile({ mainFile }, signal) {
+      const result = await execute({ kind: 'set-main-file', mainFile }, signal)
       if (result.kind !== 'set-main-file') {
         throw new Error('Tylina MCP control returned the wrong result kind')
       }
       return result
     },
-    async exportDocument(request) {
-      const result = await execute({ kind: 'export-document', ...request })
+    async exportDocument(request, signal) {
+      const result = await execute({ kind: 'export-document', ...request }, signal)
       if (result.kind !== 'export-document') {
         throw new Error('Tylina MCP control returned the wrong result kind')
       }
@@ -801,6 +837,7 @@ function isExportFormat(value: unknown): value is TylinaMcpExportFormat {
 }
 
 function writeJson(response: ServerResponse, status: number, value: object): void {
+  if (response.destroyed || response.writableEnded) return
   response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' })
   response.end(JSON.stringify(value))
 }

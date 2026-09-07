@@ -30,7 +30,8 @@ export async function executeExport({
   workspace,
   settings,
   destination,
-  reveal
+  reveal,
+  signal
 }: {
   api: ExportApi
   session: SourceEditorLanguageServiceSession
@@ -38,7 +39,9 @@ export async function executeExport({
   settings: ExportSettings
   destination: ExportDestination | null
   reveal: boolean
+  signal?: AbortSignal
 }): Promise<WriteExportResultResponse> {
+  signal?.throwIfAborted()
   validateExportDelivery(api, settings)
   const validationErrors = validateExportSettings(settings)
   const firstError = Object.values(validationErrors)[0]
@@ -50,6 +53,7 @@ export async function executeExport({
   const exportWorkspace = await api.resolveWorkspace({
     workspace: createWorkspaceProviderInput(workspace)
   })
+  signal?.throwIfAborted()
   const response = normalizeTinymistExportResponse(
     await session.exportDocument({
       workspace: exportWorkspace,
@@ -57,6 +61,7 @@ export async function executeExport({
       options: request.options
     })
   )
+  signal?.throwIfAborted()
 
   return api.writeResult({
     workspaceRootPath: workspace.rootPath,

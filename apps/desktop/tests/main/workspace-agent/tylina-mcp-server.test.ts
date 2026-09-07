@@ -371,7 +371,7 @@ describe('Tylina MCP server', () => {
           mainFile: 'slides.typ'
         }
       })
-      expect(tools.setMainFile).toHaveBeenCalledWith({ file: 'slides.typ' })
+      expect(tools.setMainFile).toHaveBeenCalledWith({ file: 'slides.typ' }, expect.any(AbortSignal))
       await expect(callCommand({
         name: 'tylina_export_document',
         arguments: {
@@ -390,7 +390,7 @@ describe('Tylina MCP server', () => {
         destination: 'exports/slides.pdf',
         overwrite: false,
         ppi: 144
-      })
+      }, expect.any(AbortSignal))
       expect(tools.listTemplates).toHaveBeenCalledWith({
         query: 'paper',
         category: 'paper',

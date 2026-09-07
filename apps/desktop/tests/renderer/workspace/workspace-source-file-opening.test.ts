@@ -12,6 +12,26 @@ import {
 import { openWorkspaceSourceFile } from '../../../../../packages/editor/src/workspace/workspace-source-file-opening'
 
 describe('workspace source file opening', () => {
+  test('a cancelled main-file read does not change the editor or its disk baseline', async () => {
+    const rootPath = '/workspace', filePath = '/workspace/slides.typ'
+    const state = createInitialEditorStateFromWorkspace(createWorkspaceState({ rootPath,
+      mainFilePath: '/workspace/main.typ', files: { '/workspace/main.typ': '= Main' } }))
+    const abort = new AbortController(), replaceEditorState = vi.fn()
+    const baseline: PersistedWorkspaceRecord = { rootPath, mainFilePath: state.workspace.mainFilePath,
+      activeSourceFilePath: state.activeSourceFilePath, files: state.workspace.files, resources: {} }
+    const diskWorkspaceRef = { current: baseline }
+    const readWorkspaceTextFile = vi.fn(async () => {
+      abort.abort(new Error('Cancelled'))
+      return { path: filePath, contents: '= Slides' }
+    })
+    await expect(openWorkspaceSourceFile({ filePath, editorFileTarget: 'main', signal: abort.signal,
+      workspacePersistence: { readWorkspaceTextFile } as unknown as WorkspacePersistenceApi,
+      browsingWorkspaceRef: { current: null }, setBrowsingWorkspace: vi.fn(), editorStateRef: { current: state },
+      setEditorState: vi.fn(), replaceEditorState, diskWorkspaceRef, requestGenerationRef: { current: 0 },
+    })).resolves.toBe(false)
+    expect(replaceEditorState).not.toHaveBeenCalled()
+    expect(diskWorkspaceRef.current).toBe(baseline)
+  })
   test('materializes an unloaded browsing file before handing it to main-file selection', async () => {
     const rootPath = '/workspace'
     const filePath = `${rootPath}/slides.typ`

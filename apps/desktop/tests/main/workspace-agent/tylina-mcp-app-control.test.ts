@@ -146,15 +146,15 @@ describe('Tylina MCP app control', () => {
       expect(request).toHaveBeenNthCalledWith(1, expect.objectContaining({
         kind: 'get-current-main-file',
         workspaceIdentityPath: '/drafts/control-test'
-      }))
+      }), expect.any(AbortSignal))
       expect(request).toHaveBeenNthCalledWith(2, expect.objectContaining({
         kind: 'set-main-file',
         mainFileRelativePath: 'slides.typ'
-      }))
+      }), expect.any(AbortSignal))
       expect(request).toHaveBeenNthCalledWith(3, expect.objectContaining({
         kind: 'export-document',
         destinationPath: join(canonicalRootPath, 'slides.pdf')
-      }))
+      }), expect.any(AbortSignal))
       expect(toolRuntime.request).toHaveBeenCalledWith({ retry: false })
       expect(materializeTemplate).toHaveBeenCalledWith({
         spec: 'tylina:slides/rich/amber-glass@4.0',

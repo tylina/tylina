@@ -57,9 +57,11 @@ export function createTylinaMcpToolService({
     inspectTemplate
   })
   let selectedMainFilePath = mainFilePath
-  const readCurrentMainFilePath = async (): Promise<string | null> => {
+  const readCurrentMainFilePath = async (signal?: AbortSignal): Promise<string | null> => {
+    signal?.throwIfAborted()
     if (!appControl) return selectedMainFilePath
-    const current = await appControl.getCurrentMainFile()
+    const current = await appControl.getCurrentMainFile(signal)
+    signal?.throwIfAborted()
     selectedMainFilePath = current.mainFile
       ? resolveTylinaMcpWorkspaceRelativePath(rootPath, current.mainFile)
       : null
@@ -115,7 +117,8 @@ export function createTylinaMcpToolService({
       }
     },
 
-    async setMainFile({ file }) {
+    async setMainFile({ file }, signal) {
+      signal?.throwIfAborted()
       if (!appControl) {
         throw new Error('Tylina app control is unavailable')
       }
@@ -130,12 +133,14 @@ export function createTylinaMcpToolService({
         rootPath,
         mainFilePath: candidateMainFilePath
       })
+      signal?.throwIfAborted()
       if (!snapshot.workspace || !snapshot.mainFileRelativePath) {
         throw new Error('The requested main Typst file is not available')
       }
       const validation = await intelligence.validateWorkspace({
         workspace: snapshot.workspace
       })
+      signal?.throwIfAborted()
       if (!validation.valid) {
         const firstDiagnostic = validation.diagnostics?.[0]?.message
         throw new Error(boundedText(
@@ -146,7 +151,7 @@ export function createTylinaMcpToolService({
       }
       const result = await appControl.setMainFile({
         mainFile: snapshot.mainFileRelativePath
-      })
+      }, signal)
       selectedMainFilePath = resolveTylinaMcpWorkspaceRelativePath(
         rootPath,
         result.mainFile
@@ -158,11 +163,12 @@ export function createTylinaMcpToolService({
       }
     },
 
-    async exportDocument(request) {
+    async exportDocument(request, signal) {
+      signal?.throwIfAborted()
       if (!appControl) {
         throw new Error('Tylina app control is unavailable')
       }
-      const currentMainFilePath = await readCurrentMainFilePath()
+      const currentMainFilePath = await readCurrentMainFilePath(signal)
       if (!currentMainFilePath) {
         throw new Error('This workspace does not have a main Typst file.')
       }
@@ -173,7 +179,7 @@ export function createTylinaMcpToolService({
       const result = await appControl.exportDocument({
         mainFile,
         ...request
-      })
+      }, signal)
       return { format: result.format, mainFile, paths: result.paths }
     },
 

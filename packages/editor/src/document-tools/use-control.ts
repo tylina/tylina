@@ -14,6 +14,7 @@ import type {
 } from '@tylina/editor-host/tylina-mcp-control'
 import { executeExport } from '../export/execution'
 import { createDefaultExportSettings } from '../export/model'
+import { listenForDocumentToolRequests } from './request-listener'
 import type {
   SourceEditorLanguageServiceSession
 } from '../source-editor/language-service/session'
@@ -28,7 +29,7 @@ interface TylinaMcpRendererHandlerOptions {
   readEditorContext?(): Promise<import('@tylina/editor-host/editor-context').TylinaEditorContext>
   activeWorkspaceRef: MutableRefObject<TylinaMcpActiveWorkspace>
   editorStateRef: MutableRefObject<{ workspace: WorkspaceState }>
-  switchMainFile(filePath: string): Promise<boolean>
+  switchMainFile(filePath: string, signal?: AbortSignal): Promise<boolean>
   exportApi: ExportApi | undefined
   languageServiceSession: SourceEditorLanguageServiceSession | null
 }
@@ -66,7 +67,7 @@ export function useDocumentToolControl({
 
   useEffect(() => {
     if (!api) return
-    return api.onRequest((request, signal) => handlerRef.current(request, signal))
+    return listenForDocumentToolRequests(api, (request, signal) => handlerRef.current(request, signal))
   }, [api])
 }
 
@@ -115,9 +116,11 @@ export function createTylinaMcpRendererRequestHandler({
         rootPath: activeWorkspace.rootPath,
         relativePath: request.mainFileRelativePath
       })
-      if (!(await switchMainFile(requestedPath))) {
+      if (!(await switchMainFile(requestedPath, signal))) {
         throw new Error('Tylina could not switch to the requested main file')
       }
+      signal?.throwIfAborted()
+      requireActiveWorkspace(activeWorkspaceRef.current, request.workspaceIdentityPath)
       const switchedMainFile = createMainFileRelativePath({
         rootPath: activeWorkspace.rootPath,
         mainFilePath: editorStateRef.current.workspace.mainFilePath
@@ -150,7 +153,12 @@ export function createTylinaMcpRendererRequestHandler({
       : { kind: 'directory', path: request.destinationPath }
     let prepared: WriteExportResultRequest | null = null
     const result = await executeExport({
-      api: request.delivery === 'bytes' ? { ...exportApi, async writeResult(value) { prepared = value; return { paths: [] } } } : exportApi,
+      api: { ...exportApi, async writeResult(value) {
+        signal?.throwIfAborted()
+        requireActiveWorkspace(activeWorkspaceRef.current, request.workspaceIdentityPath)
+        if (request.delivery === 'bytes') { prepared = value; return { paths: [] } }
+        return exportApi.writeResult(value)
+      } },
       session: languageServiceSession,
       workspace,
       settings: {
@@ -158,7 +166,8 @@ export function createTylinaMcpRendererRequestHandler({
         ppi: request.ppi
       },
       destination,
-      reveal: false
+      reveal: false,
+      signal
     })
     if (request.delivery === 'bytes') {
       if (!prepared) throw new Error('Tinymist did not prepare the requested export')

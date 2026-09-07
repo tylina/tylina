@@ -13,6 +13,17 @@ import { createDefaultExportSettings } from '../../../../../packages/editor/src/
 import type { SourceEditorLanguageServiceSession } from '../../../../../packages/editor/src/source-editor/language-service/session'
 
 describe('export execution', () => {
+  test('cancellation during compiler work prevents the delayed export from being written', async () => {
+    const workspace = createWorkspaceState({ rootPath: '/project', mainFilePath: '/project/main.typ', files: { '/project/main.typ': '= Main' } })
+    const abort = new AbortController(), api = createExportApi()
+    const session = { exportDocument: vi.fn(async () => {
+      abort.abort(new Error('Cancelled'))
+      return { path: null, data: Buffer.from('%PDF').toString('base64') }
+    }) } as unknown as SourceEditorLanguageServiceSession
+    await expect(executeExport({ api, session, workspace, settings: createDefaultExportSettings('pdf'),
+      destination: null, reveal: false, signal: abort.signal })).rejects.toThrow('Cancelled')
+    expect(api.writeResult).not.toHaveBeenCalled()
+  })
   test('exports canonical workspace source and delegates only file writing to main', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/project',

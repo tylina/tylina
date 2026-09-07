@@ -611,11 +611,13 @@ export function useWorkspaceSession({
     replaceEditorState(applied.state)
   }
 
-  function handleSwitchWorkspaceMainFile(filePath: string): Promise<boolean> {
+  function handleSwitchWorkspaceMainFile(filePath: string, signal?: AbortSignal): Promise<boolean> {
+    if (signal?.aborted) return Promise.resolve(false)
     finishExternalEditTransition?.()
     return openWorkspaceSourceFile({
       filePath,
       editorFileTarget: 'main',
+      signal,
       workspacePersistence,
       browsingWorkspaceRef: browsingWorkspaceRecordRef,
       setBrowsingWorkspace: setBrowsingWorkspaceRecord,
