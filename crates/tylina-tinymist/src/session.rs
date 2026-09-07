@@ -371,6 +371,21 @@ impl CompiledMappingSnapshot {
         start_offset: usize,
         end_offset: usize,
     ) -> Vec<SemanticContentFingerprint> {
+        self.semantic_content_fingerprints_for_source_range_if(
+            source,
+            start_offset,
+            end_offset,
+            |_| true,
+        )
+    }
+
+    pub(crate) fn semantic_content_fingerprints_for_source_range_if(
+        &self,
+        source: &Source,
+        start_offset: usize,
+        end_offset: usize,
+        needed: impl FnOnce(&[SemanticContentFingerprint]) -> bool,
+    ) -> Vec<SemanticContentFingerprint> {
         let key = (source.id(), start_offset, end_offset);
         if let Some(cached) = self
             .semantic_content_fingerprints
@@ -379,7 +394,7 @@ impl CompiledMappingSnapshot {
             .get(&key)
             .cloned()
         {
-            return cached;
+            return if needed(&cached) { cached } else { Vec::new() };
         }
 
         let Some(mut fingerprints) = traced_content_fingerprints_for_source_range(
@@ -390,9 +405,16 @@ impl CompiledMappingSnapshot {
         ) else {
             return Vec::new();
         };
+        if !needed(&fingerprints) {
+            return Vec::new();
+        }
         let selection = normalize_source_range(start_offset, end_offset, source.text().len());
         fingerprints.retain(|fingerprint| {
-            self.semantic_fingerprint_uniquely_maps_to_range(source, &selection, fingerprint)
+            // Retained source atoms identify this call even when a package adds
+            // foreign atoms or changes the outer tag span. Content without
+            // local provenance still requires global disambiguation.
+            fingerprint.is_owned_by_source_range(source, &selection)
+                || self.semantic_fingerprint_uniquely_maps_to_range(source, &selection, fingerprint)
         });
         self.semantic_content_fingerprints
             .lock()
@@ -542,6 +564,83 @@ mod tests {
         let second = snapshot.semantic_source_index(&source);
 
         assert!(Arc::ptr_eq(&first, &second));
+    }
+
+    #[test]
+    fn aurora_selection_does_not_build_workspace_semantic_indexes() {
+        let original = include_str!(
+            "../../../apps/desktop/resources/skills/_shared/slides/themes/custom-canvas/aurora-borealis/demo.typ"
+        );
+        let template = include_str!(
+            "../../../apps/desktop/resources/skills/_shared/slides/themes/custom-canvas/aurora-borealis/template.typ"
+        );
+        let selected = "nates from interactions between\n      the solar wind -- a contin";
+        let start = original.find(selected).unwrap();
+        let call = format!("#highlight[{selected}]");
+        let text = original.replacen(selected, &call, 1);
+        let mut session = TinymistSourceSession::new(
+            MemoryWorkspace::new("/workspace", MAIN_FILE)
+                .with_file(MAIN_FILE, original)
+                .with_file("/workspace/template.typ", template),
+        )
+        .expect("Aurora Borealis should initialize");
+        session.compile().expect("Aurora Borealis should compile");
+        session.update_file(MAIN_FILE, &text).unwrap();
+        let snapshot = session
+            .compile()
+            .expect("formatted Aurora Borealis should compile");
+        assert!(
+            !snapshot
+                .rendered_selection_boxes_for_source_range(MAIN_FILE, start, start + call.len())
+                .unwrap()
+                .is_empty()
+        );
+        assert!(snapshot.semantic_source_indexes.lock().unwrap().is_empty());
+        // The same page has a compound call mixing argument content with atoms
+        // generated in the template and Touying. It must retain source ownership.
+        let compound = "#block(width: 100%)[\n    #frost-stat([SOLAR WIND SPEED], [400-800], description: [km/s typical velocity at Earth's orbit])\n    #frost-stat([PARTICLE ENERGY], [1-10], description: [keV typical electron energy during substorms])\n  ]";
+        let compound_start = text.find(compound).unwrap();
+        let boxes = snapshot
+            .rendered_selection_boxes_for_source_range(
+                MAIN_FILE,
+                compound_start,
+                compound_start + compound.len(),
+            )
+            .unwrap();
+        assert!(!boxes.is_empty());
+        assert!(
+            boxes.iter().all(|item| item.page_index == 2),
+            "shared template atoms must not select other slides: {boxes:?}"
+        );
+        assert!(snapshot.semantic_source_indexes.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn source_backed_selection_does_not_build_workspace_semantic_indexes() {
+        for call in [
+            "#highlight[Selected text]",
+            "#highlight(fill: red)[Selected text]",
+        ] {
+            let text = format!("Before.\n\n{call}\n\nAfter.\n");
+            let snapshot = TinymistSourceMapper::compile(
+                MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, &text),
+            )
+            .expect("fixture should compile");
+            let start = text.find(call).unwrap();
+            for (start, end) in [(start, start + call.len()), (start + call.len(), start)] {
+                let boxes = snapshot
+                    .rendered_selection_boxes_for_source_range(MAIN_FILE, start, end)
+                    .expect("source-backed selection should resolve");
+                assert!(
+                    !boxes.is_empty(),
+                    "selection must retain its rendered geometry"
+                );
+            }
+            assert!(
+                snapshot.semantic_source_indexes.lock().unwrap().is_empty(),
+                "direct compiled source mapping must not trace every workspace function: {call}",
+            );
+        }
     }
 
     #[test]

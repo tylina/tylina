@@ -12,6 +12,23 @@ responsive, so changes that affect visible interaction should use all relevant l
 | `renderer` | Real sidecar + production renderer/Node models | Incremental frame/DOM phases and large workspace/LSP/sidebar models |
 | `electron` | Real Electron window driven through CDP | Canonical input acceptance, visible preview, selection, viewport behavior, renderer phases, and sidecar phases |
 
+## Web stability checks
+
+After `pnpm prepare:web-runtime`, run the real browser checks with:
+
+```sh
+pnpm --filter @tylina/web exec playwright test compiler-recovery.pw.ts page-layout-stability.pw.ts slides-stability.pw.ts
+pnpm --filter @tylina/web exec playwright test slides-stability.pw.ts --repeat-each=5
+```
+
+Aurora Borealis uses the bundled template, real WASM, a formatting edit, and repeated pointer selections.
+Each run attaches Worker request timings, including queue time; compare p50/p95 and the slowest selection.
+The recovery suite terminates a real Worker without emitting an error or response, then checks workspace
+switching, main-file switching, and automatic recovery without losing edits.
+The layout suite checks actual screenshot pixels through Split/Slides changes, divider dragging, and
+page-break paste/Undo/Redo. A successful compile or an SVG element alone does not prove visible paint.
+These complement the release sidecar and real Electron interaction suites; they do not replace them.
+
 ## Package footprint
 
 After producing an unpacked application with `pnpm package:dir`, audit its component sizes and ASAR contents:

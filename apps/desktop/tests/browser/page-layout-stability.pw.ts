@@ -35,7 +35,7 @@ test('Split, Slides, divider dragging and pagebreak undo keep actual document pi
   page.on('pageerror', (error) => errors.push(error.message))
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
-  await page.goto('/')
+  await page.goto('./')
   const chooser = page.waitForEvent('filechooser')
   await webMenuAction(page, 'File', 'Open…')
   await (await chooser).setFiles({ name: 'layout.typ', mimeType: 'text/plain', buffer: Buffer.from(initial) })

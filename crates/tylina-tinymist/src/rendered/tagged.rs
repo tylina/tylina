@@ -116,12 +116,71 @@ impl TaggedDocumentIndex {
             .flatten()
             .any(|region| tagged_region_directly_matches_source_range(region, source, source_range))
     }
+
+    pub(crate) fn selection_needs_semantic_geometry(
+        &self,
+        source: &Source,
+        source_range: &Range<usize>,
+        fingerprints: &[SemanticContentFingerprint],
+    ) -> bool {
+        self.pages.iter().any(|regions| {
+            // Selection already prefers direct source spans on each physical page.
+            // A semantic index is needed only if equivalence could add geometry.
+            !regions.iter().any(|region| {
+                tagged_region_directly_matches_source_range(region, source, source_range)
+            }) && regions.iter().any(|region| {
+                fingerprints.iter().any(|fingerprint| {
+                    fingerprint
+                        .selection_match_distance(&region.fingerprint, source, source_range)
+                        .is_some()
+                })
+            })
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(crate) struct SemanticContentFingerprint(pub(crate) Vec<u64>);
+pub(crate) struct SemanticContentFingerprint(pub(crate) Vec<u64>, Vec<Span>);
 
 impl SemanticContentFingerprint {
+    pub(crate) fn is_owned_by_source_range(&self, source: &Source, range: &Range<usize>) -> bool {
+        let mut has_owned_span = false;
+        for span in &self.1 {
+            if span.id() != Some(source.id()) {
+                continue;
+            }
+            let Some(node) = source.find(*span) else {
+                return false;
+            };
+            if !range_contains_range(range, &node.range()) {
+                return false;
+            }
+            has_owned_span = true;
+        }
+        has_owned_span
+    }
+
+    fn selection_match_distance(
+        &self,
+        realized: &Self,
+        source: &Source,
+        range: &Range<usize>,
+    ) -> Option<usize> {
+        // A package can add atoms with foreign spans around source-backed content.
+        // Such atoms alone cannot identify this selection on another page.
+        if self.is_owned_by_source_range(source, range)
+            && !realized.1.iter().any(|span| {
+                span.id() == Some(source.id())
+                    && source
+                        .find(*span)
+                        .is_some_and(|node| range_contains_range(range, &node.range()))
+            })
+        {
+            return None;
+        }
+        self.match_distance(realized)
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -161,6 +220,7 @@ fn contains_atom_subsequence(haystack: &[u64], needle: &[u64]) -> bool {
 
 pub(crate) fn semantic_content_fingerprint(content: &Content) -> SemanticContentFingerprint {
     let mut atoms = Vec::new();
+    let mut spans = Vec::new();
     let _ = content.traverse(&mut |nested| -> ControlFlow<()> {
         if nested.span().is_detached() {
             return ControlFlow::Continue(());
@@ -179,6 +239,7 @@ pub(crate) fn semantic_content_fingerprint(content: &Content) -> SemanticContent
             hash_non_content_value(&value, &mut hasher);
         }
         atoms.push(hasher.finish());
+        spans.push(nested.span());
         if let Some(image) = nested.to_packed::<ImageElem>() {
             atoms.push(semantic_span_atom(nested.span()));
             atoms.push(semantic_image_atom(
@@ -188,7 +249,7 @@ pub(crate) fn semantic_content_fingerprint(content: &Content) -> SemanticContent
         }
         ControlFlow::Continue(())
     });
-    SemanticContentFingerprint(atoms)
+    SemanticContentFingerprint(atoms, spans)
 }
 
 fn semantic_span_atom(span: Span) -> u64 {
@@ -220,7 +281,7 @@ fn semantic_frame_visual_fingerprint(
             if let Some(data) = data {
                 atoms.push(semantic_image_atom(*span, data));
             }
-            Some((*span, SemanticContentFingerprint(atoms)))
+            Some((*span, SemanticContentFingerprint(atoms, vec![*span])))
         }
         _ => None,
     }
@@ -360,7 +421,9 @@ fn tagged_region_bounds_for_source_range(
         }
         if let Some(distance) = semantic_fingerprints
             .iter()
-            .filter_map(|fingerprint| fingerprint.match_distance(&region.fingerprint))
+            .filter_map(|fingerprint| {
+                fingerprint.selection_match_distance(&region.fingerprint, source, source_range)
+            })
             .min()
         {
             semantic_matches.push((distance, region.bounds));
@@ -634,7 +697,7 @@ mod tests {
     #[test]
     fn semantic_fingerprints_match_wrapped_and_realized_subcontent() {
         fn fingerprint(atoms: Vec<u64>) -> SemanticContentFingerprint {
-            SemanticContentFingerprint(atoms)
+            SemanticContentFingerprint(atoms, Vec::new())
         }
 
         let source = fingerprint(vec![2, 3]);

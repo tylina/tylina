@@ -58,7 +58,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('switching workspace bypasses a silent compiler and preserves old edits', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('./')
   await openFiles(page)
   await stopCompilerOnNextEdit(page)
   await webMenuAction(page, 'File', 'New')
@@ -78,7 +78,7 @@ test('switching workspace bypasses a silent compiler and preserves old edits', a
 })
 
 test('switching main bypasses a silent compiler in the same workspace', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('./')
   await openFiles(page)
   await stopCompilerOnNextEdit(page)
   await showSidebar(page, 'files')
@@ -92,7 +92,7 @@ test('switching main bypasses a silent compiler in the same workspace', async ({
 
 test('a silent compiler automatically recovers without reload or source loss', async ({ page }) => {
   test.setTimeout(75_000)
-  await page.goto('/')
+  await page.goto('./')
   await openFiles(page)
   await stopCompilerOnNextEdit(page)
   await expect(page.locator('#web-notice')).toContainText('document engine stopped responding', { timeout: 40_000 })
@@ -109,7 +109,7 @@ test('workspace menus remain above document loading and scrollbars use the share
   let release!: () => void
   const gate = new Promise<void>((resolve) => { release = resolve })
   try {
-    await page.goto('/')
+    await page.goto('./')
     await expect.poll(() => savedMain(page)).not.toBeNull()
     await page.route('**/NotoSerifCJK-Regular.ttc', async (route) => { await gate; await route.continue() })
     const chooser = page.waitForEvent('filechooser')

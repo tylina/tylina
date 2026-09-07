@@ -805,6 +805,11 @@ CLI 只拥有 stdin/stdout framing；Web Worker 拥有 WASM 实例、请求队�
 `packages/document-intelligence/src/protocol` 负责共同的请求转换、响应校验和 UTF-8/UTF-16 边界，
 不依赖 Node globals。Node transport 负责进程和真实文件路径归属；Worker transport 负责消息关联，
 崩溃或销毁必须拒绝全部 pending request，普通编译错误只拒绝相应请求。
+Worker 请求具有有限期限；无响应、消息损坏或 WASM trap 必须终止该实例并清空等待队列。
+下一次请求使用新实例；当前文档的预览编译最多自动重试一次，并请求完整 frame。
+编辑工具不自动重放。宿主显示引擎重置提示，canonical source、撤销记录与最后成功的预览不受影响。
+Web 预览实例绑定显式激活的 workspace root 与 main file；切换任一身份时终止旧实例，
+旧身份的迟到请求不能重新激活它。共享编译队列也按该身份重建，新文档不等待旧请求完成。
 
 `CompilerEnvironment` 显式持有内存字体与 package bytes。
 WASM 不读取宿主磁盘或系统字体；包依赖由真实 Typst registry query 发现，
@@ -849,6 +854,12 @@ target kind 必须按 ownership 区分 visible 与 coarse，不能按 Raw 或函
 直接 span、semantic reverse mapping 与产品文件 gate 分层；
 sidecar 不解释 Main、Focus 或 Ignore，也不能用 package/function 名、可见文字或 SVG/DOM 补候选。
 同一 compiled snapshot 的 Frame Tag index 与逐 source semantic index 按需构建并复用；
+选区覆盖的每个候选页面若已有直接 Tag/span geometry，直接使用这些区域；
+不能再为已确定的选区建立整个工作区的 semantic index。
+语义 fingerprint 保留 terminal Content atom 的真实 source span；
+若当前 source 的 atom 均属于选区且至少有一个，模板添加的外部 atom 不会迫使它重建全工作区索引。
+选区匹配的 realized region 也必须保留选区自己的 atom，不能仅凭其他页面共享的模板 atom 命中。
+没有本地源码归属的生成内容仍需全工作区语义消歧；部分文字 coverage 不能代替容器 geometry。
 selection trace cache 只以 exact function-call range 为键，
 普通随机 text selection 不能让缓存无界增长。
 Node projection 直接读取 parser AST，因此 compile-invalid source 仍可导航；

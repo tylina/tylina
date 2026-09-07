@@ -365,8 +365,15 @@ impl CompiledMappingSnapshot {
         };
         let rendered_coverage = self.rendered_source_coverage(&doc, &source);
         let tagged_document = self.tagged_document_index(&doc);
-        let semantic_fingerprints =
-            self.semantic_content_fingerprints_for_source_range(&source, start_offset, end_offset);
+        let range = start_offset.min(end_offset)..start_offset.max(end_offset);
+        let semantic_fingerprints = self.semantic_content_fingerprints_for_source_range_if(
+            &source,
+            start_offset,
+            end_offset,
+            |fingerprints| {
+                tagged_document.selection_needs_semantic_geometry(&source, &range, fingerprints)
+            },
+        );
 
         let boxes = rendered_selection_boxes_for_source_range(
             &doc,
