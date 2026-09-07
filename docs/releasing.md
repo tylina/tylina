@@ -37,6 +37,12 @@ releasing.
 | Linux | arm64 | `ubuntu-22.04-arm` | AppImage, DEB |
 | Linux | x64 | `ubuntu-22.04` | AppImage, DEB |
 
+Desktop builds typecheck production entrypoints with `apps/desktop/tsconfig.build.json` before
+compiling native runtimes. The full `pnpm typecheck` command still checks tests; browser fixtures
+require prepared WASM assets and are not prerequisites for producing a desktop installer.
+The release workflow bundles Electron directly, then prepares and stages the native runtime once.
+The independent DSH and compiled npm packages have their own release versions.
+
 Each native matrix job audits package size and runs packaged terminal and MCP smoke tests against its bundled
 runtime before uploading installers. Linux x64 additionally runs the complete real-window Agent workflow under
 Xvfb. This representative UI job checks Agent startup, History review, session resume, and process shutdown
@@ -45,7 +51,7 @@ installer, and signature failures still block the release on every supported tar
 
 The matrix follows Tinymist's multi-architecture release layout, but only includes architectures for which Electron, the Rust sidecar, the Tinymist LSP, and `node-pty` can all be built natively on GitHub-hosted runners. ARM32 has no hosted native runner and is leaving Electron's supported binary set; musl, RISC-V, and LoongArch do not have a complete official Electron runtime and native-dependency toolchain.
 
-A tag must exactly match the root package, all workspace packages (Desktop, Web, shared modules and DSH),
+A tag must exactly match the root package, all core workspace packages (Desktop, Web and shared modules),
 and the sidecar crate version. Run `node scripts/verify-release-version.mjs` before packaging;
 for example, version `0.4.0` is released by tag `v0.4.0`. The tag's commit must be part of `main`; a tag created
 from another branch is rejected before any native build starts. Pushing the tag is the only event

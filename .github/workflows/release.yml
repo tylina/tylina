@@ -188,8 +188,12 @@ jobs:
           ELECTRON_CACHE: ${{ runner.temp }}/electron
           ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
       - run: node scripts/verify-release-version.mjs "${{ needs.validate.outputs.tag }}"
+      # Fail on application type errors before compiling the native runtime.
+      # Browser tests have their own WASM build prerequisites.
+      - name: Check desktop application types
+        run: pnpm --filter @tylina/desktop exec tsc --noEmit -p tsconfig.build.json
       - name: Build desktop application
-        run: pnpm --filter @tylina/desktop build
+        run: pnpm --filter @tylina/desktop exec electron-vite build
       - name: Build and stage native runtime
         run: pnpm prepare:desktop-runtime
 
