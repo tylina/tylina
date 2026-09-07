@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict'
+import { readFile, readdir } from 'node:fs/promises'
+import { join, relative, extname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
+const root = fileURLToPath(new URL('../../release/npm/', import.meta.url))
+for (const name of ['sdk', 'web-assets', `native-${process.platform}-${process.arch}`]) {
+  const directory = join(root, name), manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
+  assert.ok(!manifest.private)
+  assert.equal(manifest.publishConfig.access, 'public')
+  let count = 0
+  const roots = new Set([...manifest.files, 'package.json', 'README.md'])
+  async function inspect(path) {
+    for (const entry of await readdir(path, { withFileTypes: true })) {
+      const file = join(path, entry.name), local = relative(directory, file)
+      assert.ok(roots.has(local.split('/')[0]), `Unapproved publication root: ${local}`)
+      assert.ok(!entry.isSymbolicLink(), `Symlink: ${local}`)
+      if (entry.isDirectory()) { await inspect(file); continue }
+      count++
+      assert.ok(!['.map', '.rs', '.tsx'].includes(extname(local)), `Source or map: ${local}`)
+      assert.ok(!local.endsWith('.ts') || local.endsWith('.d.ts'), `TypeScript source: ${local}`)
+      assert.ok(!['.git', '.npmrc', '.env', 'Cargo.toml', 'Cargo.lock'].includes(entry.name), `Private metadata: ${local}`)
+      if (name === 'sdk' && local.endsWith('.d.ts')) {
+        const text = await readFile(file, 'utf8'), ast = ts.createSourceFile(local, text, ts.ScriptTarget.Latest)
+        for (const statement of ast.statements) {
+          const specifier = (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) && statement.moduleSpecifier
+          if (specifier && ts.isStringLiteral(specifier)) assert.ok(!specifier.text.startsWith('@tylina/'), `Private type dependency: ${local}`)
+        }
+      }
+      if (['.js', '.mjs', '.css', '.html', '.json'].includes(extname(local)) || local.endsWith('.d.ts')) {
+        const text = await readFile(file, 'utf8')
+        assert.ok(!text.includes('sourceMappingURL='), `Source map reference: ${local}`)
+        assert.ok(!text.includes('-----BEGIN OPENSSH PRIVATE KEY-----'), `Private key: ${local}`)
+        assert.ok(!/npm_[A-Za-z0-9]{36,}/u.test(text), `Publisher credential: ${local}`)
+      }
+    }
+  }
+  await inspect(directory)
+  console.log(`Verified ${manifest.name}@${manifest.version}: ${count} approved files, no core sources or source maps`)
+}

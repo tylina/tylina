@@ -82,7 +82,9 @@
     "pack:dsh": "pnpm --dir integrations/dsh-tylina pack:bundles",
     "test:dsh": "pnpm --dir integrations/dsh-tylina test:installed",
     "test:web:live-git": "node apps/desktop/tests/integrations/web-live-git.mjs",
-    "prepare:dsh": "pnpm --dir integrations/dsh-tylina prepare:source && pnpm --dir integrations/dsh-tylina install --frozen-lockfile"
+    "prepare:dsh": "pnpm --dir integrations/dsh-tylina install --frozen-lockfile",
+    "build:npm-sdk": "node integrations/npm-sdk/build.mjs",
+    "verify:npm-sdk": "node integrations/npm-sdk/verify.mjs"
   },
   "devDependencies": {
     "@electron/asar": "3.4.1",

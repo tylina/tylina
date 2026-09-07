@@ -1,0 +1,16 @@
+{
+  "name": "@tylina/sdk-build",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@tylina/node-runtime": "workspace:*",
+    "@tylina/editor-host": "workspace:*",
+    "@tylina/agent-tools": "workspace:*",
+    "@tylina/embed": "workspace:*",
+    "dts-bundle-generator": "9.5.1",
+    "esbuild": "0.28.1",
+    "typescript": "^6.0.3",
+    "@types/node": "^26.1.0"
+  }
+}

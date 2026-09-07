@@ -1,0 +1,125 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "strict": true,
+    "skipLibCheck": true,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "removeComments": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "types": [
+      "node"
+    ],
+    "paths": {
+      "@tylina/repository": [
+        "./../../packages/repository/src/index.ts"
+      ],
+      "@tylina/repository/merge": [
+        "./../../packages/repository/src/merge.ts"
+      ],
+      "@tylina/agent-tools/*": [
+        "./../../packages/agent-tools/src/*.ts"
+      ],
+      "@tylina/embed": [
+        "./../../packages/embed/src/index.ts"
+      ],
+      "@tylina/embed/types": [
+        "./../../packages/embed/src/types.ts"
+      ],
+      "@tylina/embed/websocket-runtime": [
+        "./../../packages/embed/src/websocket-runtime.ts"
+      ],
+      "@tylina/editor-host": [
+        "./../../packages/editor-host/src/index.ts"
+      ],
+      "@tylina/editor-host/*.json": [
+        "./../../packages/editor-host/src/*.json"
+      ],
+      "@tylina/editor-host/*": [
+        "./../../packages/editor-host/src/*.ts"
+      ],
+      "@tylina/browser-host": [
+        "./../../packages/browser-host/src/index.ts"
+      ],
+      "@tylina/browser-host/embedding": [
+        "./../../packages/browser-host/src/embedding.ts"
+      ],
+      "@tylina/browser-host/presenter-audience": [
+        "./../../packages/browser-host/src/presenter/audience.ts"
+      ],
+      "@tylina/browser-host/remote-runtime": [
+        "./../../packages/browser-host/src/remote-runtime.ts"
+      ],
+      "@tylina/wasm-runtime/compiler": [
+        "./../../packages/wasm-runtime/generated/tylina_tinymist.js"
+      ],
+      "@tylina/wasm-runtime/compiler.wasm": [
+        "./../../packages/wasm-runtime/generated/tylina_tinymist_bg.wasm"
+      ],
+      "@tylina/wasm-runtime/assets": [
+        "./../../packages/wasm-runtime/src/asset-cache.ts"
+      ],
+      "@tylina/wasm-runtime/templates": [
+        "./../../packages/wasm-runtime/src/template-package.ts"
+      ],
+      "@tylina/wasm-runtime": [
+        "./../../packages/wasm-runtime/src/index.ts"
+      ],
+      "@tylina/templates/*": [
+        "./../../packages/templates/src/*.ts"
+      ],
+      "@tylina/node-runtime/language-service": [
+        "./../../packages/node-runtime/src/language-service.ts"
+      ],
+      "@tylina/node-runtime/lsp-transport": [
+        "./../../packages/node-runtime/src/lsp-transport.ts"
+      ],
+      "@tylina/node-runtime/embedding": [
+        "./../../packages/node-runtime/src/embedding.ts"
+      ],
+      "@tylina/node-runtime/atomic-file": [
+        "./../../packages/node-runtime/src/atomic-file.ts"
+      ],
+      "@tylina/node-runtime/workspace": [
+        "./../../packages/node-runtime/src/workspace/index.ts"
+      ],
+      "@tylina/node-runtime/executables": [
+        "./../../packages/node-runtime/src/executables.ts"
+      ],
+      "@tylina/node-runtime/tool-runtime": [
+        "./../../packages/node-runtime/src/tool-runtime.ts"
+      ],
+      "@tylina/node-runtime/uv-installer": [
+        "./../../packages/node-runtime/src/uv-installer.ts"
+      ],
+      "@tylina/document-intelligence": [
+        "./../../packages/document-intelligence/src/index.ts"
+      ],
+      "@tylina/document-intelligence/node": [
+        "./../../packages/document-intelligence/src/node/index.ts"
+      ],
+      "@tylina/document-intelligence/protocol": [
+        "./../../packages/document-intelligence/src/protocol/index.ts"
+      ],
+      "@tylina/editor": [
+        "./../../packages/editor/src/index.tsx"
+      ],
+      "@tylina/editor/theme-bootstrap": [
+        "./../../packages/editor/src/theme-bootstrap.ts"
+      ],
+      "@tylina/editor/presenter": [
+        "./../../packages/editor/src/presenter/index.tsx"
+      ]
+    }
+  },
+  "include": [
+    "entries/*.ts"
+  ]
+}

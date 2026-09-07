@@ -1,4 +1,5 @@
 packages:
+  - integrations/npm-sdk
   - apps/*
   - packages/*
 

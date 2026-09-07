@@ -283,8 +283,10 @@ Electron 只注入其网络和路径适配，宿主销毁必须等待自己启�
 
 `integrations/dsh-tylina` 是 `tylina/dsh-tylina` 的独立 submodule，
 以两个 profile bundle 分发相同 Web 应用。
-集成仓库拥有自己的 lockfile、测试和打包流程，通过 `tylina-source.json` 固定共用源码 revision，
-可独立 clone 和构建，不依赖父仓库目录或未发布的 workspace 包。
+集成仓库拥有自己的 lockfile、测试和打包流程，只依赖固定版本的已编译 npm SDK、Web 资源和平台二进制，
+可独立 clone 和构建，不拉取私有核心源码，不依赖父仓库目录、Rust 工具链或 CI 源码访问凭据。
+核心仓库的 `integrations/npm-sdk` 只发布压缩后的 JS、公开 API 类型声明、WASM、资源和平台二进制；
+发布检查拒绝原始 TS/Rust、source map、私有 metadata 和超出允许列表的文件。
 Tylina 主仓库不再把集成包纳入自己的 pnpm workspace 或版本一致性检查；
 其 npm 发布和 native 平台分发由集成仓库单独管理。
 WASM bundle 使用浏览器 Worker；native bundle 携带当前平台的 Tinymist binary，
