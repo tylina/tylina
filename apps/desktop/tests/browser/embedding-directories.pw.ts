@@ -10,7 +10,7 @@ test('embedded file browsing discovers only opened directories and sends explici
   await page.evaluate(async () => {
     const url = '/tylina-embed.js'
     const { createTylinaEditor } = await import(/* @vite-ignore */ url)
-    const listings: string[] = [], reads: string[] = [], saves: unknown[] = []
+    const listings: string[] = [], reads: string[] = [], saves: unknown[] = [], hostErrors: string[] = []
     const tree = {
       '': [{ name: 'chapters', kind: 'directory' }, { name: 'archive', kind: 'directory' }],
       chapters: [{ name: 'part.typ', kind: 'file' }, { name: 'nested', kind: 'directory' }],
@@ -19,6 +19,7 @@ test('embedded file browsing discovers only opened directories and sends explici
     const paused = new Promise<void>((resolve) => { (window as any).releaseDirectory = resolve })
     const embedding = await createTylinaEditor(document.getElementById('editor'), {
       editorUrl: '/embed.html', locale: 'en', theme: 'light', tools: true,
+      onError: (error: Error) => hostErrors.push(error.message),
       workspace: { name: 'Large workspace', mainFile: null, files: {}, filePaths: [], folders: [] },
       fileSystem: {
         async readDirectory(path: keyof typeof tree) {
@@ -35,7 +36,7 @@ test('embedded file browsing discovers only opened directories and sends explici
       },
       async onSave(workspace: unknown, context: unknown) { saves.push({ workspace, context: { ...(context as object), signal: undefined } }) }
     })
-    Object.assign(window, { embedding, listings, reads, saves })
+    Object.assign(window, { embedding, listings, reads, saves, hostErrors })
   })
   const frame = page.frameLocator('#editor iframe')
   await expect(frame.getByTitle('chapters', { exact: true })).toBeVisible({ timeout: 30_000 })
@@ -61,6 +62,7 @@ test('embedded file browsing discovers only opened directories and sends explici
   expect(saves.at(-1).workspace).not.toHaveProperty('hostRemovals')
   expect(await page.evaluate(() => (window as any).reads)).toEqual(['chapters/nested/note.txt'])
   expect(await page.evaluate(() => (window as any).listings)).not.toContain('archive')
+  expect(await page.evaluate(() => (window as any).hostErrors)).toEqual([])
   await page.screenshot({ path: '.benchmarks/embedding-lazy-directories.png' })
   await page.evaluate(() => (window as any).embedding.dispose())
   expect(errors).toEqual([])

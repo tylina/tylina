@@ -338,6 +338,8 @@ SDK 的 workspace-relative FS capability 分离 stat、目录 metadata 与精确
 filePaths 是可不完整、包括未物化文件的目录索引，files/resources 仅代表已物化工作集。
 SDK 可额外提供 readDirectory，文件树按目录展开读取，Agent 使用同一目录入口逐层探索。
 仅有新 metadata 时不保存或生成编辑；相同列表不重复触发外部刷新。
+异常包装保留宿主 capability 的函数 identity；不能因为包装函数随渲染变化而重复取消和启动目录读取。
+目录读取由自己的所有者报告实际 I/O 错误；展开状态或视图结束引起的取消不作为保存失败重复上报。
 补齐已有文件不触发保存或用户编辑；旧读取受 workspace lifetime 与持久化 epoch 限制，
 不能覆盖后来的编辑、删除或外部刷新。Agent 文件工具复用同一按需读取与目录索引。
 未选择 main 的工作区也建立持久化刷新基线；Agent 可以先按需读取并验证候选文档，再设置 main。

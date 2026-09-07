@@ -1,4 +1,5 @@
 import { createEngineOperations } from '@tylina/editor-host/engine-operations'
+import { reportAsyncErrors } from './async-errors'
 import { createRemoteWorkspaceFiles } from './workspace/remote-files'
 import { RepositoryReader } from '@tylina/repository'
 import { BrowserStorageError } from './storage/open-database'
@@ -108,7 +109,9 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   if (options.resolveDirectory) persistence.readWorkspaceDirectory = async ({ rootPath, path }, signal) => {
     try { await options.resolveDirectory!(rootPath, path, AbortSignal.any([fileLifetime.signal, ...signal ? [signal] : []])) }
     catch (error) {
-      if (!signal?.aborted && !fileLifetime.signal.aborted) options.onError?.(error instanceof Error ? error : new Error(String(error)))
+      if (!signal?.aborted && !fileLifetime.signal.aborted && !(error instanceof DOMException && error.name === 'AbortError')) {
+        options.onError?.(error instanceof Error ? error : new Error(String(error)))
+      }
       throw error
     }
   }
@@ -144,7 +147,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     documentIntelligence: createDocumentIntelligenceHost(compiler, sourceCommands),
     sourceEditorLanguageService: languageService,
     workspacePersistence: options.onError
-      ? reportAsyncErrors(persistence, reportPersistenceError) : persistence,
+      ? reportAsyncErrors(persistence, reportPersistenceError, ['readWorkspaceDirectory']) : persistence,
     applicationMenu: menus.api, editorSettings: settings.api, editorTools: tools.api, applicationLifecycle: lifecycle.api
   }
   return {
@@ -171,21 +174,5 @@ export { createBrowserWorkspaceSurface } from './workspace/surface'
 export type { BrowserWorkspaceSurface } from './workspace/surface'
 export { packWorkspace, unpackWorkspace } from './workspace/archive'
 export { translateBrowser, type BrowserTranslationKey } from './locale'
-
-function reportAsyncErrors<T extends object>(api: T, onError: (error: Error) => void): T {
-  return new Proxy(api, { get(target, property, receiver) {
-    const value = Reflect.get(target, property, receiver)
-    if (typeof value !== 'function') return value
-    return (...args: unknown[]) => {
-      const result: unknown = Reflect.apply(value, target, args)
-      return result instanceof Promise ? result.catch((error: unknown) => {
-        onError(error instanceof Error && error.name === 'QuotaExceededError'
-          ? new Error(translateBrowser('storageFull'), { cause: error })
-          : error instanceof Error ? error : new Error(String(error)))
-        throw error
-      }) : result
-    }
-  } })
-}
 
 export { BrowserStorageError } from './storage/open-database'
