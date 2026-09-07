@@ -82,7 +82,7 @@ export type {
 
 export interface TinymistTransport {
   activateWorkspace?(workspace: Pick<WorkspaceState, 'rootPath' | 'mainFilePath'>): void
-  request(request: import('./sidecar-request').SidecarRequest): Promise<unknown>
+  request(request: import('./sidecar-request').SidecarRequest, signal?: AbortSignal): Promise<unknown>
   dispose(): void
 }
 
@@ -91,14 +91,15 @@ export function createTinymistClient(
   options: { ownsDiskPath?: (rootPath: string, filePath: string) => boolean } = {}
 ): TinymistSidecarClient {
 
-  function runQuery(workspace: WorkspaceState, query: SidecarQuery): Promise<unknown> {
-    return transport.request(createSidecarRequest(workspace, query))
+  function runQuery(workspace: WorkspaceState, query: SidecarQuery, signal?: AbortSignal): Promise<unknown> {
+    signal?.throwIfAborted()
+    return transport.request(createSidecarRequest(workspace, query), signal)
   }
 
   return {
     ...(transport.activateWorkspace ? { activateWorkspace: transport.activateWorkspace } : {}),
-    async validateWorkspace({ workspace }) {
-      const response = await runQuery(workspace, { kind: 'validateWorkspace' })
+    async validateWorkspace({ workspace }, signal) {
+      const response = await runQuery(workspace, { kind: 'validateWorkspace' }, signal)
       return expectWorkspaceValidation(workspace, response, options.ownsDiskPath)
     },
 
@@ -110,27 +111,27 @@ export function createTinymistClient(
       return expectRenderedSvgPages(response)
     },
 
-    async renderPageSummary({ workspace }) {
-      const response = await runQuery(workspace, { kind: 'renderPageSummary' })
+    async renderPageSummary({ workspace }, signal) {
+      const response = await runQuery(workspace, { kind: 'renderPageSummary' }, signal)
       return expectRenderedPageSummary(response)
     },
 
-    async renderPngPage({ workspace, pageIndex, ppi }) {
+    async renderPngPage({ workspace, pageIndex, ppi }, signal) {
       const response = await runQuery(workspace, {
         kind: 'renderPngPage',
         pageIndex,
         ppi
-      })
+      }, signal)
       return expectRenderedPngPage(response)
     },
 
-    async renderPngOverview({ workspace, startPageIndex, pageCount, ppi }) {
+    async renderPngOverview({ workspace, startPageIndex, pageCount, ppi }, signal) {
       const response = await runQuery(workspace, {
         kind: 'renderPngOverview',
         startPageIndex,
         pageCount,
         ppi
-      })
+      }, signal)
       return expectRenderedPngOverview(response, {
         startPageIndex,
         pageCount,
@@ -143,8 +144,8 @@ export function createTinymistClient(
       return expectBibliographyEntries(response)
     },
 
-    async documentNodes({ workspace, ...request }) {
-      const response = await runQuery(workspace, { kind: 'documentNodes', ...request })
+    async documentNodes({ workspace, ...request }, signal) {
+      const response = await runQuery(workspace, { kind: 'documentNodes', ...request }, signal)
       return expectDocumentNodes(workspace, response)
     },
 

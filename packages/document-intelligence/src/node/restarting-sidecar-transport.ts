@@ -16,7 +16,7 @@ const DEFAULT_RESTART_ATTEMPTS = 3
 const STDERR_LIMIT = 64 * 1024
 
 export interface RestartingSidecarTransport {
-  request(request: SidecarRequest): Promise<unknown>
+  request(request: SidecarRequest, signal?: AbortSignal): Promise<unknown>
   dispose(): void
 }
 
@@ -176,7 +176,8 @@ export function createRestartingSidecarTransport({
     if (kill && !process.child.killed) process.child.kill()
   }
 
-  function requestOnce(request: SidecarRequest): Promise<unknown> {
+  function requestOnce(request: SidecarRequest, signal?: AbortSignal): Promise<unknown> {
+    if (signal?.aborted) return Promise.reject(signal.reason)
     if (disposed) return Promise.reject(new Error('Tinymist sidecar disposed'))
     const process = currentProcess?.stopped
       ? spawnProcess()
@@ -185,15 +186,18 @@ export function createRestartingSidecarTransport({
     const serveRequest: SidecarServeRequest = { id, ...request }
 
     return new Promise((resolve, reject) => {
-      process.pending.set(id, { resolve, reject, finish: () => {} })
-      const finish = observeOperation?.({ kind: request.query.kind, cancel: () => {
+      const cancel = () => {
         if (process.pending.has(id)) {
           failProcess(process, new EngineOperationCancelled())
           process.child.kill('SIGKILL')
         }
-      } })
+      }
+      const cleanup = () => signal?.removeEventListener('abort', cancel)
+      process.pending.set(id, { resolve, reject, finish: cleanup })
+      signal?.addEventListener('abort', cancel, { once: true })
+      const finish = observeOperation?.({ kind: request.query.kind, cancel })
       const pending = process.pending.get(id)
-      if (pending) pending.finish = finish ?? (() => {})
+      if (pending) pending.finish = () => { cleanup(); finish?.() }
       else { finish?.(); return }
       process.child.stdin.write(`${JSON.stringify(serveRequest)}\n`, (error) => {
         if (!error) return
@@ -208,11 +212,11 @@ export function createRestartingSidecarTransport({
     })
   }
 
-  async function requestWithRestart(request: SidecarRequest): Promise<unknown> {
+  async function requestWithRestart(request: SidecarRequest, signal?: AbortSignal): Promise<unknown> {
     const attempts = maxRestartAttempts + 1
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       try {
-        return await requestOnce(request)
+        return await requestOnce(request, signal)
       } catch (error) {
         if (
           disposed ||
@@ -232,13 +236,13 @@ export function createRestartingSidecarTransport({
     throw new Error('Tinymist sidecar request failed')
   }
 
-  async function requestWithPerformance(request: SidecarRequest): Promise<unknown> {
+  async function requestWithPerformance(request: SidecarRequest, signal?: AbortSignal): Promise<unknown> {
     const sequence = nextPerformanceSequence++
     const startedAt = performance.now()
     let succeeded = false
     let response: unknown
     try {
-      response = await requestWithRestart(request)
+      response = await requestWithRestart(request, signal)
       succeeded = true
       return response
     } finally {

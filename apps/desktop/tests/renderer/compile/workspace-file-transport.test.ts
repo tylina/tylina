@@ -76,3 +76,41 @@ test('host reads cannot add files outside the compiler request', async () => {
   await expect(transport.request(input())).rejects.toThrow('unrequested workspace file')
   transport.dispose?.()
 })
+
+test('a cancelled queued query rejects promptly without cancelling the active dependency read', async () => {
+  const files = deferred<Array<{ path: string; contentsBase64: string }>>()
+  let activeSignal!: AbortSignal
+  const request = vi.fn(async (value: SidecarRequest) => value.workspace.resources.length ? 'ready' : missing())
+  const transport = createWorkspaceFileTransport({ request, dispose() {} }, async (_root, _paths, signal) => {
+    activeSignal = signal; return files.promise
+  })
+  const first = transport.request(input())
+  await vi.waitFor(() => expect(activeSignal).toBeDefined())
+  const controller = new AbortController()
+  const queued = expect(transport.request(input(2), controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+  controller.abort(); await queued
+  expect(activeSignal.aborted).toBe(false)
+  files.resolve([{ path: '/project/data.txt', contentsBase64: 'SGVsbG8=' }])
+  await expect(first).resolves.toBe('ready')
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(request.mock.calls.map(([value]) => value.workspace.sourceRevision)).toEqual([1, 1])
+  transport.dispose()
+})
+
+test('cancelling a dependency read aborts its filesystem scope and prevents a late compile retry', async () => {
+  const controller = new AbortController()
+  const files = deferred<Array<{ path: string; contentsBase64: string }>>()
+  let readSignal!: AbortSignal
+  const request = vi.fn(async () => missing())
+  const transport = createWorkspaceFileTransport({ request, dispose() {} }, async (_root, _paths, signal) => {
+    readSignal = signal; return files.promise
+  })
+  const cancelled = expect(transport.request(input(), controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+  await vi.waitFor(() => expect(readSignal).toBeDefined())
+  controller.abort(); await cancelled
+  expect(readSignal.aborted).toBe(true)
+  files.resolve([{ path: '/project/data.txt', contentsBase64: 'SGVsbG8=' }])
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  expect(request).toHaveBeenCalledTimes(1)
+  transport.dispose()
+})

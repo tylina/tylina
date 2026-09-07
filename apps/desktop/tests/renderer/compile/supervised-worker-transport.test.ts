@@ -36,6 +36,38 @@ function setup() {
 afterEach(() => vi.useRealTimers())
 
 describe('supervised compiler lifetime', () => {
+  test('request cancellation terminates the blocked Worker and all queued work without replay', async () => {
+    const { workers, transport, failure } = setup()
+    const controller = new AbortController()
+    const cancelled = expect(transport.request(request, controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+    const queued = expect(transport.request(request)).rejects.toMatchObject({ name: 'AbortError' })
+    controller.abort()
+    await Promise.all([cancelled, queued])
+    expect(workers[0].terminated).toBe(1)
+    expect(failure).not.toHaveBeenCalled()
+    const next = transport.request(request)
+    workers[1].respond('fresh result')
+    await expect(next).resolves.toBe('fresh result')
+    expect(workers[1].sent).toHaveLength(1)
+    transport.dispose()
+  })
+
+  test('an already cancelled request starts no Worker; aborting a completed request does not kill later work', async () => {
+    const { workers, transport } = setup()
+    await expect(transport.request(request, AbortSignal.abort())).rejects.toMatchObject({ name: 'AbortError' })
+    expect(workers).toHaveLength(0)
+    const controller = new AbortController()
+    const first = transport.request(request, controller.signal)
+    workers[0].respond('first')
+    await first
+    const second = transport.request(request)
+    controller.abort()
+    expect(workers[0].terminated).toBe(0)
+    workers[0].respond('second')
+    await expect(second).resolves.toBe('second')
+    transport.dispose()
+  })
+
   test.each(['rootPath', 'mainFilePath'] as const)('changing %s terminates blocked work and rejects late requests', async (field) => {
     const { workers, transport, failure } = setup()
     transport.activateWorkspace!(request.workspace)

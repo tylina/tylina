@@ -152,24 +152,24 @@ export interface TinymistSidecarProvider
 
 export interface TinymistSidecarClient {
   activateWorkspace?(workspace: Pick<WorkspaceState, 'rootPath' | 'mainFilePath'>): void
-  validateWorkspace(request: { workspace: WorkspaceState }): Promise<WorkspaceValidation>
+  validateWorkspace(request: { workspace: WorkspaceState }, signal?: AbortSignal): Promise<WorkspaceValidation>
   compileToSvgPages(request: { workspace: WorkspaceState }): Promise<RenderedSvgPage[]>
-  renderPageSummary(request: { workspace: WorkspaceState }): Promise<RenderedPageSummary>
+  renderPageSummary(request: { workspace: WorkspaceState }, signal?: AbortSignal): Promise<RenderedPageSummary>
   renderPngPage(request: {
     workspace: WorkspaceState
     pageIndex: number
     ppi: number
-  }): Promise<RenderedPngPage>
+  }, signal?: AbortSignal): Promise<RenderedPngPage>
   renderPngOverview(request: {
     workspace: WorkspaceState
     startPageIndex: number
     pageCount: number
     ppi: number
-  }): Promise<RenderedPngOverview>
+  }, signal?: AbortSignal): Promise<RenderedPngOverview>
   bibliographyEntries(request: { workspace: WorkspaceState }): Promise<BibliographyEntry[]>
   documentNodes(request: {
     workspace: WorkspaceState
-  } & DocumentNodesRequest): Promise<DocumentNode[]>
+  } & DocumentNodesRequest, signal?: AbortSignal): Promise<DocumentNode[]>
   documentReuseItems(request: {
     workspace: WorkspaceState
   } & DocumentReuseItemsRequest): Promise<DocumentReuseItem[]>

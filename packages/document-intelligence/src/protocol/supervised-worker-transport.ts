@@ -52,17 +52,19 @@ export function createSupervisedWorkerTransport(
       activeKey = key
       reset()
     },
-    async request(request) {
+    async request(request, signal) {
+      signal?.throwIfAborted()
       if (!isCurrent(request)) throw new Error(disposed ? 'Compiler was disposed' : 'Document is no longer active')
       const instance = start()
       const requestGeneration = generation
-      try { return await instance.request(request) }
+      try { return await instance.request(request, signal) }
       catch (error) {
         // Only presentation is automatically retried, once, with a fresh full frame.
         // Editing tools never replay plans, and obsolete work never revives a previous document.
         if (!(error instanceof CompilerWorkerError) || !isCurrent(request) ||
           generation !== requestGeneration + 1 || request.query.kind !== 'compileToIncrementalSvgFrame') throw error
-        return start().request({ ...request, query: { ...request.query, full: true } })
+        signal?.throwIfAborted()
+        return start().request({ ...request, query: { ...request.query, full: true } }, signal)
       }
     },
     dispose() { if (!disposed) { disposed = true; reset() } }

@@ -112,7 +112,8 @@ export function createWorkerTransport(worker: WorkerEndpoint, options: WorkerTra
   worker.addEventListener('messageerror', onMessageError)
 
   return {
-    request(request: SidecarRequest): Promise<unknown> {
+    request(request: SidecarRequest, signal?: AbortSignal): Promise<unknown> {
+      if (signal?.aborted) return Promise.reject(signal.reason)
       if (stopped) return Promise.reject(stopped)
       const id = nextId++
       return new Promise((resolve, reject) => {
@@ -120,12 +121,13 @@ export function createWorkerTransport(worker: WorkerEndpoint, options: WorkerTra
         const timer = setTimeout(() => stop(new CompilerWorkerError(
           `Compiler stopped responding (${request.query.kind}). The compiler will restart on the next request.`
         )), timeout)
-        pending.set(id, { rootPath: request.workspace.rootPath, resolve, reject, timer, finish: () => {} })
-        const finish = options.observeOperation?.({ kind: request.query.kind,
-          cancel: () => { if (pending.has(id)) stop(new EngineOperationCancelled()) }
-        })
+        const cancel = () => { if (pending.has(id)) stop(new EngineOperationCancelled()) }
+        const cleanup = () => signal?.removeEventListener('abort', cancel)
+        pending.set(id, { rootPath: request.workspace.rootPath, resolve, reject, timer, finish: cleanup })
+        signal?.addEventListener('abort', cancel, { once: true })
+        const finish = options.observeOperation?.({ kind: request.query.kind, cancel })
         const entry = pending.get(id)
-        if (entry) entry.finish = finish ?? (() => {})
+        if (entry) entry.finish = Object.assign(() => { cleanup(); finish?.() }, { update: finish?.update })
         else { finish?.(); return }
         try { worker.postMessage({ ...request, id }) }
         catch (error) { stop(new CompilerWorkerError(error instanceof Error ? error.message : String(error))) }

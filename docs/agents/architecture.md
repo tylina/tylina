@@ -370,6 +370,8 @@ DSH 的视图 lease 与 Agent 工具连接分离；关闭视图显式释放，�
 缺失文件响应保留原始诊断；宿主只补齐本次请求的路径，无法读取时返回原始结果。
 每个 transport 串行完成有界依赖补齐，不让后续 source revision 越过仍在读取的请求；
 销毁 transport 会取消宿主读取并拒绝所有排队请求，迟到的结果不能重启编译。
+单个排队请求可独立取消，不中断前一个请求的依赖读取；取消的请求出队后不再执行。
+正在读取依赖的请求向 FS 传递自己的 signal，迟到的文件响应不能触发下一轮编译。
 已发布的 Native DSH 仍使用完整 snapshot；启用按需模式需要同时更新匹配的原生包与 Web assets。
 Node 仅接受 Agent 文件系统 provider 明确映射到宿主的目录，不从 provider key 猜测路径。
 外部修改进入相同的 SDK refresh、冲突与原子 History；原生编译只接收宿主授权的 memory files。
