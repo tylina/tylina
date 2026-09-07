@@ -12,6 +12,8 @@ onlyBuiltDependencies:
   - esbuild
   - node-pty
 allowBuilds:
+  # The published SDK preinstall only prints a no-op message.
+  '@google/genai': false
   electron-winstaller: true
   esbuild: true
   koffi: false

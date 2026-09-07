@@ -180,6 +180,7 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-native-runtime-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('crates/tylina-tinymist/**/*.rs', 'crates/tylina-tinymist/Cargo.toml', 'scripts/prepare-tinymist-lsp.mjs', 'scripts/prepare-desktop-runtime.mjs') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-native-runtime-${{ hashFiles('Cargo.lock') }}-
+            npm-native-${{ runner.os }}-${{ runner.arch }}-
             ${{ runner.os }}-${{ runner.arch }}-native-runtime-
 
       - run: pnpm install --frozen-lockfile
@@ -187,8 +188,8 @@ jobs:
           ELECTRON_CACHE: ${{ runner.temp }}/electron
           ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
       - run: node scripts/verify-release-version.mjs "${{ needs.validate.outputs.tag }}"
-      - name: Build application
-        run: pnpm build
+      - name: Build desktop application
+        run: pnpm --filter @tylina/desktop build
       - name: Build and stage native runtime
         run: pnpm prepare:desktop-runtime
 
