@@ -293,6 +293,8 @@ Electron 只注入其网络和路径适配，宿主销毁必须等待自己启�
 发布检查拒绝原始 TS/Rust、source map、私有 metadata 和超出允许列表的文件。
 Tylina 主仓库不再把集成包纳入自己的 pnpm workspace 或版本一致性检查；
 其 npm 发布和 native 平台分发由集成仓库单独管理。
+WASM 和 native 插件使用同一发行版本，统一升版、打包校验并发布；
+SDK、Web 资源、字体和平台二进制保留独立版本，只在各自产物变化时更新。
 字体拆为带上游许可证的有界 npm 资源包；两种插件通过共享资源目录提供同一组惰性字体 URL，
 不在插件产物内重复复制编辑器、字体或 Skills。npm 安装包含完整资源，浏览器仍按需加载。
 WASM bundle 使用浏览器 Worker；native bundle 按 OS 和架构解析可选的 Tinymist binary 包，
