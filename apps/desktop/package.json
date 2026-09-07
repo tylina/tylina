@@ -1,6 +1,6 @@
 {
   "name": "@tylina/desktop",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "description": "A document-first desktop editor for Typst.",
   "author": {
@@ -40,10 +40,7 @@
     "package:linux": "pnpm run build && electron-builder --linux --publish never"
   },
   "dependencies": {
-    "node-pty": "1.2.0-beta.14",
-    "@tylina/templates": "workspace:*",
-    "@tylina/node-runtime": "workspace:*",
-    "@tylina/agent-tools": "workspace:*"
+    "node-pty": "1.2.0-beta.14"
   },
   "devDependencies": {
     "@agentclientprotocol/codex-acp": "1.1.7",
@@ -54,9 +51,12 @@
     "@myriaddreamin/typst.ts": "0.8.0-rc3",
     "@playwright/test": "1.63.0",
     "@tabler/icons-react": "^3.44.0",
+    "@tylina/agent-tools": "workspace:*",
     "@tylina/document-intelligence": "workspace:*",
     "@tylina/editor": "workspace:*",
     "@tylina/editor-host": "workspace:*",
+    "@tylina/node-runtime": "workspace:*",
+    "@tylina/templates": "workspace:*",
     "@types/cross-spawn": "6.0.6",
     "@types/hast": "3.0.4",
     "@types/mdast": "4.0.4",

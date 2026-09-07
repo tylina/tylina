@@ -19,10 +19,9 @@ const repoRootPath = resolve(import.meta.dirname, '../..')
 const mcpToolContract = JSON.parse(await readFile(
   join(
     repoRootPath,
-    'apps',
-    'desktop',
+    'packages',
+    'editor-host',
     'src',
-    'shared',
     'tylina-mcp-tools.json'
   ),
   'utf8'

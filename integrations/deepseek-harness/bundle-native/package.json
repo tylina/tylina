@@ -1,6 +1,6 @@
 {
   "name": "@tylina/dsh-native",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "type": "module",
   "license": "UNLICENSED",
   "description": "Tylina native runtime bundle for DeepSeek Harness",

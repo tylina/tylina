@@ -41,11 +41,11 @@ pnpm pack:dsh
 Install **one** variant into an existing Web profile:
 
 ```sh
-dsh plugin --profile web add /absolute/path/tylina-dsh-wasm-0.3.1.tgz
+dsh plugin --profile web add /absolute/path/tylina-dsh-wasm-0.4.0.tgz
 dsh --profile web
 ```
 
-For native compilation, install `tylina-dsh-native-0.3.1.tgz` instead.
+For native compilation, install `tylina-dsh-native-0.4.0.tgz` instead.
 Remove the previous variant with `dsh plugin --profile web remove @tylina/dsh-wasm` before switching.
 The bundles use the same `tylina` configuration row and must not be stacked together.
 Custom profiles must contain `@deepseek-ai/dsh-base` and `@deepseek-ai/dsh-web-app` before the Tylina bundle.
