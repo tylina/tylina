@@ -301,8 +301,6 @@
     monospace;
   font-size: 12px;
   line-height: 1.65;
-  scrollbar-color: var(--tylina-scrollbar) transparent;
-  scrollbar-width: thin;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -312,8 +310,6 @@
   overflow: auto;
   padding: 8px;
   background: var(--tylina-surface-subtle);
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--tylina-text) 22%, transparent) transparent;
 }
 
 .contentImportPreviewPages {

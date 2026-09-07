@@ -81,6 +81,7 @@ export type {
 } from './tinymist-sidecar-contract'
 
 export interface TinymistTransport {
+  activateWorkspace?(workspace: Pick<WorkspaceState, 'rootPath' | 'mainFilePath'>): void
   request(request: import('./sidecar-request').SidecarRequest): Promise<unknown>
   dispose(): void
 }
@@ -95,6 +96,7 @@ export function createTinymistClient(
   }
 
   return {
+    ...(transport.activateWorkspace ? { activateWorkspace: transport.activateWorkspace } : {}),
     async validateWorkspace({ workspace }) {
       const response = await runQuery(workspace, { kind: 'validateWorkspace' })
       return expectWorkspaceValidation(workspace, response, options.ownsDiskPath)

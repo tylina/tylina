@@ -81,8 +81,6 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-color: var(--tylina-scrollbar) transparent;
-  scrollbar-width: thin;
 }
 
 .workspaceAgentCommandResults > button {

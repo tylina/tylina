@@ -4,6 +4,16 @@ import type { TinymistTransport } from './tinymist-client'
 type WorkerMessage = { data: unknown }
 type WorkerFailure = { message?: string }
 
+export class CompilerWorkerError extends Error {
+  override name = 'CompilerWorkerError'
+}
+
+export interface WorkerTransportOptions {
+  timeoutMs?: number
+  startupTimeoutMs?: number
+  onFailure?(error: CompilerWorkerError): void
+}
+
 export interface WorkerEndpoint {
   postMessage(message: SidecarServeRequest): void
   addEventListener(type: 'message', listener: (event: WorkerMessage) => void): void
@@ -14,10 +24,13 @@ export interface WorkerEndpoint {
 }
 
 /** Ordered delivery, independent request correlation, and instance-owned Worker disposal. */
-export function createWorkerTransport(worker: WorkerEndpoint): TinymistTransport {
+export function createWorkerTransport(worker: WorkerEndpoint, options: WorkerTransportOptions = {}): TinymistTransport {
   let nextId = 1
   let stopped: Error | undefined
-  const pending = new Map<number, { resolve(value: unknown): void; reject(error: Error): void }>()
+  let ready = false
+  const pending = new Map<number, {
+    resolve(value: unknown): void; reject(error: Error): void; timer: ReturnType<typeof setTimeout>
+  }>()
 
   function stop(error: Error): void {
     if (stopped) return
@@ -26,33 +39,39 @@ export function createWorkerTransport(worker: WorkerEndpoint): TinymistTransport
     worker.removeEventListener('error', onError)
     worker.removeEventListener('messageerror', onMessageError)
     worker.terminate()
-    for (const request of pending.values()) request.reject(error)
+    for (const request of pending.values()) {
+      clearTimeout(request.timer)
+      request.reject(error)
+    }
     pending.clear()
+    if (error instanceof CompilerWorkerError) options.onFailure?.(error)
   }
 
   function onMessage({ data }: WorkerMessage): void {
     if (!data || typeof data !== 'object' || !('id' in data) ||
       typeof data.id !== 'number' || !Number.isSafeInteger(data.id)) {
-      stop(new Error('Compiler Worker returned an invalid response'))
+      stop(new CompilerWorkerError('Compiler Worker returned an invalid response'))
       return
     }
     const request = pending.get(data.id)
     if (!request) return
     if (('result' in data) === ('error' in data) || ('error' in data && typeof data.error !== 'string')) {
-      stop(new Error('Compiler Worker returned an invalid response'))
+      stop(new CompilerWorkerError('Compiler Worker returned an invalid response'))
       return
     }
     pending.delete(data.id)
+    clearTimeout(request.timer)
+    ready = true
     if ('error' in data) request.reject(new Error(data.error as string))
     else if ('result' in data) request.resolve(data.result)
   }
 
   function onError(event: WorkerFailure): void {
-    stop(new Error(event.message || 'Compiler Worker failed'))
+    stop(new CompilerWorkerError(event.message || 'Compiler Worker failed'))
   }
 
   function onMessageError(): void {
-    stop(new Error('Compiler Worker response could not be deserialized'))
+    stop(new CompilerWorkerError('Compiler Worker response could not be deserialized'))
   }
 
   worker.addEventListener('message', onMessage)
@@ -64,9 +83,13 @@ export function createWorkerTransport(worker: WorkerEndpoint): TinymistTransport
       if (stopped) return Promise.reject(stopped)
       const id = nextId++
       return new Promise((resolve, reject) => {
-        pending.set(id, { resolve, reject })
+        const timeout = ready ? (options.timeoutMs ?? 30_000) : (options.startupTimeoutMs ?? 180_000)
+        const timer = setTimeout(() => stop(new CompilerWorkerError(
+          `Compiler stopped responding (${request.query.kind}). The compiler will restart on the next request.`
+        )), timeout)
+        pending.set(id, { resolve, reject, timer })
         try { worker.postMessage({ ...request, id }) }
-        catch (error) { stop(error instanceof Error ? error : new Error(String(error))) }
+        catch (error) { stop(new CompilerWorkerError(error instanceof Error ? error.message : String(error))) }
       })
     },
     dispose() { stop(new Error('Compiler Worker was disposed')) }

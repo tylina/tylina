@@ -57,8 +57,12 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   let initialSession: Awaited<ReturnType<typeof store.loadSession>>
   try { initialSession = await store.loadSession() }
   catch (error) { store.dispose(); lifecycle.dispose(); skills.dispose(); throw new BrowserStorageError('unavailable', error) }
-  const compiler = options.runtime?.compiler ?? createBrowserCompiler()
-  const sourceCommands = options.runtime?.sourceCommands ?? createBrowserCompiler()
+  const onCompilerFailure = (cause: Error) => {
+    const error = new Error(translateBrowser('compilerRestart'), { cause })
+    if (options.onError) options.onError(error); else console.error(error)
+  }
+  const compiler = options.runtime?.compiler ?? createBrowserCompiler({ onFailure: onCompilerFailure })
+  const sourceCommands = options.runtime?.sourceCommands ?? createBrowserCompiler({ onFailure: onCompilerFailure })
   const languageService = options.runtime?.languageService ?? createBrowserLanguageService()
   const menus = createBrowserMenus()
   const git = options.workspaceNavigation === false ? undefined : createBrowserGit(store, lifecycle, storageName)

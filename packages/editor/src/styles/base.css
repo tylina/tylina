@@ -60,8 +60,14 @@ html[data-theme='dark'] {
 
 * {
   box-sizing: border-box;
-  scrollbar-color: var(--tylina-scrollbar) transparent;
-  scrollbar-width: thin;
+}
+
+/* Standard scrollbar properties override the custom thumb in Chromium/WebKit. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-color: var(--tylina-scrollbar) transparent;
+    scrollbar-width: thin;
+  }
 }
 
 *::-webkit-scrollbar {

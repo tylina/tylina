@@ -148,8 +148,6 @@
   padding: 6px;
   overflow-x: hidden;
   overflow-y: auto;
-  scrollbar-color: var(--tylina-scrollbar) transparent;
-  scrollbar-width: thin;
 }
 
 .workspaceAgentSessionConfigItem {

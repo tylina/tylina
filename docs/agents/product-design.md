@@ -1251,7 +1251,10 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
 
 这些工具通过 titlebar menu、command palette、临时 popover、workspace 视图或独立 modal 进入。无关时完全隐藏，不新增常驻 activity bar。
 
-Document、Source、Lens、侧栏、列表和弹层等所有纵向滚动面使用同一套窄而中性的滚动条视觉；Monaco 通过原生 scrollbar 配置复用同一组颜色变量。
+Document、Source、Lens、侧栏、列表和弹层等所有纵向滚动面使用同一套窄而中性的滚动条视觉；
+Monaco 通过原生 scrollbar 配置复用同一组颜色变量。
+Chromium/WebKit 使用统一的圆角细滚动条；其它引擎使用标准薄滚动条与同一主题颜色。
+文档加载层只能覆盖文档自己的层叠范围，不能挡住工作区菜单或阻止切换文档。
 
 Outline、Labels、Bib 与 Nodes 按此顺序使用侧边栏底部的低干扰入口。
 未激活时入口完全隐藏，但指针进入侧栏底部约 84 CSS px 的靠近区域时即显示，

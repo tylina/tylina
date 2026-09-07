@@ -1,6 +1,8 @@
 const messages = {
   openUrl: ['Open from URL…', '从链接打开…'], workspaceLinks: ['Workspace links…', '工作区链接…'],
   loading: ['Opening workspace…', '正在打开工作区…'],
+  compilerRestart: ['The document engine stopped responding and was reset. Your edits are preserved; you can continue editing or switch documents.',
+    '文档引擎停止响应，已重置。编辑内容仍然保留，可以继续编辑或切换文档。'],
   new: ['New', '新建'], open: ['Open…', '打开…'], importFolder: ['Import folder…', '导入文件夹…'],
   save: ['Save', '保存'], saveCopy: ['Save a copy…', '另存副本…'], downloadZip: ['Download ZIP', '下载 ZIP'],
   saved: ['Saved in this browser', '已保存到此浏览器'], unsaved: ['Unsaved changes', '未保存的修改'],

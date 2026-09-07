@@ -178,8 +178,6 @@
   color: var(--tylina-text);
   background: var(--tylina-surface-subtle);
   font: 11px/1.55 'SFMono-Regular', 'Cascadia Code', 'Fira Code', Menlo, monospace;
-  scrollbar-color: var(--tylina-scrollbar) transparent;
-  scrollbar-width: thin;
   white-space: pre-wrap;
   word-break: break-word;
 }
@@ -195,8 +193,6 @@
   align-content: start;
   overflow: auto;
   padding: 8px;
-  scrollbar-color: var(--tylina-scrollbar) transparent;
-  scrollbar-width: thin;
 }
 
 .editorToolPreviewPages img {

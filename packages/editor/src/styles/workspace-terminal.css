@@ -212,8 +212,6 @@
 
 .workspaceTerminalSurface .xterm-viewport {
   background: var(--tylina-surface) !important;
-  scrollbar-color: var(--tylina-scrollbar) transparent;
-  scrollbar-width: thin;
 }
 
 .workspaceTerminalSurface .xterm-viewport::-webkit-scrollbar {

@@ -424,6 +424,7 @@ export interface TylinaApi {
   editorCommands: EditorCommandsApi
   editorTools: EditorToolsApi
   documentIntelligence: {
+    activateWorkspace?(workspace: Pick<WorkspaceState, 'rootPath' | 'mainFilePath'>): void
     validateWorkspace(request: ValidateWorkspaceRequest): Promise<WorkspaceValidation>
     compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
     bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>

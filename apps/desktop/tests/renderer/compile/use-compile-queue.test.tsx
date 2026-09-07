@@ -57,6 +57,20 @@ afterEach(() => {
 })
 
 describe('editor compile queue', () => {
+  test.each(['rootPath', 'mainFilePath'] as const)('starts a fresh queue on %s change while the old compiler is blocked', async (field) => {
+    const mounted = await mountCompileHarness(createInitialEditorState('First document'))
+    const old = mounted.compileRequests[0]!
+    await act(async () => {
+      requireHarness(mounted.harness).setEditorState((state) => ({
+        ...state,
+        workspace: { ...state.workspace, [field]: `${state.workspace[field]}-next` }
+      }))
+    })
+    expect(mounted.compileRequests).toHaveLength(2)
+    await act(async () => { old.deferred.resolve(createFrame(0, 'new', 'obsolete')) })
+    expect(requireHarness(mounted.harness).controller.incrementalSvgRenderJob).toBeNull()
+  })
+
   test('does not present a canonical frame replaced by a stable anchor frame', async () => {
     const source = 'Paragraph\n\n'
     const mounted = await mountCompileHarness(createPendingCaretState(source), {

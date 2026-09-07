@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 
 import type {
@@ -32,7 +32,7 @@ import { IncrementalSvgRenderInterruptedError } from '../document/preview-pane-t
 
 type IncrementalSvgCompileProvider = Pick<
   TylinaApi['documentIntelligence'],
-  'compileToIncrementalSvgFrame'
+  'compileToIncrementalSvgFrame' | 'activateWorkspace'
 >
 
 export interface EditorCompileQueueController {
@@ -100,6 +100,11 @@ export function useEditorCompileQueue({
   const [incrementalSvgRenderJob, setIncrementalSvgRenderJob] =
     useState<IncrementalSvgRenderJob | null>(null)
   const compileRequestKey = createEditorCompileRequestKey(editorState)
+  const { rootPath, mainFilePath } = editorState.workspace
+
+  useLayoutEffect(() => {
+    documentIntelligence?.activateWorkspace?.({ rootPath, mainFilePath })
+  }, [documentIntelligence, rootPath, mainFilePath])
 
   const acknowledgeIncrementalSvgRender = useCallback((
     request: EditorCompileQueueRequest
@@ -191,6 +196,8 @@ export function useEditorCompileQueue({
     }
   }, [
     documentIntelligence,
+    rootPath,
+    mainFilePath,
     editorStateRef,
     resolveFramePresentation,
     setEditorState,
