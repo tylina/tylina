@@ -71,6 +71,8 @@
 
 ## P1: 文件、Draft 与 Workspace
 
+- [ ] 将按需文件读取扩展到原生 embedding transport；目前 WASM 使用宿主 FS，原生连接仍发送完整 memory snapshot。
+- [ ] 将宿主 metadata 索引扩展为文件树展开时的按目录读取，保留明确的目录与工作集预算。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
 - [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步与可撤销 durability transaction。
 - [ ] 把 binary resource 生命周期纳入统一可撤销 durability transaction；Version History 仍只记录 canonical text，不复制资源 bytes。
@@ -81,6 +83,7 @@
 
 ## P1: 增量性能
 
+- [ ] 缩短大型文档首次 semantic index 构建的阻塞时间；队列合并不能替代 provider 本身的冷查询优化。
 - [ ] 对照 Tinymist/typst.ts 实现 SVG page cache、worker render queue、generation guard、idle prefetch 与 cleanup。
 - [ ] 验证 viewport rendering 不让 offscreen pages 空白，项目/模式切换不把 frame patch 到 detached root。
 - [ ] 量化大文档瓶颈后再决定 artifact、IPC 与 page update 优化，不把所有延迟归因于 compile。
