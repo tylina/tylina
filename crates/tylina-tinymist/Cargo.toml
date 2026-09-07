@@ -27,6 +27,7 @@ tinymist-std = { path = "../../vendor/tinymist/crates/tinymist-std", features = 
 tinymist-world = { path = "../../vendor/tinymist/crates/tinymist-world" }
 tinymist-vfs = { path = "../../vendor/tinymist/crates/tinymist-vfs", features = ["mock"] }
 typst = "0.15.1"
+typst-eval = "0.15.1"
 typst-layout = "0.15.1"
 typst-render = "0.15.1"
 typst-svg = "0.15.1"

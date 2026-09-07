@@ -289,7 +289,9 @@ Electron 只注入其网络和路径适配，宿主销毁必须等待自己启�
 发布检查拒绝原始 TS/Rust、source map、私有 metadata 和超出允许列表的文件。
 Tylina 主仓库不再把集成包纳入自己的 pnpm workspace 或版本一致性检查；
 其 npm 发布和 native 平台分发由集成仓库单独管理。
-WASM bundle 使用浏览器 Worker；native bundle 携带当前平台的 Tinymist binary，
+字体拆为带上游许可证的有界 npm 资源包；两种插件通过共享资源目录提供同一组惰性字体 URL，
+不在插件产物内重复复制编辑器、字体或 Skills。npm 安装包含完整资源，浏览器仍按需加载。
+WASM bundle 使用浏览器 Worker；native bundle 按 OS 和架构解析可选的 Tinymist binary 包，
 通过宿主注入的同源 endpoint 连接共用 Node 运行时。
 每条连接独立拥有 preview、command 与 LSP 会话；关闭连接或卸载插件时销毁进程并拒绝 pending requests。
 普通 URL 参数不能选择原生进程、命令、cwd 或编译的磁盘权限。
@@ -812,6 +814,10 @@ Long-lived sidecar client 把进程退出、stdin 管道失败和无效 JSON/pro
 达到上限后才把最终错误交给 renderer；显式 dispose 永不重启。
 
 ### Shared compiler runtime
+
+语义内容索引按 snapshot 缓存真实 Typst trace 结果。主模块中 AST 确认为非 closure、非 context 的调用，
+只需在真实 Typst 求值阶段追踪；延迟执行或来自其它模块的调用保留完整编译追踪。
+不能为每个已经完成求值的调用重复排版整个文档；优化必须与完整 trace 的内容结果逐项一致。
 
 `crates/tylina-tinymist` 的 `CompilerRuntime` 统一执行原生 sidecar 与 WASM 的查询协议。
 CLI 只拥有 stdin/stdout framing；Web Worker 拥有 WASM 实例、请求队列与销毁。

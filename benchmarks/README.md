@@ -30,6 +30,9 @@ query is also terminated silently; subsequent clicks and native Document input m
 workspace, without switching to Source or refreshing the page.
 The layout suite checks actual screenshot pixels through Split/Slides changes, divider dragging, and
 page-break paste/Undo/Redo. A successful compile or an SVG element alone does not prove visible paint.
+The `repository-interaction.pw.ts` regression opens the public undergradmath repository with lazy dependencies,
+repeats clicks, double-clicks and drags, then checks exact persisted input and Backspace after navigation.
+It records full Worker query arguments and receipts; compare cold semantic-index hits separately from warm hits.
 These complement the release sidecar and real Electron interaction suites; they do not replace them.
 
 ## Package footprint

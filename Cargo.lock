@@ -5309,6 +5309,7 @@ dependencies = [
  "tylax",
  "typst",
  "typst-assets",
+ "typst-eval",
  "typst-layout",
  "typst-render",
  "typst-svg",

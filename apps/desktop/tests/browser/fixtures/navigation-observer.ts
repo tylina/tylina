@@ -2,12 +2,12 @@ import type { Page } from '@playwright/test'
 
 /** Delays only real WASM navigation receipts; keeps a bounded trace of input ownership for failures. */
 export async function observeDocumentNavigation(page: Page, delayMs: number,
-  receiptKinds = ['documentTargetForVisualNavigation']) {
-  await page.addInitScript(({ delayMs, receiptKinds }) => {
+  receiptKinds = ['documentTargetForVisualNavigation'], maxEvents = 250) {
+  await page.addInitScript(({ delayMs, receiptKinds, maxEvents }) => {
     const events: unknown[] = []
     const state = { events, delayed: 0 }
     Object.assign(window, { navigationObservation: state })
-    const record = (event: unknown) => { events.push(event); if (events.length > 250) events.shift() }
+    const record = (event: unknown) => { events.push(event); if (events.length > maxEvents) events.shift() }
     const OriginalWorker = window.Worker
     window.Worker = class extends OriginalWorker {
       private requests = new Map<number, string>()
@@ -32,7 +32,7 @@ export async function observeDocumentNavigation(page: Page, delayMs: number,
         if (message?.query?.kind) {
           this.requests.set(message.id, message.query.kind)
           record({ type: 'provider-request', at: performance.now(), id: message.id, kind: message.query.kind,
-            direction: message.query.direction, offset: message.query.offset })
+            query: message.query, direction: message.query.direction, offset: message.query.offset })
         }
         super.postMessage(message, options)
       }
@@ -52,7 +52,7 @@ export async function observeDocumentNavigation(page: Page, delayMs: number,
           preamble: Boolean(document.querySelector('[data-testid="document-preamble-area"]')) })
       }, true)
     }
-  }, { delayMs, receiptKinds })
+  }, { delayMs, receiptKinds, maxEvents })
   return () => page.evaluate(() => (window as unknown as {
     navigationObservation: { events: unknown[]; delayed: number }
   }).navigationObservation)
