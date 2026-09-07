@@ -1,6 +1,7 @@
 import {
   isCanonicalVirtualWorkspaceRelativePath
 } from './virtual-workspace-path'
+import { normalizeEditorContext, type TylinaEditorContext } from './editor-context'
 
 /** Document control remains available when the host owns its own Agent UI. */
 export interface DocumentToolControlApi {
@@ -27,6 +28,7 @@ interface TylinaMcpRendererMainRequestBase extends TylinaMcpRendererRequestBase 
 }
 
 export type TylinaMcpRendererRequest =
+  | (TylinaMcpRendererRequestBase & { kind: 'get-editor-context' })
   | (TylinaMcpRendererRequestBase & {
       kind: 'get-current-main-file'
     })
@@ -45,6 +47,7 @@ export type TylinaMcpRendererRequest =
     })
 
 export type TylinaMcpRendererResult =
+  | { kind: 'get-editor-context'; context: TylinaEditorContext }
   | {
       kind: 'get-current-main-file'
       mainFile: string | null
@@ -77,6 +80,7 @@ export function normalizeTylinaMcpRendererRequest(
   const workspaceIdentityPath = boundedString(candidate.workspaceIdentityPath, 8_192)
   if (!requestId || !workspaceIdentityPath) return null
   const base = { requestId, workspaceIdentityPath }
+  if (candidate.kind === 'get-editor-context') return { ...base, kind: 'get-editor-context' }
   if (candidate.kind === 'get-current-main-file') {
     return { ...base, kind: 'get-current-main-file' }
   }
@@ -135,6 +139,10 @@ export function normalizeTylinaMcpRendererResponse(
 function normalizeRendererResult(value: unknown): TylinaMcpRendererResult | null {
   if (!value || typeof value !== 'object') return null
   const candidate = value as Record<string, unknown>
+  if (candidate.kind === 'get-editor-context') {
+    const context = normalizeEditorContext(candidate.context)
+    return context ? { kind: 'get-editor-context', context } : null
+  }
   if (candidate.kind === 'get-current-main-file') {
     const mainFile = canonicalRelativePathOrNull(candidate.mainFile)
     return mainFile === undefined

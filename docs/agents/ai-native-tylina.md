@@ -46,6 +46,14 @@ Tylina 重点服务：
 - History 和 Visual Diff 是检查与恢复 AI 修改的入口。
 - 不为 AI 另造一套与普通编辑完全不同的操作模型。
 
+### 统一程序入口
+
+Agent 通过一个 `tylina` 工具发现和调用共享子命令，SDK 脚本沿用同一命令协议。
+新增能力扩展命令目录，不新增对外 MCP 工具。领域 Skills 按任务读取，不预载完整资源正文。
+`editor.state` 读取 live selection/caret、文件与视图；草稿选择必须明确标记，不能当作 canonical range。
+CLI、外部 Skill 与全应用操作的后续设计见 `../notes/active/2026-09-08-agent-command-interface.md`；
+实现与验收完成前不宣称已支持这些计划能力。
+
 ### 能力驱动
 
 - Tylina 根据宿主、连接和 session 声明的能力决定 UI；ACP 宿主还使用真实握手结果。

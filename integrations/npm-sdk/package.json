@@ -4,13 +4,14 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@tylina/node-runtime": "workspace:*",
-    "@tylina/editor-host": "workspace:*",
+    "@modelcontextprotocol/client": "2.0.0",
     "@tylina/agent-tools": "workspace:*",
+    "@tylina/editor-host": "workspace:*",
     "@tylina/embed": "workspace:*",
+    "@tylina/node-runtime": "workspace:*",
+    "@types/node": "^26.1.0",
     "dts-bundle-generator": "9.5.1",
     "esbuild": "0.28.1",
-    "typescript": "^6.0.3",
-    "@types/node": "^26.1.0"
+    "typescript": "^6.0.3"
   }
 }

@@ -17,7 +17,7 @@ Compose this Skill with Typst Authoring. A poster is one physical document page,
 1. Confirm the audience, viewing distance, physical size, orientation, required evidence, assets,
    citations, logos, and delivery formats. Preserve all claims, numbers, authors, and affiliations.
 2. If the user named a reviewed entry, query that entry directly once with
-   `tylina_list_templates({query: "<entry id>", limit: 5})`. Otherwise read
+   `template.list({query: "<entry id>", limit: 5})`. Otherwise read
    `_shared/scenarios/poster/index.json`, choose one entry whose declared paper and orientation
    match the brief, then make the same single bounded query. Inspect the exact returned
    `tylina:scenario/poster/...` spec; do not list the whole category before or afterward.
@@ -26,8 +26,8 @@ Compose this Skill with Typst Authoring. A poster is one physical document page,
    `typst-slides/references/seaslides/references/scenarios/poster.md`; resolve its
    `templates/scenarios/poster` paths as `_shared/scenarios/poster`. A straightforward one-page
    poster does not need that extended reference.
-4. Materialize it with `tylina_materialize_template`, author the returned entrypoint, and select
-   that relative entrypoint with `tylina_set_main_file`. Preserve the reviewed package API and
+4. Materialize it with `template.create`, author the returned entrypoint, and select
+   that relative entrypoint with `document.setMain`. Preserve the reviewed package API and
    useful design language instead of rebuilding it locally.
 5. Build one clear result or question at thumbnail scale, readable evidence at viewing distance,
    and an intentional lower edge. Do not fill space with unsupported content or global shrinking.

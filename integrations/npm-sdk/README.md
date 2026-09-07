@@ -90,7 +90,7 @@ navigation. `WorkspaceFileSystem` extends that capability with metadata operatio
 With `readDirectory`, the editor discovers root metadata and reads child directories as the file
 tree expands. `workspace.filePaths` and `folders` may contain only previously discovered entries.
 Listings are coalesced and briefly cached; unchanged metadata does not trigger a document refresh.
-The Agent can explore the same directories with `tylina_list_files({ directory: 'paper' })`.
+The Agent can explore the same directories with `file.list` with `{ directory: 'paper' }`.
 Enumeration must skip internal repository/dependency directories and must not read file content.
 
 Typst's actual missing-file requests discover imports, images and data, including computed paths.
@@ -121,7 +121,7 @@ A Node host can use the SDK's versioned workspace store instead of reimplementin
 ```ts
 import { createNodeWorkspacePool } from 'tylina-sdk/node'
 
-const projects = createNodeWorkspacePool({ lazy: true })
+const projects = createNodeWorkspacePool({ lazy: true, maxCachedBytes: 256 * 1024 * 1024 })
 const lease = await projects.acquire(authorizedAbsoluteDirectory)
 const project = lease.store
 const initial = await project.read({ mainFile: 'paper/main.typ' })
@@ -138,10 +138,18 @@ await projects.dispose() // When the host shuts down.
 The Node store indexes metadata, reads only chosen/requested files, and performs guarded atomic
 file writes. It preserves unmaterialized files and limits the loaded working set to 4096 files /
 128 MiB, with a 64 MiB limit per loaded file. An unrelated large file does not prevent opening.
+Lazy stores in the same pool share a 256 MiB cache budget by default; `maxCachedBytes` can set the
+host's budget explicitly. Reads reserve capacity before requesting bytes, including across different
+roots. Providers should report `stat.size`; without it a read reserves the 64 MiB per-file maximum.
+Failed or cancelled reads release their reservation. Replacement reads and saves keep the old baseline
+charged until successful, and saves check the merged working set before writing any disk files.
+This bounds the Node workspace cache and its read reservations, not total process RSS, compiler
+allocations, browser memory, or temporary encoding buffers. Full snapshot stores are outside this API.
 An exact `readFile` does not enumerate directories. Known size/count limits are checked before
 requesting bytes from the provider; returned bytes are checked again before entering the working set.
 Opening indexes the root; refresh revisits only directories already read. Discovery does not advance
 the storage revision or invalidate an in-flight save. Observed external changes still reject stale writes.
+An unchanged conditional refresh compares the revision before converting source or copying resource bytes.
 Files written into unopened directories retain their save baseline without enumerating their siblings.
 Views of the same canonical directory share one store and write queue. `acquire` gives each view an
 independent lease; releasing the last lease clears its retained bytes and metadata after admitted work
@@ -175,9 +183,9 @@ The iframe adapter requires an HTTP(S) `editorUrl`, including when its parent is
 
 To open a workspace before selecting a document, pass `mainFile: null`, `files: {}` and its index.
 The file tree is available immediately. With `tools: true`, an Agent can then call
-`tylina_set_main_file` with `{ file: 'paper/main.typ' }`; the editor reads and validates that file
-through the host reader. `tylina_validate_document` runs real compilation, and
-`tylina_export_document` supports PDF, PNG and SVG. Tool calls use the live source and shared Undo.
+`document.setMain` with `{ file: 'paper/main.typ' }`; the editor reads and validates that file
+through the host reader. `document.validate` runs real compilation, and
+`document.export` supports PDF, PNG and SVG. Tool calls use the live source and shared Undo.
 
 The workspace download command reads all indexed files before producing a ZIP; an unavailable or
 oversized file produces an error instead of a silently incomplete archive. Folder exports and moves
@@ -226,39 +234,85 @@ Unavailable dependencies retain the original compiler diagnostics.
 Published native runtime 0.4.1 and DSH Native 0.4.4 still require complete input snapshots. Do not
 enable partial native workspaces with those binaries; use WASM until the matching native release.
 
-## Agent and MCP tools
+## One command interface for Agents and scripts
 
-A host can keep its own chat UI and expose Tylina's document tools explicitly:
+Grant `tools: true` when creating an editor. `listTools()` advertises one tool, **tylina**.
+Discover commands with `{ command: 'help' }`; request an exact parameter schema with
+`{ command: 'help', args: { command: 'file.edit' } }`. Definitions load progressively.
 
 ```ts
-// Options:
-tools: true,
-onOpenAgent: () => host.openCurrentConversation(),
+import { createTylinaCommandClient } from 'tylina-sdk/client'
 
-// After initialization:
-const tools = await editor.listTools()
-const result = await editor.callTool('tylina_export_document', {
+const tylina = createTylinaCommandClient((name, input, options) => editor.callTool(name, input, options))
+const state = await tylina.query('editor.state')
+const skills = await tylina.query('skill.list')
+await tylina.execute('skill.read', { path: 'typst-slides/SKILL.md' })
+await tylina.execute('document.validate')
+const exported = await tylina.execute('document.export', {
   format: 'pdf', destination: 'exports/paper.pdf', overwrite: false,
 }, { signal })
 ```
 
-`tylina_export_document` supports **PDF, PNG and SVG**. PDF takes an output file; PNG/SVG take an
-output directory. Tools also cover reading/editing files, compilation, page rendering, templates,
-semantic queries and packaged Skill resources. Use `listTools()` for current schemas.
+`editor.state` reads the active/main file, view, caret and selection even after focus moves to chat.
+Canonical selections carry exact zero-based UTF-16 offsets and a full-file SHA-256. A Lens selection
+is explicitly a draft: its offsets cannot be used to edit the canonical file. Long selections report
+truncation. Unavailable or stale mappings are reported instead of guessed from preview text.
 
-The host owns model requests, credentials, sessions and MCP transport. Tylina supplies document
-operations against the live working set, including unsaved edits. Tool cancellation is cooperative;
-do not automatically repeat a write whose result was lost. Dispose/rebind tool ownership when
-changing conversations. The DSH plugin demonstrates shared workspace files, session following,
-pinning, a docked editor, popout windows and a session-scoped MCP endpoint.
+`file.edit` applies up to 64 non-overlapping replacements against the original file and expected
+SHA-256, through one existing workspace transaction. `file.write` creates/replaces a whole file.
+Validate after source changes; use `render.page`/`render.overview` to inspect layout. `document.export`
+supports **PDF, PNG and SVG**; PDF takes an output file, PNG/SVG take a directory.
+
+Scripts can use variables, conditions and loops with these promises. `execute` preserves the complete
+receipt including images and `isError`; `query` returns structured data and throws on tool failure.
+The browser embedding requires no Bash, Node process or Tylina server. The host owns model requests,
+credentials, sessions and MCP transport. Calls remain bound to the admitted editor/workspace.
+Cancellation must not automatically replay a write whose result was lost.
+
+### CLI and external MCP connections
+
+The SDK also installs a `tylina` executable. Use an explicitly granted live-editor MCP endpoint,
+such as the connection copied from the DSH integration. Set `TYLINA_MCP_URL` and, if required,
+`TYLINA_MCP_TOKEN` in the calling process environment; keep them out of project files and prompts.
+
+```sh
+tylina help
+tylina help --args '{"command":"file.edit"}'
+tylina editor.state
+printf '%s' '{"file":"main.typ"}' | tylina file.read --stdin
+tylina document.validate
+```
+
+CLI stdout is a JSON tool receipt; errors use a nonzero exit status. `--stdin` is explicit so an
+Agent-spawned process cannot accidentally wait forever on an unused input pipe. The CLI connects to
+an existing endpoint; it does not yet launch a standalone editor or provide headless compilation.
+
+Reuse one authenticated connection for a script:
+
+```ts
+import { connectTylinaCommands } from 'tylina-sdk/commands'
+
+const tylina = await connectTylinaCommands({ url: process.env.TYLINA_MCP_URL!,
+  headers: { Authorization: `Bearer ${process.env.TYLINA_MCP_TOKEN}` } })
+try {
+  const state = await tylina.query('editor.state')
+  const validation = await tylina.query('document.validate')
+  console.log({ state, validation })
+} finally { await tylina.close() }
+```
+
+A host may expose fewer commands. Always discover capabilities, and do not treat browser user-gesture
+requirements as success. DSH demonstrates session following, pinning, docked/popout editors and a
+session-scoped MCP endpoint; new connections never silently switch an old client to another project.
 
 ## Public entry points
 
 | Import | Purpose |
 | --- | --- |
-| `tylina-sdk/client` | Browser embedding, filesystem types and WebSocket runtime |
+| `tylina-sdk/client` | Browser embedding, command client, filesystem types and WebSocket runtime |
 | `tylina-sdk/node` | Native processes, versioned Node workspace storage and script runtime |
-| `tylina-sdk/tools` | Shared tool definitions, schemas and Skill contracts |
+| `tylina-sdk/tools` | Shared command gateway, operation definitions and Skill contracts |
+| `tylina-sdk/commands` | Connect scripts to an authenticated live-editor MCP endpoint |
 | `tylina-sdk/protocol` | Runtime protocol and binary encoding helpers |
 
 [DSH adapter source and integration guide](https://github.com/tylina/dsh-tylina) provide a complete

@@ -1,5 +1,25 @@
 # Tylina MCP 工具契约
 
+## 统一命令入口
+
+对外 MCP 与浏览器 function calling 只注册 `tylina`，输入为 `{command, args}`。
+`help` 返回当前宿主的简短能力索引；`help` 加 `args.command` 返回一个命令的完整参数 schema。
+共享 SDK 的 `createTylinaCommandClient` 用同一协议组合调用，保留图像、错误与取消信号。
+命令映射由 `packages/agent-tools/src/commands.ts` 维护；下文的 `tylina_*` 名称是内部操作标识，
+不再逐个注册到模型上下文。新增能力增加子命令，不增加对外 MCP 工具。
+聚合入口不能声明为只读；单个操作的只读、写入及外部资源属性在 help 中独立说明。
+
+`editor.state` 对应内部 `tylina_editor_context`，通过当前编辑器读取 mode、surface、active/main file、
+revision 和 selection/caret。正文选区返回完整文件 SHA-256、零基 UTF-16 半开范围与最多 32768 字符；
+超长选区明确截断。Source 使用当前 Monaco model，Document 使用真实 source-backed range。
+切换聊天焦点不清除选择；过期 model、不同文件或不能映射时返回 unavailable，不猜测选中文字。
+Lens 草稿以 draft 标记，没有 canonical SHA-256，范围只属于该临时编辑器。
+
+`file.edit` 对应内部 `tylina_edit_file`，要求最新完整文件 SHA-256 与最多 64 个范围替换。
+范围全部相对于同一原始 source，拒绝重叠、越界、拆分 UTF-16 surrogate pair 和过期版本；
+验证后经既有 workspace write transaction 一次提交，保留 History、换行策略和 Visual Diff。
+Web/DSH 使用 canonical memory；Electron 的文件操作接入仍需独立完成，不能隐瞒宿主能力差异。
+
 ## 定位
 
 Electron 为每个新建或恢复的 Agent session 注入一个内置 stdio MCP server。

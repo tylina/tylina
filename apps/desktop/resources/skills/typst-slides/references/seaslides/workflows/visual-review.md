@@ -7,10 +7,10 @@ corresponds to Step 7.3 in `SKILL.md`.
 
 ## Process
 
-1. Run `tylina_validate_document`, then obtain the physical-page contract with
-   `tylina_render_summary`
-2. Run `tylina_render_overview` for a rapid full-deck scan
-3. Apply the rubric to the active scope with `tylina_render_page`: inspect every page for
+1. Run `document.validate`, then obtain the physical-page contract with
+   `render.summary`
+2. Run `render.overview` for a rapid full-deck scan
+3. Apply the rubric to the active scope with `render.page`: inspect every page for
    **Full**, or only pages flagged by validation/overview for **Targeted**
 4. Optionally run the packaged quality checker as a supplemental audit; disposition each finding
    against canonical source and the live Tylina render

@@ -179,6 +179,7 @@ export type TylinaMcpRenderOverviewResult =
 
 export interface TylinaMcpToolService extends TylinaMcpTemplateToolMethods {
   workspaceInfo(): Promise<TylinaMcpWorkspaceInfo>
+  editorContext(): Promise<import('@tylina/editor-host/editor-context').TylinaEditorContext>
   toolRuntime(request?: { retry?: boolean }): Promise<TylinaMcpToolRuntimeResult>
   setMainFile(request: { file: string }): Promise<TylinaMcpSetMainFileResult>
   exportDocument(request: {

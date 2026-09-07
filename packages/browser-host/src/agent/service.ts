@@ -1,3 +1,4 @@
+import { describeTylinaCommandInvocation } from '@tylina/agent-tools/commands'
 import type { WorkspaceAgentApi, WorkspaceAgentEvent, WorkspaceAgentSessionDescriptor } from '@tylina/editor-host/workspace-agent'
 import type { WorkspaceAgentSavedSessionsApi } from '@tylina/editor-host/agent-saved-sessions'
 import type { TylinaMcpRendererRequest, TylinaMcpRendererResult } from '@tylina/editor-host/tylina-mcp-control'
@@ -202,7 +203,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       }
       if (session.data.harness !== 'pi') { await acceptPrompt(); await discoverModels() }
       let modified = false
-      const { documentTools, registry } = createBrowserWorkspaceTools(options, session.data.rootPath, signal, () => { modified = true })
+      const { documentTools, registry, operations } = createBrowserWorkspaceTools(options, session.data.rootPath, signal, () => { modified = true })
       const toolIds = new WeakMap<ChatToolCall, string>()
       try {
         const turn: Parameters<typeof runAgentTurn>[0] = { http, connection, request: browserModelRequest(connection, session.data),
@@ -214,9 +215,9 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
             } else if (event.type === 'tool') {
               let id = toolIds.get(event.call)
               if (!id) { id = crypto.randomUUID(); toolIds.set(event.call, id) }
-              const tool = registry.tools().find((tool) => tool.name === event.call.function.name)
-              record(session, { kind: 'tool', id, name: tool?.annotations.title ?? event.call.function.name,
-                input: event.call.function.arguments, edit: tool?.annotations.readOnlyHint === false,
+              const tool = describeTylinaCommandInvocation(operations, event.call.function.name, event.call.function.arguments)
+              record(session, { kind: 'tool', id, name: tool?.title ?? event.call.function.name,
+                input: event.call.function.arguments, edit: tool?.readOnlyHint === false,
                 status: event.status === 'running' ? 'in_progress' : event.status,
                 output: event.result?.content.filter((content) => content.type === 'text').map((content) => content.text).join('\n').slice(0, 256 * 1024) })
             } else if (event.type === 'verification') {

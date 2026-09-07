@@ -5,23 +5,23 @@ Read this only when selecting, applying, or introducing a template or package.
 ## Templates
 
 1. Preserve an existing selected scaffold, theme, and package versions.
-2. If the user requests a template and no scaffold exists, call `tylina_list_templates` before Web
+2. If the user requests a template and no scaffold exists, call `template.list` before Web
    search, `typst init`, or hand-written styling.
-3. Shortlist only relevant candidates. Call `tylina_inspect_template` for each exact spec to read
+3. Shortlist only relevant candidates. Call `template.inspect` for each exact spec to read
    its guide, manifest, entry source, files, and optional preview. Repository links are provenance,
    not a substitute for the selected version. Request a thumbnail only when visual comparison
    helps.
 4. Inspection is read-only and does not apply a template. Continue with
-   `tylina_materialize_template`; do not stop because inspection cannot write. Use the returned
+   `template.create`; do not stop because inspection cannot write. Use the returned
    destination and entrypoint.
 5. If conflicts require an isolated `themes/` or `templates/` path, author or select main from
    that real path.
 6. For bundled resources only, if materialization is unavailable but direct filesystem access
-   exists, copy the exact directory from a trusted root returned by `tylina_workspace_info`.
+   exists, copy the exact directory from a trusted root returned by `workspace.info`.
    Registry templates without a trusted host path remain unavailable; never overwrite a different
    file or transcribe template source manually.
 7. Do not claim a template was applied until its required files exist in the workspace and the
-   selected main passes `tylina_validate_document`.
+   selected main passes `document.validate`.
 
 ## Packages
 
@@ -33,5 +33,5 @@ Read this only when selecting, applying, or introducing a template or package.
   package cache, or the bundled Skills directory.
 
 All packaged text paths are relative to Tylina's Skills root and readable with
-`tylina_read_skill_resource`. Resolve scripts and binary assets through `skillsRoot` from
-`tylina_workspace_info` or `tylina_tool_runtime`.
+`skill.read`. Resolve scripts and binary assets through `skillsRoot` from
+`workspace.info` or `runtime.prepare`.

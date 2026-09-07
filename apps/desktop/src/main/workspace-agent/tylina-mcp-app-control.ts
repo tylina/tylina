@@ -47,6 +47,7 @@ export const TYLINA_MCP_CONTROL_ENV = {
 } as const
 
 export type TylinaMcpAppControlRequest =
+  | { kind: 'get-editor-context' }
   | {
       kind: 'get-current-main-file'
     }
@@ -91,6 +92,7 @@ export interface TylinaMcpAppControlServer {
 }
 
 export interface TylinaMcpAppControlClient {
+  getEditorContext(): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-editor-context' }>>
   getCurrentMainFile(): Promise<Extract<
     TylinaMcpRendererResult,
     { kind: 'get-current-main-file' }
@@ -225,7 +227,7 @@ export function createTylinaMcpAppControlServer({
       return
     }
     try {
-      const result = controlRequest.kind === 'get-current-main-file' ||
+      const result = controlRequest.kind === 'get-editor-context' || controlRequest.kind === 'get-current-main-file' ||
         controlRequest.kind === 'get-tool-runtime' ||
         controlRequest.kind === 'list-templates' ||
         controlRequest.kind === 'inspect-template'
@@ -307,6 +309,7 @@ export function createTylinaMcpAppControlServer({
       requestId: randomUUID(),
       workspaceIdentityPath
     }
+    if (request.kind === 'get-editor-context') return rendererControl.request({ ...requestBase, kind: 'get-editor-context' })
     if (request.kind === 'get-current-main-file') {
       const result = await rendererControl.request({
         ...requestBase,
@@ -448,6 +451,11 @@ export function createTylinaMcpAppControlClient({
   }
 
   return {
+    async getEditorContext() {
+      const result = await execute({ kind: 'get-editor-context' })
+      if (result.kind !== 'get-editor-context') throw new Error('Tylina returned the wrong context result')
+      return result
+    },
     async getCurrentMainFile() {
       const result = await execute({ kind: 'get-current-main-file' })
       if (result.kind !== 'get-current-main-file') {
@@ -503,6 +511,7 @@ export function createTylinaMcpAppControlClient({
 function normalizeControlRequest(value: unknown): TylinaMcpAppControlRequest | null {
   if (!value || typeof value !== 'object') return null
   const candidate = value as Record<string, unknown>
+  if (candidate.kind === 'get-editor-context') return { kind: 'get-editor-context' }
   if (candidate.kind === 'get-current-main-file') {
     return { kind: 'get-current-main-file' }
   }

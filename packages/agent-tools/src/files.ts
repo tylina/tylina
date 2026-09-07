@@ -43,6 +43,39 @@ function registerFileTools(registry: ToolRegistry, workspace: () => WorkspaceFil
     const written = await workspace().writeText(file, contents, expectedSha256, context.signal ?? new AbortController().signal)
     mutated(); return result(written)
   })
+  registry.registerTool('tylina_edit_file', { description: 'Precisely edit existing UTF-8 source. Supply the full-file SHA-256 from file.read and up to 64 non-overlapping replacements with zero-based UTF-16 start/end offsets in that original snapshot. End is exclusive; equal offsets insert. All edits are validated before one normal History transaction. Stale writes, overlaps and split Unicode surrogate pairs are rejected. Validate the resulting Typst document.',
+    inputSchema: z.object({ file, expectedSha256: hash.unwrap(), edits: z.array(z.object({
+      start: z.number().int().min(0), end: z.number().int().min(0), text: z.string().max(384 * 1024)
+    }).strict()).min(1).max(64) }).strict(),
+    annotations: annotations('Edit source ranges', false) }, async ({ file, expectedSha256, edits }, context) => {
+    const signal = context.signal ?? new AbortController().signal
+    const read = await workspace().read(file)
+    signal.throwIfAborted()
+    if (read.sha256 !== expectedSha256) throw new Error('The file changed. Read the latest source before editing.')
+    if (read.text === null) throw new Error('Precise edits require UTF-8 text')
+    const source = read.text
+    const ordered = [...edits].sort((a, b) => a.start - b.start || a.end - b.end)
+    let previous: (typeof ordered)[number] | undefined
+    for (const edit of ordered) {
+      if (edit.end < edit.start || edit.end > source.length) throw new Error('Edit range is outside the source snapshot')
+      if (previous && (edit.start < previous.end || edit.start === previous.start)) throw new Error('Edit ranges overlap')
+      for (const offset of [edit.start, edit.end]) {
+        const left = source.charCodeAt(offset - 1), right = source.charCodeAt(offset)
+        if (left >= 0xd800 && left <= 0xdbff && right >= 0xdc00 && right <= 0xdfff) {
+          throw new Error('Edit range splits a Unicode surrogate pair')
+        }
+      }
+      previous = edit
+    }
+    const size = ordered.reduce((size, edit) => size + edit.text.length - (edit.end - edit.start), source.length)
+    if (size > 384 * 1024) throw new Error('Edited source exceeds the text write budget')
+    const parts: string[] = []
+    let offset = 0
+    for (const edit of ordered) { parts.push(source.slice(offset, edit.start), edit.text); offset = edit.end }
+    parts.push(source.slice(offset))
+    const written = await workspace().writeText(file, parts.join(''), expectedSha256, signal)
+    mutated(); return result(written)
+  })
   registry.registerTool('tylina_delete_files', { description: 'Delete specified workspace files after reading and verifying every full-file SHA-256. Explain the deletion scope to the user first. A stale file cancels the complete transaction.',
     inputSchema: z.object({ files: z.array(z.object({ file, expectedSha256: hash.unwrap() })).min(1).max(32) }),
     annotations: annotations('Delete workspace files', false) }, async ({ files }, context) => {

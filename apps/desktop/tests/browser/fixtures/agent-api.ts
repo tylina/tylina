@@ -1,3 +1,4 @@
+import { TYLINA_COMMANDS } from '@tylina/agent-tools/commands'
 import { createServer, type ServerResponse } from 'node:http'
 
 /** Actual cross-origin HTTP and SSE; model answers are deterministic test fixtures. */
@@ -10,6 +11,13 @@ export async function startAgentApi(script?: (round: number, body: any) => {
   let modelIds = ['fixture-model']
   let preflights = 0, cancelled = false, stallNext = false, failNext: number | null = null
   const send = (response: ServerResponse, delta: object, finish: string) => {
+    const requestTools = requests.at(-1)?.body.tools ?? []
+    if (requestTools.some((tool: any) => tool.function?.name === 'tylina')) {
+      for (const call of (delta as any).tool_calls ?? []) {
+        const command = Object.entries(TYLINA_COMMANDS).find(([, operation]) => operation === call.function.name)?.[0]
+        if (command) call.function = { name: 'tylina', arguments: JSON.stringify({ command, args: JSON.parse(call.function.arguments) }) }
+      }
+    }
     const value = { choices: [{ index: 0, delta, finish_reason: finish }], usage: { prompt_tokens: 20, completion_tokens: 8, total_tokens: 28 } }
     response.write(`data: ${JSON.stringify(value)}\r\n\r\n`)
     response.end('data: [DONE]\r\n\r\n')

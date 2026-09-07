@@ -168,7 +168,7 @@ test('Pi cancellation, provider failure and interrupted reload preserve edits wi
     await expect(stop).not.toBeVisible()
     expect(api.requests).toHaveLength(8)
     const history = api.requests.at(-1)!.body.messages
-    expect(history.flatMap((message: any) => message.tool_calls ?? []).filter((call: any) => call.function.name === 'tylina_write_file')).toHaveLength(1)
+    expect(history.flatMap((message: any) => message.tool_calls ?? []).filter((call: any) => call.function.name === 'tylina' && JSON.parse(call.function.arguments).command === 'file.write')).toHaveLength(1)
     expect(await savedMain(page)).toBe(contents)
     await expect(page.getByTestId('external-edit-transition-box')).toHaveCount(0)
   } finally { await api.close() }

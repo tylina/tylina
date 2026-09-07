@@ -36,7 +36,7 @@ Apply the Typst Authoring workspace and mutation gate, then add these presentati
    alone. Materialize a chosen theme when needed. For the bundled slide-theme convention, then
    read `theme.md` and `demo.typ`, keep the demo as the working API example, and preserve all
    required theme files. Author `main.typ` or a conflict-free equivalent, switch through
-   `tylina_set_main_file`, and validate the newly current main.
+   `document.setMain`, and validate the newly current main.
 3. **Populated main document**: determine from the request whether to edit the current deck,
    replace it, create a new main, or build a multi-file deck. Preserve content by default.
    Replacing source requires explicit intent. A request for a distinct new deck defaults to a
@@ -48,17 +48,17 @@ is the document used by render and export tools.
 
 ## Packaged Resource Resolution
 
-Read packaged text through `tylina_read_skill_resource` using portable paths relative to the
+Read packaged text through `skill.read` using portable paths relative to the
 Skills root, such as `typst-slides/references/seaslides/workflows/quick-mode.md` or
 `_shared/slides/themes/custom-rich/index.json`. Do not assume shell environment variables.
-For scripts or binary assets, resolve `<skillsRoot>/typst-slides` from `tylina_workspace_info`
-or `tylina_tool_runtime`. In inherited SeaSlides references, interpret `SKILL_DIR` as that
+For scripts or binary assets, resolve `<skillsRoot>/typst-slides` from `workspace.info`
+or `runtime.prepare`. In inherited SeaSlides references, interpret `SKILL_DIR` as that
 domain directory and `TYLINA_SKILLS_ROOT` as the returned Skills root; neither placeholder
 authorizes a different workspace.
 
 ## Current Workspace Boundary
 
-Treat the root returned by `tylina_workspace_info` as the only presentation project. Never run
+Treat the root returned by `workspace.info` as the only presentation project. Never run
 SeaSlides `project_manager.py init`, never create a sibling or nested `projects/...` workspace,
 and never use a bundled Skill or `local/` checkout as the working directory. Write or copy only
 the files required by the selected workflow into the current workspace. Compile, select main,
@@ -68,7 +68,7 @@ and canonical source.
 SeaSlides command-line helpers are packaged under `<skillsRoot>/typst-slides/scripts`. Use one only
 when it materially helps source ingestion, asset preparation, optional PPTX delivery, or a
 supplemental audit. Before the first invocation, read `typst-slides/scripts/TYLINA.md` and call
-`tylina_tool_runtime`. Always prefer the returned global `uv`; when Tylina reports `installing`,
+`runtime.prepare`. Always prefer the returned global `uv`; when Tylina reports `installing`,
 continue with native MCP tools and retry later. Never install `uv` yourself or modify shell state.
 
 ## Modes
@@ -80,8 +80,8 @@ For a truly blank new deck without a selected theme, select exactly one bundled 
 `_shared/slides/themes`, then read only that theme's `theme.md` and `demo.typ` among its
 theme-specific files. This does not replace the always-loaded Typst core or the Quick Mode
 workflow and required technical rules below. Resolve the
-selected slug through `tylina_list_templates`, inspect the exact matching spec, call
-`tylina_materialize_template`, then use the returned workspace-relative destination and
+selected slug through `template.list`, inspect the exact matching spec, call
+`template.create`, then use the returned workspace-relative destination and
 entrypoint. Do not author until materialization returns `available: true`. Write a concise
 narrative, validate, and visually inspect every page. Follow
 `typst-slides/references/seaslides/workflows/quick-mode.md`; do not load the SeaSlides strategist
@@ -93,7 +93,7 @@ choose one. Prefer Rich unless the user requests Plain or Canvas composition mat
 Materialize its complete directory, including `template.typ` and required assets; never import
 bundled Skill resources at Typst runtime. If Tylina materialization is unavailable but the Agent
 has filesystem access, use the `skillsRoot` or `bundledSlideThemesRoot` returned by
-`tylina_workspace_info` to copy the exact directory without transcribing files. Never overwrite
+`workspace.info` to copy the exact directory without transcribing files. Never overwrite
 an existing different workspace file; choose a conflict-free directory instead.
 Do not create a separate design specification, research a new theme, or generate images unless
 the user switches to complex mode. Do not shrink an entire slide merely to conceal overflow.
@@ -120,7 +120,7 @@ change the result. In unattended mode, make a documented choice and continue.
    slide-specific content and semantic structure belong in the main source.
 4. For a new bundled theme, select from
    `_shared/slides/themes`, resolve and inspect its exact spec, then use
-   `tylina_materialize_template`. Never import the bundled resource in the final document.
+   `template.create`. Never import the bundled resource in the final document.
 5. Do not invent APIs or mix Touying versions. Bundled custom themes are pinned to their
    checked-in working imports; a third-party theme owns its documented version boundary.
    For an uncertain Touying API, route through
@@ -169,8 +169,8 @@ Honor a named, scaffolded, or existing theme. Otherwise use the bundled tier ind
 audience, delivery setting, content structure, and visual character. Rich is the dependable
 default; use Plain when requested and Canvas only when bespoke composition materially helps.
 
-For a new bundled theme, resolve it with `tylina_list_templates`, inspect the exact spec, and call
-`tylina_materialize_template`. Continue from its returned destination and entrypoint. Read the
+For a new bundled theme, resolve it with `template.list`, inspect the exact spec, and call
+`template.create`. Continue from its returned destination and entrypoint. Read the
 materialized `theme.md`, `demo.typ`, and, for Canvas or theme modifications, `template.typ`.
 
 ### 3. Make Design Decisions
@@ -194,14 +194,14 @@ Add meaningful speaker notes to every logical slide when supported.
 
 ### 5. Verify
 
-1. Run `tylina_validate_document` and resolve all blocking diagnostics.
-2. Run `tylina_render_summary` and confirm physical pages, aspect ratios, and pagination.
-3. Use `tylina_render_overview` to find suspicious pages.
-4. Use `tylina_render_page` at readable PPI for every page. Check overflow, clipping,
+1. Run `document.validate` and resolve all blocking diagnostics.
+2. Run `render.summary` and confirm physical pages, aspect ratios, and pagination.
+3. Use `render.overview` to find suspicious pages.
+4. Use `render.page` at readable PPI for every page. Check overflow, clipping,
    collisions, contrast, missing assets, raw source leakage, and accidental blanks.
 5. Revalidate after every correction. Report any unavailable verification explicitly.
 6. When the user requests a PDF, PNG, or SVG deliverable, call
-   `tylina_export_document` only after final validation and visual review. Keep the destination
+   `document.export` only after final validation and visual review. Keep the destination
    inside the workspace, and set `overwrite: true` only when replacement is explicit.
 
 ## Existing Decks

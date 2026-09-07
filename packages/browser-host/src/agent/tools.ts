@@ -3,6 +3,7 @@ import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
 import { createTylinaMcpToolService } from '@tylina/agent-tools/tools'
 import { createMemoryMcpWorkspaceSnapshot } from '@tylina/agent-tools/memory-snapshot'
 import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
+import { createTylinaCommandRegistry } from '@tylina/agent-tools/commands'
 import { sha256 } from '@tylina/agent-tools/crypto'
 import { createAgentWorkspace } from './workspace'
 import { registerAgentFileTools } from '@tylina/agent-tools/files'
@@ -27,6 +28,13 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
       return createMemoryMcpWorkspaceSnapshot(files.snapshot(), request)
     },
     appControl: {
+      async getEditorContext() {
+        signal.throwIfAborted()
+        const result = await options.control({ kind: 'get-editor-context', requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath })
+        signal.throwIfAborted()
+        if (result.kind !== 'get-editor-context') throw new Error('The editor returned an invalid context result')
+        return result
+      },
       ...createAgentTemplateTools(options.templates, files, signal, mutated),
       async getCurrentMainFile() {
         const current = files.snapshot()
@@ -45,7 +53,8 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
       }
     }
   })
-  const registry = createTylinaToolRegistry(documentTools)
-  registerAgentFileTools(registry, files, mutated)
-  return { registry, documentTools, files, dispose: () => documentTools.dispose() }
+  const operations = createTylinaToolRegistry(documentTools)
+  registerAgentFileTools(operations, files, mutated)
+  const registry = createTylinaCommandRegistry(operations.definitions(), operations.call.bind(operations))
+  return { registry, operations, documentTools, files, dispose: () => documentTools.dispose() }
 }

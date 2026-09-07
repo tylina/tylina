@@ -120,7 +120,10 @@ function connect(event: MessageEvent) {
         toolCalls.set(call.id, controller)
         try {
           const tools = await browser.agent.openTools(current.rootPath, controller.signal)
-          try { return await tools.registry.call(call.name, call.input, { signal: controller.signal }) }
+          try {
+            const registry = call.name === 'tylina' ? tools.registry : tools.operations
+            return await registry.call(call.name, call.input, { signal: controller.signal })
+          }
           finally { tools.dispose() }
         } finally { toolCalls.delete(call.id) }
       }

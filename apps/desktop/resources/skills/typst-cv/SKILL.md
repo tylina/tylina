@@ -12,7 +12,7 @@ Compose this Skill with Typst Authoring. A CV is a print document, not a slide d
 - `write`: create or improve a professional resume, student resume, research-industry CV, or
   academic CV. Run the shared workspace intent gate first. Preserve existing authored content by
   default; a populated source may be continued, explicitly overwritten, or left intact while a
-  distinct entry is created and selected through `tylina_set_main_file`.
+  distinct entry is created and selected through `document.setMain`.
 
 ## Workflow
 
@@ -20,13 +20,13 @@ Compose this Skill with Typst Authoring. A CV is a print document, not a slide d
    evidence. Never invent dates, credentials, metrics, publications, affiliations, or skills.
 2. Read `_shared/scenarios/cv/index.json`. If the user named one of its reviewed entries, use that
    entry directly. Otherwise choose from its declared metadata. Query only that template with
-   `tylina_list_templates({query: "<entry id>", limit: 5})`, then inspect the exact returned spec;
+   `template.list({query: "<entry id>", limit: 5})`, then inspect the exact returned spec;
    do not list the full CV category or infer an API from a name or screenshot.
 3. For an ordinary one-page CV, continue with this workflow. Read the extended
    `typst-slides/references/seaslides/references/scenarios/cv.md` only for an academic or
    multi-page CV, imported source material, variants, or another genuinely complex case. In that
    reference, resolve `templates/scenarios/cv` as `_shared/scenarios/cv`.
-4. Materialize the selected template with `tylina_materialize_template`. Use its returned
+4. Materialize the selected template with `template.create`. Use its returned
    destination and entrypoint; do not transcribe the demo or claim that inspection applied it.
    Treat the materialized demo as the version-matched API reference. Do not search outside the
    workspace, packaged Skills root, or exact imported package version to rediscover its API.
@@ -47,7 +47,7 @@ Compose this Skill with Typst Authoring. A CV is a print document, not a slide d
      #achievement-content
    ]
    ```
-6. Select the entrypoint with `tylina_set_main_file({file: "<entrypoint>"})`, validate it, render
+6. Select the entrypoint with `document.setMain({file: "<entrypoint>"})`, validate it, render
    every page, and inspect links and page flow. A request to
    create a CV means an editable Typst document, not an implicit PDF deliverable. Do not call an
    export tool or create a PDF unless the user explicitly requests an export or PDF; only then

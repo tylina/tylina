@@ -1,3 +1,4 @@
+import { TYLINA_COMMANDS } from '@tylina/agent-tools/commands'
 import {
   Client,
   InMemoryTransport
@@ -28,6 +29,8 @@ describe('Tylina MCP server', () => {
 
   test('advertises read tools and bounded app-controlled actions', async () => {
     const tools = {
+      editorContext: vi.fn(async () => ({ mainFile: 'main.typ', activeFile: 'main.typ', mode: 'document' as const,
+        surface: 'document' as const, revision: 0, selectionStatus: 'none' as const, selection: null })),
       workspaceInfo: vi.fn(async () => ({
         root: '/workspace',
         mainFile: 'main.typ',
@@ -246,6 +249,8 @@ describe('Tylina MCP server', () => {
       ].join('\n')
     })
     const client = new Client({ name: 'test-client', version: 'test' })
+    const callCommand = ({ name, arguments: args }: { name: string; arguments: Record<string, unknown> }) =>
+      client.callTool({ name: 'tylina', arguments: { command: Object.entries(TYLINA_COMMANDS).find(([, operation]) => operation === name)![0], args } })
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair()
 
@@ -260,12 +265,17 @@ describe('Tylina MCP server', () => {
       expect(client.getInstructions()).toContain('# Typst Authoring')
       expect(client.getInstructions()).toContain('[content]')
       expect(client.getInstructions()).toContain(
-        '`tylina_list_templates` before Web search'
+        '`template.list` before Web search'
       )
       expect(client.getInstructions()).toContain(
-        '`tylina_validate_document` reports `valid: true`'
+        '`document.validate` reports `valid: true`'
       )
-      const listed = await client.listTools()
+      expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(['tylina'])
+      const listed = { tools: await Promise.all(TYLINA_MCP_TOOL_NAMES.map(async (name) => {
+        const command = Object.entries(TYLINA_COMMANDS).find(([, operation]) => operation === name)![0]
+        const result = await client.callTool({ name: 'tylina', arguments: { command: 'help', args: { command } } })
+        return { ...(result.structuredContent as Record<string, unknown>), name }
+      })) as Array<{ name: string; [key: string]: unknown }> }
       expect(listed.tools.map((tool) => tool.name))
         .toEqual(TYLINA_MCP_TOOL_NAMES)
       expect(listed.tools.find((tool) => tool.name === 'tylina_tool_runtime'))
@@ -277,7 +287,7 @@ describe('Tylina MCP server', () => {
             openWorldHint: true
           }
         })
-      await expect(client.callTool({
+      await expect(callCommand({
         name: 'tylina_tool_runtime',
         arguments: {}
       })).resolves.toMatchObject({
@@ -313,7 +323,7 @@ describe('Tylina MCP server', () => {
             openWorldHint: true
           }
         })
-      await expect(client.callTool({
+      await expect(callCommand({
         name: 'tylina_list_templates',
         arguments: {
           query: 'paper',
@@ -350,7 +360,7 @@ describe('Tylina MCP server', () => {
             openWorldHint: false
           }
         })
-      await expect(client.callTool({
+      await expect(callCommand({
         name: 'tylina_set_main_file',
         arguments: { file: 'slides.typ' }
       })).resolves.toMatchObject({
@@ -361,7 +371,7 @@ describe('Tylina MCP server', () => {
         }
       })
       expect(tools.setMainFile).toHaveBeenCalledWith({ file: 'slides.typ' })
-      await expect(client.callTool({
+      await expect(callCommand({
         name: 'tylina_export_document',
         arguments: {
           format: 'pdf',
@@ -386,7 +396,7 @@ describe('Tylina MCP server', () => {
         offset: 0,
         limit: 5
       })
-      const inspectedTemplate = await client.callTool({
+      const inspectedTemplate = await callCommand({
         name: 'tylina_inspect_template',
         arguments: {
           spec: '@preview/clean-paper:1.0.0',
@@ -428,7 +438,7 @@ describe('Tylina MCP server', () => {
             openWorldHint: true
           }
         })
-      await expect(client.callTool({
+      await expect(callCommand({
         name: 'tylina_materialize_template',
         arguments: {
           spec: 'tylina:slides/rich/amber-glass@4.0'
@@ -444,7 +454,7 @@ describe('Tylina MCP server', () => {
       expect(tools.materializeTemplate).toHaveBeenCalledWith({
         spec: 'tylina:slides/rich/amber-glass@4.0'
       })
-      const skillResource = await client.callTool({
+      const skillResource = await callCommand({
         name: 'tylina_read_skill_resource',
         arguments: {
           path: 'typst-slides/SKILL.md'
@@ -464,7 +474,7 @@ describe('Tylina MCP server', () => {
       expect(tools.readSkillResource).toHaveBeenCalledWith({
         path: 'typst-slides/SKILL.md'
       })
-      await expect(client.callTool({
+      await expect(callCommand({
         name: 'tylina_validate_document',
         arguments: {}
       })).resolves.toMatchObject({
@@ -482,7 +492,7 @@ describe('Tylina MCP server', () => {
           message: 'expected expression'
         }]
       })
-      await expect(client.callTool({
+      await expect(callCommand({
         name: 'tylina_validate_document',
         arguments: {}
       })).resolves.toMatchObject({
@@ -493,7 +503,7 @@ describe('Tylina MCP server', () => {
           diagnostics: [{ message: 'expected expression' }]
         }
       })
-      await expect(client.callTool({
+      await expect(callCommand({
         name: 'tylina_document_outline',
         arguments: {}
       })).resolves.toMatchObject({
@@ -509,7 +519,7 @@ describe('Tylina MCP server', () => {
         }
       })
       expect(tools.documentOutline).toHaveBeenCalledOnce()
-      await expect(client.callTool({
+      await expect(callCommand({
         name: 'tylina_semantic_targets',
         arguments: {
           file: 'chapter.typ',
@@ -531,7 +541,7 @@ describe('Tylina MCP server', () => {
         file: 'chapter.typ',
         kinds: ['figure']
       })
-      await expect(client.callTool({
+      await expect(callCommand({
         name: 'tylina_render_overview',
         arguments: {}
       })).resolves.toMatchObject({
@@ -565,7 +575,7 @@ describe('Tylina MCP server', () => {
         pageCount: 6,
         ppi: 48
       })
-      await expect(client.callTool({
+      await expect(callCommand({
         name: 'tylina_render_page',
         arguments: { page: 1 }
       })).resolves.toMatchObject({
@@ -586,7 +596,7 @@ describe('Tylina MCP server', () => {
         }
       })
       expect(tools.renderPage).toHaveBeenCalledWith({ page: 1, ppi: 144 })
-      await expect(client.callTool({
+      await expect(callCommand({
         name: 'tylina_render_page',
         arguments: { page: 1, ppi: 24 }
       })).resolves.toMatchObject({

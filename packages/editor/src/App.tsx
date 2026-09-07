@@ -94,6 +94,8 @@ import { EditorInteractionShell } from './workspace/editor-interaction-shell'
 import { createSelectedVisualStructure } from './document/selected-visual-structure'
 import { useWorkspaceAgentSelectionBridge } from './workspace-agent/selection-context'
 import { useWorkspaceAgentAppContext } from './workspace-agent/use-app-context'
+import { readTylinaEditorContext } from './document-tools/editor-context'
+import { readActiveMonacoCommandSelection } from './source-editor/monaco/active-editor-command'
 import { useDocumentToolControl } from './document-tools/use-control'
 import { AppSettingsSurface } from './settings/surface'
 import { createAppHostServices } from './app/host-services'
@@ -512,6 +514,10 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     canExport: !isBrowsingWorkspaceWithoutMain && editorState.preview.kind === 'typst'
   })
   useDocumentToolControl({
+    readEditorContext: () => readTylinaEditorContext(
+      editorStateRef.current, readActiveMonacoCommandSelection(), sourceLensDraftRef.current,
+      undefined, editorSourceRuntimeRef.current!.repository.getSnapshot()
+    ),
     api: documentToolControl,
     activeWorkspace: {
       rootPath: browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath,

@@ -71,6 +71,10 @@ export function createTylinaMcpToolService({
   })
   return {
     ...templateTools,
+    async editorContext() {
+      if (!appControl?.getEditorContext) throw new Error('Live editor context is unavailable in this host')
+      return (await appControl.getEditorContext()).context
+    },
     async workspaceInfo() {
       const snapshot = await loadCurrentSnapshot()
       return {

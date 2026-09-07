@@ -1,0 +1,97 @@
+# Agent 命令架构
+
+状态：进行中。下文包含目标设计；已实现行为以 `docs/agents/mcp-tools.md` 和测试为准。
+
+## 目标
+
+Tylina 同时服务人类编辑与 Agent 操作。用户可用的产品能力应有相同语义的程序入口，
+包括文档、选区、工作区、模板、编译、导出、视图、侧栏、设置和放映。
+Agent 不是一组旁路文件操作；它与人类使用同一 canonical source、编辑事务、History 和 provider。
+
+## 分层
+
+- 产品命令层拥有参数校验、实际操作、权限要求、取消与结构化结果。
+- SDK 提供异步命令调用，可用普通 JavaScript 的变量、条件、循环和函数组合操作。
+- MCP/function calling 只暴露一个 `tylina` 入口，输入为 `{command, args}`。
+- CLI 使用相同命令与 JSON 输入输出；不重新实现编译器或编辑状态。
+- Skills 说明任务决策和可组合工作流，通过命令渐进发现其余资源。
+- Web、Electron、DSH 和外部 Agent adapter 只负责身份、连接、宿主权限与生命周期。
+
+独立 Web 使用浏览器内命令服务和 WASM，不需要 Bash、Node 或 Tylina 服务端。
+Node/Electron 可提供文件系统与进程能力，但这些不能成为共同命令的隐含前置条件。
+外部 Codex/Claude Code 通过 MCP 或 CLI 接入；DSH 是同一 SDK 的一个宿主实例。
+
+## 发现与组合
+
+`help` 返回简短的当前能力索引，`help {command}` 才返回该命令完整 schema。
+命令结果保留结构化数据、真实诊断与图像，不把图像 base64 塞进普通 JSON 文本。
+SDK 脚本直接消费结果，筛选后只向模型返回相关信息。
+MCP 入口精简不意味着所有命令正文与 Skills 都进入初始化 prompt。
+
+实现中的共享 registry 仍保留每个操作的 schema 与 ownership。
+内部 `tylina_*` 标识不等于对外工具；新增能力只扩展命令目录。
+帮助与实际执行使用同一来源，缺失能力明确返回 unavailable，不伪造成功。
+聚合入口的 MCP annotations 采用可写的保守声明，逐命令 metadata 保留实际副作用属性。
+
+不在浏览器主线程执行任意模型代码，也不把 shell 字符串作为命令参数协议。
+若后续加入单次调用内的脚本执行，必须使用独立、有时间和内存预算的隔离执行环境；
+仅注入允许的命令接口，不能默认开放网络、credentials、DOM 或任意宿主文件。
+在该执行环境完成前，SDK 的普通脚本组合与逐条 MCP 调用已能共用协议。
+
+## 编辑上下文
+
+`editor.state` 读取真实应用状态，不启动编译，也不从 SVG/DOM 推断源码。
+必须区分 canonical source、临时 Lens/Preamble 草稿、无选择和不可用选择。
+返回 active file、main file、source revision、UTF-16 半开范围与 canonical 文件 hash。
+移到聊天框后仍可查询选择；更换工作区或文件后不能返回旧 workspace 的内容。
+读取选择不自动发送 prompt，不授权修改整个文档，也不强行提交 IME 或 Lens 草稿。
+
+`file.edit` 对同一原始 source 的多个 exact range 一次校验、一次提交。
+SHA-256 的乐观并发检查在最终 workspace mutation boundary 再执行，读取后并发编辑不能被覆盖。
+同一文件已有 transient editor 时必须沿既有冲突策略处理，不能把草稿 offset 用于 canonical source。
+源文件和资源仍按需读取，查询 UI 状态不扫描整个 workspace。
+
+## 应用操作的接入标准
+
+后续命令应直接复用现有 controller/action，不能模拟点击或另写一套 React 状态：
+
+- 视图：Document/Split、Slides、页码、缩放与 reset。
+- 侧栏：工作区、大纲、文献、Git、Agent、History 的显式打开/关闭及状态。
+- 交互：source-backed 选择、插入、粘贴、Undo/Redo，保留 IME 与焦点契约。
+- 设置：只读当前值与受支持 schema；写入限定可用设置，密钥不进入普通返回值。
+- 放映与窗口：通过 presenter/window host port 打开、停止或定位。
+- 文件与工作区：通过通用 FS 与既有生命周期选择文件、main 和 workspace。
+
+设置采用 `set(value)`，优先提供幂等命令，避免重试 toggle 导致状态反转。
+每次命令带 workspace/window scope；切换后取消旧请求，修改结果不明时不自动重放。
+返回 observed state 或 accepted/pending 状态，不能把发出事件当作操作完成。
+系统剪贴板读取、全屏、文件选择和弹窗可能要求浏览器用户手势；
+返回明确的 user-action-required 与现有 UI 入口，不绕过浏览器限制。
+提供文本作为粘贴内容与读取系统剪贴板是两个权限不同的操作。
+
+## Skills 与外部安装包
+
+`typst-authoring` 保留短核心约束，其余领域包、README、demo 与脚本按任务加载。
+同一能力只维护一份指导；包名、描述与资源索引帮助 Agent 自己选择 Skill。
+精确编辑、真实 validation 和受影响页面检查组成最小闭环。
+
+独立仓库 `tylina/tylina-skill` 对应 `integrations/tylina-skill` submodule。
+它发布外部 Agent 的入口 Skill、安装说明、命令示例和必要接入脚本，依赖公开 npm SDK。
+仓库不能要求克隆 Tylina 主仓库或读取未公开核心源码。
+已安装 Skill 应能发现连接、检查能力、选择工作区、读取选区并完成编辑/验证/导出闭环。
+CLI、外部 Skill、应用操作和字体覆盖仍须各自实现与真实验收，不能仅凭接口设计声明完成。
+
+## 验收
+
+- 三宿主对模型只公开一个 Tylina 工具，help 与执行能力一致。
+- 真实 MCP 往返保留图片、错误、取消和 scope isolation。
+- 真实编辑窗口覆盖选择后移焦聊天、中文/emoji、跨文件、工作区切换和临时草稿。
+- 实际 Agent 通过发现、选择、局部修改、验证、渲染和导出完成任务。
+- 单独安装外部 Skill/SDK/CLI，验证不依赖主仓库、不泄漏敏感配置。
+- 性能声明另走 benchmark；工具数减少不等同于已测得模型质量或延迟提升。
+
+## 参考
+
+- MCP 渐进发现与代码组合：https://www.anthropic.com/engineering/code-execution-with-mcp
+- Skills 三级渐进加载：https://agentskills.io/specification
+- Pi Agent/SDK：https://github.com/earendil-works/pi

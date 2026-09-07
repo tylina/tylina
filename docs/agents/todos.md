@@ -2,6 +2,22 @@
 
 这里只保留未完成且已经确认有产品价值的任务。完成后删除条目；历史由 git 和测试保存。行为契约分别见 `product-design.md`、`document-editing-model.md` 与 `architecture.md`。
 
+## 当前已授权：统一 Agent 接口
+
+设计与取舍见 `../notes/active/2026-09-08-agent-command-interface.md`。
+以下工作已获用户授权；此前“暂不执行”的建议顺序不限制此范围。最终统一 CI 前只做本地验证。
+
+- [ ] 完成 one MCP/function tool + SDK command client 的三宿主真实验收；
+      覆盖选区移焦、精确编辑、能力发现、图片结果、取消和会话切换。
+- [ ] 统一 Electron 与 Web/DSH 的 canonical 文件编辑入口，消除只能全文件写入和持久化版本差异。
+- [ ] 将侧栏、视图、Slides、Presenter、窗口、受支持设置与粘贴接到同一产品命令层；
+      读取真实状态，保留焦点、IME、History 和用户手势限制。
+- [ ] 提供 CLI 和独立 `tylina/tylina-skill` 仓库/submodule，供 Codex、Claude Code 等外部 Agent 安装；
+      通过 npm SDK 自包含使用，真实验收发现、选区、编辑、编译、渲染与 PDF/PNG/SVG 导出。
+- [ ] 梳理全部 Skills 的渐进发现、核心约束、领域资源和脚本；用实际 Agent 验证任务闭环。
+- [ ] 对照 Typst Web Playground、typst-assets、Noto CJK 与 IBM Plex 审核字体覆盖、许可和懒加载。
+- [ ] 完成下文既有稳定性、内存、性能、发布、网站与 Native 验收；最后再统一跨平台 CI。
+
 ## 建议下一轮顺序（暂不执行）
 
 本节只记录下一轮的建议顺序。没有新的明确指令时，不据此自动开始实现。
@@ -79,7 +95,8 @@
       普通侧栏与 Better Sidebar 通过实际安装验收。
 - [ ] Native bundle 更新等待配套跨平台运行时；本机 macOS arm64 已通过实际安装验收。
 - [x] Node workspace pool 以视图 lease 释放旧工作集，共享视图保留同一队列，关闭等待已接纳的操作。
-- [ ] 为单层超大目录增加分页，并补充跨项目缓存总预算。
+- [x] Node lazy pool 共用跨项目字节预算，读取预留容量，保存前检查合并后的工作集。
+- [ ] 为单层超大目录增加分页；继续量化浏览器、编译器和临时编码缓冲的内存占用。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
 - [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步与可撤销 durability transaction。
 - [ ] 把 binary resource 生命周期纳入统一可撤销 durability transaction；Version History 仍只记录 canonical text，不复制资源 bytes。

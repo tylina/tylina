@@ -1,0 +1,54 @@
+import { expect, test } from 'vitest'
+import { createHash } from 'node:crypto'
+import { createInitialEditorState } from '../../../../../packages/editor/src/editor/initial-state'
+import { createSourceRangeForSelection } from '../../../../../packages/editor/src/editor/source-pane'
+import { readTylinaEditorContext } from '../../../../../packages/editor/src/document-tools/editor-context'
+import { normalizeEditorContext } from '@tylina/editor-host/editor-context'
+import type { WorkspaceSourceSnapshot } from '../../../../../packages/editor/src/editor/source-repository/types'
+
+const hash = async (text: string) => createHash('sha256').update(text).digest('hex')
+test('Document context uses canonical source ranges and carries a hash suitable for precise edits', async () => {
+  const state = createInitialEditorState()
+  const filePath = state.workspace.mainFilePath
+  const source = state.workspace.files[filePath]!.contents
+  state.selectedSourceRange = createSourceRangeForSelection({ source, mainFilePath: filePath, selection: { start: 1, end: 5 } })
+  const context = await readTylinaEditorContext(state, null, null, hash)
+  expect(context.selection).toMatchObject({ kind: 'source', start: 1, end: 5, text: source.slice(1, 5), sourceSha256: await hash(source) })
+  expect(normalizeEditorContext(context)).toEqual(context)
+})
+
+test('Source context survives chat focus, rejects another file or outdated model and preserves caret', async () => {
+  const state = createInitialEditorState()
+  state.activeEditingSurface = 'source'; state.mode = 'split'
+  const filePath = state.activeSourceFilePath
+  const value = state.workspace.files[filePath]!.contents
+  const monaco = { surface: 'source' as const, filePath, value, start: 2, end: 2 }
+  expect((await readTylinaEditorContext(state, monaco, null, hash)).selection).toMatchObject({ start: 2, end: 2, text: '' })
+  expect((await readTylinaEditorContext(state, { ...monaco, value: 'old' }, null, hash)).selectionStatus).toBe('unavailable')
+  expect((await readTylinaEditorContext(state, { ...monaco, filePath: '/other/main.typ' }, null, hash)).selection).toBeNull()
+})
+
+test('Lens selections are explicit draft offsets, never a hash-authorized canonical edit', async () => {
+  const state = createInitialEditorState(), filePath = state.activeSourceFilePath
+  const source = state.workspace.files[filePath]!.contents
+  const range = createSourceRangeForSelection({ source, mainFilePath: filePath, selection: { start: 0, end: 4 } })!
+  const draft = { range, value: '新 😀 内容', originalValue: source.slice(0, 4), sourceRevision: state.workspace.sourceRevision, anchorBoxes: [] }
+  const context = await readTylinaEditorContext(state, { surface: 'lens', filePath: null, value: draft.value, start: 0, end: 4 }, draft, hash)
+  expect(context).toMatchObject({ surface: 'lens', selection: { kind: 'draft', text: '新 😀', sourceSha256: null } })
+  expect(normalizeEditorContext(context)).toEqual(context)
+  expect(normalizeEditorContext({ ...context, selection: { ...context.selection, kind: 'source' } })).toBeNull()
+})
+
+test('pending canonical revisions invalidate Document selection without reading unrelated source', async () => {
+  const state = createInitialEditorState(), filePath = state.activeSourceFilePath
+  const source = state.workspace.files[filePath]!.contents
+  state.selectedSourceRange = createSourceRangeForSelection({ source, mainFilePath: filePath, selection: { start: 1, end: 5 } })
+  const snapshot: WorkspaceSourceSnapshot = { id: 'context', rootPath: state.workspace.rootPath,
+    mainFilePath: filePath, revision: state.workspace.sourceRevision + 1, resources: new Map(),
+    files: new Map([[filePath, { path: filePath, version: 2, modelVersion: 2, text: { getText: () => source + ' changed' } }],
+      ['/unrelated.typ', { path: '/unrelated.typ', version: 1, modelVersion: 1,
+        text: { getText() { throw new Error('Unrelated source must remain lazy') } } }]]) }
+  expect(await readTylinaEditorContext(state, null, null, hash, snapshot)).toMatchObject({
+    revision: snapshot.revision, selectionStatus: 'unavailable', selection: null
+  })
+})

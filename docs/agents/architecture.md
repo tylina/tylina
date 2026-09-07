@@ -360,6 +360,12 @@ DSH 的视图 lease 与 Agent 工具连接分离；关闭视图显式释放，�
 单目录最多 4096 项，整个 metadata 索引最多 16384 项、512 个已访问目录；
 原生枚举逐项读取，超限明确报错，不把截断列表冒充完整目录。
 已加载工作集保留 4096 文件、128 MiB 总量与 64 MiB 单文件限制。
+同一 Node lazy pool 的工作区共用默认 256 MiB 字节预算，可由宿主通过 maxCachedBytes 调整。
+读取前按 stat.size 预留容量；大小未知时预留单文件上限，跨工作区的并发读取不能重复使用相同额度。
+失败和取消归还预留；替换读取或保存完成前，旧比较基线继续占用额度。
+保存检查合并保留文件后的数量和总量，再写入磁盘；关闭最后一个视图归还该工作区额度。
+预算覆盖 Node 工作集字节和读取预留，不代表进程 RSS、编译器、浏览器或临时编码缓冲的总量。
+未变化的 conditional refresh 先比较 revision，再决定是否转换源码和复制资源。
 原生 sidecar 通过显式 resolveWorkspaceFiles 接受不完整 memory snapshot，拒绝同时开启磁盘读取。
 缺失文件响应保留原始诊断；宿主只补齐本次请求的路径，无法读取时返回原始结果。
 每个 transport 串行完成有界依赖补齐，不让后续 source revision 越过仍在读取的请求；
@@ -387,7 +393,7 @@ Node 仅接受 Agent 文件系统 provider 明确映射到宿主的目录，不�
 不自动重试。已经断开的连接在显式重试前仍等待其本地工具任务结束。
 应用资源与 socket 使用 Harness Connection 的认证和 Host/Origin 检查。
 文档顶栏的 MCP 入口为其他客户端复制当前编辑器的 Streamable HTTP 配置；
-普通 Harness Agent 仍直接获得同一份 18 项工具，不重复注册 MCP 前缀工具。
+普通 Harness Agent 与外部 MCP 客户端只获得一个 `tylina` 入口，按需查询子命令 schema。
 每个编辑器生成独立的 endpoint 与 bearer capability，只在认证后的编辑器连接中交付，
 不导出 Harness 登录凭据，不写入工作区、偏好或分享 URL。
 关闭、重连、换项目或窗口交接立即撤销旧 endpoint，旧客户端不能自动跟随新项目。
@@ -535,7 +541,7 @@ Overview 在同一次 sidecar query 和 compiled snapshot 中渲染连续页面�
 Native adapter 每次调用重新读取当前磁盘 main file，并通过现有 provider 调用 sidecar。
 Memory adapter 在异步 hash 与 WASM 编译前捕获 canonical source 和 resource bytes；
 它拒绝其它 workspace、未物化文件和 filesystem root，不把编译产物写回源码。
-MCP server 与浏览器 function calling 由同一 registry 发布参数、默认值与结果，
+MCP server 与浏览器 function calling 经同一命令入口按需发布参数、默认值与结果，
 宿主分别负责工作区读取、app control、资源与 compiler 生命周期。
 内置 MCP 不返回 SVG bytes，也不持有 canonical source。
 除模板物化、main 切换和导出外，它不修改文件或 UI；

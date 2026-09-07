@@ -66,7 +66,7 @@ content element must be visually present.
 labels, and proportions match the readable source data or design spec. Bars/segments should be
 proportional to their values.
 
-**H9 — Mechanical Quality Gate**: `tylina_validate_document` must succeed, and render summary,
+**H9 — Mechanical Quality Gate**: `document.validate` must succeed, and render summary,
 overview, and requested pages must come from the same live Tylina workspace. When the packaged
 quality checker is used as a supplemental audit, it must complete with zero `blocker` diagnostics.
 Compilation/output failure, missing resources, content overflow, layout non-convergence, and an
@@ -167,20 +167,20 @@ If a violation can only be fixed by changing a Don't-Touch element, mark it as `
 
 ### Step 1: Validate and Resolve Physical Pages
 
-Run `tylina_validate_document`, then `tylina_render_summary`. Do not infer logical slides or
+Run `document.validate`, then `render.summary`. Do not infer logical slides or
 animation ownership from the physical page count.
 
 ### Step 2: Run Quality Checker
 
 Use the packaged checker only when a supplemental audit materially helps. Follow
-`${SKILL_DIR}/scripts/TYLINA.md`, use the runtime returned by `tylina_tool_runtime`, and pass the
+`${SKILL_DIR}/scripts/TYLINA.md`, use the runtime returned by `runtime.prepare`, and pass the
 live workspace-relative `--entry`. Fix blocker diagnostics before proceeding. Disposition every
 review finding with source context and the relevant live render; do not equate every warning with
 a visual failure.
 
 ### Step 3: Overview Scan
 
-Call `tylina_render_overview` and scan for obvious issues:
+Call `render.overview` and scan for obvious issues:
 - Any slide that looks broken, empty, or drastically different from expected
 - Obvious overflow or clipping
 - Glaring color/contrast issues
@@ -190,7 +190,7 @@ Call `tylina_render_overview` and scan for obvious issues:
 
 Inspect every rendered slide in Full scope. In Targeted scope, inspect only pages flagged by the
 overview or mechanical checker. For each selected page:
-1. Call `tylina_render_page` at a readable PPI for the selected page
+1. Call `render.page` at a readable PPI for the selected page
 2. Check all Hard Rules (H1-H9) — any failure means fix immediately
 3. Check Soft Rules (S1-S15) — note issues
 

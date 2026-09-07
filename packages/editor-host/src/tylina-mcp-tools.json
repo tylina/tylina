@@ -1,4 +1,5 @@
 {
+  "editorContext": "tylina_editor_context",
   "workspaceInfo": "tylina_workspace_info",
   "toolRuntime": "tylina_tool_runtime",
   "setMainFile": "tylina_set_main_file",

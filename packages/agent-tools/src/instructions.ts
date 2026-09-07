@@ -3,6 +3,14 @@ export function createTylinaMcpSessionInstructions(
   storage: 'filesystem' | 'memory' = 'filesystem'
 ): string {
   return [
+    'Tylina exposes one tool named `tylina`. Invoke it with {command, args}. '
+      + 'Use {command: "help"} to discover this host’s capabilities, then '
+      + '{command: "help", args: {command: "file.edit"}} to read a command’s exact schema. '
+      + 'Dotted names in Skills refer to these commands, not separate MCP tools. '
+      + 'For questions about what the user selected, call editor.state; do not assume selection is unavailable. '
+      + 'A draft selection is not canonical source. Use file.read and SHA-256 guarded file.edit for precise edits. '
+      + 'Calls run in the connected workspace; no Bash or local service is required in a browser.',
+
     [
       'This is Tylina session context, not a user message.',
       'Apply the following session-scoped Typst authoring contract throughout this Agent',
@@ -18,12 +26,12 @@ export function createTylinaMcpSessionInstructions(
     ].join(' '),
     [
       'For an explicit template request without an existing selected scaffold, call',
-      '`tylina_list_templates` before Web search, a package CLI, or hand-written styling.',
-      'Inspect shortlisted exact specs with `tylina_inspect_template` before choosing one.',
+      '`template.list` before Web search, a package CLI, or hand-written styling.',
+      'Inspect shortlisted exact specs with `template.inspect` before choosing one.',
       'When the chosen template is not already present, copy its exact resolved files into',
-      'the current workspace with `tylina_materialize_template`; do not stop merely because',
+      'the current workspace with `template.create`; do not stop merely because',
       'the inspection tool is read-only or transcribe a template by hand.',
-      'After changing Typst source, do not finish until `tylina_validate_document` reports',
+      'After changing Typst source, do not finish until `document.validate` reports',
       '`valid: true` for the current source; structured compile failures are blocking.'
     ].join(' '),
     coreSkillInstructions.trim()

@@ -157,10 +157,10 @@ it is intended to affect.
 
 Prefer Tylina's real provider tools:
 
-1. `tylina_validate_document` for structured compile diagnostics.
-2. `tylina_render_summary` for page count and geometry.
-3. `tylina_render_overview` only to locate suspicious pages.
-4. `tylina_render_page` for readable visual inspection.
+1. `document.validate` for structured compile diagnostics.
+2. `render.summary` for page count and geometry.
+3. `render.overview` only to locate suspicious pages.
+4. `render.page` for readable visual inspection.
 
 HTML or raw SVG can be a diagnostic aid, but neither replaces the canonical Typst source or
 rendered page review.

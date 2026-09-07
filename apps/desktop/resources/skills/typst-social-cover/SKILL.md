@@ -18,7 +18,7 @@ not a slide deck.
 1. Confirm the platform, exact dimensions, page or card count, required copy, assets, identity,
    call to action, privacy boundaries, and output formats. Never invent evidence or product state.
 2. If the user named a reviewed entry, query that entry directly once with
-   `tylina_list_templates({query: "<entry id>", limit: 5})`. Otherwise read
+   `template.list({query: "<entry id>", limit: 5})`. Otherwise read
    `_shared/scenarios/social-cover/index.json`, choose one declared canvas and visual stance, then
    make the same single bounded query. Inspect the exact returned
    `tylina:scenario/social-cover/...` spec; do not list the whole category before or afterward.
@@ -27,8 +27,8 @@ not a slide deck.
    `typst-slides/references/seaslides/references/scenarios/social-cover.md`; resolve its
    `templates/scenarios/social-cover` paths as `_shared/scenarios/social-cover`. A straightforward
    single cover does not need that extended reference.
-4. Materialize the complete leaf directory with `tylina_materialize_template`, then select its
-   relative entrypoint with `tylina_set_main_file`. Reuse its `template.typ`, entrypoint, and
+4. Materialize the complete leaf directory with `template.create`, then select its
+   relative entrypoint with `document.setMain`. Reuse its `template.typ`, entrypoint, and
    local assets; do not resize a 16:9 slide theme into a card.
 5. Compress the source into one accurate hook and one audience move per page. Recompose each
    additional ratio in a sibling entry rather than mechanically scaling or cropping the first.
@@ -41,7 +41,7 @@ not a slide deck.
    Tylina validation and rendering so the current main and visible preview are verified together.
    For one final page revision, request one render summary and render that page once at review
    size and once at feed size. Re-render only after the source changes; do not repeat an unchanged
-   template query, validation, page, and PPI combination. Each `tylina_render_page` result already
+   template query, validation, page, and PPI combination. Each `render.page` result already
    includes the inspectable PNG; inspect that response directly instead of calling it again to
    view the same page. Run the review-size and feed-size calls sequentially: inspect the first
    returned image before requesting the second. Do not batch or parallelize image renders.

@@ -50,7 +50,7 @@ Confirm the following with the user:
 
 ## Step 2: Resolve the Theme Working Set
 
-Call `tylina_workspace_info` and create theme files inside that current workspace, never directly
+Call `workspace.info` and create theme files inside that current workspace, never directly
 in the packaged template library.
 
 Theme files (`template.typ`, `demo.typ`, `theme.md`, `theme_design_spec.md`) go in the current root.

@@ -15,7 +15,7 @@ depth to the user's intent.
 
 ## 1. Prepare the Source and Workspace
 
-1. Call `tylina_workspace_info` and keep that root and live main as the only workspace state.
+1. Call `workspace.info` and keep that root and live main as the only workspace state.
    Convert a non-Markdown source only when its focused SeaSlides helper materially helps, then
    read the result before authoring.
 2. For a topic-only request, write a concise source brief from reliable information already in
@@ -36,9 +36,9 @@ Do not use Quick Mode as permission to author from an unread raw document.
    faster. Select Canvas when its `theme.md` and `demo.typ` already demonstrate the composition
    the content needs; Canvas alone is not a reason to leave Quick Mode.
 4. Do not create or materially extend a theme in Quick Mode.
-5. If no theme is already present, call `tylina_list_templates` with the chosen slug, then match
+5. If no theme is already present, call `template.list` with the chosen slug, then match
    the bundled result's `source` and `template.path`. Inspect that exact catalog spec and call
-   `tylina_materialize_template` without a destination. Do not start authoring until it returns
+   `template.create` without a destination. Do not start authoring until it returns
    `available: true`.
 6. For a newly materialized theme, use the returned destination and entrypoint; the materializer
    may place a conflicting theme under `themes/<name>/` instead of overwriting workspace files.
@@ -47,7 +47,7 @@ Do not use Quick Mode as permission to author from an unread raw document.
    when the public docs and demo leave an API/layout question or a compile error points to the
    implementation.
 7. If a required new theme cannot be materialized and direct filesystem access exists, copy the
-   exact theme directory from the resource roots returned by `tylina_workspace_info`. Preserve
+   exact theme directory from the resource roots returned by `workspace.info`. Preserve
    its directory tree and binary assets; never transcribe template source or overwrite a
    different file.
 
@@ -56,7 +56,7 @@ Do not use Quick Mode as permission to author from an unread raw document.
 Choose a concise narrative, page-count target, and slide order, then write the authored entrypoint
 directly. With a bundled theme scaffold, use `main.typ` when it is absent or blank; otherwise use
 a conflict-free new `.typ` file unless the user explicitly requested replacement. Call
-`tylina_set_main_file`, which compiles the candidate before switching, then validate the newly
+`document.setMain`, which compiles the candidate before switching, then validate the newly
 current main. Do not create a substitute mini design-spec file.
 
 - Favor a plain authoring vocabulary: headings, short paragraphs, lists, `#cols[...] [...]`, and
@@ -84,10 +84,10 @@ current main. Do not create a substitute mini design-spec file.
 Use Tylina's live toolchain first:
 
 ```text
-tylina_validate_document
-tylina_render_summary
-tylina_render_overview
-tylina_render_page
+document.validate
+render.summary
+render.overview
+render.page
 ```
 
 Apply the Quick Mode policy in
@@ -98,7 +98,7 @@ requests visual assurance or a delivery-grade review. Fix defects found in the s
 scope, recompile after source changes, and avoid discretionary polish rounds.
 
 Use the packaged quality checker only for a supplemental audit. First read
-`typst-slides/scripts/TYLINA.md`, call `tylina_tool_runtime`, and pass `--entry` for the
+`typst-slides/scripts/TYLINA.md`, call `runtime.prepare`, and pass `--entry` for the
 live workspace-relative main. Never use a script result instead of Tylina validation or render.
 
 Require a successful live validation and the requested Tylina exports. If visual review was

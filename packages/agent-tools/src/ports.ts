@@ -22,6 +22,7 @@ export interface TylinaMcpSnapshotRequest {
 export type TylinaMcpIntelligence = Pick<TinymistClient,
   'validateWorkspace' | 'documentNodes' | 'renderPageSummary' | 'renderPngOverview' | 'renderPngPage'>
 export interface TylinaMcpToolAppControl extends TylinaMcpTemplateToolAppControl {
+  getEditorContext?(): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-editor-context' }>>
   getCurrentMainFile(): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-current-main-file' }>>
   setMainFile(request: { mainFile: string }): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-main-file' }>>
   exportDocument(request: { mainFile: string; format: TylinaMcpExportFormat; destination: string;

@@ -5,8 +5,8 @@ for the live main file, Typst compilation, diagnostics, rendering, and export.
 
 ## Runtime
 
-1. Call `tylina_workspace_info` and keep its `root` as the only workspace.
-2. Call `tylina_tool_runtime` once. A working global `uv` is returned immediately. If the result
+1. Call `workspace.info` and keep its `root` as the only workspace.
+2. Call `runtime.prepare` once. A working global `uv` is returned immediately. If the result
    is `installing`, continue work with native Tylina tools and retry later. If it is `failed`, do
    not install another `uv`; use `retry: true` only when retrying is useful.
 3. Resolve this directory as
@@ -37,8 +37,8 @@ For a script with third-party dependencies, add only its matching file:
 - Source converters and asset tools may write only to destinations explicitly chosen inside the
   current workspace.
 - Treat `validate_project.py`, `typst_quality_checker.py`, and `typst_compiler.py` as optional
-  workflow helpers. They never replace `tylina_validate_document`, `tylina_render_*`,
-  `tylina_set_main_file`, or `tylina_export_document`.
+  workflow helpers. They never replace `document.validate`, `tylina_render_*`,
+  `document.setMain`, or `document.export`.
 - Do not use script output as a semantic Typst parse or as authority for editor selections,
   source ranges, logical slides, animation steps, or speaker-note ownership.
 

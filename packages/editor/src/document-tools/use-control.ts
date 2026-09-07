@@ -24,6 +24,7 @@ export interface TylinaMcpActiveWorkspace {
 }
 
 interface TylinaMcpRendererHandlerOptions {
+  readEditorContext?(): Promise<import('@tylina/editor-host/editor-context').TylinaEditorContext>
   activeWorkspaceRef: MutableRefObject<TylinaMcpActiveWorkspace>
   editorStateRef: MutableRefObject<{ workspace: WorkspaceState }>
   switchMainFile(filePath: string): Promise<boolean>
@@ -37,7 +38,8 @@ export function useDocumentToolControl({
   editorStateRef,
   switchMainFile,
   exportApi,
-  languageServiceSession
+  languageServiceSession,
+  readEditorContext
 }: Omit<TylinaMcpRendererHandlerOptions, 'activeWorkspaceRef'> & {
   api: DocumentToolControlApi | undefined
   activeWorkspace: TylinaMcpActiveWorkspace
@@ -49,14 +51,16 @@ export function useDocumentToolControl({
     editorStateRef,
     switchMainFile,
     exportApi,
-    languageServiceSession
+    languageServiceSession,
+    readEditorContext
   }))
   handlerRef.current = createTylinaMcpRendererRequestHandler({
     activeWorkspaceRef,
     editorStateRef,
     switchMainFile,
     exportApi,
-    languageServiceSession
+    languageServiceSession,
+    readEditorContext
   })
 
   useEffect(() => {
@@ -70,7 +74,8 @@ export function createTylinaMcpRendererRequestHandler({
   editorStateRef,
   switchMainFile,
   exportApi,
-  languageServiceSession
+  languageServiceSession,
+  readEditorContext
 }: TylinaMcpRendererHandlerOptions): (
   request: TylinaMcpRendererRequest
 ) => Promise<TylinaMcpRendererResult> {
@@ -88,6 +93,12 @@ export function createTylinaMcpRendererRequestHandler({
 
     if (request.kind === 'get-current-main-file') {
       return { kind: 'get-current-main-file', mainFile: currentMainFile }
+    }
+    if (request.kind === 'get-editor-context') {
+      if (!readEditorContext) throw new Error('Editor context is unavailable in this host')
+      const context = await readEditorContext()
+      requireActiveWorkspace(activeWorkspaceRef.current, request.workspaceIdentityPath)
+      return { kind: 'get-editor-context', context }
     }
 
     if (request.kind === 'set-main-file') {

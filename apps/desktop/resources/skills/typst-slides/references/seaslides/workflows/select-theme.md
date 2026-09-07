@@ -84,17 +84,17 @@ Create a theme only when the library does not adequately support the content and
 3. Write `theme_design_spec.md` after confirmation or unattended decision.
 4. Read `typst-slides/references/seaslides/references/template-designer.md`.
 5. Create `template.typ`, `demo.typ`, and `theme.md`.
-6. Select the intended demo with `tylina_set_main_file`, whose candidate compile gate rejects an
-   invalid entrypoint. Then run `tylina_validate_document`, `tylina_render_summary`, and
-   `tylina_render_page` for up to three focused visual-review rounds.
+6. Select the intended demo with `document.setMain`, whose candidate compile gate rejects an
+   invalid entrypoint. Then run `document.validate`, `render.summary`, and
+   `render.page` for up to three focused visual-review rounds.
 
 Keep design choices outcome-oriented. Decorative SVG, asymmetry, and custom components are optional tools, not quotas. Preserve compilation, readability, content accuracy, and theme coherence.
 
 ## Materialize and Learn
 
 If the theme is already scaffolded or copied in the current workspace, keep those files and
-continue below. Otherwise resolve its exact catalog spec with `tylina_list_templates`, inspect
-it with `tylina_inspect_template`, and call `tylina_materialize_template`. Use the returned
+continue below. Otherwise resolve its exact catalog spec with `template.list`, inspect
+it with `template.inspect`, and call `template.create`. Use the returned
 destination and entrypoint. Never run `project_manager.py init` or `copy-theme`, never transcribe
 the template, and never overwrite an existing different workspace file.
 

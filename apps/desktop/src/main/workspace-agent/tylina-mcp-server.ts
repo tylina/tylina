@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server'
 import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
+import { createTylinaCommandRegistry } from '@tylina/agent-tools/commands'
 import { createTylinaMcpSessionInstructions } from '@tylina/agent-tools/instructions'
 import type { TylinaMcpToolService } from '@tylina/agent-tools/contracts'
 export { TYLINA_MCP_TOOLS, TYLINA_MCP_TOOL_NAMES } from '@tylina/agent-tools/catalog'
@@ -11,11 +12,13 @@ export function createTylinaMcpServer({ tools, version, coreSkillInstructions }:
   const server = new McpServer({ name: 'tylina', version }, {
     instructions: createTylinaMcpSessionInstructions(coreSkillInstructions)
   })
-  for (const tool of createTylinaToolRegistry(tools).tools()) {
+  const operations = createTylinaToolRegistry(tools)
+  const commands = createTylinaCommandRegistry(operations.definitions(), operations.call.bind(operations))
+  for (const tool of commands.tools()) {
     server.registerTool(tool.name, { description: tool.description,
       inputSchema: tool.inputSchema, annotations: tool.annotations },
-    async (input) => {
-      const result = await tool.execute(input)
+    async (input, context) => {
+      const result = await tool.execute(input, { signal: context.mcpReq.signal })
       return { ...result, structuredContent: result.structuredContent as Record<string, unknown> | undefined }
     })
   }
