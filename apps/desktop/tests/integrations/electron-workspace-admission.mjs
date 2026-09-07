@@ -12,6 +12,7 @@ const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-admission-
 const path = join(directory, 'main.typ'), chapter = join(directory, 'chapter.typ')
 const original = '= Original document\n\nHuman text.', chapterText = '= Another document\n\nRead without changing History.'
 await writeFile(path, original); await writeFile(chapter, chapterText)
+await writeFile(join(directory, 'resource.bin'), Buffer.from([0, 255, 2, 3]))
 const env = { ...process.env, TYLINA_USER_DATA_DIR: join(directory, 'app-data'),
   TYLINA_TINYMIST_SIDECAR: join(root, 'target/release/tylina-tinymist') }
 delete env.ELECTRON_RUN_AS_NODE
@@ -22,6 +23,13 @@ try {
   page.on('pageerror', (error) => errors.push(error.message))
   const ready = () => expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
   await ready()
+  const readBytes = (file) => page.evaluate(async ({ directory, file }) => {
+    const result = await window.tylina.workspacePersistence.readWorkspaceFile({ rootPath: directory, path: `${directory}/${file}` })
+    return result ? { bytes: Array.from(result.bytes), version: result.version } : null
+  }, { directory, file })
+  assert.deepEqual((await readBytes('resource.bin')).bytes, [0, 255, 2, 3])
+  assert.equal(Buffer.from((await readBytes('main.typ')).bytes).toString('utf8'), original)
+  assert.equal(await readBytes('absent.typ'), null)
   const control = (request) => application.evaluate(async ({ BrowserWindow, ipcMain }, { request, directory }) => {
     const window = BrowserWindow.getAllWindows()[0]
     const requestId = crypto.randomUUID()
@@ -65,7 +73,7 @@ try {
   await expect(page.locator('.workspaceSaveNotice')).toHaveCount(0)
   await page.screenshot({ path: join(root, '.benchmarks/electron-workspace-admission.png') })
   assert.deepEqual(errors, [])
-  console.log('PASS: real Electron lazy file opening, main switches, original source Undo/Redo, exact autosaved bytes and compilation')
+  console.log('PASS: real Electron bounded filesystem byte bridge, lazy file opening, main switches, original source Undo/Redo, exact autosaved bytes and compilation')
 } finally {
   await application?.close()
   await rm(directory, { recursive: true, force: true })

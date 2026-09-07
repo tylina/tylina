@@ -1704,6 +1704,10 @@ React render 可以随后提交，但旧 state ref 不能继续驱动上一项�
 Draft 内容单独写入 `drafts/`，不塞进 settings/recent JSON。显式 workspace 的文件树记录路径和轻量磁盘 revision；
 `.typ` 与已打开文本进入内存，其余文本在打开 Source 时读取，binary resource 由编译器在选定 root 内按需读取。单文件入口不递归扫描父目录。
 任何 session、compile 或 recent IPC 都不能携带未 materialize 的文件内容或 Base64 目录副本。
+显式单文件读取通过 `WorkspacePersistenceApi.readWorkspaceFile` 复用宿主 `WorkspaceFileSystem`；
+只返回该文件的原始 bytes 与 opaque version，不递归发现同级内容。
+Native 将虚拟 Draft root 映射到物理存储，并复用 64 MiB 上限、版本校验与 symlink/metadata 拒绝策略。
+这个接口读取持久化 bytes；Agent 读取仍须先由 canonical owner 处理未保存内容，不能用磁盘替代内存。
 Sidebar tree 由 root、entry set、resource index、folder set、main/active file 与 navigation policy 决定；
 普通 source revision 只能读取最新 search content，不能重建、重排或复制整棵结构树。
 若 settings 指向的当前 File、Workspace 或 Draft 已不存在，
