@@ -92,3 +92,5 @@ mod semantic_generated_content;
 mod session;
 #[path = "source_mapping/visual_navigation.rs"]
 mod visual_navigation;
+#[path = "source_mapping/selection_endpoints.rs"]
+mod selection_endpoints;

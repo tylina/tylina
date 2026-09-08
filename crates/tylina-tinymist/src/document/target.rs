@@ -123,7 +123,11 @@ pub(crate) fn document_selection_target_for_context(
     )? {
         return Ok(Some(target));
     }
-    if is_document_selection_within_text_leaf(root, candidate_offset, &proposed_range) {
+    // An exact rendered text endpoint remains a character boundary even when
+    // the selection starts outside its enclosing structure.
+    if is_document_selection_within_text_leaf(root, candidate_offset, &proposed_range)
+        || has_exact_rendered_text_caret_for_source_offset(doc, source, candidate_offset)
+    {
         let inline_markups = match document_target_leaf_at(root, candidate_offset) {
             Some(leaf) => document_inline_markups_for_node(source, file_path, &leaf)?,
             None => Vec::new(),

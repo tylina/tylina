@@ -29,6 +29,23 @@ function query(compiler, source, query, revision = 1, extra = {}) {
   return response.result
 }
 
+test('real WASM preserves rendered heading endpoints when selecting across structures', (t) => {
+  for (const direction of ['left', 'right']) {
+    const compiler = createCompiler(t)
+    const source = 'Before\n\n== Heading text\n\n#quote[Quote text]\n'
+    const offset = source.indexOf('Heading text') + (direction === 'right' ? 'Heading text'.length : 0)
+    const anchor = direction === 'left' ? source.indexOf('Quote text') + 5 : 2
+    const { target } = query(compiler, source, {
+      kind: 'documentTargetForSourceOffset', filePath: '/project/main.typ', offset,
+      context: { selectedStartOffset: anchor, selectedEndOffset: anchor,
+        originStartOffset: anchor, originEndOffset: anchor, direction, intent: 'select' }
+    })
+    assert.equal(target.kind, 'text')
+    assert.equal(target.range.start.offset, offset)
+    assert.equal(target.range.end.offset, offset)
+  }
+})
+
 test('real WASM compiles, maps a caret, updates incremental frames, and recovers from invalid source', (t) => {
   const compiler = createCompiler(t)
   const source = '= A document\n\nHello *world*.'
