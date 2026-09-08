@@ -55,6 +55,10 @@ test('mobile panels preserve the document width and expose every toolbar action 
     const closeBounds = (await header.locator('.workspaceSidebarDrawerClose').boundingBox())!
     const searchBounds = (await header.locator('[data-sidebar-icon="search"]').boundingBox())!
     expect(closeBounds.y + closeBounds.height / 2).toBeCloseTo(searchBounds.y + searchBounds.height / 2, 0)
+    const closeIcon = (await header.locator('.workspaceSidebarDrawerClose svg').boundingBox())!
+    const searchIcon = (await header.locator('[data-sidebar-icon="search"] svg').boundingBox())!
+    expect(closeIcon.y + closeIcon.height / 2).toBeCloseTo(searchIcon.y + searchIcon.height / 2, 0)
+    expect(closeIcon.x + closeIcon.width / 2).toBeCloseTo(closeBounds.x + closeBounds.width / 2, 0)
     expect(closeBounds.x).toBeGreaterThanOrEqual(searchBounds.x + searchBounds.width)
     const headerBounds = (await header.boundingBox())!
     expect(closeBounds.x + closeBounds.width).toBeLessThanOrEqual(headerBounds.x + headerBounds.width)
