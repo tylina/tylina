@@ -516,6 +516,31 @@ It reports scan and sidebar-model p50/p95 under the neutral `external-workspace`
 records only the directory basename and a hash of relative entry paths, and never writes
 the absolute local path into source, fixtures, or reports.
 
+## Web font and editor lifetimes
+
+Build the actual Web editor, start its production preview, and run the browser benchmark serially:
+
+```sh
+pnpm build:web
+pnpm --filter @tylina/web preview --host 127.0.0.1 --port 4181 --strictPort
+# In another terminal, with no other GUI suite or build running:
+node benchmarks/web/font-lifecycle.mjs
+```
+
+The default five rounds mount an embedded editor, switch between Latin, CJK and math/Plex documents,
+perform 45 real Source edits, validate them with the real compiler, then dispose the editor.
+It verifies every disposal returns the Worker count to the empty host baseline, and subsequent rounds
+reuse downloaded fonts. `TYLINA_WEB_BENCHMARK_URL`, `TYLINA_WEB_BENCHMARK_ROUNDS` (at least five),
+and `TYLINA_WEB_BENCHMARK_OUTPUT` select the preview, repetition count and report path.
+The default report is `.benchmarks/web-font-lifecycle.json`, with a final editor screenshot beside it.
+
+RSS sampling currently supports macOS and Linux. Chromium reports its own process IDs; `ps` measures
+only those processes. Reports retain per-role RSS, Worker counts and p50/p95 summaries plus individual
+cold/warm opening times and logical font requests. Summed RSS can double-count shared memory and is
+not a JavaScript leak measurement. The host-target heap excludes dedicated Worker heaps; it must not
+be described as total WASM memory. Host GC runs only after iframe disposal, not during editing.
+These lifecycle diagnostics do not replace the real Electron interaction or long-document suites.
+
 ## Reports and baselines
 
 An ordinary run writes `.benchmarks/current.json`. This directory is ignored because

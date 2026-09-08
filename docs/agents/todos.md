@@ -80,6 +80,9 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       继续完成其它宿主、客户端和跨平台验收；本机 Claude Code 尚未登录。
 - [ ] 梳理全部 Skills 的渐进发现、核心约束、领域资源和脚本；用实际 Agent 验证任务闭环。
 - [ ] 对照 Typst Web Playground、typst-assets、Noto CJK 与 IBM Plex 审核字体覆盖、许可和懒加载。
+      真实 WASM 已复现：纯拉丁文档的首选 Libertinus 尚未加载时，
+      临时 fallback 会额外请求约 17 MB 的 Noto Sans SC；关闭 fallback 后只请求 Libertinus。
+      优化须保留真实字体回退与并发下载，不能根据字体名称或源码文本猜测并屏蔽依赖。
 - [ ] 完成下文既有稳定性、内存、性能、发布、网站与 Native 验收；最后再统一跨平台 CI。
 
 ## 可靠性工作的依赖顺序
