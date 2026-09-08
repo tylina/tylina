@@ -12,7 +12,7 @@ export async function verifyEmbeddedLineEndings(page: Page, editor: FrameLocator
     return embedding.callTool('tylina_write_file', { file: 'main.typ', contents, expectedSha256: sha256 })
   }, { contents: mixed, binding })
   expect(receipt.isError).not.toBe(true)
-  expect(receipt.structuredContent).toEqual({ files: [{ file: 'main.typ',
+  expect(receipt.structuredContent).toEqual({ applied: true, saved: true, files: [{ file: 'main.typ',
     sha256: createHash('sha256').update(canonical).digest('hex'), lineEndingsNormalized: true }] })
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('host-source'))).toBe(canonical)
   await expect(editor.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
