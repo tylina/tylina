@@ -2,6 +2,7 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, test, vi } from 'vitest'
+import { EngineOperationCancelled } from '@tylina/document-intelligence/protocol'
 import type { PresenterApi, PresenterState } from '@tylina/editor-host/presenter'
 import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import { createInitialEditorState } from '../../../../../packages/editor/src/editor/state'
@@ -34,7 +35,7 @@ async function harness(browser = false) {
   let controller!: PresenterController
   const root = createRoot(document.createElement('div'))
   roots.push(root)
-  const languageServiceSession = { exportDocument: vi.fn(async () => ({ data: btoa('{"pages":[]}') })) } as unknown as SourceEditorLanguageServiceSession
+  const languageServiceSession = { exportDocument: vi.fn(async () => ({ data: btoa('[]') })) } as unknown as SourceEditorLanguageServiceSession
   const sourceRepository = () => ({ getSnapshot: () => snapshot }) as unknown as MonacoWorkspaceSourceRepository
   function Harness() {
     controller = usePresenterController({ api, documentIntelligence: { compileToSvgPages, cancelRequest } as unknown as TylinaApi['documentIntelligence'],
@@ -60,6 +61,29 @@ test.each(['cancel', 'unmount'] as const)('reserves the audience before compilat
   await act(async () => { if (action === 'cancel') editor.controller().stop(); else editor.unmount() })
   expect(editor.cancel).toHaveBeenCalled()
   await act(async () => { editor.finish(); await pending })
+  expect(editor.start).not.toHaveBeenCalled()
+})
+
+test('a notes query failure closes preparation, preserves the error and allows an explicit retry', async () => {
+  const editor = await harness()
+  vi.mocked(editor.languageServiceSession.exportDocument).mockRejectedValueOnce(new Error('Language service stopped unexpectedly'))
+  let pending!: Promise<void>
+  await act(async () => { pending = editor.controller().start(); await pending })
+  expect(editor.cancelRequest).toHaveBeenCalledOnce()
+  expect(editor.controller().stage).toBe('error')
+  expect(editor.controller().error).toBe('Language service stopped unexpectedly')
+  expect(editor.start).not.toHaveBeenCalled()
+  expect(editor.cancel).toHaveBeenCalled()
+  await act(async () => { pending = editor.controller().start(); editor.finish(); await pending })
+  expect(editor.controller().stage).toBe('active')
+})
+
+test('cancelling the notes engine ends preparation without opening an audience or showing a failure', async () => {
+  const editor = await harness()
+  vi.mocked(editor.languageServiceSession.exportDocument).mockRejectedValueOnce(new EngineOperationCancelled())
+  await act(async () => { const pending = editor.controller().start(); editor.finish(); await pending })
+  expect(editor.controller().stage).toBe('idle')
+  expect(editor.controller().error).toBeNull()
   expect(editor.start).not.toHaveBeenCalled()
 })
 

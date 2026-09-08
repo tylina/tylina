@@ -147,6 +147,7 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
         <EditorAvailabilityNotices
           compileError={shouldShowCompileNotice ? editorState.compileError : null}
           providerUnavailable={isProviderUnavailable}
+          showEngineOperations={presenterController.stage === "idle"}
         />
         {workspaceSessionSurfaceKind === 'restoring' ? (
           renderDocumentChromeSurface(<WorkspaceSessionRestoringSurface />)

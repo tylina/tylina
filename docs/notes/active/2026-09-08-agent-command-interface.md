@@ -83,6 +83,9 @@ SHA-256 的乐观并发检查在最终 workspace mutation boundary 再执行，�
 准备取消现在传至所属编译和备注准备请求；以请求 id 穿过宿主边界，避免跨 contextBridge 传递 signal。
 共享初始化保留其它调用的需求，只有最后一个调用取消才中止；重试不能重新依附已取消的初始化。
 这保留了共用语言服务的成本优势，但停止引擎时同一引擎的其它在途查询也会结束，需重建镜像。
+备注查询用空数组表达缺失，不再以捕获全部异常维持普通文档的放映能力。
+完整元素查询保留无效标签的证据；只取 `value` 字段会把没有该字段的匹配元素静默过滤掉。
+真实失败进入可重试错误，取消返回空闲；取舍是损坏备注必须修正，不能假装备注已成功加载。
 系统剪贴板读取、全屏、文件选择和弹窗可能要求浏览器用户手势；
 返回明确的 user-action-required 与现有 UI 入口，不绕过浏览器限制。
 提供文本作为粘贴内容与读取系统剪贴板是两个权限不同的操作。
@@ -130,6 +133,7 @@ SDK tarball 独立安装与类型检查、Skill 的 Skills CLI 安装均已本�
 - `apps/desktop/tests/browser/agent-context.pw.ts`：真实 WASM、选区、精确修改，以及 Document/Source 原生 IME。
 - `apps/desktop/tests/browser/agent-views.pw.ts`：浏览器 Agent 循环切换侧栏、历史与缩放，源码不变。
 - `apps/desktop/tests/renderer/export/cancellation.test.ts`：初始化、资源同步、main 绑定和备注查询取消；共享需求和立即重试。
+- `apps/desktop/tests/main/source-editor/real-tinymist-lsp/presenter-notes.smoke.test.ts`：真实普通文档、Touying 备注和无效记录的分类。
 - `apps/desktop/tests/browser/presenter.pw.ts`：真实放映、备注和双窗口；页面或备注 Worker 静默失联后的取消、重启与编辑。
 - `apps/desktop/tests/integrations/electron-presenter-cancellation.mjs`：暂停测试实例的真实 LSP 后，通过 Presenter 取消并恢复放映和编辑。
 - `apps/desktop/tests/integrations/electron-view-control.mjs`：真实 Electron 侧栏、缩放、编辑历史与焦点恢复；拒绝缺失的 Git adapter。

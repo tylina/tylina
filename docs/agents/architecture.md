@@ -1092,6 +1092,9 @@ WASM 的 `web,export` 构建在独立 Worker 中复用相同导出计算，
 不创建原生线程、不展开磁盘输出路径；内存结果的可选 path 在产品边界规范为 null。
 `write:true` 明确拒绝，失败不修改已发布的 source 与 resources。
 Web Presenter 先在启动手势内保留窗口，再等待不可变 workspace 的 SVG pages 与真实 PDFPC query。
+备注查询采用 `one: false`，返回完整的匹配元素数组；只有空数组表示缺失，不解析错误消息来推断缺失。
+一个匹配元素必须包含合法 PDFPC `value.pages`；重复记录、无效页码或非文本备注不能被静默丢弃。
+查询失败终止准备并保留真实错误；标准取消结束准备且不显示错误，也不发布迟到 deck。
 观众入口以同源窗口、随机 nonce 与转移的 MessagePort 完成握手；
 后续只暴露 deck、翻页、全屏与关闭 API，不能访问编辑器的 workspace 或 LSP。
 任一窗口关闭、启动取消、连接超时与 embedding 销毁都释放本次会话及其监听器。

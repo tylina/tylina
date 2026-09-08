@@ -19,8 +19,7 @@ import {
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
-import { normalizeTinymistExportResponse } from '../export/execution'
-import { createPdfpcNotesByPageIndex } from './pdfpc'
+import { loadPresenterNotes } from './notes'
 
 export type PresenterControllerStage = 'idle' | 'user-action-required' | 'preparing' | 'active' | 'error'
 
@@ -152,10 +151,6 @@ export function usePresenterController({
         exportApi,
         languageServiceSession,
         workspace, signal
-      }).catch(() => {
-        signal.throwIfAborted()
-        // A document without optional PDFPC metadata can still be presented.
-        return new Map<number, string>()
       })
       const [compiledPages, notes] = await Promise.all([pagesPromise, notesPromise])
       if (requestRef.current !== requestId) return
@@ -197,7 +192,8 @@ export function usePresenterController({
       })
     } catch (error) {
       if (requestRef.current !== requestId) return
-      await endSession(error instanceof Error ? error.message : 'Presenter could not start.', startedSession)
+      const cancelled = error instanceof Error && error.name === 'AbortError'
+      await endSession(cancelled ? null : error instanceof Error ? error.message : 'Presenter could not start.', startedSession)
     } finally {
       controller.abort()
       if (preparationAbortRef.current === controller) preparationAbortRef.current = null
@@ -296,44 +292,4 @@ export function usePresenterController({
     command(command) { void navigate(command) },
     stop() { void endSession() }
   }
-}
-
-async function loadPresenterNotes({
-  exportApi,
-  languageServiceSession,
-  workspace,
-  signal
-}: {
-  exportApi: ExportApi | undefined
-  languageServiceSession: SourceEditorLanguageServiceSession
-  workspace: EditorState['workspace']
-  signal: AbortSignal
-}): Promise<Map<number, string>> {
-  signal.throwIfAborted()
-  const exportWorkspace = exportApi
-    ? await exportApi.resolveWorkspace({ workspace })
-    : workspace
-  signal.throwIfAborted()
-  const response = normalizeTinymistExportResponse(
-    await languageServiceSession.exportDocument({
-      workspace: exportWorkspace, signal,
-      command: 'tinymist.exportQuery',
-      options: {
-        format: 'json',
-        outputExtension: 'pdfpc',
-        selector: '<pdfpc-file>',
-        field: 'value',
-        one: true,
-        pretty: false
-      }
-    })
-  )
-  const data = 'items' in response ? response.items[0]?.data : response.data
-  return data ? createPdfpcNotesByPageIndex(decodeBase64Text(data)) : new Map()
-}
-
-function decodeBase64Text(value: string): string {
-  const binary = globalThis.atob(value)
-  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0))
-  return new TextDecoder().decode(bytes)
 }

@@ -4,15 +4,17 @@ import { useI18n } from './locale'
 
 export function EditorAvailabilityNotices({
   compileError,
-  providerUnavailable
+  providerUnavailable,
+  showEngineOperations = true
 }: {
   compileError: string | null
   providerUnavailable: boolean
+  showEngineOperations?: boolean
 }): JSX.Element {
   const { t } = useI18n()
   return (
     <>
-      <EngineOperationNotice />
+      {showEngineOperations ? <EngineOperationNotice /> : null}
       {compileError ? (
         <div className="compileNotice" data-testid="compile-notice" role="status">
           <strong>{t('status.compileFailed')}</strong>

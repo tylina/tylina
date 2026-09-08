@@ -11,18 +11,20 @@ An immutable presentation.
 = Second idea
 The final page.`
 
-async function openDeck(page: Page) {
+async function openDeck(page: Page, contents = source) {
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
   await page.goto('/')
   await page.getByTestId('document-input-bridge').waitFor()
   const chooser = page.waitForEvent('filechooser')
   await webMenuAction(page, 'File', 'Open…')
-  await (await chooser).setFiles({ name: 'Presentation.typ', mimeType: 'text/plain', buffer: Buffer.from(source) })
-  await expect.poll(() => savedMain(page)).toBe(source)
+  await (await chooser).setFiles({ name: 'Presentation.typ', mimeType: 'text/plain', buffer: Buffer.from(contents) })
+  await expect.poll(() => savedMain(page)).toBe(contents)
   await expect(page.locator('.typst-doc').first()).toBeVisible()
 }
 
-for (const lane of ['pages', 'notes'] as const) test(`cancelling preparation releases a silent ${lane} worker and permits real presentation and editing again`, async ({ page }) => {
+for (const { lane, cancelVia } of [
+  { lane: 'pages', cancelVia: 'presenter' }, { lane: 'notes', cancelVia: 'presenter' }, { lane: 'notes', cancelVia: 'engine' }
+] as const) test(`${cancelVia} cancellation releases a silent ${lane} worker and permits real presentation and editing again`, async ({ page }) => {
   test.setTimeout(120_000)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -63,9 +65,18 @@ for (const lane of ['pages', 'notes'] as const) test(`cancelling preparation rel
   await expect.poll(() => page.evaluate(() => (window as any).stoppedPresenterLane)).toBe(lane)
   await expect(page.getByTestId('engine-operation')).toBeVisible({ timeout: 10_000 })
   await page.bringToFront()
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  if (cancelVia === 'engine') {
+    await page.getByRole('button', { name: 'Cancel', exact: true }).focus()
+    await page.keyboard.press('Tab')
+    const cancelEngine = page.getByTestId('engine-operation').getByRole('button')
+    await expect(cancelEngine).toBeFocused()
+    await page.screenshot({ path: '../../.benchmarks/web-presenter-engine-progress.png' })
+    await cancelEngine.click({ timeout: 10_000 })
+  }
+  else await page.getByRole('button', { name: 'Cancel', exact: true }).click()
   await expect(page.getByTestId('engine-operation')).toHaveCount(0)
   await expect.poll(() => failedAudience.isClosed()).toBe(true)
+  await expect(page.getByRole('dialog', { name: 'Presentation', exact: true })).toBeHidden()
   expect(await page.evaluate(() => (window as any).cancelledPresenterWorkers)).toBeGreaterThan(0)
   popup = page.waitForEvent('popup')
   await page.keyboard.press('F5')
@@ -83,6 +94,38 @@ for (const lane of ['pages', 'notes'] as const) test(`cancelling preparation rel
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
   await expect(page.locator('.typst-doc').first()).toBeVisible()
   await page.screenshot({ path: `../../.benchmarks/web-presenter-${lane}-cancel-recovered.png` })
+  expect(errors).toEqual([])
+})
+
+test('invalid notes report a recoverable error, while a document without notes presents normally', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  const invalid = '#metadata((pages: ((idx: 0, note: 42),))) <pdfpc-file>\n= A page'
+  await openDeck(page, invalid)
+  let popup = page.waitForEvent('popup')
+  await page.keyboard.press('F5')
+  const rejectedAudience = await popup
+  await expect(page.getByRole('alert')).toContainText('Speaker notes contain an invalid physical page or note.')
+  await expect.poll(() => rejectedAudience.isClosed()).toBe(true)
+  await expect(page.getByRole('button', { name: 'Try again', exact: true })).toBeEnabled()
+  expect(await savedMain(page)).toBe(invalid)
+  await page.screenshot({ path: '../../.benchmarks/web-presenter-notes-error.png' })
+  await page.keyboard.press('Escape')
+  await page.locator('#web-toolbar').getByRole('button', { name: 'Split', exact: true }).click()
+  await page.getByTestId('monaco-source-editor').click({ position: { x: 120, y: 15 } })
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A')
+  await page.keyboard.insertText('= A presentation without notes')
+  await expect.poll(() => savedMain(page)).toBe('= A presentation without notes')
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+  popup = page.waitForEvent('popup')
+  await page.keyboard.press('F5')
+  const audience = await popup
+  await expect(page.getByTestId('presenter-speaker')).toBeVisible({ timeout: 60_000 })
+  await expect(audience.getByAltText('Slide 1')).toBeVisible()
+  await page.bringToFront()
+  await page.screenshot({ path: '../../.benchmarks/web-presenter-without-notes.png' })
+  await page.keyboard.press('Escape')
+  await expect.poll(() => audience.isClosed()).toBe(true)
   expect(errors).toEqual([])
 })
 

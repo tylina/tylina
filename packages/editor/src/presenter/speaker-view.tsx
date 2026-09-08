@@ -11,6 +11,7 @@ import { usePresenterKeyboard } from './keyboard'
 import { PresenterPageJump } from './page-jump'
 import { useI18n } from '../app/locale'
 import { useDialogFocus } from '../app/use-dialog-focus'
+import { EngineOperationNotice } from '../app/engine-operation-notice'
 
 export function PresenterSpeakerView({
   controller
@@ -53,6 +54,7 @@ export function PresenterSpeakerView({
         </div>
       </div>
     ) : controller.deck && controller.presenterState ? <ActiveSpeakerView controller={controller} /> : null}
+    <EngineOperationNotice />
   </div>
 }
 

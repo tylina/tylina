@@ -7,7 +7,7 @@ import {
 
 describe('PDFPC presenter metadata', () => {
   test('parses Touying physical pages and preserves notes by zero-based idx', () => {
-    const metadata = parsePdfpcFileMetadata(JSON.stringify({
+    const metadata = parsePdfpcFileMetadata({
       pdfpcFormat: 2,
       disableMarkdown: false,
       duration: 30,
@@ -17,7 +17,7 @@ describe('PDFPC presenter metadata', () => {
         { idx: 1, label: '2', overlay: 0, note: 'First note' },
         { idx: 2, label: '2', overlay: 1, hidden: false, note: 'Overlay note' }
       ]
-    }))
+    })
 
     expect(metadata).toEqual({
       pdfpcFormat: 2,
@@ -36,29 +36,11 @@ describe('PDFPC presenter metadata', () => {
     ])
   })
 
-  test('accepts query arrays and value wrappers while ignoring malformed pages', () => {
-    const parsed = parsePdfpcFileMetadata([
-      { unrelated: true },
-      {
-        value: {
-          pages: [
-            { idx: -1, note: 'negative' },
-            { idx: 1.5, note: 'fractional' },
-            { idx: '2', note: 'string index' },
-            { idx: 3, label: 4, overlay: -1, note: 42 },
-            { idx: 5, label: 6, note: 'valid' }
-          ]
-        }
-      }
-    ])
-
-    expect(parsed).toEqual({
-      pages: [
-        { idx: 3, label: '4' },
-        { idx: 5, label: '6', note: 'valid' }
-      ]
-    })
-    expect([...createPdfpcNotesByPageIndex(parsed)]).toEqual([[5, 'valid']])
+  test.each([null, '{not json', { pages: 'invalid' }, { pages: [null] },
+    ...[-1, 1.5, '2', Number.MAX_SAFE_INTEGER + 1].map((idx) => ({ pages: [{ idx, note: 'invalid' }] })),
+    { pages: [{ idx: 0, note: 42 }] }
+  ])('rejects invalid PDFPC metadata rather than silently dropping notes: %j', (value) => {
+    expect(() => parsePdfpcFileMetadata(value)).toThrow(/Speaker notes/)
   })
 
   test('lets the last duplicate physical page note win like Touying exporter', () => {
@@ -70,10 +52,8 @@ describe('PDFPC presenter metadata', () => {
     })]).toEqual([[4, 'current note']])
   })
 
-  test('returns no notes for missing, invalid, or note-free metadata', () => {
-    expect(parsePdfpcFileMetadata('{not json')).toBeNull()
-    expect(parsePdfpcFileMetadata({ pages: 'invalid' })).toBeNull()
-    expect([...createPdfpcNotesByPageIndex(null)]).toEqual([])
+  test('returns no notes for valid empty or note-free metadata', () => {
+    expect([...createPdfpcNotesByPageIndex(parsePdfpcFileMetadata({ pages: [] }))]).toEqual([])
     expect([...createPdfpcNotesByPageIndex({ pages: [{ idx: 0 }] })]).toEqual([])
   })
 })

@@ -990,8 +990,11 @@ Audience 获得焦点时，普通应用菜单命令仍发给 editor owner，
 跳页对话框独立管理 Tab、Enter 和 Escape；关闭跳页框先返回放映，
 按钮自己的 Enter 与 Space 不被翻页快捷键抢占。
 
-演讲者备注通过真实 Tinymist `tinymist.exportQuery` 查询 `<pdfpc-file>`，按 PDFPC `pages[].idx` 映射到零基 physical page；
-缺少或无法解析 notes 时仍可放映，但不从 source、SVG 文本或页面顺序猜测备注。
+演讲者备注通过真实 Tinymist `tinymist.exportQuery` 查询 `<pdfpc-file>`，
+按 PDFPC `pages[].idx` 映射到零基 physical page，不从 source、SVG 文本或页面顺序猜测备注。
+查询没有记录时正常放映；重复记录、无效备注数据或引擎故障显示明确错误并释放观众窗口，允许修正后重试。
+用户取消准备或所属引擎任务时直接返回编辑器，不显示失败，也不启动一个无备注的放映。
+右下角的耗时提示在放映对话框内复用原组件，只显示一份；鼠标可点击取消，Tab 可在对话框内到达它。
 Audience 只接收启动时已编译的 deck 和受限 navigation/fullscreen/lifecycle API，不获得 workspace、文件系统、LSP 或通用 Electron bridge。
 
 ## 工作区终端

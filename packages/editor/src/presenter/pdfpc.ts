@@ -15,12 +15,15 @@ export interface PdfpcFileMetadata {
   pages: PdfpcPageMetadata[]
 }
 
-export function parsePdfpcFileMetadata(value: unknown): PdfpcFileMetadata | null {
-  const candidate = unwrapPdfpcCandidate(parseJsonValue(value))
-  if (!candidate || !Array.isArray(candidate.pages)) return null
+export function parsePdfpcFileMetadata(candidate: unknown): PdfpcFileMetadata {
+  if (!isRecord(candidate) || !Array.isArray(candidate.pages)) {
+    throw new Error('Speaker notes are not valid PDFPC metadata.')
+  }
 
-  const pages = candidate.pages.flatMap((page) => {
-    if (!isRecord(page) || !isPageIndex(page.idx)) return []
+  const pages = candidate.pages.map((page) => {
+    if (!isRecord(page) || !isNonNegativeInteger(page.idx) || ('note' in page && typeof page.note !== 'string')) {
+      throw new Error('Speaker notes contain an invalid physical page or note.')
+    }
 
     const parsed: PdfpcPageMetadata = { idx: page.idx }
     if (typeof page.label === 'string' || typeof page.label === 'number') {
@@ -32,7 +35,7 @@ export function parsePdfpcFileMetadata(value: unknown): PdfpcFileMetadata | null
     }
     if (typeof page.hidden === 'boolean') parsed.hidden = page.hidden
     if (typeof page.note === 'string') parsed.note = page.note
-    return [parsed]
+    return parsed
   })
 
   return {
@@ -53,44 +56,17 @@ export function parsePdfpcFileMetadata(value: unknown): PdfpcFileMetadata | null
 }
 
 export function createPdfpcNotesByPageIndex(
-  value: unknown
+  metadata: PdfpcFileMetadata
 ): Map<number, string> {
-  const metadata = parsePdfpcFileMetadata(value)
   const notes = new Map<number, string>()
-  for (const page of metadata?.pages ?? []) {
+  for (const page of metadata.pages) {
     if (page.note !== undefined) notes.set(page.idx, page.note)
   }
   return notes
 }
 
-function parseJsonValue(value: unknown): unknown {
-  if (typeof value !== 'string') return value
-  try {
-    return JSON.parse(value) as unknown
-  } catch {
-    return null
-  }
-}
-
-function unwrapPdfpcCandidate(value: unknown): Record<string, unknown> | null {
-  if (Array.isArray(value)) {
-    for (const entry of value) {
-      const candidate = unwrapPdfpcCandidate(entry)
-      if (candidate) return candidate
-    }
-    return null
-  }
-  if (!isRecord(value)) return null
-  if (Array.isArray(value.pages)) return value
-  return 'value' in value ? unwrapPdfpcCandidate(value.value) : null
-}
-
-function isPageIndex(value: unknown): value is number {
-  return isNonNegativeInteger(value)
-}
-
 function isNonNegativeInteger(value: unknown): value is number {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
 }
 
 function isFiniteNumber(value: unknown): value is number {
