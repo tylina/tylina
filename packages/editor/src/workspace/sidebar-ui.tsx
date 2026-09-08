@@ -1,4 +1,5 @@
 import { WorkspaceEntryNotice } from './entry-notice'
+import { WorkspaceSidebarDrawerClose } from './sidebar-drawer'
 import { useOwnedViewState } from '../document-tools/use-view-control'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
@@ -351,6 +352,7 @@ export function WorkspaceSidebar({
             >
               <IconSearch size={16} stroke={1.8} />
             </button>
+            <WorkspaceSidebarDrawerClose />
           </div>
           {isSearchOpen ? (
             workspaceSidebarView === 'workspaces' ? (

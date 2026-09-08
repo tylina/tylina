@@ -23,12 +23,8 @@
     box-shadow: var(--tylina-shadow-raised);
   }
   .workspaceSidebarDrawerClose {
-    position: absolute;
-    z-index: 7;
-    right: max(48px, calc(100% - 332px));
-    /* Center in the 52px header's content area, above its 1px bottom border. */
-    top: calc((52px - 1px - 36px) / 2);
     display: grid;
+    place-self: center;
     place-items: center;
     width: 36px;
     height: 36px;
@@ -41,7 +37,9 @@
   }
   .workspaceSidebarDrawerClose:hover { background: var(--tylina-surface-hover); }
   .workspaceSidebarDrawerClose:focus-visible { outline: 2px solid var(--tylina-border-focus); }
-  .workspaceSidebarDrawer .workspaceSidebarHeader { padding-right: 44px; }
+  .workspaceSidebarDrawer .workspaceSidebarHeader {
+    grid-template-columns: 48px minmax(0, 1fr) 40px 44px;
+  }
   .workspaceSidebarDrawer input { font-size: 16px; }
   .workspaceSidebarDrawer .workspaceSidebarChromeIcon,
   .workspaceSidebarDrawer .workspaceSidebarViewToggle { opacity: 1; }

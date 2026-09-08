@@ -1,7 +1,17 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import { useI18n } from '../app/locale'
 import { useCompactViewport } from '../app/compact-viewport'
+
+const DrawerCloseContext = createContext<(() => void) | null>(null)
+
+export function WorkspaceSidebarDrawerClose() {
+  const onClose = useContext(DrawerCloseContext)
+  const { t } = useI18n()
+  return onClose ? <button className="workspaceSidebarDrawerClose" type="button"
+    aria-label={t('workspace.close')} title={t('workspace.close')}
+    onClick={onClose}><IconX size={18} stroke={1.7} /></button> : null
+}
 
 /** Keep the same sidebar instance and state while it becomes a narrow-screen drawer. */
 export function WorkspaceSidebarDrawer({ open, onClose, children }: {
@@ -11,7 +21,6 @@ export function WorkspaceSidebarDrawer({ open, onClose, children }: {
   const panel = useRef<HTMLDivElement>(null)
   const close = useRef(onClose)
   close.current = onClose
-  const { t } = useI18n()
   useEffect(() => {
     const element = panel.current
     if (!compact || !open || !element) return
@@ -35,9 +44,9 @@ export function WorkspaceSidebarDrawer({ open, onClose, children }: {
   return <div className="workspaceSidebarDrawer" data-open={open ? 'true' : 'false'} ref={panel}>
     {compact && open ? <>
       <div className="workspaceSidebarDrawerBackdrop" aria-hidden="true" onPointerDown={() => close.current()} />
-      <button className="workspaceSidebarDrawerClose" type="button" aria-label={t('workspace.close')}
-        onClick={onClose}><IconX size={18} stroke={1.7} /></button>
     </> : null}
-    {children}
+    <DrawerCloseContext.Provider value={compact && open ? onClose : null}>
+      {children}
+    </DrawerCloseContext.Provider>
   </div>
 }

@@ -48,14 +48,27 @@ test('mobile panels preserve the document width and expose every toolbar action 
   await toolbar.getByRole('button', { name: 'Sidebar', exact: true }).tap()
   const sidebar = page.getByTestId('workspace-sidebar')
   await expect(sidebar).toBeVisible()
-  const closeBounds = (await page.locator('.workspaceSidebarDrawerClose').boundingBox())!
-  const searchBounds = (await sidebar.locator('[data-sidebar-icon="search"]').boundingBox())!
-  expect(closeBounds.y + closeBounds.height / 2).toBeCloseTo(searchBounds.y + searchBounds.height / 2, 0)
+  const header = sidebar.locator('.workspaceSidebarHeader')
+  await expect(header.locator('.workspaceSidebarDrawerClose')).toBeVisible()
+  for (const width of [320, 390, 844]) {
+    await page.setViewportSize({ width, height: 844 })
+    const closeBounds = (await header.locator('.workspaceSidebarDrawerClose').boundingBox())!
+    const searchBounds = (await header.locator('[data-sidebar-icon="search"]').boundingBox())!
+    expect(closeBounds.y + closeBounds.height / 2).toBeCloseTo(searchBounds.y + searchBounds.height / 2, 0)
+    expect(closeBounds.x).toBeGreaterThanOrEqual(searchBounds.x + searchBounds.width)
+    const headerBounds = (await header.boundingBox())!
+    expect(closeBounds.x + closeBounds.width).toBeLessThanOrEqual(headerBounds.x + headerBounds.width)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
   expect((await sidebar.boundingBox())!.width).toBeGreaterThan(280)
   expect((await page.locator('.editorShell').boundingBox())!.width).toBeCloseTo(before.width, 0)
   await page.screenshot({ path: '../../.benchmarks/mobile-workspace-drawer.png' })
   await page.touchscreen.tap(382, 200)
   await expect(sidebar).toBeHidden()
+  await toolbar.getByRole('button', { name: 'Sidebar', exact: true }).tap()
+  await header.locator('.workspaceSidebarDrawerClose').tap()
+  await expect(sidebar).toBeHidden()
+  await expect(toolbar.getByRole('button', { name: 'Sidebar', exact: true })).toBeFocused()
   await toolbar.getByRole('button', { name: 'Sidebar', exact: true }).tap()
   await page.keyboard.press('Escape')
   await expect(sidebar).toBeHidden()
