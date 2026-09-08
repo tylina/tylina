@@ -42,7 +42,8 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       继续补齐全屏控制与剩余跨平台窗口验收。
 - [ ] 在已接入模板与 Skill 运行时的独立磁盘 SDK/CLI/stdio 上补齐可视化窗口连接，发布匹配 SDK；
       外部 Codex 已通过独立磁盘报告任务验收发现、编辑、编译、渲染与 PDF/PNG/SVG 导出。
-      继续验证真实 Agent 的 live 选区协作、其它客户端和跨平台；本机 Claude Code 尚未登录。
+      Electron 已授权连接已通过真实 Codex 的 Document 移焦选区、精确编辑、渲染、保存与 Undo/Redo。
+      继续完成用户可操作的连接流程、其它宿主和客户端及跨平台验收；本机 Claude Code 尚未登录。
 - [ ] 梳理全部 Skills 的渐进发现、核心约束、领域资源和脚本；用实际 Agent 验证任务闭环。
 - [ ] 对照 Typst Web Playground、typst-assets、Noto CJK 与 IBM Plex 审核字体覆盖、许可和懒加载。
 - [ ] 完成下文既有稳定性、内存、性能、发布、网站与 Native 验收；最后再统一跨平台 CI。

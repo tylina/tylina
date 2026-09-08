@@ -131,7 +131,12 @@ SDK tarball 独立安装与类型检查、Skill 的 Skills CLI 安装均已本�
 `apps/desktop/tests/integrations/external-codex-sdk.mjs` 保留真实调用与产物，并独立重编译验收。
 简单润色已收到初始化中的核心 Skill，无需强制再加载领域资源；领域任务单独检查渐进发现。
 表格任务已实际读取 `typst-tables/SKILL.md` 和共享表格参考，保留数据后通过编译、页面检查和三格式导出。
-可视化窗口连接、真实 Agent 的 live 选区、其它客户端、跨平台和发布继续保留在任务清单中。
+外部 Codex 也已在真实 Electron Document 中读取移焦后的选区，按选区偏移精确修改，
+完成真实编译、页面图像检查与落盘；用户 Undo/Redo 保留此前输入。
+`apps/desktop/tests/integrations/external-codex-live.mjs` 使用界面创建会话，
+受控 ACP 握手只负责取得应用生成的 MCP 授权，文档服务和外部模型均使用真实实现。
+这证明已授权连接上的协作协议，不代表面向用户的独立可视化连接／配置流程已完成。
+该连接流程、其它宿主和客户端、跨平台与发布继续保留在任务清单中。
 
 ## 验收
 
