@@ -68,27 +68,33 @@ test('the deployed workspace sidebar groups the current draft and keeps its sour
   await page.screenshot({ path: '../../.benchmarks/deployed-menu-cascade.png' })
 })
 
-test('the download page distinguishes both installable Harness bundles and stays readable on a narrow screen', async ({ page }) => {
+test('the download page offers npm installation and both bundle updates on desktop and mobile', async ({ page, context }) => {
   await page.addInitScript(() => localStorage.setItem('tylina-language', 'en'))
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.goto(new URL('../download/#harness', appUrl).href)
   const section = page.locator('#harness')
-  await expect(section.getByRole('heading', { name: 'Edit documents alongside your Agent' })).toBeVisible()
-  await expect(section).toContainText('This package is for macOS Apple Silicon.')
-  const links = await section.locator('.download-link').evaluateAll((nodes) => nodes.map((node) => (node as HTMLAnchorElement).href))
-  expect(links).toHaveLength(2)
-  for (const [index, variant] of ['wasm', 'native'].entries()) {
-    const url = new URL(links[index])
-    expect(url.origin).toBe('https://github.com')
-    expect(url.pathname).toContain('/tylina/tylina-issues/releases/download/dsh-')
-    if (process.env.TYLINA_DSH_EXPECTED_TAG) expect(url.pathname).toContain(`/download/${process.env.TYLINA_DSH_EXPECTED_TAG}/`)
-    expect(url.pathname).toContain(`/tylina-dsh-${variant}-`)
-    expect(url.pathname.endsWith('.tgz')).toBe(true)
-  }
+  await expect(section.getByRole('heading', { name: 'Write beside your agent' })).toBeVisible()
+  await expect(section.getByRole('link', { name: 'Plugin guide' })).toHaveAttribute('href', 'https://github.com/tylina/dsh-tylina')
+  await expect(section.getByRole('link', { name: 'npm', exact: true })).toHaveAttribute('href', 'https://www.npmjs.com/package/dsh-tylina')
+  const install = 'dsh plugin --profile web add dsh-tylina'
+  await expect(section.locator('[data-command]')).toHaveText(install)
+  await section.getByRole('button', { name: 'Copy installation command' }).click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(install)
+  await section.getByText('Updates & native compilation', { exact: true }).click()
+  for (const command of [
+    'dsh plugin --profile web update dsh-tylina@latest',
+    'dsh plugin --profile web add dsh-tylina-native',
+    'dsh plugin --profile web remove dsh-tylina',
+    'dsh plugin --profile web update dsh-tylina-native@latest'
+  ]) await expect(section.locator('code').filter({ hasText: command })).toBeVisible()
+  await expect(section).toContainText('macOS, Windows, and Linux on x64 / ARM64')
   await section.screenshot({ path: '../../.benchmarks/deployed-harness-downloads.png' })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Choose language', exact: true }).click()
   await page.locator('[data-language-option="zh"]').click()
-  await expect(section.getByRole('heading', { name: '在 Agent 会话中编辑文档' })).toBeVisible()
+  await expect(section.getByRole('heading', { name: '与 Agent 并肩写作' })).toBeVisible()
+  await section.getByRole('button', { name: '复制安装命令' }).click()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(install)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
   await section.screenshot({ path: '../../.benchmarks/deployed-harness-downloads-narrow.png' })
 })
