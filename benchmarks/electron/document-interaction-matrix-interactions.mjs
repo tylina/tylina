@@ -153,13 +153,14 @@ export async function runDocumentInteractionMatrix({
         source
       })
     : null
-  const crossPageDrag = includesTarget('cross-page-drag') || includesTarget('cross-page-autoscroll')
+  const crossPageDrag = includesTarget('cross-page-drag') || includesTarget('cross-page-autoscroll') || includesTarget('cross-page-autoscroll-up')
     ? await verifyCrossPageDrag({
         client,
         workspaceRootPath,
         mainFilePath,
         source,
-        autoScroll: includesTarget('cross-page-autoscroll')
+        autoScroll: includesTarget('cross-page-autoscroll') || includesTarget('cross-page-autoscroll-up'),
+        reverse: Boolean(targetIds?.has('cross-page-autoscroll-up'))
       })
     : null
 
@@ -375,6 +376,17 @@ async function verifyPartialCopy(options) {
 }
 
 async function verifyCrossPageDrag(options) {
+  const dismiss = await evaluateCdp(options.client, `(() => {
+    const button = document.querySelector('[data-slides-mode-suggestion-action="never"]')
+    const rect = button?.getBoundingClientRect()
+    return rect?.width ? { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 } : null
+  })()`)
+  if (dismiss) {
+    for (const type of ['mousePressed', 'mouseReleased']) {
+      await options.client.send('Input.dispatchMouseEvent', { type, ...dismiss,
+        button: 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: 1 })
+    }
+  }
   const startOffset = uniqueOffset(options.source, 'Cross page anchor alpha') + 1
   const endOffset = uniqueOffset(options.source, 'Cross page focus omega') +
     'Cross page focus'.length
@@ -382,6 +394,7 @@ async function verifyCrossPageDrag(options) {
   if (points.anchor.pageIndex === points.focus.pageIndex) {
     throw new Error('Cross-page selection fixture rendered both endpoints on one page')
   }
+  if (options.reverse) [points.anchor, points.focus] = [points.focus, points.anchor]
   await scrollPointIntoView(options.client, points.anchor)
   const anchor = await readClientPoint(options.client, points.anchor)
   await options.client.send('Input.dispatchMouseEvent', {
@@ -392,7 +405,7 @@ async function verifyCrossPageDrag(options) {
     buttons: 1,
     clickCount: 1
   })
-  if (options.autoScroll) await dragScrollToPoint(options.client, points.focus)
+  if (options.autoScroll) await dragScrollToPoint(options.client, points.focus, options.reverse ? 'up' : 'down')
   else await scrollPointIntoView(options.client, points.focus)
   const focus = await readClientPoint(options.client, points.focus)
   await options.client.send('Input.dispatchMouseEvent', {

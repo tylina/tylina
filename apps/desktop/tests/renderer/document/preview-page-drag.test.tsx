@@ -149,11 +149,13 @@ describe('Document preview page drag', () => {
     expect(onPageDragCancel).toHaveBeenCalledOnce()
   })
 
-  test('re-resolves the stationary pointer while edge scrolling and stops on release', async () => {
+  test.each(['pointerup', 'pointercancel'] as const)(
+    're-resolves the stationary pointer and stops on %s', async (stopEvent) => {
     const frames = installAnimationFrameQueue()
     const onPageDragMove = vi.fn()
     const onPageDragEnd = vi.fn(async () => undefined)
-    const view = await mountTwoPagePreview({ onPageDragMove, onPageDragEnd })
+    const onPageDragCancel = vi.fn()
+    const view = await mountTwoPagePreview({ onPageDragMove, onPageDragEnd, onPageDragCancel })
     setSurfaceRect(view.surface, { top: 0, height: 200 })
     Object.defineProperties(view.surface, {
       clientHeight: { configurable: true, value: 200 },
@@ -192,7 +194,7 @@ describe('Document preview page drag', () => {
     expect(frames.pending()).toBe(1)
 
     await act(async () => {
-      dispatchPointer(view.pages[0]!, 'pointerup', {
+      dispatchPointer(view.pages[0]!, stopEvent, {
         button: 0,
         buttons: 0,
         clientY: 198,
@@ -203,6 +205,19 @@ describe('Document preview page drag', () => {
     expect(frames.pending()).toBe(0)
     act(() => frames.flush())
     expect(view.surface.scrollTop).toBe(18)
+    expect(onPageDragCancel).toHaveBeenCalledTimes(stopEvent === 'pointercancel' ? 1 : 0)
+    expect(onPageDragEnd).toHaveBeenCalledTimes(stopEvent === 'pointerup' ? 1 : 0)
+    await act(async () => {
+      dispatchPointer(view.pages[0]!, 'pointerdown', {
+        button: 0, buttons: 1, clientY: 50, pointerId: 10
+      })
+      dispatchPointer(view.pages[0]!, 'pointermove', {
+        buttons: 1, clientY: 198, pointerId: 10
+      })
+    })
+    expect(frames.pending()).toBe(1)
+    act(() => frames.flush())
+    expect(view.surface.scrollTop).toBe(36)
   })
 
   test('scrolls the zoomable Slides stage while extending a page selection', async () => {

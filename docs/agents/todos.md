@@ -148,8 +148,9 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
 - [ ] 完成 Shift+Arrow、Primary+Shift+Arrow、Shift-click、drag 与 selection ladder 的跨结构语义；
       exact rendered text 端点保留字符边界，非文本结构才作为原子范围进入扩选。
 - [ ] 完成跨页拖选、拖动自动滚动和 provider 明确允许时的跨文件 selection。
-      真实 Electron 的 Document／Split 已验证下缘停留触发自动滚动、跨页精确源码选区及松手停止；
-      目标页不由测试主动滚动。向上自动滚动、取消及跨文件边界仍需验收。
+      真实 Electron 的 Document／Split 已验证上下边缘停留触发自动滚动、跨页精确源码选区及松手停止；
+      目标页不由测试主动滚动。组件回归验证取消清理、避免误提交和后续拖选恢复；
+      操作系统实际取消事件及跨文件边界仍需验收。
 
 ### Delete、Enter 与 history
 

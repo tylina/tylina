@@ -39,8 +39,14 @@ The matrix's cross-page drag holds the pointer at the lower viewport edge until 
 endpoint becomes visible, then checks exact source endpoints, boxes on both pages and stopped
 scrolling after release. Only positioning the initial anchor uses programmatic scrolling.
 Run just this check with `TYLINA_DOCUMENT_MATRIX_TARGETS=cross-page-autoscroll`.
-The explicit `cross-page-drag` target retains the programmatic destination-scroll variant.
-This fixed fixture does not cover arbitrary packages, upward edge scrolling or physical IME input.
+Use `TYLINA_DOCUMENT_MATRIX_TARGETS=cross-page-autoscroll-up` for the reverse drag from the
+later page to the earlier page, holding the pointer at the upper edge. The explicit
+`cross-page-drag` target retains the programmatic destination-scroll variant. These drag checks
+dismiss the Slides suggestion through its button before positioning the pointer, so the
+suggestion cannot intercept a document hit.
+The component regression `preview-page-drag.test.tsx` separately checks queued-frame cleanup
+and restarting a drag after `pointercancel`; it does not simulate operating-system cancellation.
+This fixed fixture does not cover arbitrary packages or physical IME input.
 Run these GUI suites serially, with no concurrent builds or other interaction benchmarks.
 
 ## Web stability checks
