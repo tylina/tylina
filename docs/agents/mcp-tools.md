@@ -131,6 +131,8 @@ Agent 再通过 `tylina_read_skill_resource` 渐进读取对应资源。
 
 Electron 的文件修改通过 renderer 现有 external-edit transaction 接入 History 和 Visual Diff；
 自动保存与显式工具保存复用 workspace durability owner，Draft 原地保存不打开 Save As。
+Draft 的选区与文本编辑、文件创建／删除沿用同一工具入口；删除和恢复使用共享 Undo／Redo，
+持久化写入其物理存储目录，重启后仍保留 Draft 身份和最终文件集合。
 Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立第二份 workspace state。
 切换 main 复用 renderer 的 workspace session transaction；
 导出复用 renderer 的 Tinymist export pipeline 与 main process 文件写入边界。
