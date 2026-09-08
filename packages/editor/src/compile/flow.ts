@@ -67,6 +67,9 @@ export function canMergeEditorIncrementalFrame(
     currentWorkspace.rootPath === requestWorkspace.rootPath &&
     currentWorkspace.mainFilePath === requestWorkspace.mainFilePath &&
     currentWorkspace.rootAccess === requestWorkspace.rootAccess &&
-    currentWorkspace.diskRevision === requestWorkspace.diskRevision
+    // A save acknowledgement can change disk metadata while this exact input is still rendering.
+    // Dropping that frame would leave no presentation: equal inputs intentionally do not recompile.
+    (currentWorkspace.diskRevision === requestWorkspace.diskRevision ||
+      canApplyEditorCompileResult(state, request))
   )
 }

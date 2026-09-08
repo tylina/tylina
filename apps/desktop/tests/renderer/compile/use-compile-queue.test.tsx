@@ -59,6 +59,33 @@ afterEach(() => {
 })
 
 describe('editor compile queue', () => {
+  test('a save acknowledgement keeps the pending frame when canonical compile input is unchanged', async () => {
+    const initial = createInitialLoadingEditorState('Main document')
+    initial.workspace.diskRevision = 'disk-before'
+    const mounted = await mountCompileHarness(initial)
+    await act(async () => {
+      requireHarness(mounted.harness).setEditorState((state) => ({ ...state,
+        workspace: { ...state.workspace, diskRevision: 'disk-after' }
+      }))
+      mounted.compileRequests[0].deferred.resolve(createFrame(initial.workspace.sourceRevision, 'old', 'old'))
+    })
+    expect(mounted.compileRequests).toHaveLength(1)
+    expect(requireHarness(mounted.harness).controller.incrementalSvgRenderJob?.request.workspace.diskRevision).toBe('disk-before')
+  })
+  test('external disk invalidation with a new source revision discards the old frame and schedules a new one', async () => {
+    const initial = createInitialLoadingEditorState('Main document')
+    initial.workspace.diskRevision = 'disk-before'
+    const mounted = await mountCompileHarness(initial)
+    await act(async () => {
+      requireHarness(mounted.harness).setEditorState((state) => ({ ...state,
+        workspace: { ...state.workspace, diskRevision: 'disk-after', sourceRevision: state.workspace.sourceRevision + 1 }
+      }))
+      mounted.compileRequests[0].deferred.resolve(createFrame(initial.workspace.sourceRevision, 'old', 'old'))
+    })
+    expect(requireHarness(mounted.harness).controller.incrementalSvgRenderJob).toBeNull()
+    expect(mounted.compileRequests).toHaveLength(2)
+    expect(mounted.compileRequests[1].workspace.diskRevision).toBe('disk-after')
+  })
   test.each(['rootPath', 'mainFilePath'] as const)('starts a fresh queue on %s change while the old compiler is blocked', async (field) => {
     const mounted = await mountCompileHarness(createInitialEditorState('First document'))
     const old = mounted.compileRequests[0]!
