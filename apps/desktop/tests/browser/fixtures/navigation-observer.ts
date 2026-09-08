@@ -40,6 +40,7 @@ export async function observeDocumentNavigation(page: Page, delayMs: number,
     }
     const describe = (target: EventTarget | null) => target instanceof HTMLElement
       ? { tag: target.tagName, testId: target.dataset.testid, className: target.className,
+        inputEnabled: target.dataset.inputEnabled,
         readOnly: target instanceof HTMLTextAreaElement ? target.readOnly : undefined }
       : null
     for (const type of ['pointerdown', 'keydown', 'beforeinput', 'input', 'compositionstart', 'compositionend', 'focusin', 'focusout']) {

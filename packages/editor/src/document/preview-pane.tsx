@@ -486,6 +486,7 @@ export function PreviewPane({
             <textarea
               className="documentInputBridge"
               data-testid="document-input-bridge"
+              data-input-enabled={Boolean(onInput)}
               data-composing={isInputBridgeComposing ? 'true' : undefined}
               ref={inputBridgeRef}
               aria-label={translate(locale, 'document.textInput')}

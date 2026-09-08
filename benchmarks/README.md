@@ -24,6 +24,10 @@ pnpm --filter @tylina/web exec playwright test slides-stability.pw.ts --repeat-e
 Aurora Borealis uses both bundled template variants, real WASM, a formatting edit, rapid clicks,
 double-clicks and drags, followed by immediate Document input, navigation and Backspace.
 Each run attaches Worker request timings, including queue time; compare p50/p95 and the slowest selection.
+A separate rich-template case delays actual hit receipts by 500ms to exercise stale double-click/Lens
+activation followed by immediate input. Its injected delays prove input ordering and recovery, not
+interaction performance; the normal canvas/rich runs retain the selection latency budget. Bounded
+input/focus traces report whether the Document handler was enabled when the browser delivered input.
 The recovery suite terminates a real Worker without emitting an error or response, then checks workspace
 switching, main-file switching, and automatic recovery without losing edits. An exact double-click
 query is also terminated silently; subsequent clicks and native Document input must work in the same

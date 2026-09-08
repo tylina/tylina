@@ -14,12 +14,14 @@ interface QueuedDocumentCommand {
   cancel?(reason: DocumentCommandCancellation): void
   retention: DocumentCommandRetention
   coalesceKey?: string
+  supersede?(): void
 }
 
 export class DocumentCommandQueue {
   readonly #schedule: (action: () => void) => void
   #pending: QueuedDocumentCommand[] = []
   #running = false
+  #active: QueuedDocumentCommand | undefined
   #advanceScheduled = false
   #listeners = new Set<() => void>()
 
@@ -38,26 +40,32 @@ export class DocumentCommandQueue {
     run: (onSettled: () => void) => void,
     cancel?: (reason: DocumentCommandCancellation) => void,
     retention: DocumentCommandRetention = {},
-    coalesceKey?: string
+    coalesceKey?: string,
+    supersede?: () => void
   ): void {
     // Input and navigation commands form barriers: never replace a pointer
     // whose resolved position is needed by already accepted input.
     if (coalesceKey) {
+      // A late absolute hit may still be computing. Suppress its presentation only
+      // if no already accepted input depends on it; the underlying work still settles.
+      if (this.#active?.coalesceKey === coalesceKey &&
+        this.#pending.every((command) => command.coalesceKey === coalesceKey)) this.#active.supersede?.()
       while (this.#pending.at(-1)?.coalesceKey === coalesceKey) {
         this.#pending.pop()?.cancel?.('superseded')
       }
     }
-    this.#pending.push({ run, cancel, retention, coalesceKey })
+    this.#pending.push({ run, cancel, retention, coalesceKey, supersede })
     this.#runNext()
     this.#changed()
   }
 
-  run<T>(action: () => T | Promise<T>, coalesceKey?: string): Promise<T> {
+  run<T>(action: (isCurrent: () => boolean) => T | Promise<T>, coalesceKey?: string): Promise<T> {
+    let current = true
     return new Promise<T>((resolve, reject) => this.enqueue((settled) => {
       try {
-        Promise.resolve(action()).then(resolve, reject).finally(settled)
+        Promise.resolve(action(() => current)).then(resolve, reject).finally(settled)
       } catch (error) { reject(error); settled() }
-    }, (reason) => reject(new Error(`Document command cancelled: ${reason}`)), {}, coalesceKey))
+    }, (reason) => reject(new Error(`Document command cancelled: ${reason}`)), {}, coalesceKey, () => { current = false }))
   }
 
   cancelPending(reason: DocumentCommandCancellation = 'explicit'): void {
@@ -82,11 +90,13 @@ export class DocumentCommandQueue {
     if (!command) return
 
     this.#running = true
+    this.#active = command
     let settled = false
     const settle = (): void => {
       if (settled) return
       settled = true
       this.#running = false
+      this.#active = undefined
       this.#advanceScheduled = true
       this.#changed()
       this.#schedule(() => {

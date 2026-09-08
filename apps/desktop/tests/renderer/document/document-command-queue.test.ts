@@ -87,3 +87,20 @@ describe('DocumentCommandQueue', () => {
   })
 
 })
+
+for (const inputBarrier of [false, true]) test(`supersedes active pointer presentation only without an input barrier: ${inputBarrier}`, async () => {
+  const scheduled: Array<() => void> = [], effects: string[] = []
+  const queue = new DocumentCommandQueue((action) => scheduled.push(action))
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => { release = resolve })
+  const old = queue.run(async (isCurrent: () => boolean) => {
+    await pending
+    if (isCurrent()) effects.push('old Lens')
+  }, 'pointer')
+  if (inputBarrier) queue.enqueue((settled) => { effects.push('input at old selection'); settled() })
+  const latest = queue.run(() => { effects.push('new pointer') }, 'pointer')
+  release()
+  for (let step = 0; step < 12; step++) { scheduled.shift()?.(); await Promise.resolve() }
+  await Promise.all([old, latest])
+  expect(effects).toEqual(inputBarrier ? ['old Lens', 'input at old selection', 'new pointer'] : ['new pointer'])
+})

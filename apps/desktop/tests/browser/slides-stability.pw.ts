@@ -1,8 +1,10 @@
 import { writeFile } from 'node:fs/promises'
 import { test, expect } from '@playwright/test'
 import { savedMain, webMenuAction } from './helpers'
+import { observeDocumentNavigation } from './fixtures/navigation-observer'
 
-for (const variant of ['canvas', 'rich']) test(`Aurora Borealis ${variant} stays editable across repeated document selections`, async ({ page }, info) => {
+for (const { variant, delayMs } of [{ variant: 'canvas', delayMs: 0 }, { variant: 'rich', delayMs: 0 },
+  { variant: 'rich', delayMs: 500 }]) test(`Aurora Borealis ${variant}${delayMs ? ' with delayed hits' : ''} stays editable across repeated document selections`, async ({ page }, info) => {
   test.setTimeout(180_000)
   page.setDefaultTimeout(12_000)
   await page.addInitScript(() => {
@@ -36,6 +38,8 @@ for (const variant of ['canvas', 'rich']) test(`Aurora Borealis ${variant} stays
       }
     }
   })
+  const navigation = await observeDocumentNavigation(page, delayMs,
+    ['documentTargetForHit', 'resolveSourceRangeForHit'], 600)
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   try {
@@ -100,12 +104,16 @@ for (const variant of ['canvas', 'rich']) test(`Aurora Borealis ${variant} stays
     const events = await page.evaluate(() => (window as any).compilerEvents) as { event: string; kind: string; duration?: number }[]
     const selections = events.filter((event) => event.event === 'response' && event.kind === 'sourceRangeToRenderedSelectionBoxes')
     expect(selections.length).toBeGreaterThan(0)
-    expect(Math.max(...selections.map((event) => event.duration!))).toBeLessThan(2_000)
+    // Artificial receipt delays prove ordering, not performance of an unmodified engine.
+    if (!delayMs) expect(Math.max(...selections.map((event) => event.duration!))).toBeLessThan(2_000)
     expect(errors).toEqual([])
   } finally {
+    const inputPath = info.outputPath('aurora-input-trace.json')
+    await writeFile(inputPath, JSON.stringify(await navigation()))
+    await info.attach('input-trace', { contentType: 'application/json', path: inputPath })
     const path = info.outputPath('aurora-worker-trace.json')
     await writeFile(path, JSON.stringify(await page.evaluate(() => (window as any).compilerEvents)))
     await info.attach('worker-trace', { contentType: 'application/json', path })
-    await page.screenshot({ path: `../../.benchmarks/aurora-${variant}-selections.png` })
+    await page.screenshot({ path: `../../.benchmarks/aurora-${variant}${delayMs ? '-delayed' : ''}-selections.png` })
   }
 })

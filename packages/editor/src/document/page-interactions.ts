@@ -236,8 +236,10 @@ export function useDocumentPageInteractions({
   function handlePreviewPageDragEnd(
     point: PreviewPagePointerPoint,
     anchor: DocumentDragAnchor | null,
-    queue: DocumentDragResolutionQueue | null
+    queue: DocumentDragResolutionQueue | null,
+    isCurrent = () => true
   ): Promise<void> {
+    if (!isCurrent()) { stopDocumentDragResolutionQueue(queue); return Promise.resolve() }
     if (
       sourceLensDraftRef.current ||
       !documentIntelligence ||
@@ -270,7 +272,7 @@ export function useDocumentPageInteractions({
     if (pointerEndAction === 'click') {
       stopDocumentDragResolutionQueue(queue)
       setIsDocumentDragSelectionActive(false)
-      return handlePreviewPagePoint(point)
+      return handlePreviewPagePoint(point, isCurrent)
     }
 
     if (pointerEndAction === 'shift-click') {
@@ -562,7 +564,8 @@ export function useDocumentPageInteractions({
       .catch(() => undefined)
   }
 
-  async function handlePreviewPageDoubleClick(point: PreviewPagePoint): Promise<void> {
+  async function handlePreviewPageDoubleClick(point: PreviewPagePoint, isCurrent = () => true): Promise<void> {
+    if (!isCurrent()) return
     const selectionCandidate = consumeDocumentSelectionDoubleClickCandidate({
       candidate: selectionDoubleClickCandidateRef.current,
       state: editorStateRef.current,
@@ -610,12 +613,12 @@ export function useDocumentPageInteractions({
       state: sourceState,
       point,
       mode: 'exact',
-      shouldContinue: () => documentPointRequestIdRef.current === requestId
+      shouldContinue: () => isCurrent() && documentPointRequestIdRef.current === requestId
     })
       .then((resolution) => {
         const currentState = editorStateRef.current
         if (
-          documentPointRequestIdRef.current !== requestId ||
+          !isCurrent() || documentPointRequestIdRef.current !== requestId ||
           currentState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
           currentState.workspace.sourceRevision !== sourceState.workspace.sourceRevision ||
           createEditorCompileRequestKey(currentState) !== sourceRequestKey
@@ -653,13 +656,14 @@ export function useDocumentPageInteractions({
         )
       })
       .catch(() => {
-        if (documentPointRequestIdRef.current === requestId) {
+        if (isCurrent() && documentPointRequestIdRef.current === requestId) {
           onRequestDocumentSelectionActivation?.(null)
         }
       })
   }
 
-  async function handlePreviewPagePoint(point: PreviewPagePoint): Promise<void> {
+  async function handlePreviewPagePoint(point: PreviewPagePoint, isCurrent = () => true): Promise<void> {
+    if (!isCurrent()) return
     renderedPositionPreferenceRef.current = null
     if (sourceLensDraftRef.current) {
       return
@@ -674,12 +678,12 @@ export function useDocumentPageInteractions({
       state: sourceState,
       point,
       mode: 'nearest',
-      shouldContinue: () => documentPointRequestIdRef.current === requestId
+      shouldContinue: () => isCurrent() && documentPointRequestIdRef.current === requestId
     })
       .then((resolution) => {
         const resolvedState = editorStateRef.current
         if (
-          documentPointRequestIdRef.current !== requestId ||
+          !isCurrent() || documentPointRequestIdRef.current !== requestId ||
           resolvedState.workspace.renderGeneration !== sourceState.workspace.renderGeneration ||
           resolvedState.workspace.sourceRevision !== sourceState.workspace.sourceRevision ||
           createEditorCompileRequestKey(resolvedState) !== sourceRequestKey
@@ -844,7 +848,7 @@ export function useDocumentPageInteractions({
         currentSourceRevision: editorStateRef.current.workspace.sourceRevision,
         hasSelectedSourceRange: Boolean(editorStateRef.current.selectedSourceRange)
       })
-      const run = () => handlePreviewPageDragEnd(point, anchor, queue)
+      const run = (isCurrent = () => true) => handlePreviewPageDragEnd(point, anchor, queue, isCurrent)
       return commandQueue
         ? commandQueue.run(run, pointerAction === 'click' ? 'pointer' : undefined)
           .catch(() => { stopDocumentDragResolutionQueue(queue) })
@@ -852,10 +856,10 @@ export function useDocumentPageInteractions({
     },
     handlePreviewPageDragCancel,
     handlePreviewPageDoubleClick: (point) => { void (commandQueue
-      ? commandQueue.run(() => handlePreviewPageDoubleClick(point), 'pointer').catch(() => undefined)
+      ? commandQueue.run((isCurrent) => handlePreviewPageDoubleClick(point, isCurrent), 'pointer').catch(() => undefined)
       : handlePreviewPageDoubleClick(point)) },
     handlePreviewPagePoint: (point) => { void (commandQueue
-      ? commandQueue.run(() => handlePreviewPagePoint(point), 'pointer').catch(() => undefined)
+      ? commandQueue.run((isCurrent) => handlePreviewPagePoint(point, isCurrent), 'pointer').catch(() => undefined)
       : handlePreviewPagePoint(point)) },
     handlePreviewPageFollowLink
   }
