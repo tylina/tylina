@@ -547,6 +547,7 @@ describe('document inline markup source projection', () => {
     expect(createTestModeSnapshot(anchored).compileInputVariant).toBe(
       'document-anchor'
     )
+    expect(createTestModeSnapshot(anchored).mainSourceLength).toBe(source.length)
   })
 })
 

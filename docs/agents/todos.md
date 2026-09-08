@@ -205,8 +205,9 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
 
 - [ ] 定位真实 Electron 连续拖选中偶发的重复 `sourceOffsetToRenderedPositions` 请求；
       区分手势内请求、反馈收口与采样边界，保留现有请求上限，不以一次复测通过关闭问题。
-- [ ] 定位空白 Draft 符号面板 benchmark 的插入点恢复超时；
-      核对 canonical 输入回执与 preview-only anchor 的 revision，排除测试等待条件与真实恢复缺陷。
+- [ ] 修复空白 Draft 首次输入后，工作区刷新与异步 Backspace 交错时删除未完成的问题；
+      精确源码长度检查已区分旧测试的 revision 误判与实际残留字符。
+      验证元信息 admission 不丢弃已接收输入，同时保留正文、资源变化与选区变更的过期保护。
 - [ ] 缩短大型文档首次 semantic index 构建的阻塞时间；队列合并不能替代 provider 本身的冷查询优化。
 - [ ] 对照 Tinymist/typst.ts 实现 SVG page cache、worker render queue、generation guard、idle prefetch 与 cleanup。
 - [ ] 验证 viewport rendering 不让 offscreen pages 空白，项目/模式切换不把 frame patch 到 detached root。

@@ -177,9 +177,12 @@ async function prepareEmptyDraftInsertionTarget(client) {
   await client.send('Input.insertText', { text: 'x' })
   await waitForCdpValue(
     client,
-    `Boolean(
-      window.__tylinaBenchmark.events.at(-1)?.detail?.selectedSourceRange
-    )`,
+    `(() => {
+      const detail = window.__tylinaBenchmark.events.at(-1)?.detail
+      return detail?.mainSourceLength === 1 &&
+        detail.selectedSourceRange?.start.offset === 1 &&
+        detail.selectedSourceRange?.end.offset === 1
+    })()`,
     { timeoutMs: 5_000, description: 'the benchmark Draft insertion' }
   )
   const insertedRevision = await evaluateCdp(
@@ -196,7 +199,10 @@ async function prepareEmptyDraftInsertionTarget(client) {
     `(() => {
       const detail = window.__tylinaBenchmark.events.at(-1)?.detail
       const range = detail?.selectedSourceRange
-      return detail?.sourceRevision === ${insertedRevision + 1} &&
+      // A filesystem metadata refresh can advance the workspace revision too.
+      // Verify the canonical document is empty, rather than counting metadata changes.
+      return detail?.sourceRevision >= ${insertedRevision + 1} &&
+        detail.mainSourceLength === 0 &&
         detail.previewSourceRevision >= detail.sourceRevision &&
         detail.compileStatus === 'success' &&
         range?.start.offset === 0 &&

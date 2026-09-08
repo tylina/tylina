@@ -39,6 +39,8 @@ export interface TestModeSnapshot {
     originRange: SourceRange
   } | null
   mainFilePath: string
+  /** Canonical UTF-16 length, excluding preview-only anchors and composition. */
+  mainSourceLength: number | null
   pageMetadata: RenderedPageMetadata[]
 }
 
@@ -96,6 +98,7 @@ export function createTestModeSnapshot(state: EditorState): TestModeSnapshot {
           }
         : null,
     mainFilePath: state.workspace.mainFilePath,
+    mainSourceLength: state.workspace.files[state.workspace.mainFilePath]?.contents.length ?? null,
     pageMetadata: state.preview.snapshot.pages.map((page) => ({
       pageIndex: page.pageIndex,
       pageSize: { ...page.pageSize },

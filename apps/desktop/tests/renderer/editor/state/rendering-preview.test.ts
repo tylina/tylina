@@ -84,6 +84,7 @@ describe('desktop editor preview rendering state', () => {
       documentAnchorPageCountRecovery: null,
       documentStructureSelectionReturnTarget: null,
       mainFilePath: '/untitled/main.typ',
+      mainSourceLength: state.workspace.files[state.workspace.mainFilePath].contents.length,
       pageMetadata: [
         {
           pageIndex: 0,
@@ -119,6 +120,7 @@ describe('desktop editor preview rendering state', () => {
       documentAnchorPageCountRecovery: null,
       documentStructureSelectionReturnTarget: null,
       mainFilePath: '/untitled/main.typ',
+      mainSourceLength: state.workspace.files[state.workspace.mainFilePath].contents.length,
       pageMetadata: []
     })
   })

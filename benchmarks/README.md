@@ -39,6 +39,11 @@ repeats clicks, double-clicks and drags, then checks exact persisted input and B
 It records full Worker query arguments and receipts; compare cold semantic-index hits separately from warm hits.
 These complement the release sidecar and real Electron interaction suites; they do not replace them.
 
+`node apps/desktop/tests/integrations/electron-symbol-palette.mjs` repeats five fresh desktop sessions,
+restores an empty Draft after typing/Backspace, then inserts ten symbols per session.
+The setup checks canonical source length and the actual insertion point; workspace metadata revisions
+are not text-edit counts. Failures retain the last rendered state transitions under `.benchmarks/symbol-palette`.
+
 File lifecycle checks use the same production builds:
 
 ```sh
