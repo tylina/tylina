@@ -615,6 +615,18 @@ baselines, and neither isolate measurements nor a flat resource-storage curve pr
 memory budget or absence of leaks. Local archive workspaces exercise browser persistence; they do
 not replace fresh Draft creation, imported image editing, DSH or Electron acceptance.
 
+Set `TYLINA_WEB_HEAP_SNAPSHOTS=1` to save first-round, last-round and post-reload V8 heap
+snapshots beside the report in `<output>.heaps/`. This mode adds diagnostic work and must not
+be compared as a timing benchmark. Compare node shallow sizes and counts with:
+
+```sh
+node benchmarks/web/heap-snapshot-summary.mjs BEFORE.heapsnapshot AFTER.heapsnapshot
+```
+
+The summary separates code, strings, ordinary objects and native nodes. It is not a retained-size
+or dominator analysis; growth alone does not identify a leak. Heap snapshots contain source and
+runtime data, so keep them local and use only the benchmark's fresh browser context.
+
 ## Reports and baselines
 
 An ordinary run writes `.benchmarks/current.json`. This directory is ignored because

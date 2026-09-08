@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { measureWorkerIsolates } from './isolate-memory.mjs'
 import { createBenchmarkReport, writeBenchmarkReport } from '../lib/report.mjs'
 import { parseSampleCount, createValueSummary } from '../lib/statistics.mjs'
@@ -11,6 +12,7 @@ const { chromium, expect } = require('@playwright/test')
 const { zipSync, strToU8 } = require('fflate')
 const base = process.env.TYLINA_WEB_BENCHMARK_URL ?? 'http://127.0.0.1:4181/'
 const rounds = parseSampleCount(process.env.TYLINA_WEB_BENCHMARK_ROUNDS, { defaultValue: 5 })
+const captureHeap = process.env.TYLINA_WEB_HEAP_SNAPSHOTS === '1'
 const output = resolve(process.env.TYLINA_WEB_BENCHMARK_OUTPUT ?? '.benchmarks/web-local-workspace-memory.json')
 const fixtures = Array.from({ length: 4 }, (_, index) => {
   const bytes = Buffer.alloc(2 * 1024 ** 2)
@@ -38,6 +40,17 @@ try {
     const retained = await cdp.send('Runtime.getHeapUsage')
     const workers = await measureWorkerIsolates(browserCdp)
     samples.push({ round, fixture, stage, elapsedMs, natural, retained, workers })
+  }
+  const capture = async stage => {
+    if (!captureHeap) return
+    await mkdir(output + '.heaps', { recursive: true })
+    const chunks = []
+    const append = ({ chunk }) => chunks.push(chunk)
+    cdp.on('HeapProfiler.addHeapSnapshotChunk', append)
+    try {
+      await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false })
+      await writeFile(`${output}.heaps/${stage}.heapsnapshot`, chunks.join(''))
+    } finally { cdp.off('HeapProfiler.addHeapSnapshotChunk', append) }
   }
   // Read only the current IndexedDB record; no snapshot remains on window or in the report.
   const persisted = (verifyResource = false) => page.evaluate(async (verifyResource) => {
@@ -101,16 +114,18 @@ try {
       if (round === rounds - 1) assert.equal((await persisted(true)).resourceHash, fixture.hash)
       console.log(`sample ${round}:${fixture.name}`)
     }
+    if (round === 0 || round === rounds - 1) await capture(`round-${round}`)
   }
   await page.reload(); await ready()
   assert.equal((await persisted()).source, fixtures.at(-1).expected)
   assert.equal((await persisted(true)).resourceHash, fixtures.at(-1).hash)
   await sample(rounds, 'last', 'reloaded')
+  await capture('reloaded')
   assert.deepEqual(errors, [])
   const edited = samples.filter(sample => sample.stage === 'edited')
   writeBenchmarkReport(output, createBenchmarkReport({ suites: ['web-local-workspace-memory'],
     fixtureIds: fixtures.map(f => f.name), sampleCount: rounds, profile: 'production-web', startedAt,
-    results: { samples, browserVersion: browser.version(),
+    results: { samples, captureHeap, browserVersion: browser.version(),
       fixtures: fixtures.map(f => ({ name: f.name, resourceBytes: f.bytes.length, sha256: f.hash })),
       heap: createValueSummary(edited.map(s => s.retained.usedSize), 'bytes'),
       caveats: ['Real standalone app, archive import, IndexedDB, Source input, save and recent-workspace switching.',
