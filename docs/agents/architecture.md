@@ -249,6 +249,8 @@ Browser 拉取先要求暂存区和工作区相对 HEAD 没有改动，忽略文
 不重建编辑器、Monaco model 或 History。切换文档仍是独立的 workspace open。
 等待保存期间输入保持可用。切换 workspace 先保存当前内容，失败时保留当前实例；
 成功后建立新的编辑与 history session。
+切换前的脏状态检查读取同步 canonical snapshot，不能依赖上次 React 渲染的标记。
+main 选择只控制文档入口；取消 main 后仍报告未保存内容并自动保存，不改变文件和资源的持久化责任。
 轻量 change 通知只表示可读取新 snapshot，不在每次输入时复制全部资源。
 宿主在初始化时显式启用 `tools` 后，可通过实例专属 port 发现并调用共享文档工具。
 工具读取当前 canonical workspace，包括未保存的文本；文件修改复用 SHA-256 检查、

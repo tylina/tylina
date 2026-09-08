@@ -101,10 +101,7 @@ export function useWorkspaceDurability({
 
   const isDraft = activeRecentEntryKind === 'untitled'
   const hasUnsavedChanges = Boolean(
-    workspace.mainFilePath &&
-      (isDraft ||
-        issue ||
-        isWorkspaceContentDirty({ current: workspace, baseline: diskWorkspaceRef.current }))
+    isDraft || issue || isWorkspaceContentDirty({ current: workspace, baseline: diskWorkspaceRef.current })
   )
 
   const updateBaseline = useCallback((next: PersistedWorkspaceRecord | null): void => {
@@ -420,7 +417,10 @@ export function useWorkspaceDurability({
         ) return false
         return await persistSessionChecked(persistSession)
       }
-      if (hasUnsavedChanges && activeRecentEntryKindRef.current !== 'untitled') {
+      // Navigation can follow an accepted edit before React renders its dirty flag.
+      // Selecting a main document controls compilation, not ownership of unsaved bytes.
+      if (activeRecentEntryKindRef.current !== 'untitled' && (issueRef.current ||
+        isWorkspaceContentDirty({ current: getCurrentWorkspaceRef.current(), baseline: diskWorkspaceRef.current }))) {
         const saved = await save()
         if (!saved) return false
       }
@@ -429,7 +429,7 @@ export function useWorkspaceDurability({
       reportError(error)
       return false
     }
-  }, [hasUnsavedChanges, reportError, save, persistSessionChecked])
+  }, [diskWorkspaceRef, reportError, save, persistSessionChecked])
 
   const prepareApplicationClose = useCallback(async (
     persistSession: () => Promise<unknown>
@@ -474,7 +474,7 @@ export function useWorkspaceDurability({
   }, [persistSessionChecked, saveExternal])
 
   useWorkspaceAutosave({
-    workspace: api && enabled && workspace.mainFilePath && !isDraft && !issue &&
+    workspace: api && enabled && !isDraft && !issue &&
       diskWorkspaceRef.current && isWorkspaceContentDirty({ current: workspace, baseline: diskWorkspaceRef.current })
       ? workspace : null,
     save: saveExternal
