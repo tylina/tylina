@@ -7,7 +7,7 @@ export class WorkspaceVersionConflict extends Error {
   constructor() { super('The project changed on disk. Receive the external changes before saving again.'); this.name = 'WorkspaceVersionConflict' }
 }
 
-interface AppliedChange { path: string; before: WorkspaceFile | null; after: WorkspaceFile | null }
+interface AppliedChange { path: string; before: WorkspaceFile | null; after?: WorkspaceFile | null }
 const sameFile = (a: WorkspaceFile | null | undefined, b: WorkspaceFile | null | undefined) => a?.hash === b?.hash
 const publications = new Map<string, Promise<void>>()
 
@@ -49,9 +49,13 @@ async function publishSnapshot(root: string, before: DiskSnapshot, desired: Disk
       if (!next) await unlink(nativePath)
       else if (previous) await writeAtomicBufferFile(nativePath, next.bytes)
       else if (await writeNewAtomicBufferFile(nativePath, next.bytes, next.creationMode) !== 'written') throw new WorkspaceVersionConflict()
+      // Publication already changed the disk. A failed readback must remain in
+      // the recovery report, but cannot authorize overwriting an unknown version.
+      const change: AppliedChange = { path, before: previous }
+      applied.push(change)
       const actual = await readProjectFile(root, path)
       if (!sameFile(actual, next)) throw new Error(`The project changed immediately after writing ${path}; inspect the disk before retrying`)
-      applied.push({ path, before: previous, after: actual })
+      change.after = actual
     }
     for (const path of removedFolders) {
       signal?.throwIfAborted(); await checkWorkspacePath(root, path)
@@ -65,6 +69,7 @@ async function publishSnapshot(root: string, before: DiskSnapshot, desired: Disk
     }
     for (const change of applied.reverse()) {
       try {
+        if (change.after === undefined) throw new Error('Publication could not be verified')
         const actual = await readProjectFile(root, change.path)
         if (actual?.version !== change.after?.version) throw new Error('File changed after publication')
         const nativePath = nativeWorkspacePath(root, change.path)
@@ -79,7 +84,7 @@ async function publishSnapshot(root: string, before: DiskSnapshot, desired: Disk
       try { await checkWorkspacePath(root, path); await rmdir(nativeWorkspacePath(root, path)) }
       catch (failure) { if (!isFileError(failure, 'ENOENT')) incomplete.push(path) }
     }
-    if (incomplete.length) throw new Error(`The save did not complete and some files changed during recovery: ${incomplete.join(', ')}. Inspect the disk before retrying.`, { cause: error })
+    if (incomplete.length) throw new Error(`The save did not complete and some files could not be restored or verified: ${incomplete.join(', ')}. Inspect the disk before retrying.`, { cause: error })
     throw error
   }
 }
