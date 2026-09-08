@@ -1,3 +1,4 @@
+import { decodedBase64ByteLength } from '@tylina/editor-host/base64'
 import { sha256 } from '@tylina/agent-tools/crypto'
 import { createWorkspacePathChild, createWorkspacePathRelative, createWorkspacePathParent } from '@tylina/editor-host/workspace-path'
 import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
@@ -96,7 +97,9 @@ export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceSt
       if (materializedPaths.length > WORKSPACE_FILE_LIMIT) throw new Error('The workspace exceeds its file limit')
       let size = 0
       for (const path of materializedPaths) {
-        size += bytesAt(next, path)!.length
+        const text = next.files[path]
+        size += text ? new TextEncoder().encode(text.contents).length
+          : decodedBase64ByteLength(next.resources[path].contentsBase64!)
         if (size > WORKSPACE_SIZE_LIMIT) throw new Error('The workspace exceeds its size limit')
       }
       if (next.mainFilePath && !next.files[next.mainFilePath]) next.mainFilePath = null
