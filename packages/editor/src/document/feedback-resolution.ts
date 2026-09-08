@@ -38,7 +38,8 @@ export async function resolveDocumentCollapsedSourceFeedback({
   offset,
   renderedOffset = offset,
   targetHint,
-  performanceObserver
+  performanceObserver,
+  signal
 }: {
   documentIntelligence: DocumentCollapsedSourceFeedbackProvider
   workspace: WorkspaceState
@@ -48,7 +49,9 @@ export async function resolveDocumentCollapsedSourceFeedback({
   renderedOffset?: number
   targetHint?: DocumentCollapsedSourceFeedbackTargetHint | null
   performanceObserver?: DocumentFeedbackPerformanceObserver
+  signal?: AbortSignal
 }): Promise<DocumentCollapsedSourceFeedback> {
+  signal?.throwIfAborted()
   const target = matchesDocumentFeedbackTargetHint(
     targetHint,
     workspace,
@@ -65,6 +68,7 @@ export async function resolveDocumentCollapsedSourceFeedback({
           offset
         })
       )
+  signal?.throwIfAborted()
   if (!target || target.kind !== 'text') {
     return {
       kind: 'target',

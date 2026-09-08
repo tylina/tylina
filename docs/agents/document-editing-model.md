@@ -165,6 +165,8 @@ Source edit 或 selection move 已接受但新 compile/mapping pending 时，反
 同页位移可以按持久化的平滑光标偏好做短过渡，但过渡状态不改变 source selection 或 mapping identity；
 系统请求减少动态效果时直接移动并保持实色。
 映射已完成但没有 geometry 时才移除旧反馈。
+映射所属反馈失效后，已开始的只读查询可以完成，但不能再续发定位或空选区的后续查询。
+这里只停止旧反馈链路，不取消命令队列里已接收的输入，也不重置共享引擎。
 不能因为 geometry pending 清空 source selection，也不能把旧 geometry 冒充新 revision 的 exact caret/selection。
 Document 的 scroll reveal 绑定 source-backed feedback 身份，不绑定 geometry 数组或异步结果对象；
 用户已经主动滚离时，同一 feedback 的迟到 remap 只更新 overlay，不改变 viewport。

@@ -234,7 +234,7 @@ export function useDocumentRenderedFeedbackMapping({
         })
       : null
     if (!projectedSelectedRange) return
-    let cancelled = false
+    const controller = new AbortController()
 
     const renderedMappingPromise = shouldResolveSelection
       ? measureDocumentFeedbackQuery(
@@ -247,6 +247,7 @@ export function useDocumentRenderedFeedbackMapping({
             endOffset: projectedSelectedRange.end.offset
           })
         ).then(async (boxes) => {
+          controller.signal.throwIfAborted()
           if (boxes.length > 0) return { kind: 'selection' as const, boxes }
           const positions = await measureDocumentFeedbackQuery(
             window.__tylinaDocumentFeedbackPerformanceObserver,
@@ -280,12 +281,13 @@ export function useDocumentRenderedFeedbackMapping({
           offset: selectedRange.start.offset,
           renderedOffset: projectedSelectedRange.start.offset,
           targetHint: resolvedDocumentTargetRef?.current,
+          signal: controller.signal,
           performanceObserver: window.__tylinaDocumentFeedbackPerformanceObserver
         })
 
     void renderedMappingPromise
       .then((result) => {
-        if (cancelled) return
+        if (controller.signal.aborted) return
 
         const renderedPositionPreference = renderedPositionPreferenceRef.current
         const preferredResult = result.kind === 'positions'
@@ -402,7 +404,7 @@ export function useDocumentRenderedFeedbackMapping({
         })
       })
       .catch(() => {
-        if (cancelled) return
+        if (controller.signal.aborted) return
         if (caretMappingIdentity) {
           setResolvedCaretMappingIdentity(caretMappingIdentity)
         }
@@ -412,7 +414,7 @@ export function useDocumentRenderedFeedbackMapping({
       })
 
     return () => {
-      cancelled = true
+      controller.abort()
     }
   }, [
     documentIntelligence,

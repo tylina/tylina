@@ -8,6 +8,30 @@ import {
 } from '../../../../../packages/editor/src/document/feedback-resolution'
 
 describe('document collapsed source feedback resolution', () => {
+  test('a retired caret query does not enqueue a follow-up position lookup', async () => {
+    const workspace = createWorkspaceState({ rootPath: '/workspace', mainFilePath: '/workspace/main.typ',
+      files: { '/workspace/main.typ': 'x' } })
+    let release!: () => void
+    const pending = new Promise<void>(resolve => { release = resolve })
+    const point = { path: workspace.mainFilePath, offset: 0, line: 0, column: 0 }
+    const provider = {
+      documentTargetForSourceOffset: vi.fn(async () => {
+        await pending
+        return { kind: 'text' as const, range: { filePath: workspace.mainFilePath, start: point, end: point } }
+      }),
+      renderedPositionsForSourceOffset: vi.fn(async () => [])
+    } satisfies DocumentCollapsedSourceFeedbackProvider
+    const controller = new AbortController()
+    const operation = resolveDocumentCollapsedSourceFeedback({ documentIntelligence: provider, workspace,
+      filePath: workspace.mainFilePath, offset: 0, signal: controller.signal })
+    const rejection = expect(operation).rejects.toMatchObject({ name: 'AbortError' })
+    controller.abort()
+    release()
+    await rejection
+    expect(provider.documentTargetForSourceOffset).toHaveBeenCalledOnce()
+    expect(provider.renderedPositionsForSourceOffset).not.toHaveBeenCalled()
+  })
+
   test('prefers provider visible structure semantics over rendered text positions inside math', async () => {
     const source = '$ x + y $\nAfter.\n'
     const workspace = createWorkspaceState({
