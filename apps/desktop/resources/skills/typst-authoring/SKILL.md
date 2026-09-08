@@ -11,8 +11,8 @@ Typst source and workspace resources are canonical; rendered pages are views.
 
 Invoke `tylina` with `{command, args}`. `help` lists capabilities; `help` with
 `args: {command: "file.edit"}` returns one schema. Dotted names are commands.
-`skill.list` discovers domains; `editor.state` reads selection/caret without compilation. Lens offsets belong to a
-transient draft; finish or discard it before editing canonical source.
+`skill.list` discovers domains. When advertised, `editor.state` reads live selection/caret without compilation.
+Standalone hosts have no live selection. Finish or discard Lens drafts before canonical edits.
 
 ## Contract
 
@@ -41,7 +41,7 @@ transient draft; finish or discard it before editing canonical source.
 ## Workflow
 
 1. Run `workspace.info`; read the current target and only the dependencies needed for the task.
-   For selection or caret requests, query `editor.state` before asking the user to paste text.
+   For selection or caret requests, query `editor.state` when advertised before asking the user to paste text.
 2. Apply the workspace and mutation gate below.
 3. Identify the exact target, selected mode, syntax mode, and existing local convention.
 4. Read the focused reference needed for uncertain syntax, packages or workflows.

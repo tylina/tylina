@@ -62,14 +62,14 @@ Treat the root returned by `workspace.info` as the only presentation project. Ne
 SeaSlides `project_manager.py init`, never create a sibling or nested `projects/...` workspace,
 and never use a bundled Skill or `local/` checkout as the working directory. Write or copy only
 the files required by the selected workflow into the current workspace. Compile, select main,
-render, and export through the `tylina_*` MCP tools so every result uses the live Tylina workspace
+render, and export through the shared `tylina` commands so every result uses the current workspace
 and canonical source.
 
 SeaSlides command-line helpers are packaged under `<skillsRoot>/typst-slides/scripts`. Use one only
-when it materially helps source ingestion, asset preparation, optional PPTX delivery, or a
+when the host offers a terminal and disk workspace, and it helps source ingestion, asset preparation, PPTX delivery, or a
 supplemental audit. Before the first invocation, read `typst-slides/scripts/TYLINA.md` and call
 `runtime.prepare`. Always prefer the returned global `uv`; when Tylina reports `installing`,
-continue with native MCP tools and retry later. Never install `uv` yourself or modify shell state.
+continue with Tylina commands and retry later. Never install `uv` yourself or modify shell state.
 
 ## Modes
 

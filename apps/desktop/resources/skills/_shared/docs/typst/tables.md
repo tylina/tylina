@@ -72,7 +72,7 @@ explain the precise unsupported structure.
 
 ## Verification
 
-1. Run `tylina_validate_document` after every structural edit.
+1. Call the `tylina` tool with `{"command":"document.validate","args":{}}` after every structural edit.
 2. Inspect the affected rendered page for width, wrapping, alignment, spans, repeated headers,
    caption placement, and pagination.
 3. Recheck every value and unit against the supplied data.

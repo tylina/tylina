@@ -6,7 +6,7 @@ Curated packages commonly useful in Typst documents and Touying presentations. E
 
 > **For AI**: Use `_shared/packages/index.json` for programmatic lookup. Its `demo_path` and
 > `readme_path` values are relative to `_shared/packages`; prefix that directory before calling
-> `tylina_read_skill_resource`. This README is for human browsing.
+> `skill.read` through the single `tylina` tool. This README is for human browsing.
 
 ## Contents
 
