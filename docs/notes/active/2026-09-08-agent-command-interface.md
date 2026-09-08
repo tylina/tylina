@@ -124,7 +124,11 @@ SDK tarball 独立安装与类型检查、Skill 的 Skills CLI 安装均已本�
 取舍是调用者必须选择正确 owner，主文件选择只保留在当前进程中。
 独立 npm tarball 安装与 stdio 验收见 `apps/desktop/tests/integrations/standalone-sdk.mjs`，
 取消、无 main 和按需读取见 `local-commands.smoke.test.ts` 与共享 Node 文件事务回归。
-这些证据仍不等同于真实外部 Agent 的完整任务验收；可视化窗口连接和发布继续保留在任务清单中。
+外部 Codex 的独立报告任务已通过单一 stdio 入口完成局部编辑、页面图像检查及三种格式导出；
+`apps/desktop/tests/integrations/external-codex-sdk.mjs` 保留真实调用与产物，并独立重编译验收。
+简单润色已收到初始化中的核心 Skill，无需强制再加载领域资源；领域任务单独检查渐进发现。
+表格任务已实际读取 `typst-tables/SKILL.md` 和共享表格参考，保留数据后通过编译、页面检查和三格式导出。
+可视化窗口连接、真实 Agent 的 live 选区、其它客户端、跨平台和发布继续保留在任务清单中。
 
 ## 验收
 

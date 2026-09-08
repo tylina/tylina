@@ -36,7 +36,10 @@ SDK 可禁用脚本运行时或选择缓存目录；失败重试必须显式请�
 同一进程中的 Node workspace store 和独立连接共享 root 发布队列，避免两个旧 hash 校验后的写入交错。
 外部写入仍逐文件检查；多文件发布不是文件系统级原子事务，恢复冲突时必须检查当前文件，不自动重试。
 只读取请求文件及其父目录 metadata；文件系统模式的 native 编译器按需读取依赖。
-这些能力已在本地 native SDK、独立 tarball CLI/stdio 中验证；实际外部 Agent 任务和发布仍待完成。
+这些能力已在本地 native SDK、独立 tarball CLI/stdio 中验证。
+外部 Codex 已通过独立 stdio 完成报告局部编辑、真实页面图像检查和 PDF/PNG/SVG 导出；
+验收独立重编译输出，确认单页及原始数据保留，不以 Agent 的完成说明代替产物检查。
+这不覆盖 live editor 选区、其它 Agent 客户端或跨平台；匹配版本的发布仍待完成。
 
 `view.state`（内部 `tylina_view_state`）读取当前已提交的界面状态，不触发编译或文件读取。
 `view.set`（内部 `tylina_set_view`）使用 `{target, value}` 显式设置视图：

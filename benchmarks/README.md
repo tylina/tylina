@@ -355,6 +355,24 @@ printed temporary audit root. Omit `--skills` only for an intentional full 23-ca
 run; it consumes authenticated model tokens, so ordinary iteration should rerun
 only affected Skill ids.
 
+Verify external Codex with the standalone SDK CLI/stdio gateway and the independently installed
+`tylina-skill`, using an isolated project and the currently staged SDK/native npm tarballs:
+
+```sh
+TYLINA_REAL_EXTERNAL_AGENT=1 node apps/desktop/tests/integrations/external-codex-sdk.mjs
+TYLINA_REAL_EXTERNAL_AGENT=1 TYLINA_EXTERNAL_AGENT_TASK=tables node apps/desktop/tests/integrations/external-codex-sdk.mjs
+```
+
+This is an opt-in model test, not a default CI check. It uses existing Codex authentication and ignores
+the user's Codex config for this invocation. The prose case checks precise edits, preserved facts,
+actual image responses and PDF/PNG/SVG files; the tables case also requires reading the packaged table
+Skill. Both independently recompile the resulting source and check its one-page layout.
+The core Skill arrives in MCP initialization, so ordinary prose work need not request it again.
+The optional domain resources are copied from staged Web assets without installing browser font shards;
+this checks standalone commands, not a complete Web assets installation. Inspect the exported page
+visually as well. JSONL events, stderr and artifacts remain in the printed temporary directory.
+This does not establish live selection, another Agent client's compatibility, or cross-platform behavior.
+
 Package the app for the current host and run the same Agent workflow through
 the packaged executable and bundled sidecar:
 
