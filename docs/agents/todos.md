@@ -30,7 +30,9 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
 
 - [ ] 完成 one MCP/function tool + SDK command client 的三宿主真实验收；
       覆盖选区移焦、精确编辑、能力发现、图片结果、取消和会话切换。
-      Web 继续验收真实模型请求、凭据隔离、工具活动与失败恢复；
+      Web Pi 已通过真实 DeepSeek 的模型发现、编辑、编译、PDF 导出、Undo/Redo 和刷新后继续会话；
+      真实模型也已通过 Agent 移焦后读取当前 Source 选区、精确修改、保存与刷新恢复，
+      独立比较确认选区外每个字符不变；继续验收其它模型与失败边界。
       DSH 的 WASM 与 macOS arm64 Native bundle 已通过实际宿主的加载、编辑、保存、
       选区移焦、PDF/PNG/SVG 导出、会话隔离、窗口恢复与销毁验收，
       包含启用和未启用 Better Sidebar，以及提交前、提交后取消。

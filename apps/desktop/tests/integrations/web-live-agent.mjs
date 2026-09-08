@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { readBrowserWorkspace } from './web-live-workspace.mjs';
+import { verifyLiveSelection } from './web-live-selection.mjs';
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const { chromium, expect } = createRequire(join(root, 'apps/web/package.json'))('@playwright/test');
@@ -112,6 +113,7 @@ try {
   expect(sent).toBeGreaterThan(requestsBeforeRestore);
   expect((await panel.getByRole('alert').allTextContents()).filter(x=>x.trim())).toEqual([]);
   await page.screenshot({path:join(root,'.benchmarks/web-live-deepseek.png')});
+  if (process.env.TYLINA_LIVE_SELECTION === '1') await verifyLiveSelection({ page, expect, saved, prompt, panel });
   console.log('PASS: browser-origin real model discovery, streaming Agent tools, real WASM compilation, exact Undo/Redo and reload persistence.',JSON.stringify({selected,sent,imageInputs,statuses}));
 } catch(error) {
   console.error(String(error).replaceAll(apiKey,'[REDACTED]').slice(0,3500));
