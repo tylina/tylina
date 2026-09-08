@@ -20,6 +20,21 @@ pnpm --dir release/npm/web-assets pack --pack-destination ..
 pnpm --dir release/npm/native-darwin-arm64 pack --pack-destination ..
 ```
 
+For SDK and Web updates with an unchanged native runtime, build the Web editor first,
+then use the same scope for both packaging and verification:
+
+```sh
+pnpm build:npm-sdk --web-only
+pnpm verify:npm-sdk --web-only
+pnpm --dir release/npm/sdk pack --pack-destination ..
+pnpm --dir release/npm/web-assets pack --pack-destination ..
+```
+
+This prepares and checks the SDK, Web resources and font packages without reading or
+rebuilding platform binaries. Existing native output is untouched and is not verified by
+this command; it must not be treated as a newly validated native release. Reuse published
+font versions only when their packaged contents are unchanged.
+
 The build uses an explicit list of public adapter entry points. Declaration bundling includes only
 reachable API types; it does not require consumers to resolve private workspace packages.
 The verifier rejects original TS/Rust, source maps, private metadata, credentials and files outside

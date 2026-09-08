@@ -4,7 +4,8 @@ import { join, relative, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 const root = fileURLToPath(new URL('../../release/npm/', import.meta.url))
-for (const name of ['sdk', 'web-assets', `native-${process.platform}-${process.arch}`, ...(await readdir(root)).filter((name) => name.startsWith('font-assets-'))]) {
+const native = process.argv.includes('--web-only') ? [] : [`native-${process.platform}-${process.arch}`]
+for (const name of ['sdk', 'web-assets', ...native, ...(await readdir(root)).filter((name) => name.startsWith('font-assets-'))]) {
   const directory = join(root, name), manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
   assert.ok(!manifest.private)
   assert.equal(manifest.publishConfig.access, 'public')

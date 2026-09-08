@@ -42,5 +42,5 @@ await writeFile(join(sdk, 'package.json'), JSON.stringify({ ...metadata, name: '
 await cp(join(base, 'README.md'), join(sdk, 'README.md'))
 if (process.argv.includes('--sdk-only')) process.exit(0)
 await packageWebResources()
-await packageNativeRuntime()
+if (!process.argv.includes('--web-only')) await packageNativeRuntime()
 console.log(`Built compiled npm artifacts in ${output}`)
