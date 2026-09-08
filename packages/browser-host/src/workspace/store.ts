@@ -25,7 +25,7 @@ export class BrowserWorkspaceStore {
 
   async read(rootPath: string): Promise<PersistedWorkspaceRecord | null> {
     const workspace = await this.database.readWorkspace(rootPath)
-    if (workspace) { validateWorkspace(workspace); this.baselines.set(rootPath, workspace); this.onSaved(workspace) }
+    if (workspace) { validateWorkspace(workspace); this.rememberBaseline(workspace); this.onSaved(workspace) }
     return workspace
   }
 
@@ -36,7 +36,7 @@ export class BrowserWorkspaceStore {
       const workspace = await store.readWorkspace(session.currentWorkspace.workspaceRootPath)
       if (!workspace) return null
       validateWorkspace(workspace)
-      this.baselines.set(workspace.rootPath, workspace)
+      this.rememberBaseline(workspace)
       this.onSaved(workspace)
       return {
         version: 1, updatedAt: session.updatedAt, sidebarCollapsed: session.sidebarCollapsed, mode: session.mode,
@@ -158,7 +158,7 @@ export class BrowserWorkspaceStore {
     this.listeners.add(handler)
     return () => { this.listeners.delete(handler) }
   }
-  dispose() { this.channel?.close(); this.listeners.clear(); this.database.close() }
+  dispose() { this.channel?.close(); this.listeners.clear(); this.baselines.clear(); this.database.close() }
 
   private async saveWithinTransaction(
     store: WorkspaceTransaction, workspace: PersistedWorkspaceRecord, baseline: PersistedWorkspaceRecord | null
@@ -176,10 +176,15 @@ export class BrowserWorkspaceStore {
     return { status: 'saved', workspace: next }
   }
 
-  private didSave(workspace: PersistedWorkspaceRecord) {
+  private rememberBaseline(workspace: PersistedWorkspaceRecord) {
+    this.baselines.delete(workspace.rootPath)
     this.baselines.set(workspace.rootPath, workspace)
-    this.onSaved(workspace)
     while (this.baselines.size > 2) this.baselines.delete(this.baselines.keys().next().value!)
+  }
+
+  private didSave(workspace: PersistedWorkspaceRecord) {
+    this.rememberBaseline(workspace)
+    this.onSaved(workspace)
     this.channel?.postMessage({ rootPath: workspace.rootPath })
   }
 

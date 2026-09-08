@@ -1673,6 +1673,9 @@ Download ZIP 导出当前 canonical source、resources 与空目录，压缩解�
 同一文件的并发修改返回 conflict，失败或中断的事务不发布部分内容。
 删除 Draft 后，旧标签页不能用旧 baseline 自动重建它；移除普通 recent 只移除入口，保留已存工作区。
 Draft 最终 session 写入发生 conflict 时，工作区切换与应用关闭必须保留当前内容并返回失败。
+Browser store 的隐式保存基线最多保留最近访问的两个工作区；
+读取、会话恢复和保存共用该边界，销毁时清空引用，避免只读浏览积累资源快照。
+调用方显式提供的 canonical baseline 仍用于保存冲突校验，不受该缓存淘汰影响。
 
 持久化根由 Electron `userData` 决定，测试可用 `TYLINA_USER_DATA_DIR` 覆盖。版本目录 `v1/` 当前职责:
 
