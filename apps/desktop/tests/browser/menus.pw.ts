@@ -59,7 +59,8 @@ test('narrow menus expose nested insertions with keyboard navigation and no over
   await page.keyboard.press('Escape')
   await expect(page.getByRole('button', { name: 'Main menu', exact: true })).toBeFocused()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
-  expect(await page.locator('#web-toolbar').evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(34)
+  expect(await page.locator('#web-toolbar').evaluate((element) => element.getBoundingClientRect().height)).toBe(44)
+  expect((await page.getByRole('button', { name: 'Main menu', exact: true }).boundingBox())!.height).toBe(36)
 })
 
 test('menus preserve a pending math Lens draft and return focus for paste', async ({ page }) => {
