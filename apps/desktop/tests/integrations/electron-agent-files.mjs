@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -10,13 +10,15 @@ const require = createRequire(join(root, 'apps/desktop/package.json'))
 const { _electron, expect } = require('@playwright/test')
 const { Client } = require('@modelcontextprotocol/client')
 const { StdioClientTransport, getDefaultEnvironment } = require('@modelcontextprotocol/client/stdio')
-const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-agent-files-')))
+const temporary = await realpath(await mkdtemp(join(tmpdir(), 'tylina-agent-files-')))
+const directory = join(temporary, 'workspace')
+await mkdir(directory)
 const main = join(directory, 'main.typ'), chapter = join(directory, 'chapter.typ')
-const capture = join(directory, 'acp-setup.ndjson'), original = '= Coauthoring\n\nHuman text.'
+const capture = join(temporary, 'acp-setup.ndjson'), original = '= Coauthoring\n\nHuman text.'
 await writeFile(main, original); await writeFile(chapter, 'Original chapter')
 await writeFile(join(directory, 'large.typ'), '#lorem(100000)')
 await writeFile(join(directory, 'resource.bin'), Buffer.from([0, 255, 2, 3]))
-const env = { ...process.env, TYLINA_USER_DATA_DIR: join(directory, 'app-data'), TYLINA_ACP_MCP_CAPTURE_PATH: capture,
+const env = { ...process.env, TYLINA_USER_DATA_DIR: join(temporary, 'app-data'), TYLINA_ACP_MCP_CAPTURE_PATH: capture,
   TYLINA_TINYMIST_SIDECAR: join(root, 'target/release/tylina-tinymist') }
 delete env.ELECTRON_RUN_AS_NODE
 let application, client
@@ -56,6 +58,18 @@ try {
   assert.equal((await call('document.validate')).valid, true)
   await call('view.set', { target: 'mode', value: 'split' })
   const source = page.getByTestId('monaco-source-editor')
+  await source.click({ position: { x: 160, y: 12 } })
+  // Repeated human navigation remains synchronous while the compiled mirror may yield.
+  for (let round = 0; round < 5; round++) {
+    await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowUp' : 'Control+Home')
+    for (const _ of original) await page.keyboard.press('ArrowRight')
+    for (const _ of 'Human text.') await page.keyboard.press('Shift+ArrowLeft')
+    assert.equal((await call('editor.state')).selection.text, 'Human text.')
+  }
+  await page.getByRole('button').first().focus()
+  assert.equal((await call('editor.state')).selection.text, 'Human text.')
+  assert.equal((await call('file.read', { file: 'main.typ' })).text, original)
+  assert.deepEqual(errors, [])
   await source.click({ position: { x: 160, y: 12 } })
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
   await page.keyboard.type(' live')
@@ -104,10 +118,15 @@ try {
   assert.deepEqual(errors, [])
   console.log('PASS: real Electron-generated MCP stdio capability, one tool, live unsaved source, exact edits, stale rejection, lazy discovery, atomic text/resource deletion, Undo/Redo and exact disk persistence')
 } catch (error) {
+  console.error(error)
   if (application) await (await application.firstWindow()).screenshot({ path: join(root, '.benchmarks/electron-agent-files-failure.png') }).catch(() => undefined)
   throw error
 } finally {
   await client?.close()
-  await application?.close()
-  await rm(directory, { recursive: true, force: true })
+  if (application) {
+    const process = application.process()
+    const forceExit = setTimeout(() => process.kill('SIGKILL'), 5000)
+    try { await application.close() } finally { clearTimeout(forceExit) }
+  }
+  await rm(temporary, { recursive: true, force: true })
 }
