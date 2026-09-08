@@ -234,7 +234,7 @@ export function createSplitWorkspacePersistenceState({
   recent: PersistedWorkspaceRecentFile
   drafts: PersistedDraftFile[]
 } {
-  const drafts = request.draftWorkspace && isPersistableDraftWorkspaceRecord(request.draftWorkspace)
+  const drafts = request.draftWorkspace && isUntitledDraftRootPath(request.draftWorkspace.rootPath)
     ? [createPersistedDraftFile({ workspace: request.draftWorkspace, session: request, draftsDirPath })]
     : []
 
@@ -466,14 +466,14 @@ async function readPersistedDraftWorkspaceSnapshot({
       }
     }
 
-    if (requireMainFile && !files[metadata.mainFilePath]) {
+    if (requireMainFile && metadata.mainFilePath !== null && !files[metadata.mainFilePath]) {
       return null
     }
 
     return {
       rootPath: metadata.rootPath,
       mainFilePath: metadata.mainFilePath,
-      activeSourceFilePath: files[metadata.activeSourceFilePath]
+      activeSourceFilePath: metadata.activeSourceFilePath && files[metadata.activeSourceFilePath]
         ? metadata.activeSourceFilePath
         : metadata.mainFilePath,
       files,
@@ -497,7 +497,7 @@ function createPersistedDraftFile({
   session,
   draftsDirPath
 }: {
-  workspace: PersistableDraftWorkspaceRecord
+  workspace: PersistedWorkspaceRecord
   session: Pick<WorkspaceSessionSaveRequest, 'updatedAt' | 'recentEntries'>
   draftsDirPath: string
 }): PersistedDraftFile {
@@ -517,7 +517,7 @@ function createPersistedDraftFile({
       rootPath: workspace.rootPath,
       virtualPath: resource.path
     })
-    return storagePath && resource.contentsBase64
+    return storagePath && resource.contentsBase64 !== undefined
       ? [{ storagePath, contentsBase64: resource.contentsBase64 }]
       : []
   })
@@ -538,21 +538,6 @@ function createPersistedDraftFile({
       updatedAt: session.updatedAt
     }
   }
-}
-
-type PersistableDraftWorkspaceRecord = PersistedWorkspaceRecord & {
-  mainFilePath: string
-  activeSourceFilePath: string
-}
-
-function isPersistableDraftWorkspaceRecord(
-  workspace: PersistedWorkspaceRecord
-): workspace is PersistableDraftWorkspaceRecord {
-  return (
-    isUntitledDraftRootPath(workspace.rootPath) &&
-    Boolean(workspace.mainFilePath) &&
-    Boolean(workspace.activeSourceFilePath)
-  )
 }
 
 async function readPersistedUntitledDraftWorkspace(

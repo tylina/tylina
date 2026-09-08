@@ -131,7 +131,7 @@ Document 投影仍要求真实 main，无 main 不能退回旧文档或猜测编
 Source 文件按需加载仅作 admission，不产生撤销项；尚未指定 main 时不启动文档排版或 Typst 语言服务。
 保存回执只更新磁盘版本且编译输入未变时，仍接收已在途的有效帧，不丢弃首屏也不重复排版；
 外部刷新同时改变编译输入时，旧磁盘版本的帧仍须拒绝。
-纯二进制事务的统一 Undo 仍待完成。
+纯二进制事务使用同一 Undo service，具体参与路径和字节恢复约束见 History。
 
 主要职责边界:
 
@@ -1687,6 +1687,9 @@ renderer 保留 canonical 内存与已接受的外部 disk snapshot，并停止�
 Save As 把当前版本写到其它位置。
 决策前不能丢弃或覆盖任一版本。
 切换 workspace 前先完成待写入内容；Draft 仍写入 app data。
+Draft 的 main 和 active Source 均可为空；删除 main 后继续保存、重启与恢复其它文件，不补造 main。
+空资源以已加载的零字节内容保存；不能用 Base64 字符串的真假判断资源是否存在。
+有 main 的 Draft 在磁盘上丢失主文件仍须走显式恢复，不能混同用户已保存的无 main 状态。
 main 为当前 File、Workspace 和已持久化 Draft 维护一个文件系统 watcher。
 watch burst 合并为一次 invalidation，
 原子保存临时路径归一化到最终目标，

@@ -40,6 +40,7 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       无 main 的手动文本编辑沿用 Source/Split、每文件 Undo 和实时 Agent 选区；
       真实窗口已验证无 main 编辑、main 创建和删除、Undo/Redo 后重新编译；
       Web 已验证保存失败后保留编辑并单独重试，Electron 已验证保存后重启恢复。
+      桌面 Draft 已支持无 main 持久化、零字节资源和 main 删除后的 Undo/Redo 与真实窗口重启。
       完成 Web/DSH/Electron 全部命令的一致性验收，覆盖持久化失败和并发用户编辑期间的验证回执。
 - [ ] 在已接入侧栏子视图、History 和缩放的 `view.state` / `view.set` 上补齐窗口、
       受支持设置与粘贴；读取真实状态，保留焦点、IME、History 和用户手势限制。

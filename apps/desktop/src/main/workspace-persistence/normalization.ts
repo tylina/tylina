@@ -32,8 +32,8 @@ export interface PersistedDraftMetadata {
   version: 1
   kind: 'untitled'
   rootPath: string
-  mainFilePath: string
-  activeSourceFilePath: string
+  mainFilePath: string | null
+  activeSourceFilePath: string | null
   label: string
   title: string | null
   updatedAt: number
@@ -162,7 +162,7 @@ export function parsePersistedDraftMetadata(text: string): PersistedDraftMetadat
     value.version !== 1 ||
     value.kind !== 'untitled' ||
     !asString(value.rootPath) ||
-    !asString(value.mainFilePath)
+    (value.mainFilePath !== null && !asString(value.mainFilePath))
   ) {
     throw new Error('Invalid Tylina draft metadata')
   }
@@ -171,11 +171,10 @@ export function parsePersistedDraftMetadata(text: string): PersistedDraftMetadat
     version: 1,
     kind: 'untitled',
     rootPath: asString(value.rootPath) ?? '/drafts/recovered',
-    mainFilePath: asString(value.mainFilePath) ?? '/drafts/recovered/main.typ',
+    mainFilePath: asNullableString(value.mainFilePath),
     activeSourceFilePath:
       asString(value.activeSourceFilePath) ??
-      asString(value.mainFilePath) ??
-      '/drafts/recovered/main.typ',
+      asNullableString(value.mainFilePath),
     label: asString(value.label) ?? asString(value.title) ?? 'Untitled',
     title: asNullableString(value.title),
     updatedAt: asFiniteNumber(value.updatedAt) ?? Date.now()
@@ -339,7 +338,7 @@ export function normalizeRecentEntry(value: unknown): PersistedRecentEntry | nul
     return null
   }
 
-  if (kind !== 'workspace' && !mainFilePath) {
+  if (kind === 'file' && !mainFilePath) {
     return null
   }
 
