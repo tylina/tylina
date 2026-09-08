@@ -6,7 +6,7 @@ Typst rendering, templates, editing tools and Agent capabilities as [Tylina](htt
 [Try the editor](https://tylina.github.io/app/) · [DSH integration](https://github.com/tylina/dsh-tylina)
 
 ```sh
-npm install tylina-sdk@0.4.3 tylina-web-assets@0.4.5
+npm install tylina-sdk@0.4.3 tylina-web-assets@0.4.6
 ```
 
 SDK 0.4.3 is published under the `next` tag; `latest` remains 0.4.2. Pin 0.4.3 for the
