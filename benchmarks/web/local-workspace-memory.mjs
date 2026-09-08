@@ -86,8 +86,12 @@ try {
     const chooser = page.waitForEvent('filechooser')
     await page.getByRole('button', { name: 'File', exact: true }).click()
     await page.getByRole('menuitem', { name: 'Open…', exact: true }).click()
-    await (await chooser).setFiles({ name: fixture.name + '.zip', mimeType: 'application/zip',
-      buffer: Buffer.from(zipSync({ 'main.typ': strToU8(fixture.source), 'assets/unreferenced.bin': fixture.bytes })) })
+    const selected = await chooser
+    try {
+      await selected.setFiles({ name: fixture.name + '.zip', mimeType: 'application/zip',
+        buffer: Buffer.from(zipSync({ 'main.typ': strToU8(fixture.source), 'assets/unreferenced.bin': fixture.bytes })) })
+    } finally { await selected.element().dispose() }
+
     await expect.poll(async () => (await persisted())?.source).toBe(fixture.source)
     await ready()
   }
@@ -121,16 +125,22 @@ try {
   assert.equal((await persisted(true)).resourceHash, fixtures.at(-1).hash)
   await sample(rounds, 'last', 'reloaded')
   await capture('reloaded')
+  await page.close()
+  await expect.poll(async () => (await browserCdp.send('Target.getTargets')).targetInfos
+    .filter(target => target.type === 'worker').length, { timeout: 10000 }).toBe(0)
+  const workersAfterPageClose = await measureWorkerIsolates(browserCdp)
+  assert.deepEqual(workersAfterPageClose, [])
   assert.deepEqual(errors, [])
   const edited = samples.filter(sample => sample.stage === 'edited')
   writeBenchmarkReport(output, createBenchmarkReport({ suites: ['web-local-workspace-memory'],
     fixtureIds: fixtures.map(f => f.name), sampleCount: rounds, profile: 'production-web', startedAt,
-    results: { samples, captureHeap, browserVersion: browser.version(),
-      fixtures: fixtures.map(f => ({ name: f.name, resourceBytes: f.bytes.length, sha256: f.hash })),
+    results: { samples, captureHeap, workersAfterPageClose, browserVersion: browser.version(),
+      fixtures: fixtures.map(f => ({ name: f.name, sourceSha256: createHash('sha256').update(f.source).digest('hex'), resourceBytes: f.bytes.length, sha256: f.hash })),
       heap: createValueSummary(edited.map(s => s.retained.usedSize), 'bytes'),
       caveats: ['Real standalone app, archive import, IndexedDB, Source input, save and recent-workspace switching.',
         'Forced host GC occurs only at measurement boundaries, not during input; these are retained-heap observations, not interaction latency claims.',
         'Host heap excludes Worker heaps; Worker backing storage includes ArrayBuffers and external strings, not only WASM.',
+        'DevTools may retain file-chooser nodes even after their automation handles are released; inspect retaining paths before attributing detached nodes to the app.',
         'This is a four-workspace baseline, not a leak proof or a total-process RSS budget.'] } }))
   console.log(`PASS report ${output}`)
 } finally { await browser.close() }

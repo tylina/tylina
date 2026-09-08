@@ -605,7 +605,10 @@ It imports four local ZIP workspaces through the application, each with an unref
 binary resource. Five rounds switch via the recent-workspace sidebar, append exact Source text,
 wait for IndexedDB persistence and actual WASM compilation, and sample host and Worker isolates.
 The final round checks resource SHA-256 values, then reloads the app and checks the last saved
-source and resource again. All browser storage belongs to a fresh isolated test context.
+source and resource again. Closing the page must retire all dedicated Workers. All browser storage
+belongs to a fresh isolated test context. File-chooser automation handles are released after import;
+DevTools can still retain chooser nodes, so use retaining paths rather than detached-node counts
+alone to attribute application retention.
 
 `TYLINA_WEB_BENCHMARK_ROUNDS=10` extends the run. URL and output overrides match the preceding
 benchmarks; the default report is `.benchmarks/web-local-workspace-memory.json`.

@@ -197,6 +197,7 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       普通对象与字符串浅大小净变化很小，说明该轮增长主要来自执行代码。
       已定位并修复常驻 Monaco context-view 服务保留首个卸载编辑器的问题；
       修复后的生产 Web 五轮堆快照不再包含该路径保留的旧 Source、Split 与预览容器。
+      五轮切换后关闭实际页面已验证专用 Worker 全部退出。
       文件选择器另有自动化 DevTools 引用；其它原生对象的长期增长仍需核对，不能据此判定无泄漏。
       嵌入文件树与 DSH 的超大单层目录策略按实际需求决定，不预设必须分页，不阻塞本次部署。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
