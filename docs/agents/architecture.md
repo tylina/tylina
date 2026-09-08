@@ -1850,7 +1850,8 @@ Host 的 prepareForInsertion 只读取可信 resolver 确认的完整目录，�
 正文通过 workspace-relative `#include` 引用入口文件；
 真实 provider 规划源码边界并验证完整候选 workspace 后，才一次提交 include、文本文件与资源。
 下载或验证期间 revision、workspace、选区与编辑面改变时拒绝提交；关闭图库终止操作。
-Undo/Redo 共同管理正文与新增文本文件；二进制资源延续图片粘贴的保留策略，供重做复用。
+Undo/Redo 共同管理正文、新增文本文件与二进制资源；撤销移除新增资源，重做恢复原始字节。
+资源快照由同一个撤销事务持有，不留在已撤销的 canonical 文件列表中。
 成功插入才记录最近使用；保存失败仍通过共享 durability UI 处理。
 
 Gallery 与 Agent 共用各宿主的模板 catalog、可信 resolver 与下载缓存。
@@ -1937,6 +1938,13 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
   只有固定版本、带 contract/upgrade tests 的 `MonacoUndoAdapter` 可封装 internal `UndoRedoService`/edit-stack data 并施加 Tylina
   atomic policy；其它模块不能 import private API；
 - canonical model content event 同步推进 workspace revision，undo/redo event 不能再登记成一笔新 history。
+
+二进制资源的真实 URI 参与同一个 Monaco undo service；纯资源工作区也可撤销，不创建占位文本 model。
+资源与正文联合操作必须仍位于所有参与路径的历史顶部，且内容匹配，才能整体 Undo/Redo。
+资源创建不能覆盖文本路径；销毁工作区时清理资源历史及其关联事务，释放仅供撤销持有的字节。
+已加载资源删除、保存失败后重试，以及图片粘贴的联合撤销已通过真实 Web/Electron 验证。
+文件树移动、重命名及未加载目录删除的 durability transaction 仍须单独完成；
+不能以资源 metadata 代替可恢复字节，也不能为了撤销而预加载整个目录。
 
 同一工作区的已确认外部快照通过一个原子 WorkspaceEdit 接收，不能用替换 baseline 清空既有 Undo。
 正文、资源替换或删除、文件增删和 text/binary 转换共同撤销；资源已再次改变时拒绝旧原子操作。

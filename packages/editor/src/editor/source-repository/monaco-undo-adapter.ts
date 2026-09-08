@@ -26,6 +26,7 @@ export interface MonacoAtomicTextEdit {
   label: string
   code: string
   models: readonly MonacoAtomicModelEdit[]
+  resources?: readonly monaco.Uri[]
   lifecycle?: MonacoAtomicLifecycle
 }
 
@@ -47,6 +48,7 @@ export type MonacoUndoRedoResult =
 interface AtomicElementState {
   element: MonacoPrivateMultiModelEditStackElement
   models: readonly monaco.editor.ITextModel[]
+  resources: readonly monaco.Uri[]
   beforeAlternativeVersions: ReadonlyMap<string, number>
   afterAlternativeVersions: ReadonlyMap<string, number>
   lifecycle: MonacoAtomicLifecycle | null
@@ -60,6 +62,7 @@ interface ClosedBoundary {
 export class MonacoUndoAdapter {
   readonly #undoRedoService: MonacoPrivateUndoRedoService
   readonly #atomicElements = new WeakMap<object, AtomicElementState>()
+  readonly #resourceHistory = new Map<string, monaco.Uri>()
   #busy = false
 
   constructor(undoRedoService = getMonacoUndoRedoService()) {
@@ -81,7 +84,7 @@ export class MonacoUndoAdapter {
       (eol !== undefined && model.getEOL() !== eol) ||
       edits.some(({ start, end, insert }) => model.getValue().slice(start, end) !== insert)
     )
-    if (effectiveModels.length === 0) {
+    if (effectiveModels.length === 0 && !edit.resources?.length) {
       return { status: 'noop' }
     }
 
@@ -159,6 +162,9 @@ export class MonacoUndoAdapter {
         code: edit.code,
         elements: singles
       })
+      const resources = [...new Map([...effectiveModels.map(({ model }) => model.uri), ...edit.resources ?? []]
+        .map((uri) => [uri.toString(), uri])).values()]
+      Object.defineProperty(element, 'resources', { value: resources })
       element.close()
       if (edit.lifecycle) {
         const lifecycle = edit.lifecycle
@@ -195,12 +201,14 @@ export class MonacoUndoAdapter {
       const state: AtomicElementState = {
         element,
         models: effectiveModels.map(({ model }) => model),
+        resources,
         beforeAlternativeVersions,
         afterAlternativeVersions,
         lifecycle: edit.lifecycle ?? null
       }
       this.#atomicElements.set(element, state)
       this.#undoRedoService.pushElement(element)
+      for (const uri of edit.resources ?? []) this.#resourceHistory.set(uri.toString(), uri)
       return { status: 'applied', element }
     } catch (error) {
       for (const single of singles.reverse()) {
@@ -218,11 +226,18 @@ export class MonacoUndoAdapter {
   }
 
   async undo(model: monaco.editor.ITextModel): Promise<MonacoUndoRedoResult> {
-    return this.#runUndoRedo('undo', model)
+    return this.#runUndoRedo('undo', model.uri)
   }
 
   async redo(model: monaco.editor.ITextModel): Promise<MonacoUndoRedoResult> {
-    return this.#runUndoRedo('redo', model)
+    return this.#runUndoRedo('redo', model.uri)
+  }
+
+  hasResourceHistory(uri: monaco.Uri): boolean { return this.#resourceHistory.has(uri.toString()) }
+  undoResource(uri: monaco.Uri): Promise<MonacoUndoRedoResult> { return this.#runUndoRedo('undo', uri) }
+  redoResource(uri: monaco.Uri): Promise<MonacoUndoRedoResult> { return this.#runUndoRedo('redo', uri) }
+  disposeResourceHistory(): void {
+    for (const uri of [...this.#resourceHistory.values()]) this.invalidateResource(uri)
   }
 
   closeBoundary(model: monaco.editor.ITextModel): void {
@@ -254,45 +269,50 @@ export class MonacoUndoAdapter {
   }
 
   invalidate(model: monaco.editor.ITextModel): void {
-    const invalidated = new Map<string, monaco.editor.ITextModel>([
-      [model.uri.toString(), model]
+    this.invalidateResource(model.uri)
+  }
+
+  invalidateResource(uri: monaco.Uri): void {
+    const invalidated = new Map<string, monaco.Uri>([
+      [uri.toString(), uri]
     ])
-    const pending = [model]
+    const pending = [uri]
     while (pending.length > 0) {
       const current = pending.pop()
       if (!current) {
         continue
       }
-      const elements = this.#undoRedoService.getElements(current.uri)
+      const elements = this.#undoRedoService.getElements(current)
       for (const element of [...elements.past, ...elements.future]) {
         const atomic = this.#atomicElements.get(element as object)
         if (!atomic) {
           continue
         }
-        for (const coupledModel of atomic.models) {
-          const resource = coupledModel.uri.toString()
+        for (const coupledResource of atomic.resources) {
+          const resource = coupledResource.toString()
           if (!invalidated.has(resource)) {
-            invalidated.set(resource, coupledModel)
-            pending.push(coupledModel)
+            invalidated.set(resource, coupledResource)
+            pending.push(coupledResource)
           }
         }
       }
     }
 
-    for (const invalidatedModel of invalidated.values()) {
-      this.#undoRedoService.removeElements(invalidatedModel.uri)
+    for (const resource of invalidated.values()) {
+      this.#undoRedoService.removeElements(resource)
+      this.#resourceHistory.delete(resource.toString())
     }
   }
 
   async #runUndoRedo(
     direction: 'undo' | 'redo',
-    model: monaco.editor.ITextModel
+    uri: monaco.Uri
   ): Promise<MonacoUndoRedoResult> {
     if (this.#busy) {
       return { status: 'conflict', reason: 'Monaco undo adapter is busy' }
     }
 
-    const elements = this.#undoRedoService.getElements(model.uri)
+    const elements = this.#undoRedoService.getElements(uri)
     const element = (direction === 'undo' ? elements.past : elements.future).at(-1)
     if (!element) {
       return { status: 'noop' }
@@ -308,7 +328,7 @@ export class MonacoUndoAdapter {
 
     this.#busy = true
     try {
-      await this.#undoRedoService[direction](model.uri)
+      await this.#undoRedoService[direction](uri)
       return { status: 'applied' }
     } finally {
       this.#busy = false
@@ -322,14 +342,16 @@ export class MonacoUndoAdapter {
     const lifecycleConflict = atomic.lifecycle?.preflight(direction)
     if (lifecycleConflict) return lifecycleConflict
 
-    for (const model of atomic.models) {
-      const resource = model.uri.toString()
-      const elements = this.#undoRedoService.getElements(model.uri)
+    for (const uri of atomic.resources) {
+      const resource = uri.toString()
+      const elements = this.#undoRedoService.getElements(uri)
       const top = (direction === 'undo' ? elements.past : elements.future).at(-1)
       if (top !== atomic.element) {
         return `Atomic ${direction} is not at the history boundary for ${resource}`
       }
-
+    }
+    for (const model of atomic.models) {
+      const resource = model.uri.toString()
       const expectedAlternativeVersion =
         direction === 'undo'
           ? atomic.afterAlternativeVersions.get(resource)
@@ -344,9 +366,10 @@ export class MonacoUndoAdapter {
 }
 
 function validateAtomicTextEdit(edit: MonacoAtomicTextEdit): string | null {
-  if (edit.models.length === 0) {
-    return 'Atomic workspace edit has no models'
+  if (edit.models.length === 0 && !edit.resources?.length) {
+    return 'Atomic workspace edit has no models or resources'
   }
+  if (edit.resources?.length && !edit.lifecycle) return 'Atomic resources require a lifecycle'
 
   const resources = new Set<string>()
   for (const { model, edits, beforeSelections, afterSelections } of edit.models) {

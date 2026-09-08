@@ -214,7 +214,10 @@ describe('MonacoWorkspaceSourceRepository', () => {
 
     await expect(repository.undo(filePath)).resolves.toMatchObject({ status: 'applied' })
     expect(repository.getSnapshot().files.get(filePath)?.text.getText()).toBe('Main')
-    expect(repository.getSnapshot().resources.has(resourcePath)).toBe(true)
+    expect(repository.getSnapshot().resources.has(resourcePath)).toBe(false)
+    await expect(repository.redo(resourcePath)).resolves.toMatchObject({ status: 'applied' })
+    expect(repository.getSnapshot().resources.get(resourcePath)?.contentsBase64).toBe('aW1hZ2U=')
+    expect(repository.getSnapshot().files.get(filePath)?.text.getText()).toBe('Main#image("assets/image.png")')
   })
 
   test('rejects conflicting resources before applying source edits', () => {

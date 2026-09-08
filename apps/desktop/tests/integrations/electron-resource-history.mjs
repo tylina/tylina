@@ -23,6 +23,7 @@ try {
   await ready()
   await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById('tylina.display.split-view').click())
   const source = page.getByTestId('monaco-source-editor')
+  await expect(source).toContainText('Resource history')
   await source.click({ position: { x: 180, y: 12 } })
   await page.keyboard.press('ControlOrMeta+End')
   // Feed image bytes through the real paste handler without replacing the user's system clipboard.
@@ -39,11 +40,6 @@ try {
   assert.equal(assets.length, 1)
   const imagePath = join(directory, 'assets', assets[0]), originalBytes = await readFile(imagePath)
   await ready()
-  // The native watcher observes removal of an enrolled image and its reference as an external edit.
-  const external = '= External version\n\nThe image was removed.\n'
-  await unlink(imagePath); await writeFile(path, external)
-  await expect.poll(() => source.innerText(), { timeout: 20_000 }).toContain('External')
-  await ready()
   const save = () => app.evaluate(({ Menu }) => {
     const item = Menu.getApplicationMenu().items.flatMap((menu) => menu.submenu?.items ?? [])
       .find((item) => item.accelerator === 'CmdOrCtrl+S')
@@ -55,6 +51,18 @@ try {
     await page.keyboard.press(redo ? 'ControlOrMeta+Shift+Z' : 'ControlOrMeta+Z')
     await save()
   }
+  await undo()
+  await expect.poll(() => readFile(path, 'utf8'), { timeout: 15_000 }).toBe('= Resource history\n\n')
+  await expect.poll(() => readFile(imagePath).then(() => false, (error) => error.code === 'ENOENT')).toBe(true)
+  await undo(true)
+  await expect.poll(() => readFile(path, 'utf8')).toBe(withImage)
+  await expect.poll(() => readFile(imagePath).catch(() => null)).toEqual(originalBytes)
+  await ready()
+  // The native watcher observes removal of an enrolled image and its reference as an external edit.
+  const external = '= External version\n\nThe image was removed.\n'
+  await unlink(imagePath); await writeFile(path, external)
+  await expect.poll(() => source.innerText(), { timeout: 20_000 }).toContain('External')
+  await ready()
   await undo()
   await expect.poll(() => readFile(path, 'utf8'), { timeout: 15_000 }).toBe(withImage)
   await expect.poll(() => readFile(imagePath).catch(() => null), { timeout: 15_000 }).toEqual(originalBytes)

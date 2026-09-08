@@ -22,6 +22,7 @@ import {
 } from './workspace-source-repository'
 import { createWorkspaceSourceLanguageId } from './source-language'
 import { applyExternalWorkspaceEdit } from './external-workspace-edit'
+import { createWorkspaceResourceLifecycle } from './workspace-resources'
 import type {
   Disposable,
   WorkspaceSourceChange,
@@ -101,6 +102,7 @@ export class MonacoWorkspaceSourceRepository {
   readonly #repository: WorkspaceSourceRepository
   readonly #undoAdapter: MonacoUndoAdapter
   readonly #documentHistory: MonacoDocumentHistoryController
+  readonly #resourceUri: (path: string) => monaco.Uri
   readonly #temporaryDocumentEdits =
     new WeakMap<MonacoTemporaryDocumentTextEditSession, TemporaryDocumentTextEditState>()
 
@@ -127,6 +129,7 @@ export class MonacoWorkspaceSourceRepository {
       )
     })
     this.#undoAdapter = undoAdapter ?? new MonacoUndoAdapter()
+    this.#resourceUri = (path) => createModelUri ? monaco.Uri.parse(createModelUri(path)) : monaco.Uri.file(path)
     this.#documentHistory = documentHistory ?? new MonacoDocumentHistoryController()
   }
 
@@ -185,7 +188,7 @@ export class MonacoWorkspaceSourceRepository {
   }
 
   applyExternalSnapshot(baseline: WorkspaceSourceBaseline): WorkspaceSourceSnapshot {
-    applyExternalWorkspaceEdit(this.#repository, this.#undoAdapter, baseline)
+    applyExternalWorkspaceEdit(this.#repository, this.#undoAdapter, baseline, this.#resourceUri)
     this.#documentHistory.reset()
     return this.#repository.getSnapshot()
   }
@@ -297,14 +300,11 @@ export class MonacoWorkspaceSourceRepository {
       deleteFiles.length > 0 ||
       nextMainFilePath !== snapshot.mainFilePath
 
-    if (command.files.length === 0 && !hasFileLifecycle) {
-      return command.resources?.length
-        ? { status: 'invalid', reason: 'Workspace resource creation requires a source edit' }
-        : { status: 'noop', snapshot }
-    }
-
     const resources = normalizeResourceCreations(command.resources ?? [], snapshot.resources)
     if ('reason' in resources) return { status: 'invalid', reason: resources.reason }
+    if (resources.resources.some(({ path }) => nextPaths.has(path))) {
+      return { status: 'invalid', reason: 'Workspace resource conflicts with a source file' }
+    }
 
     const seenFiles = new Set<string>()
     const normalizedFiles: Array<{
@@ -364,6 +364,7 @@ export class MonacoWorkspaceSourceRepository {
 
     if (
       !hasFileLifecycle &&
+      resources.resources.length === 0 &&
       normalizedFiles.every(({ currentText, edits }) =>
         edits.every((edit) => currentText.slice(edit.start, edit.end) === edit.insert)
       )
@@ -401,7 +402,7 @@ export class MonacoWorkspaceSourceRepository {
         for (const model of prepared?.historyModels ?? []) {
           addHistoryModel(requireMonacoTextModel(model))
         }
-        if (prepared) {
+        if (prepared || resources.resources.length) {
           if (snapshot.mainFilePath !== null) addHistoryModel(this.getModel(snapshot.mainFilePath))
           if (nextMainFilePath !== null) addHistoryModel(this.getModel(nextMainFilePath))
         }
@@ -410,7 +411,11 @@ export class MonacoWorkspaceSourceRepository {
           label: command.label,
           code: command.code,
           models,
-          lifecycle: prepared?.lifecycle
+          resources: resources.resources.map(({ path }) => this.#resourceUri(path)),
+          lifecycle: resources.resources.length ? createWorkspaceResourceLifecycle(this.#repository,
+            new Map(resources.resources.map(({ path }) => [path, null])),
+            new Map(resources.resources.map((resource) => [resource.path, resource])), prepared?.lifecycle)
+            : prepared?.lifecycle
         })
         if (applied.status === 'applied') {
           prepared?.commit()
@@ -584,6 +589,7 @@ export class MonacoWorkspaceSourceRepository {
     for (const model of this.#repository.getMaterializedModels()) {
       this.#undoAdapter.invalidate(requireMonacoTextModel(model))
     }
+    this.#undoAdapter.disposeResourceHistory()
     this.#repository.dispose()
   }
 
@@ -593,6 +599,12 @@ export class MonacoWorkspaceSourceRepository {
   ): Promise<MonacoWorkspaceUndoRedoResult> {
     const file = this.#repository.getSnapshot().files.get(filePath)
     const retained = file ? null : this.#repository.getRetainedHistoryModel(filePath)
+    const resourceUri = this.#resourceUri(filePath)
+    if (!file && !retained && this.#undoAdapter.hasResourceHistory(resourceUri)) {
+      const result = await this.#repository.runWorkspaceMutationAsync(direction,
+        () => direction === 'undo' ? this.#undoAdapter.undoResource(resourceUri) : this.#undoAdapter.redoResource(resourceUri))
+      return result.status === 'conflict' ? result : { ...result, snapshot: this.#repository.getSnapshot() }
+    }
     if (!file && !retained) {
       return {
         status: 'invalid',

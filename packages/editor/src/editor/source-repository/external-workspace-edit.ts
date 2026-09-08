@@ -4,11 +4,13 @@ import type { MonacoAtomicModelEdit, MonacoUndoAdapter } from './monaco-undo-ada
 import { requireMonacoTextModel } from './monaco-text-model'
 import type { WorkspaceSourceRepository } from './workspace-source-repository'
 import type { WorkspaceSourceBaseline, WorkspaceSourceResource } from './types'
-import { areResourcesEqual } from './workspace-resources'
+import { areResourcesEqual, createWorkspaceResourceLifecycle } from './workspace-resources'
+import type * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 /** An admitted host snapshot is one canonical WorkspaceEdit, preserving all earlier model history. */
 export function applyExternalWorkspaceEdit(
-  repository: WorkspaceSourceRepository, undo: MonacoUndoAdapter, baseline: WorkspaceSourceBaseline
+  repository: WorkspaceSourceRepository, undo: MonacoUndoAdapter, baseline: WorkspaceSourceBaseline,
+  resourceUri: (path: string) => monaco.Uri
 ): void {
   const before = repository.getSnapshot()
   if (baseline.mainFilePath !== null && baseline.files[baseline.mainFilePath] === undefined) throw new Error('The external workspace main file is missing')
@@ -66,23 +68,8 @@ export function applyExternalWorkspaceEdit(
       if (before.mainFilePath !== null) addHistory(requireMonacoTextModel(repository.getModel(before.mainFilePath)))
       if (baseline.mainFilePath !== null) addHistory(requireMonacoTextModel(repository.getModel(baseline.mainFilePath)))
       const result = undo.applyAtomicTextEdit({ label: 'Apply external workspace changes', code: 'tylina.externalWorkspaceEdit', models,
-        lifecycle: {
-          preflight(direction) {
-            const fileConflict = prepared?.lifecycle.preflight(direction)
-            if (fileConflict) return fileConflict
-            const expected = direction === 'undo' ? afterResources : beforeResources
-            const current = repository.getSnapshot().resources
-            for (const [path, resource] of expected) {
-              const actual = current.get(path)
-              if (resource ? !actual || !areResourcesEqual(resource, actual) : actual !== undefined) {
-                return `Workspace ${direction} resource changed: ${path}`
-              }
-            }
-            return null
-          },
-          undo() { prepared?.lifecycle.undo(); repository.stageResourceChanges(beforeResources) },
-          redo() { prepared?.lifecycle.redo(); repository.stageResourceChanges(afterResources) }
-        }
+        resources: [...afterResources.keys()].map(resourceUri),
+        lifecycle: createWorkspaceResourceLifecycle(repository, beforeResources, afterResources, prepared?.lifecycle)
       })
       if (result.status !== 'applied') throw new Error(result.status === 'invalid' ? result.reason : 'External workspace changes produced no history action')
       prepared?.commit()

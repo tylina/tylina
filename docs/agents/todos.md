@@ -34,6 +34,8 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       DSH 的 WASM/native bundle 使用同一工具和 Skills，在实际宿主验收加载、编辑、保存、
       会话隔离和销毁，不把已存在的基础接入重新列为未实现。
 - [ ] 补齐 Draft 二进制资源和文件移动／重命名的统一 Undo；
+      纯资源工作区及图片粘贴已加入同一 Monaco Undo，资源与正文共同恢复；
+      真实 Web 已验证资源删除、保存失败重试及恢复后编译，Electron 已验证原始磁盘字节与联合 Undo/Redo。
       Web 与 Electron 已将无 main 界面投影、Agent 文件命令、保存及全局 Undo 接入同一源码仓库。
       无 main 的手动文本编辑沿用 Source/Split、每文件 Undo 和实时 Agent 选区；
       真实窗口已验证无 main 编辑、main 创建和删除、Undo/Redo 后重新编译；
@@ -96,7 +98,8 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
 
 - [ ] 完成 text、text selection、structure selection、empty structure 与 invisible segment 的 Delete/Backspace 矩阵。
 - [ ] 完成 Enter、Shift+Enter、Cmd+Enter 在 text caret、text selection、structure selection 与 lens 中的跨平台矩阵。
-- [ ] 把 `MonacoUndoAdapter` 的 file lifecycle 支持扩展到 rename 和 binary resource element，并接入文件树的 revisioned durability queue。
+- [ ] 把已支持 binary resource element 的 `MonacoUndoAdapter` 扩展到 rename，
+      并接入文件树的 revisioned durability queue。
 
 ### IME 与慢编译
 

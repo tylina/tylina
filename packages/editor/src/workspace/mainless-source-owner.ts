@@ -5,6 +5,8 @@ import type { EditorSourceRuntime, WorkspaceRefreshOptions } from '../editor/sou
 import type { WorkspaceSourceEvent, WorkspaceSourceSnapshot } from '../editor/source-repository/types'
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import { createPersistedWorkspaceRecord } from './persistence-model'
+import { areResourcesEqual } from '../editor/source-repository/workspace-resources'
+import type { WorkspaceSourceResource } from '../editor/source-repository/types'
 
 export type WorkspaceSourceProjection = (event: WorkspaceSourceEvent) => boolean
 
@@ -57,7 +59,8 @@ export function createMainlessSourceOwner(options: {
       }
       if (!options.record.current || options.record.current.rootPath !== rootPath) return false
       if ('snapshot' in event) {
-        historyPath = event.files[0]?.filePath ?? historyPath
+        historyPath = event.files[0]?.filePath ?? firstChangedResource(
+          new Map(Object.entries(options.record.current.resources)), event.snapshot.resources) ?? historyPath
         project(event.snapshot)
       }
       return true
@@ -72,7 +75,8 @@ export function createMainlessSourceOwner(options: {
       else if (refresh.history === 'external') {
         const affected = [...new Set([...before.files.keys(), ...Object.keys(next.files)])]
           .find((path) => before.files.get(path)?.text.getText() !== next.files[path]?.contents)
-        historyPath = before.mainFilePath ?? next.mainFilePath ?? affected ?? historyPath
+        historyPath = before.mainFilePath ?? next.mainFilePath ?? affected ??
+          firstChangedResource(before.resources, new Map(Object.entries(next.resources))) ?? historyPath
       }
       historyPath ??= next.activeSourceFilePath ?? Object.keys(next.files)[0] ?? null
       options.record.current = next
@@ -87,6 +91,13 @@ export function createMainlessSourceOwner(options: {
       }
     }
   }
+}
+
+function firstChangedResource(before: ReadonlyMap<string, WorkspaceSourceResource>, after: ReadonlyMap<string, WorkspaceSourceResource>): string | undefined {
+  return [...new Set([...before.keys(), ...after.keys()])].find((path) => {
+    const previous = before.get(path), next = after.get(path)
+    return !previous || !next || !areResourcesEqual(previous, next)
+  })
 }
 
 export function projectBrowsingSourceSnapshot(record: PersistedWorkspaceRecord, snapshot: WorkspaceSourceSnapshot): PersistedWorkspaceRecord {
