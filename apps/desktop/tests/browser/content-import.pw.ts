@@ -19,6 +19,11 @@ test('imports semantic HTML through real compilation into the captured Source se
   const dialog = page.getByRole('dialog', { name: 'Import Content', exact: true })
   const raw = dialog.getByRole('textbox', { name: 'Content to import' })
   await expect(raw).toBeFocused()
+  const toolbar = (await dialog.locator('.contentImportSourceToolbar').boundingBox())!
+  const pane = (await dialog.locator('.contentImportSourcePane').boundingBox())!
+  const inputBounds = (await raw.boundingBox())!
+  expect(inputBounds.y).toBeCloseTo(toolbar.y + toolbar.height, 0)
+  expect(inputBounds.height).toBeGreaterThan(pane.height * 0.8)
   await raw.fill('<strong>Imported 世界</strong>')
   await dialog.getByRole('combobox', { name: 'Format', exact: true }).selectOption('html')
   await expect(dialog.locator('.editorToolPreviewPages img').first()).toBeVisible()

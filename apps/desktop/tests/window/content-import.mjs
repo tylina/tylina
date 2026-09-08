@@ -30,7 +30,13 @@ try {
   await app.evaluate(({ clipboard }) => clipboard.write({ text: 'Native clipboard', html: '<p><strong>Native clipboard</strong></p>' }))
   await menu('Import Content…')
   const dialog = page.getByRole('dialog', { name: 'Import Content', exact: true })
-  await expect(dialog.getByRole('textbox', { name: 'Content to import' })).toBeFocused()
+  const input = dialog.getByRole('textbox', { name: 'Content to import' })
+  await expect(input).toBeFocused()
+  const toolbar = await dialog.locator('.contentImportSourceToolbar').boundingBox()
+  const pane = await dialog.locator('.contentImportSourcePane').boundingBox()
+  const inputBounds = await input.boundingBox()
+  expect(inputBounds.y).toBeCloseTo(toolbar.y + toolbar.height, 0)
+  expect(inputBounds.height).toBeGreaterThan(pane.height * 0.8)
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+V' : 'Control+V')
   await expect(dialog.locator('.contentImportSourceTabButton')).toHaveCount(2)
   await expect(dialog.getByRole('button', { name: 'Insert', exact: true })).toBeEnabled({ timeout: 30_000 }).catch(async (error) => {
@@ -39,6 +45,7 @@ try {
     throw error
   })
   await expect(dialog.locator('.editorToolPreviewPages img').first()).toBeVisible()
+  await page.screenshot({ path: join(root, '.benchmarks/electron-content-import-dialog.png') })
   await dialog.getByRole('button', { name: 'Insert', exact: true }).click()
   await expect.poll(() => readFile(main, 'utf8')).toContain('Native clipboard')
   const inserted = await readFile(main, 'utf8')

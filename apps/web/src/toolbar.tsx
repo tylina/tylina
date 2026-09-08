@@ -2,7 +2,7 @@ import { useEffect, useReducer, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { IconSettings, IconFilePlus,
   IconFolderOpen, IconDownload, IconDeviceFloppy, IconCopy, IconTypography, IconChartBar,
-  IconHistory } from '@tabler/icons-react'
+  IconHistory, IconSparkles } from '@tabler/icons-react'
 import { translateBrowser as t, type createBrowserHost } from '@tylina/browser-host'
 import { createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
 import { HELP_GUIDE_DOCUMENTS, HELP_PRODUCT_DOCUMENTS, HELP_EXTERNAL_URLS } from '@tylina/editor-host/help-documents'
@@ -57,14 +57,14 @@ function Toolbar({ browser, onError, restoreEditor, documentControls }: Props & 
     ...(browser.links ? [[action(t('workspaceLinks'), () => browser.links!.show('share'))]] : []),
     [{ ...action(t('history'), browser.history.show, <IconHistory {...icon} />), disabled: !fileState.canShowHistory }],
     [{ ...action(t('importContent'), browser.editor.commands.importContent.emit), focus: 'editor' as const }],
-    [exports[0], exports[2]]
+    [exports[0], exports[2]],
+    [{ ...action(t('settings'), () => { void host.editorSettings?.showSettings() }, <IconSettings {...icon} />, `${mod},`), disabled: false }]
   ]
   const editing = createEditorMenus(browser, onError)
   const toolGroups = [
-    [action('Agent', browser.showAgent, undefined, `⇧${mod}A`)],
+    [action('Agent', browser.showAgent, <IconSparkles {...icon} />, `⇧${mod}A`)],
     [action(t('fonts'), () => tools.commands.fonts.emit(), <IconTypography {...icon} />),
-      action(t('statistics'), () => tools.commands.statistics.emit(), <IconChartBar {...icon} />)],
-    [{ ...action(t('settings'), () => { void host.editorSettings?.showSettings() }, <IconSettings {...icon} />, `${mod},`), disabled: false }]
+      action(t('statistics'), () => tools.commands.statistics.emit(), <IconChartBar {...icon} />)]
   ]
   const library = browser.templates.library.read()
   const templates = [
