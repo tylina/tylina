@@ -35,7 +35,12 @@ Repeat with `TYLINA_DOCUMENT_TRAVERSAL_MODE=split-right`. The default phases are
 Right and Left; `TYLINA_DOCUMENT_TRAVERSAL_PHASES=right,left` selects a subset. Traversal checks
 provider-backed feedback, progress toward the endpoint and unchanged canonical source. It can
 cross Document and source-lens surfaces according to the editor's existing navigation contract.
-This fixed fixture does not cover arbitrary packages, drag autoscroll or physical IME input.
+The matrix's cross-page drag holds the pointer at the lower viewport edge until the next-page
+endpoint becomes visible, then checks exact source endpoints, boxes on both pages and stopped
+scrolling after release. Only positioning the initial anchor uses programmatic scrolling.
+Run just this check with `TYLINA_DOCUMENT_MATRIX_TARGETS=cross-page-autoscroll`.
+The explicit `cross-page-drag` target retains the programmatic destination-scroll variant.
+This fixed fixture does not cover arbitrary packages, upward edge scrolling or physical IME input.
 Run these GUI suites serially, with no concurrent builds or other interaction benchmarks.
 
 ## Web stability checks

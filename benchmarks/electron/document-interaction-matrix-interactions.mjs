@@ -1,3 +1,4 @@
+import { dragScrollToPoint, assertDragScrollStopped } from './document-drag-edge-scroll.mjs'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 
@@ -152,12 +153,13 @@ export async function runDocumentInteractionMatrix({
         source
       })
     : null
-  const crossPageDrag = includesTarget('cross-page-drag')
+  const crossPageDrag = includesTarget('cross-page-drag') || includesTarget('cross-page-autoscroll')
     ? await verifyCrossPageDrag({
         client,
         workspaceRootPath,
         mainFilePath,
-        source
+        source,
+        autoScroll: includesTarget('cross-page-autoscroll')
       })
     : null
 
@@ -390,7 +392,8 @@ async function verifyCrossPageDrag(options) {
     buttons: 1,
     clickCount: 1
   })
-  await scrollPointIntoView(options.client, points.focus)
+  if (options.autoScroll) await dragScrollToPoint(options.client, points.focus)
+  else await scrollPointIntoView(options.client, points.focus)
   const focus = await readClientPoint(options.client, points.focus)
   await options.client.send('Input.dispatchMouseEvent', {
     type: 'mouseMoved',
@@ -431,6 +434,7 @@ async function verifyCrossPageDrag(options) {
     timeoutMs: 5_000,
     description: 'cross-page pointer selection with visible boxes on both pages'
   })
+  if (options.autoScroll) await assertDragScrollStopped(options.client)
   return state
 }
 
