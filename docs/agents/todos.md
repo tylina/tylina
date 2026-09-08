@@ -92,7 +92,9 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
 - [ ] 梳理全部 Skills 的渐进发现、核心约束、领域资源和脚本；用实际 Agent 验证任务闭环。
 - [ ] 对照 Typst Web Playground、typst-assets、Noto CJK 与 IBM Plex 审核字体覆盖、许可和懒加载。
       字体面板已传递实际 FontInfo.axes，真实 Native LSP 与 Web/WASM 验证了 Fira Code 的 300–700；
-      列表不预加载该字体，点击样例后才下载；本地改动尚待匹配产物发布。
+      列表不预加载该字体，点击样例后才下载；
+      本地 WASM 与 macOS Native 已重建并对齐 Tinymist 提交 e783f482，真实 LSP 与生产 Web 字体检查通过；
+      仍待匹配产物发布，其它 Native 平台留到最终统一 CI。
       补充时固定上游文件和独立许可证，验证真实字体元数据与按需加载，不复制整个 Playground 目录。
       真实 WASM 已复现：纯拉丁文档的首选 Libertinus 尚未加载时，
       临时 fallback 会额外请求约 17 MB 的 Noto Sans SC；关闭 fallback 后只请求 Libertinus。
