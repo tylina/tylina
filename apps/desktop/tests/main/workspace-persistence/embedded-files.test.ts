@@ -28,14 +28,14 @@ describe('host-backed files', () => {
     await Promise.all([a, b])
     const current = (await database.readWorkspace(initial.workspace.rootPath))!
     expect(current.files['/workspaces/test/part.typ'].contents).toBe('\uFEFFIncluded\r\n')
-    expect(current.fileModes?.['/workspaces/test/part.typ']).toBe(0o750)
+    expect(current.entryModes?.['/workspaces/test/part.typ']).toBe(0o750)
     expect(current.filePaths).toContain('/workspaces/test/big.bin')
     expect(onSave).not.toHaveBeenCalled()
     expect(notify).toHaveBeenCalledOnce()
     const desired = structuredClone(initial.workspace)
     desired.files['/workspaces/test/main.typ'].contents = 'Edited'
     const merged = mergeWorkspaceChanges(current, initial.workspace, desired)
-    expect(merged.workspace.fileModes?.['/workspaces/test/part.typ']).toBe(0o750)
+    expect(merged.workspace.entryModes?.['/workspaces/test/part.typ']).toBe(0o750)
     expect(merged.conflicts).toEqual([])
     expect(merged.workspace.files['/workspaces/test/part.typ']).toBeDefined()
     expect(merged.workspace.filePaths).toContain('/workspaces/test/big.bin')

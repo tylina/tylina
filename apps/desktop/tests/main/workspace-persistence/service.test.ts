@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { tmpdir } from 'node:os'
 
@@ -25,7 +25,7 @@ const sessionFixture: PersistedWorkspaceSession = {
       rootPath: draftRootPath,
       mainFilePath: draftMainFilePath,
       activeSourceFilePath: draftMainFilePath,
-      fileModes: { [draftMainFilePath]: 0o640 },
+      entryModes: { [draftMainFilePath]: 0o640 },
       files: {
         [draftMainFilePath]: { path: draftMainFilePath, contents: '= Main\n' }
       },
@@ -572,6 +572,8 @@ describe('workspace persistence service', () => {
           activeSourceFilePath: null,
           filePaths: [chapterFilePath, imagePath, mainFilePath],
           folders: [join(dir, 'chapters'), join(dir, 'images')],
+          entryModes: { [join(dir, 'chapters')]: (await stat(join(dir, 'chapters'))).mode & 0o777,
+            [join(dir, 'images')]: (await stat(join(dir, 'images'))).mode & 0o777 },
           files: {},
           resources: {}
         },
@@ -895,7 +897,7 @@ describe('workspace persistence service', () => {
           rootPath: draftRootPath,
           mainFilePath: draftMainFilePath,
           activeSourceFilePath: draftMainFilePath,
-          fileModes: { [draftMainFilePath]: 0o666 & ~process.umask() },
+          entryModes: { [draftMainFilePath]: 0o666 & ~process.umask() },
           files: {
             [draftMainFilePath]: { path: draftMainFilePath, contents: '= Draft\n' }
           },

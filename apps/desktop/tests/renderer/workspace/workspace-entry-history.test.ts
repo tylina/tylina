@@ -31,10 +31,13 @@ test('directory preparation discovers nested entries but never reads unrelated s
   const f = setup(), root = '/project/large', nested = `${root}/nested`
   f.owner.snapshot().folders!.push(nested)
   f.owner.snapshot().filePaths!.push(`${nested}/data.bin`)
-  const discover = vi.fn(async (_path: string) => {})
+  const discover = vi.fn(async (path: string) => {
+    if (path === '/project') f.owner.snapshot().entryModes = { [root]: 0o700 }
+  })
   f.owner.discoverDirectory = discover
   await prepareWorkspaceEntryHistory(f.owner, { rootPath: '/project', path: root })
-  expect(discover.mock.calls.map(([path]) => path)).toEqual([root, nested])
+  expect(discover.mock.calls.map(([path]) => path)).toEqual(['/project', root, nested])
+  expect(f.owner.snapshot().entryModes?.[root]).toBe(0o700)
   expect(f.materialize).toHaveBeenCalledExactlyOnceWith(`${nested}/data.bin`)
 })
 

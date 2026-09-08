@@ -1,4 +1,4 @@
-import { requireWorkspaceFileMode } from '@tylina/editor-host/workspace-file-modes'
+import { requireWorkspaceEntryMode } from '@tylina/editor-host/workspace-entry-modes'
 import { randomUUID } from 'node:crypto'
 import { chmod, link, mkdir, open, rename, rm, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
@@ -65,7 +65,7 @@ async function writeAtomicFile(
   encoding?: BufferEncoding,
   creationMode?: number
 ): Promise<void> {
-  if (creationMode !== undefined) requireWorkspaceFileMode(creationMode)
+  if (creationMode !== undefined) requireWorkspaceEntryMode(creationMode)
   await mkdir(dirname(path), { recursive: true })
   const existingMode = await stat(path).then((value) => value.mode).catch(() => creationMode)
   const temporaryPath = `${path}${ATOMIC_TEMPORARY_FILE_MARKER}${randomUUID()}.tmp`

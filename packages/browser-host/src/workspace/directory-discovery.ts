@@ -1,4 +1,4 @@
-import { requireWorkspaceFileMode } from '@tylina/editor-host/workspace-file-modes'
+import { requireWorkspaceEntryMode } from '@tylina/editor-host/workspace-entry-modes'
 import type { WorkspaceDirectoryEntry } from '@tylina/editor-host/workspace-file-system'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { createWorkspacePathChild, createWorkspacePathBasename, createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
@@ -21,9 +21,12 @@ export function discoverWorkspaceDirectory(workspace: PersistedWorkspaceRecord, 
     if (entry.kind === 'file') {
       if (!deletedFiles.has(path) && !folders.has(path)) {
         files.add(path)
-        if (entry.mode !== undefined) workspace.fileModes = { ...workspace.fileModes, [path]: requireWorkspaceFileMode(entry.mode) }
+        if (entry.mode !== undefined) workspace.entryModes = { ...workspace.entryModes, [path]: requireWorkspaceEntryMode(entry.mode) }
       }
-    } else if (!files.has(path) && !workspace.files[path] && !workspace.resources[path]) folders.add(path)
+    } else if (!files.has(path) && !workspace.files[path] && !workspace.resources[path]) {
+      folders.add(path)
+      if (entry.mode !== undefined) workspace.entryModes = { ...workspace.entryModes, [path]: requireWorkspaceEntryMode(entry.mode) }
+    }
   }
   if (files.size + folders.size > 16_384) throw new Error('The directory index exceeds its metadata limit')
   workspace.filePaths = [...files].sort()

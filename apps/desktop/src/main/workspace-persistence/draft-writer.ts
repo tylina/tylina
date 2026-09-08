@@ -1,4 +1,5 @@
-import { lstat, mkdir, readFile, readdir, rm, rmdir } from 'node:fs/promises'
+import { chmod, lstat, mkdir, readFile, readdir, rm, rmdir } from 'node:fs/promises'
+import { requireWorkspaceEntryMode } from '@tylina/editor-host/workspace-entry-modes'
 import { dirname, isAbsolute, join, relative, sep } from 'node:path'
 import type { PersistedDraftFile } from './drafts'
 import { writeAtomicBufferFile, writeAtomicTextFile } from './atomic-file'
@@ -10,11 +11,27 @@ export async function writeDraftContents(draft: PersistedDraftFile): Promise<voi
     ...draft.resources.map(resource => resource.storagePath)]
   if (new Set(destinations).size !== destinations.length) throw new Error('Duplicate Draft file destination')
   for (const path of destinations) await validateDestination(draft.dirPath, path)
-  for (const path of draft.directories ?? []) await validateDestination(draft.dirPath, path, true)
+  for (const path of draft.directories ?? []) {
+    await validateDestination(draft.dirPath, path, true)
+    if (draft.directoryModes?.[path] !== undefined) requireWorkspaceEntryMode(draft.directoryModes[path])
+  }
 
   const previousFiles: string[] = [], previousDirectories: string[] = []
   await collectFiles(draft.dirPath, previousFiles, previousDirectories)
-  for (const path of draft.directories ?? []) await mkdir(path, { recursive: true })
+  const createdDirectories: string[] = []
+  for (const path of [...draft.directories ?? []].sort((a, b) => a.length - b.length)) {
+    if (previousDirectories.includes(path)) continue
+    const mode = draft.directoryModes?.[path]
+    await mkdir(dirname(path), { recursive: true })
+    try {
+      await mkdir(path, mode === undefined ? undefined : { mode: mode | 0o700 })
+      createdDirectories.push(path)
+    } catch (error) {
+      if (!hasCode(error, 'EEXIST')) throw error
+      // Another writer owns this directory. Validate its kind without changing its permissions.
+      await validateDestination(draft.dirPath, path, true)
+    }
+  }
   for (const file of draft.files) {
     if (!await hasBytes(file.storagePath, Buffer.from(file.contents, 'utf8'))) {
       await writeAtomicTextFile(file.storagePath, file.contents, file.mode)
@@ -23,6 +40,10 @@ export async function writeDraftContents(draft: PersistedDraftFile): Promise<voi
   for (const resource of draft.resources) {
     const bytes = Buffer.from(resource.contentsBase64, 'base64')
     if (!await hasBytes(resource.storagePath, bytes)) await writeAtomicBufferFile(resource.storagePath, bytes, resource.mode)
+  }
+  for (const path of createdDirectories.reverse()) {
+    const mode = draft.directoryModes?.[path]
+    if (mode !== undefined) await chmod(path, mode)
   }
   // A failed content write must not announce a new main or delete files from the previous snapshot.
   await writeAtomicTextFile(draft.metadataPath, `${JSON.stringify(draft.metadata, null, 2)}\n`)

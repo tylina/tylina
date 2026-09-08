@@ -13,7 +13,7 @@ export async function importNodeWorkspaceEntries(root: string, sources: string[]
   const selected = [...new Set(sources.map(path => resolve(path)))]
   if (!selected.length || selected.length > workspaceFileLimit) throw new Error('Select 1–4096 import entries')
   const before: DiskSnapshot = { files: new Map(), folders: new Set(), revision: '' }
-  const desired: DiskSnapshot = { files: new Map(), folders: new Set(), revision: '' }
+  const desired: DiskSnapshot = { files: new Map(), folders: new Set(), folderModes: new Map(), revision: '' }
   const files: { root: string; source: string; destination: string; version: string }[] = []
   const destinations = new Set<string>()
   let totalBytes = 0
@@ -35,6 +35,7 @@ export async function importNodeWorkspaceEntries(root: string, sources: string[]
       if (!info) throw new Error('An import source no longer exists')
       if (info.kind === 'directory') {
         desired.folders.add(destination)
+        if (info.mode !== undefined) desired.folderModes!.set(destination, info.mode)
         for (const entry of await fs.readDirectory(path, signal)) {
           await walk(posix.join(path, entry.name), posix.join(destination, entry.name))
         }

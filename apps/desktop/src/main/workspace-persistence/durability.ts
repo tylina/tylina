@@ -147,7 +147,7 @@ export async function writeExternalWorkspaceChanges({
 
   try {
     await commitWorkspaceFileChanges(rootPath, changes.filter(change => !alreadyDeleted.has(change.path)),
-      baseline.folders, workspace.folders, workspace.fileModes)
+      baseline.folders, workspace.folders, workspace.entryModes)
   } catch (error) {
     if (error instanceof WorkspaceVersionConflict) return { status: 'conflict', paths }
     if (isReadOnlyFileSystemError(error)) {

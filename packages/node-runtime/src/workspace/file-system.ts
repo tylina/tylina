@@ -34,7 +34,8 @@ export function createNodeWorkspaceFileSystem(root: string): WorkspaceFileSystem
       signal?.throwIfAborted()
       const file = await readProjectFile(root, path)
       signal?.throwIfAborted()
-      return file ? { bytes: Uint8Array.from(file.bytes), version: file.version, mode: file.mode & 0o777 } : null
+      return file ? { bytes: Uint8Array.from(file.bytes), version: file.version,
+        ...(file.mode === undefined ? {} : { mode: file.mode & 0o777 }) } : null
     }
   }
 }

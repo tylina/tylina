@@ -61,7 +61,7 @@ export function remapPersistedWorkspaceRecordPaths<T extends {
   documentFileNavigationPolicy?: DocumentFileNavigationPolicy
   folders?: string[]
   filePaths?: string[]
-  fileModes?: Record<string, number>
+  entryModes?: Record<string, number>
   files: Record<string, { path: string; contents: string }>
   resources: Record<string, WorkspaceResource>
 }>(record: T, pathMove: WorkspacePathMove): T {
@@ -73,7 +73,7 @@ export function remapPersistedWorkspaceRecordPaths<T extends {
     documentFileNavigationPolicy: record.documentFileNavigationPolicy
       ? remapDocumentFileNavigationPolicy(record.documentFileNavigationPolicy, pathMove)
       : undefined,
-    fileModes: record.fileModes && Object.fromEntries(Object.entries(record.fileModes).map(([path, mode]) => [remapWorkspacePath(path, pathMove), mode])),
+    entryModes: record.entryModes && Object.fromEntries(Object.entries(record.entryModes).map(([path, mode]) => [remapWorkspacePath(path, pathMove), mode])),
     folders: record.folders?.map((path) => remapWorkspacePath(path, pathMove)),
     filePaths: record.filePaths?.map((path) => remapWorkspacePath(path, pathMove)),
     files: remapWorkspaceFiles(record.files, pathMove),
@@ -116,7 +116,7 @@ function remapWorkspaceStatePaths(
     ...workspace,
     rootPath: remapWorkspacePath(workspace.rootPath, pathMove),
     mainFilePath: remapWorkspacePath(workspace.mainFilePath, pathMove),
-    fileModes: workspace.fileModes && Object.fromEntries(Object.entries(workspace.fileModes).map(([path, mode]) => [remapWorkspacePath(path, pathMove), mode])),
+    entryModes: workspace.entryModes && Object.fromEntries(Object.entries(workspace.entryModes).map(([path, mode]) => [remapWorkspacePath(path, pathMove), mode])),
     folders: workspace.folders?.map((path) => remapWorkspacePath(path, pathMove)),
     filePaths: workspace.filePaths?.map((path) => remapWorkspacePath(path, pathMove)),
     files: remapWorkspaceFiles(workspace.files, pathMove),

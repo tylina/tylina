@@ -1,5 +1,5 @@
-import { copyWorkspaceFileModes, equalWorkspaceFileModes } from '@tylina/editor-host/workspace-file-modes'
-import { createWorkspaceFileModeLifecycle } from './workspace-file-modes'
+import { copyWorkspaceEntryModes, equalWorkspaceEntryModes } from '@tylina/editor-host/workspace-entry-modes'
+import { createWorkspaceEntryModeLifecycle } from './workspace-entry-modes'
 import { assertWorkspaceFolders, createWorkspaceFolderLifecycle, equalWorkspaceFolders } from './workspace-folders'
 import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
 import { detectSourceLineEnding, normalizeSourceFileLineEndings } from '@tylina/editor-host/source-line-endings'
@@ -16,8 +16,8 @@ export function applyExternalWorkspaceEdit(
   resourceUri: (path: string) => monaco.Uri
 ): void {
   const before = repository.getSnapshot()
-  const modes = copyWorkspaceFileModes(before.rootPath, baseline.fileModes ?? before.fileModes)
-  const modesChanged = !equalWorkspaceFileModes(before.fileModes, modes)
+  const modes = copyWorkspaceEntryModes(before.rootPath, baseline.entryModes ?? before.entryModes)
+  const modesChanged = !equalWorkspaceEntryModes(before.entryModes, modes)
   const folders = baseline.folders ?? before.folders
   const foldersChanged = !equalWorkspaceFolders(before.folders, folders)
   assertWorkspaceFolders(before.rootPath, folders, [...Object.keys(baseline.files), ...Object.keys(baseline.resources ?? {})])
@@ -55,14 +55,14 @@ export function applyExternalWorkspaceEdit(
   if (!changesFiles && changedText.length === 0 && afterResources.size === 0 && !foldersChanged) {
     if (discoveredResources.size || modesChanged) repository.runWorkspaceMutation('workspace', () => {
       repository.stageResourceChanges(discoveredResources)
-      repository.stageFileModes(modes)
+      repository.stageEntryModes(modes)
     })
     return
   }
 
   repository.runWorkspaceMutation('workspace', () => {
     repository.stageFolders(folders)
-    repository.stageFileModes(modes)
+    repository.stageEntryModes(modes)
     // The transaction remains unpublished while a path changes between bytes and editable text.
     repository.stageResourceChanges(new Map([...discoveredResources, ...afterResources]))
     const prepared = changesFiles ? repository.prepareTextFileLifecycle({ createFiles: created,
@@ -81,8 +81,8 @@ export function applyExternalWorkspaceEdit(
       if (before.mainFilePath !== null) addHistory(requireMonacoTextModel(repository.getModel(before.mainFilePath)))
       if (baseline.mainFilePath !== null) addHistory(requireMonacoTextModel(repository.getModel(baseline.mainFilePath)))
       const result = undo.applyAtomicTextEdit({ label: 'Apply external workspace changes', code: 'tylina.externalWorkspaceEdit', models,
-        resources: [...afterResources.keys(), ...(foldersChanged ? [...before.folders, ...folders] : []), ...(modesChanged ? [...Object.keys(before.fileModes ?? {}), ...Object.keys(modes)] : [])].map(resourceUri),
-        lifecycle: createWorkspaceFileModeLifecycle(repository, before.fileModes ?? {}, modes,
+        resources: [...afterResources.keys(), ...(foldersChanged ? [...before.folders, ...folders] : []), ...(modesChanged ? [...Object.keys(before.entryModes ?? {}), ...Object.keys(modes)] : [])].map(resourceUri),
+        lifecycle: createWorkspaceEntryModeLifecycle(repository, before.entryModes ?? {}, modes,
           createWorkspaceFolderLifecycle(repository, before.folders, folders,
           createWorkspaceResourceLifecycle(repository, beforeResources, afterResources, prepared?.lifecycle)))
       })

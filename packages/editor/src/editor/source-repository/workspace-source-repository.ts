@@ -1,4 +1,4 @@
-import { copyWorkspaceFileModes, equalWorkspaceFileModes } from '@tylina/editor-host/workspace-file-modes'
+import { copyWorkspaceEntryModes, equalWorkspaceEntryModes } from '@tylina/editor-host/workspace-entry-modes'
 import { SourceEventQueue } from './source-event-queue'
 import { assertWorkspaceFolders, equalWorkspaceFolders } from './workspace-folders'
 import {
@@ -57,7 +57,7 @@ interface WorkspaceMutation {
   origin: WorkspaceSourceChange['origin']
   changes: Map<string, PendingModelChange>
   foldersBefore?: readonly string[]
-  fileModesBefore?: Readonly<Record<string, number>>
+  entryModesBefore?: Readonly<Record<string, number>>
   resourceRestores: Map<string, WorkspaceSourceResource | null>
   fileSetChanged: boolean
 }
@@ -105,7 +105,7 @@ export class WorkspaceSourceRepository {
   #resourceSnapshot: ReadonlyMap<string, WorkspaceSourceResource> = new Map()
   readonly #events = new SourceEventQueue<WorkspaceSourceChange>()
   #folders: readonly string[] = []
-  #fileModes: Readonly<Record<string, number>> = Object.freeze({})
+  #entryModes: Readonly<Record<string, number>> = Object.freeze({})
   readonly #compositionPreviewSubscribers =
     new Set<WorkspaceSourceCompositionPreviewSubscriber>()
 
@@ -139,7 +139,7 @@ export class WorkspaceSourceRepository {
     }
     this.#resourceSnapshot = new Map(this.#resources)
     this.#folders = Object.freeze([...(options.folders ?? [])])
-    this.#fileModes = copyWorkspaceFileModes(this.#rootPath, options.fileModes)
+    this.#entryModes = copyWorkspaceEntryModes(this.#rootPath, options.entryModes)
     assertWorkspaceFolders(this.#rootPath, this.#folders, [...this.#files.keys(), ...this.#resources.keys()])
     this.#snapshot = this.#createSnapshot()
   }
@@ -270,8 +270,8 @@ export class WorkspaceSourceRepository {
         changedPaths.add(path)
       }
     }
-    const fileModes = copyWorkspaceFileModes(this.#rootPath, baseline.fileModes ?? this.#fileModes)
-    const modesChanged = !equalWorkspaceFileModes(this.#fileModes, fileModes)
+    const entryModes = copyWorkspaceEntryModes(this.#rootPath, baseline.entryModes ?? this.#entryModes)
+    const modesChanged = !equalWorkspaceEntryModes(this.#entryModes, entryModes)
     const folders = baseline.folders ?? this.#folders
     assertWorkspaceFolders(this.#rootPath, folders, [...Object.keys(baseline.files), ...Object.keys(baseline.resources ?? {})])
     const foldersChanged = !equalWorkspaceFolders(this.#folders, folders)
@@ -343,7 +343,7 @@ export class WorkspaceSourceRepository {
       this.#resources.set(path, resource)
     }
     this.#folders = Object.freeze([...folders])
-    this.#fileModes = fileModes
+    this.#entryModes = entryModes
     this.#mainFilePath = baseline.mainFilePath
 
     const pendingChanges = [...(mutation?.changes.values() ?? [])]
@@ -513,13 +513,13 @@ export class WorkspaceSourceRepository {
     }
   }
 
-  stageFileModes(modes: Readonly<Record<string, number>>): void {
+  stageEntryModes(modes: Readonly<Record<string, number>>): void {
     this.#assertActive()
-    const next = copyWorkspaceFileModes(this.#rootPath, modes), mutation = this.#mutation
+    const next = copyWorkspaceEntryModes(this.#rootPath, modes), mutation = this.#mutation
     if (!mutation) throw new Error('Workspace permissions must change inside a workspace mutation')
-    if (equalWorkspaceFileModes(this.#fileModes, next)) return
-    mutation.fileModesBefore ??= this.#fileModes
-    this.#fileModes = next
+    if (equalWorkspaceEntryModes(this.#entryModes, next)) return
+    mutation.entryModesBefore ??= this.#entryModes
+    this.#entryModes = next
     mutation.fileSetChanged = true
   }
 
@@ -897,7 +897,7 @@ export class WorkspaceSourceRepository {
   }
 
   #cancelMutation(): void {
-    if (this.#mutation?.fileModesBefore) this.#fileModes = this.#mutation.fileModesBefore
+    if (this.#mutation?.entryModesBefore) this.#entryModes = this.#mutation.entryModesBefore
     if (this.#mutation?.foldersBefore) this.#folders = this.#mutation.foldersBefore
     for (const [path, resource] of this.#mutation?.resourceRestores ?? []) {
       if (resource) this.#resources.set(path, resource)
@@ -915,7 +915,7 @@ export class WorkspaceSourceRepository {
         [...this.#files].map(([path, file]) => [path, this.#createFileSnapshot(file)])
       ),
       resources: this.#resourceSnapshot,
-      folders: this.#folders, fileModes: this.#fileModes,
+      folders: this.#folders, entryModes: this.#entryModes,
       revision: this.#revision
     })
   }

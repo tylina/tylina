@@ -1,4 +1,4 @@
-import { requireWorkspaceFileMode } from '@tylina/editor-host/workspace-file-modes'
+import { requireWorkspaceEntryMode } from '@tylina/editor-host/workspace-entry-modes'
 import { createHash } from 'node:crypto'
 import { constants, type BigIntStats } from 'node:fs'
 import { lstat, open, readdir } from 'node:fs/promises'
@@ -11,11 +11,11 @@ export const fileSizeLimit = 64 * 1024 * 1024
 export const workspaceSizeLimit = 128 * 1024 * 1024
 export const workspaceFileLimit = 4096
 export interface WorkspaceFile {
-  bytes: Buffer; hash: string; version: string; mode: number
+  bytes: Buffer; hash: string; version: string; mode?: number
   /** Explicitly preserved import permissions; ordinary new files retain the process umask. */
   creationMode?: number
 }
-export interface DiskSnapshot { files: Map<string, WorkspaceFile>; folders: Set<string>; revision: string }
+export interface DiskSnapshot { files: Map<string, WorkspaceFile>; folders: Set<string>; folderModes?: Map<string, number>; revision: string }
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 export const fileVersion = (info: BigIntStats) => [info.dev, info.ino, info.size, info.ctimeNs, info.mtimeNs, info.mode].join(':')
 
@@ -55,7 +55,7 @@ export function snapshotRevision(files: ReadonlyMap<string, Pick<WorkspaceFile, 
 /** Metadata is scanned on refresh; unchanged source, fonts and images retain their cached bytes. */
 export async function readProjectSnapshot(root: string, previous?: DiskSnapshot): Promise<DiskSnapshot> {
   await checkWorkspacePath(root)
-  const files = new Map<string, WorkspaceFile>(), folders = new Set<string>()
+  const files = new Map<string, WorkspaceFile>(), folders = new Set<string>(), folderModes = new Map<string, number>()
   let totalBytes = 0, entries = 0
   const walk = async (directory: string, prefix: string) => {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
@@ -65,6 +65,7 @@ export async function readProjectSnapshot(root: string, previous?: DiskSnapshot)
       requireWorkspaceRelativePath(path)
       if (entry.isDirectory()) {
         await checkWorkspacePath(root, path)
+        folderModes.set(path, (await lstat(join(directory, entry.name))).mode & 0o777)
         folders.add(path); await walk(join(directory, entry.name), path)
       } else {
         if (!entry.isFile()) throw new Error(`Unsupported project entry: ${path}`)
@@ -79,7 +80,7 @@ export async function readProjectSnapshot(root: string, previous?: DiskSnapshot)
   }
   await walk(root, '')
   await checkWorkspacePath(root)
-  return { files, folders, revision: snapshotRevision(files, folders) }
+  return { files, folders, folderModes, revision: snapshotRevision(files, folders) }
 }
 
 export function workspaceFromSnapshot(root: string, snapshot: DiskSnapshot, selection?: Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>): EmbeddedWorkspace {
@@ -91,7 +92,9 @@ export function workspaceFromSnapshot(root: string, snapshot: DiskSnapshot, sele
   }
   const mainFile = selection?.mainFile && Object.hasOwn(files, selection.mainFile) ? selection.mainFile : null
   const activeFile = selection?.activeFile && Object.hasOwn(files, selection.activeFile) ? selection.activeFile : mainFile
-  return { name: basename(root), files, resources, fileModes: Object.fromEntries([...snapshot.files].map(([path, file]) => [path, file.mode & 0o777])), folders: [...snapshot.folders].sort(), mainFile, activeFile }
+  return { name: basename(root), files, resources, entryModes: Object.fromEntries([
+    ...(snapshot.folderModes ?? []), ...[...snapshot.files].flatMap(([path, file]) => file.mode === undefined ? [] : [[path, file.mode & 0o777]])
+  ]), folders: [...snapshot.folders].sort(), mainFile, activeFile }
 }
 
 export function snapshotFromWorkspace(workspace: EmbeddedWorkspace): DiskSnapshot {
@@ -105,8 +108,8 @@ export function snapshotFromWorkspace(workspace: EmbeddedWorkspace): DiskSnapsho
     if (files.has(path)) throw new Error(`Duplicate project file: ${path}`)
     total += bytes.length
     if (bytes.length > fileSizeLimit || total > workspaceSizeLimit || files.size >= workspaceFileLimit) throw new Error('The project exceeds its file or byte limit')
-    const creationMode = workspace.fileModes && Object.hasOwn(workspace.fileModes, path)
-      ? requireWorkspaceFileMode(workspace.fileModes[path]) : undefined
+    const creationMode = workspace.entryModes && Object.hasOwn(workspace.entryModes, path)
+      ? requireWorkspaceEntryMode(workspace.entryModes[path]) : undefined
     files.set(path, { bytes, hash: hash(bytes), version: '', mode: 0o666, creationMode })
   }
   for (const [path, text] of Object.entries(workspace.files)) {
@@ -134,5 +137,7 @@ export function snapshotFromWorkspace(workspace: EmbeddedWorkspace): DiskSnapsho
     if (path !== null && path !== undefined && !Object.hasOwn(workspace.files, path)) throw new Error('The selected source file is missing')
   }
   if (workspace.mainFile !== null && typeof workspace.mainFile !== 'string') throw new Error('Invalid project main file')
-  return { files, folders, revision: snapshotRevision(files, folders) }
+  const folderModes = new Map([...folders].flatMap(path => workspace.entryModes && Object.hasOwn(workspace.entryModes, path)
+    ? [[path, requireWorkspaceEntryMode(workspace.entryModes[path])] as const] : []))
+  return { files, folders, folderModes, revision: snapshotRevision(files, folders) }
 }

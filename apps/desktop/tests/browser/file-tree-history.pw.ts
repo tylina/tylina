@@ -215,7 +215,7 @@ test('directory rename and delete preserve a lazy subtree and empty folders thro
           const prefix = path ? `${path}/` : ''
           return [...folders.map(name => ({ name, kind: 'directory' })), ...[...bytes.keys()].map(name => ({ name, kind: 'file' }))]
             .filter(entry => entry.name.startsWith(prefix) && !entry.name.slice(prefix.length).includes('/'))
-            .map(entry => ({ ...entry, name: entry.name.slice(prefix.length), version: 'fixture', mode: entry.kind === 'file' ? 0o750 : undefined }))
+            .map(entry => ({ ...entry, name: entry.name.slice(prefix.length), version: 'fixture', mode: entry.kind === 'file' ? 0o750 : 0o700 }))
         }
       },
       async onSave(workspace: any, context: any) {
@@ -238,7 +238,7 @@ test('directory rename and delete preserve a lazy subtree and empty folders thro
   const source = frame.getByTestId('monaco-source-editor')
   const saved = () => page.evaluate(() => {
     const latest = (window as any).directorySaves.at(-1)?.workspace
-    return latest && { files: latest.files, folders: latest.folders, fileModes: latest.fileModes,
+    return latest && { files: latest.files, folders: latest.folders, entryModes: latest.entryModes,
       resources: Object.fromEntries(Object.entries(latest.resources ?? {}).map(([path, bytes]) => [path, Array.from(bytes as Uint8Array)])) }
   })
   const history = async (redo = false) => {
@@ -249,7 +249,8 @@ test('directory rename and delete preserve a lazy subtree and empty folders thro
     await expect.poll(saved).toMatchObject({ files: { [`${name}/nested/notes.txt`]: 'Exact notes\r\n中文', [`${name}/empty.bin`]: '' },
       resources: { [`${name}/nested/image.bin`]: [0, 255, 128, 13, 10] } })
     expect((await saved()).folders).toContain(`${name}/empty`)
-    expect((await saved()).fileModes).toMatchObject({ [`${name}/nested/notes.txt`]: 0o750,
+    expect((await saved()).entryModes).toMatchObject({ [name]: 0o700, [`${name}/empty`]: 0o700,
+      [`${name}/nested`]: 0o700, [`${name}/nested/notes.txt`]: 0o750,
       [`${name}/nested/image.bin`]: 0o750, [`${name}/empty.bin`]: 0o750 })
   }
   await frame.locator('.workspaceFolderItem').filter({ hasText: 'chapters' }).click({ button: 'right' })

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, realpath, readFile, rm, symlink, truncate, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, realpath, readFile, rm, symlink, truncate, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -22,8 +22,30 @@ async function setup(t) {
   t.after(async () => { await pool.dispose(); await rm(directory, { recursive: true, force: true }) })
   await writeFile(join(directory, 'main.typ'), '#include "part.typ"')
   await writeFile(join(directory, 'part.typ'), '\uFEFF= 内容\r\n')
-  return { directory, store, reads }
+  return { directory, store, reads, fs }
 }
+test('lazy snapshots preserve known directory and file permissions without reading sibling contents', { skip: process.platform === 'win32' }, async t => {
+  const { directory, store, reads } = await setup(t)
+  await mkdir(join(directory, 'private'))
+  await chmod(join(directory, 'private'), 0o700)
+  await chmod(join(directory, 'main.typ'), 0o640)
+  const { workspace } = await store.read({ mainFile: 'main.typ' })
+  assert.deepEqual(workspace.entryModes, { private: 0o700, 'main.typ': 0o640 })
+  assert.deepEqual(reads, ['main.typ'])
+})
+test('a filesystem without permission metadata does not invent modes in lazy snapshots', async t => {
+  const { store, fs } = await setup(t)
+  for (const method of ['stat', 'readFile']) {
+    const read = fs[method].bind(fs)
+    fs[method] = async (...args) => {
+      const result = await read(...args)
+      if (!result) return result
+      const { mode, ...withoutMode } = result
+      return withoutMode
+    }
+  }
+  assert.deepEqual((await store.read({ mainFile: 'main.typ' })).workspace.entryModes, {})
+})
 test('opening a large project indexes metadata, skips symlinks and reads only the chosen main and requested dependencies', async (t) => {
   const { directory, store, reads } = await setup(t)
   await writeFile(join(directory, 'unrelated.bin'), '')

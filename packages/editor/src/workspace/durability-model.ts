@@ -7,7 +7,7 @@ export function createWorkspaceSaveRecord(
 ): PersistedWorkspaceRecord {
   return {
     rootPath: workspace.rootPath,
-    fileModes: workspace.fileModes,
+    entryModes: workspace.entryModes,
     mainFilePath: workspace.mainFilePath,
     ...(workspace.rootAccess ? { rootAccess: workspace.rootAccess } : {}),
     ...(workspace.diskRevision ? { diskRevision: workspace.diskRevision } : {}),

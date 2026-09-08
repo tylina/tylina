@@ -2,6 +2,7 @@ import { chmod, lstat, mkdir, rmdir, unlink } from 'node:fs/promises'
 import { writeAtomicBufferFile, writeNewAtomicBufferFile } from '../atomic-file'
 import { checkWorkspacePath, isFileError, nativeWorkspacePath } from './paths'
 import { readProjectFile, type DiskSnapshot, type WorkspaceFile } from './snapshot'
+import { requireWorkspaceEntryMode } from '@tylina/editor-host/workspace-entry-modes'
 
 export class WorkspaceVersionConflict extends Error {
   constructor() { super('The project changed on disk. Receive the external changes before saving again.'); this.name = 'WorkspaceVersionConflict' }
@@ -39,7 +40,10 @@ async function publishSnapshot(root: string, before: DiskSnapshot, desired: Disk
   try {
     for (const path of addedFolders) {
       signal?.throwIfAborted(); await checkWorkspacePath(root, path)
-      await mkdir(nativeWorkspacePath(root, path)); created.push(path)
+      const mode = desired.folderModes?.get(path)
+      // Retain owner access until the directory's files and children have been populated.
+      await mkdir(nativeWorkspacePath(root, path), mode === undefined ? undefined : { mode: requireWorkspaceEntryMode(mode) | 0o700 })
+      created.push(path)
     }
     for (const path of changed) {
       signal?.throwIfAborted()
@@ -64,6 +68,10 @@ async function publishSnapshot(root: string, before: DiskSnapshot, desired: Disk
       const info = await lstat(nativePath)
       await rmdir(nativePath); removed.push({ path, mode: info.mode & 0o777 })
     }
+    for (const path of [...created].reverse()) {
+      const mode = desired.folderModes?.get(path)
+      if (mode !== undefined) await chmod(nativeWorkspacePath(root, path), mode)
+    }
   } catch (error) {
     const incomplete: string[] = []
     for (const { path, mode } of removed.reverse()) {
@@ -84,8 +92,7 @@ async function publishSnapshot(root: string, before: DiskSnapshot, desired: Disk
         const nativePath = nativeWorkspacePath(root, change.path)
         if (!change.before) await unlink(nativePath)
         else if (!actual) {
-          if (await writeNewAtomicBufferFile(nativePath, change.before.bytes) !== 'written') throw new Error('File was recreated externally')
-          await chmod(nativePath, change.before.mode)
+          if (await writeNewAtomicBufferFile(nativePath, change.before.bytes, change.before.mode) !== 'written') throw new Error('File was recreated externally')
         } else await writeAtomicBufferFile(nativePath, change.before.bytes)
       } catch { incomplete.push(change.path) }
     }

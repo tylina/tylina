@@ -96,11 +96,11 @@ Enumeration must skip internal repository/dependency directories and must not re
 
 Native providers can report ordinary file permission bits as `mode` (`0o000`–`0o777`).
 The Node adapter reports these with the file bytes and directory metadata. The editor keeps known
-permissions in `workspace.fileModes`, keyed by workspace-relative path in embedding/save callbacks.
+permissions in `workspace.entryModes`, keyed by workspace-relative path in embedding/save callbacks.
 Directory moves and Undo/Redo carry this metadata together with the files, so native saves can recreate
-executable and private files with their original permissions. Preserve `fileModes` in your save adapter;
+executable files, private files and directories with their original permissions. Preserve `entryModes` in your save adapter;
 omit unavailable permissions instead of guessing them. This does not transfer ownership or ACLs,
-and it is not a chmod interface: writing an existing native file preserves its current permissions.
+and it is not a chmod interface: existing native files and directories keep their current permissions.
 Permission discovery alone does not create an Undo step.
 
 The standalone Node command owner uses provider pages: `file.list` returns at most 256 entries,

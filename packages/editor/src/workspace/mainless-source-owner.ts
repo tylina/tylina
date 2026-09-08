@@ -33,7 +33,7 @@ export function createMainlessSourceOwner(options: {
     const state = createInitialLoadingEditorStateFromWorkspace({
       rootPath: next.rootPath, mainFilePath: snapshot.mainFilePath, rootAccess: next.rootAccess,
       diskRevision: next.diskRevision, filePaths: next.filePaths, files: next.files,
-      resources: next.resources, folders: next.folders, fileModes: next.fileModes, sourceRevision: snapshot.revision, renderGeneration: 0
+      resources: next.resources, folders: next.folders, entryModes: next.entryModes, sourceRevision: snapshot.revision, renderGeneration: 0
     })
     state.mode = options.editorState.current.mode
     state.activeSourceFilePath = next.activeSourceFilePath ?? snapshot.mainFilePath
@@ -109,7 +109,7 @@ export function projectBrowsingSourceSnapshot(record: PersistedWorkspaceRecord, 
   const filePaths = [...new Set([...(record.filePaths ?? []).filter((path) =>
     !previouslyLoaded.has(path) || snapshot.files.has(path) || snapshot.resources.has(path)),
   ...snapshot.files.keys(), ...snapshot.resources.keys()])]
-  return { ...record, mainFilePath: snapshot.mainFilePath, files, resources, filePaths, folders: [...snapshot.folders], fileModes: { ...snapshot.fileModes },
+  return { ...record, mainFilePath: snapshot.mainFilePath, files, resources, filePaths, folders: [...snapshot.folders], entryModes: { ...snapshot.entryModes },
     activeSourceFilePath: record.activeSourceFilePath && snapshot.files.has(record.activeSourceFilePath)
       ? record.activeSourceFilePath : snapshot.mainFilePath }
 }

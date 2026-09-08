@@ -14,6 +14,13 @@ export async function prepareWorkspaceEntryHistory(owner: CanonicalFileOwner, re
   }
   if (before.folders?.includes(request.path)) {
     if (!owner.discoverDirectory) throw new Error('This host cannot enumerate the selected folder for Undo')
+    // The folder itself is an entry of its parent. Refresh that metadata before
+    // capturing the subtree, without reading any sibling directory's contents.
+    const parent = createWorkspacePathParent(request.path)
+    if (parent && isWorkspacePathAtOrInside(parent, request.rootPath)) {
+      await owner.discoverDirectory(parent)
+      current()
+    }
     const pending = [request.path], visited = new Set<string>()
     while (pending.length) {
       current()
@@ -61,7 +68,7 @@ export function mergeMovedWorkspaceBaseline(previous: PersistedWorkspaceRecord, 
   }
   for (const path of Object.keys(next.files)) delete resources[path]
   for (const path of Object.keys(next.resources)) delete files[path]
-  return { ...next, files, resources, fileModes: { ...moved.fileModes, ...next.fileModes },
+  return { ...next, files, resources, entryModes: { ...moved.entryModes, ...next.entryModes },
     filePaths: [...new Set([...(next.filePaths ?? []), ...(moved.filePaths ?? []), ...Object.keys(files), ...Object.keys(resources)])] }
 }
 

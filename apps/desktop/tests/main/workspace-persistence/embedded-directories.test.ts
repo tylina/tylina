@@ -15,6 +15,17 @@ function setup() {
   return { database, onSave }
 }
 
+test('permission discovery updates already known directories without creating a save', async () => {
+  const { database, onSave } = setup()
+  const entries = [{ name: 'selected', kind: 'directory' as const, version: 'one', mode: 0o700 },
+    { name: 'unopened', kind: 'directory' as const, version: 'one' }]
+  expect(await database.discoverDirectory(rootPath, entries)).toBe(true)
+  expect((await database.readWorkspace(rootPath))!.entryModes).toEqual({ [`${rootPath}/selected`]: 0o700 })
+  expect(await database.discoverDirectory(rootPath, entries)).toBe(false)
+  expect(onSave).not.toHaveBeenCalled()
+  database.close()
+})
+
 test('directory metadata does not invoke persistence and stale discovery cannot recreate deleted files', async () => {
   const { database, onSave } = setup()
   const entries = [{ name: 'one.typ', kind: 'file' as const, version: 'one' }]

@@ -41,6 +41,7 @@ export interface PersistedDraftFile {
   dirPath: string
   metadataPath: string
   directories?: string[]
+  directoryModes?: Record<string, number>
   files: Array<{
     storagePath: string
     mode?: number
@@ -456,15 +457,22 @@ async function readPersistedDraftWorkspaceSnapshot({
       folders
     })
     const files: PersistedWorkspaceRecord['files'] = {}
-    const resources: PersistedWorkspaceRecord['resources'] = {}, fileModes: Record<string, number> = {}
+    const resources: PersistedWorkspaceRecord['resources'] = {}, entryModes: Record<string, number> = {}
     const filesystem = createNodeWorkspaceFileSystem(await realpath(dirPath))
+    for (const path of folders) {
+      const relative = createWorkspacePathRelative({ rootPath: metadata.rootPath, path })
+      if (!relative) throw new Error('Draft directory escapes its workspace')
+      const entry = await filesystem.stat(relative)
+      if (entry?.kind !== 'directory') throw new Error('Draft directory disappeared while being read')
+      if (entry.mode !== undefined) entryModes[path] = entry.mode
+    }
     for (const entry of entries) {
       const relative = createWorkspacePathRelative({ rootPath: metadata.rootPath, path: entry.virtualPath })
       if (!relative) throw new Error('Draft file escapes its workspace')
       const file = await filesystem.readFile(relative)
       if (!file) throw new Error('Draft file disappeared while being read')
       const bytes = Buffer.from(file.bytes)
-      if (file.mode !== undefined) fileModes[entry.virtualPath] = file.mode
+      if (file.mode !== undefined) entryModes[entry.virtualPath] = file.mode
       const text = decodeEditableUtf8Text(bytes, entry.virtualPath)
       if (text !== null) {
         files[entry.virtualPath] = {
@@ -486,7 +494,7 @@ async function readPersistedDraftWorkspaceSnapshot({
     }
 
     return {
-      rootPath: metadata.rootPath, fileModes,
+      rootPath: metadata.rootPath, entryModes,
       ...(folders.length ? { folders } : {}),
       mainFilePath: metadata.mainFilePath,
       activeSourceFilePath: metadata.activeSourceFilePath && files[metadata.activeSourceFilePath]
@@ -525,7 +533,7 @@ export function createPersistedDraftFile({
       rootPath: workspace.rootPath,
       virtualPath: file.path
     })
-    return storagePath ? [{ storagePath, contents: file.contents, mode: workspace.fileModes?.[file.path] }] : []
+    return storagePath ? [{ storagePath, contents: file.contents, mode: workspace.entryModes?.[file.path] }] : []
   })
   const resources = Object.values(workspace.resources).flatMap((resource) => {
     const storagePath = createDraftStoragePath({
@@ -534,13 +542,18 @@ export function createPersistedDraftFile({
       virtualPath: resource.path
     })
     return storagePath && resource.contentsBase64 !== undefined
-      ? [{ storagePath, contentsBase64: resource.contentsBase64, mode: workspace.fileModes?.[resource.path] }]
+      ? [{ storagePath, contentsBase64: resource.contentsBase64, mode: workspace.entryModes?.[resource.path] }]
       : []
   })
 
   return {
     dirPath,
     metadataPath: join(dirPath, 'metadata.json'),
+    directoryModes: Object.fromEntries((workspace.folders ?? []).flatMap(path => {
+      const storagePath = createDraftStoragePath({ dirPath, rootPath: workspace.rootPath, virtualPath: path })
+      const mode = workspace.entryModes?.[path]
+      return storagePath && mode !== undefined ? [[storagePath, mode]] : []
+    })),
     directories: (workspace.folders ?? []).flatMap(virtualPath => {
       const storagePath = createDraftStoragePath({ dirPath, rootPath: workspace.rootPath, virtualPath })
       return storagePath ? [storagePath] : []

@@ -670,7 +670,7 @@ export interface WorkspaceResource {
 }
 
 export interface WorkspaceState {
-  fileModes?: Record<string, number>
+  entryModes?: Record<string, number>
   folders?: string[]
   rootPath: string
   mainFilePath: string
@@ -767,7 +767,7 @@ export function createWorkspaceState({
   mainFilePath,
   rootAccess,
   diskRevision,
-  filePaths, folders, fileModes,
+  filePaths, folders, entryModes,
   files,
   resources = {}
 }: {
@@ -777,7 +777,7 @@ export function createWorkspaceState({
   diskRevision?: string
   filePaths?: string[]
   folders?: string[]
-  fileModes?: Record<string, number>
+  entryModes?: Record<string, number>
   files: Record<string, string>
   resources?: Record<string, WorkspaceResource>
 }): WorkspaceState {
@@ -792,7 +792,7 @@ export function createWorkspaceState({
     ...(diskRevision ? { diskRevision } : {}),
     ...(filePaths ? { filePaths: [...filePaths] } : {}),
     ...(folders ? { folders: [...folders] } : {}),
-    ...(fileModes ? { fileModes: { ...fileModes } } : {}),
+    ...(entryModes ? { entryModes: { ...entryModes } } : {}),
     files: workspaceFiles,
     resources,
     sourceRevision: 0,

@@ -55,7 +55,7 @@ export function createLazyWorkspaceStore(rootPath: string, fs: WorkspaceFileSyst
         const total = retainedBytes + result.bytes.byteLength
         reserve(total, count)
         const bytes = Buffer.from(result.bytes)
-        file = { bytes, hash: createHash('sha256').update(bytes).digest('hex'), version: result.version, mode: 0o666 }
+        file = { bytes, hash: createHash('sha256').update(bytes).digest('hex'), version: result.version, mode: result.mode ?? info.mode }
         loaded.set(path, file)
         loadedBytes = total
       } finally { account.resize(loadedBytes) }
@@ -69,6 +69,7 @@ export function createLazyWorkspaceStore(rootPath: string, fs: WorkspaceFileSyst
     for (const path of [...loaded.keys()]) await materialize(path, signal)
   }
   const snapshot = (): DiskSnapshot => ({ files: new Map(loaded),
+    folderModes: new Map([...catalog].flatMap(([path, info]) => info.kind === 'directory' && info.mode !== undefined ? [[path, info.mode]] : [])),
     folders: new Set([...catalog].filter(([, info]) => info.kind === 'directory').map(([path]) => path)), revision: digest() })
   const refreshSelection = async (selection?: Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>, signal?: AbortSignal) => {
     signal?.throwIfAborted()

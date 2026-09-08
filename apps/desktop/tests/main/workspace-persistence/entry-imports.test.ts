@@ -19,6 +19,8 @@ async function fixture() {
   await mkdir(project); await mkdir(source)
   await writeFile(join(project, 'main.typ'), '= Existing')
   await mkdir(join(source, 'selected/empty'), { recursive: true })
+  await chmod(join(source, 'selected'), 0o770)
+  await chmod(join(source, 'selected/empty'), 0o700)
   await writeFile(join(source, 'selected/notes.txt'), '\ufeffImported 中文\r\n')
   await chmod(join(source, 'selected/notes.txt'), 0o640)
   await writeFile(join(source, 'selected/image.png'), Buffer.from([0, 255, 128]))
@@ -51,6 +53,8 @@ for (const draft of [false, true]) test(`${draft ? 'Draft' : 'Folder'} imports r
     if (process.platform !== 'win32') {
       const physical = draft ? join(root, 'drafts/imports') : project
       expect((await stat(join(physical, 'selected/notes.txt'))).mode & 0o777).toBe(0o640)
+      expect((await stat(join(physical, 'selected'))).mode & 0o777).toBe(0o770)
+      expect((await stat(join(physical, 'selected/empty'))).mode & 0o777).toBe(0o700)
     }
   } finally { service.dispose() }
 })

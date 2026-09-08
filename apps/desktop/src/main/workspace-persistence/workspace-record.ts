@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { readFile, readdir } from 'node:fs/promises'
+import { lstat, readFile, readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { createWorkspaceEntryReader } from './workspace-entry-reader'
 
@@ -71,7 +71,7 @@ export async function createWorkspaceRecordFromFolder(
       ...(entry.contentsBase64 !== undefined ? { contentsBase64: entry.contentsBase64 } : {})
     }
   }
-  const fileModes = Object.fromEntries(entries.flatMap(entry => entry.kind !== 'folder' && entry.mode !== undefined ? [[entry.path, entry.mode]] : []))
+  const entryModes = Object.fromEntries(entries.flatMap(entry => entry.mode !== undefined ? [[entry.path, entry.mode]] : []))
   const folders = entries
     .filter((entry) => entry.kind === 'folder')
     .map((entry) => entry.path)
@@ -84,14 +84,14 @@ export async function createWorkspaceRecordFromFolder(
     activeSourceFilePath: mainFilePath,
     filePaths,
     ...(folders.length > 0 ? { folders } : {}),
-    ...(Object.keys(fileModes).length ? { fileModes } : {}),
+    ...(Object.keys(entryModes).length ? { entryModes } : {}),
     files,
     resources
   }
 }
 
 type ScannedWorkspaceEntry =
-  | { path: string; kind: 'folder' }
+  | { path: string; kind: 'folder'; mode?: number }
   | { path: string; kind: 'text'; contents?: string; mode?: number }
   | { path: string; kind: 'resource'; contentsBase64?: string; mode?: number }
 
@@ -120,7 +120,7 @@ async function scanWorkspaceFolderInto(
 
     const path = join(currentPath, entry.name)
     if (entry.isDirectory()) {
-      scannedEntries.push({ path, kind: 'folder' })
+      scannedEntries.push({ path, kind: 'folder', mode: (await lstat(path)).mode & 0o777 })
       await scanWorkspaceFolderInto(path, loadedFilePaths, scannedEntries, readEntry)
       continue
     }

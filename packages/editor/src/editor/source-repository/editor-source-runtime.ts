@@ -79,7 +79,7 @@ export class EditorSourceRuntime {
       files: Object.fromEntries(
         Object.entries(workspace.files).map(([path, file]) => [path, file.contents])
       ),
-      resources: workspace.resources, folders: workspace.folders, fileModes: workspace.fileModes
+      resources: workspace.resources, folders: workspace.folders, entryModes: workspace.entryModes
     }
     if (options.history === 'external') this.#repository.applyExternalSnapshot(baseline)
     else if (options.history === 'admission') this.#repository.admitSnapshot(baseline)
@@ -179,7 +179,7 @@ function createRepository(
     files: Object.fromEntries(
       Object.entries(workspace.files).map(([path, file]) => [path, file.contents])
     ),
-    resources: workspace.resources, folders: workspace.folders, fileModes: workspace.fileModes,
+    resources: workspace.resources, folders: workspace.folders, entryModes: workspace.entryModes,
     languageId,
     createModelUri: (filePath) => createSourceEditorUri({ workspace, filePath })
   })

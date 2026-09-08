@@ -1,4 +1,4 @@
-import { requireWorkspaceFileMode } from '@tylina/editor-host/workspace-file-modes'
+import { requireWorkspaceEntryMode } from '@tylina/editor-host/workspace-entry-modes'
 import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
 import { imageMimeTypeForFileName } from '@tylina/editor-host/image-types'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
@@ -38,7 +38,7 @@ export function addFiles(workspace: PersistedWorkspaceRecord, parentPath: string
     if (workspace.files[path] || workspace.resources[path] || workspace.folders?.includes(path) ||
       (!options?.materialize && entryExists(workspace, path))) throw new Error(`A file or folder already exists: ${file.path}`)
     if (file.bytes.length > FILE_SIZE_LIMIT) throw new Error('The file exceeds 64 MB')
-    if (file.mode !== undefined) workspace.fileModes = { ...workspace.fileModes, [path]: requireWorkspaceFileMode(file.mode) }
+    if (file.mode !== undefined) workspace.entryModes = { ...workspace.entryModes, [path]: requireWorkspaceEntryMode(file.mode) }
     ensureParents(workspace, path)
     const text = decodeEditableUtf8Text(file.bytes, path)
     if (text !== null) workspace.files[path] = { path, contents: text }

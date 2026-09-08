@@ -8,6 +8,7 @@ import { addFiles, WORKSPACE_SIZE_LIMIT, WORKSPACE_FILE_LIMIT, decodeBase64 } fr
 import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
 import type { WorkspaceDirectoryEntry } from '@tylina/editor-host/workspace-file-system'
 import { discoverWorkspaceDirectory } from './directory-discovery'
+import { equalWorkspaceEntryModes } from '@tylina/editor-host/workspace-entry-modes'
 
 export interface CallbackWorkspaceDatabase extends BrowserWorkspaceDatabase {
   /** Discover already persisted bytes without saving them back or advancing the host version. */
@@ -61,7 +62,8 @@ export function createCallbackWorkspaceDatabase(initial: {
       discoverWorkspaceDirectory(next, path, entries,
         new Set([...materialized].filter((path) => !next.files[path] && !next.resources[path])), removedDirectories)
       const same = (a: string[] = [], b: string[] = []) => a.length === b.length && a.every((path, index) => path === b[index])
-      if (same(next.filePaths, workspace.filePaths) && same(next.folders, workspace.folders)) return false
+      if (same(next.filePaths, workspace.filePaths) && same(next.folders, workspace.folders) &&
+        equalWorkspaceEntryModes(next.entryModes, workspace.entryModes)) return false
       workspace = next
       return true
     }) },

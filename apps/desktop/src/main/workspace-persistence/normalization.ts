@@ -1,4 +1,4 @@
-import { copyWorkspaceFileModes } from '@tylina/editor-host/workspace-file-modes'
+import { copyWorkspaceEntryModes } from '@tylina/editor-host/workspace-entry-modes'
 import { extname } from 'node:path'
 
 import type {
@@ -267,10 +267,10 @@ export function normalizeWorkspaceRecord(value: unknown): PersistedWorkspaceReco
     ...Object.keys(files)
   ])).sort((left, right) => left.localeCompare(right, 'en'))
   const diskRevision = asString(value.diskRevision)
-  let fileModes: Record<string, number> | undefined
-  if (value.fileModes !== undefined) {
-    if (!isRecord(value.fileModes)) return null
-    try { fileModes = { ...copyWorkspaceFileModes(rootPath, value.fileModes as Record<string, number>) } }
+  let entryModes: Record<string, number> | undefined
+  if (value.entryModes !== undefined) {
+    if (!isRecord(value.entryModes)) return null
+    try { entryModes = { ...copyWorkspaceEntryModes(rootPath, value.entryModes as Record<string, number>) } }
     catch { return null }
   }
 
@@ -286,7 +286,7 @@ export function normalizeWorkspaceRecord(value: unknown): PersistedWorkspaceReco
     ),
     ...(requestedFilePaths.length > 0 ? { filePaths } : {}),
     ...(Array.isArray(value.folders) ? { folders } : {}),
-    ...(fileModes ? { fileModes } : {}),
+    ...(entryModes ? { entryModes } : {}),
     files,
     resources: normalizeResources(value.resources)
   }

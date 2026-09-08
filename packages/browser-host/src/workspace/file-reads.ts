@@ -33,7 +33,7 @@ export function createBrowserWorkspaceReads(store: Pick<BrowserWorkspaceStore, '
       if (bytes === null) return null
       const version = await sha256(bytes)
       signal.throwIfAborted()
-      return { bytes, version, mode: record.fileModes?.[path] }
+      return { bytes, version, mode: record.entryModes?.[path] }
     },
     async readWorkspaceDirectoryEntries({ rootPath, path }, signal) {
       signal = AbortSignal.any([lifetime, ...signal ? [signal] : []])
@@ -45,7 +45,7 @@ export function createBrowserWorkspaceReads(store: Pick<BrowserWorkspaceStore, '
       const entries = new Map<string, WorkspaceDirectoryEntry>()
       const add = (child: string, kind: WorkspaceDirectoryEntry['kind']) => {
         if (child === path || createWorkspacePathParent(child) !== path) return
-        entries.set(child, { name: createWorkspacePathBasename(child), kind, version: '', mode: kind === 'file' ? record.fileModes?.[child] : undefined })
+        entries.set(child, { name: createWorkspacePathBasename(child), kind, version: '', mode: record.entryModes?.[child] })
         if (entries.size > 4096) throw new Error('The requested directory exceeds 4096 entries')
       }
       for (const child of record.folders ?? []) add(child, 'directory')

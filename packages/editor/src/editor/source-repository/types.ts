@@ -74,7 +74,7 @@ export interface WorkspaceSourceResource {
 }
 
 export interface WorkspaceSourceSnapshot {
-  readonly fileModes?: Readonly<Record<string, number>>
+  readonly entryModes?: Readonly<Record<string, number>>
   readonly id: string
   readonly rootPath: string
   readonly mainFilePath: string | null
@@ -153,7 +153,7 @@ export type WorkspaceSourceEditResult =
     }
 
 export interface WorkspaceSourceRepositoryOptions {
-  fileModes?: Readonly<Record<string, number>>
+  entryModes?: Readonly<Record<string, number>>
   id: string
   rootPath: string
   mainFilePath: string | null
@@ -164,7 +164,7 @@ export interface WorkspaceSourceRepositoryOptions {
 }
 
 export interface WorkspaceSourceBaseline {
-  readonly fileModes?: Readonly<Record<string, number>>
+  readonly entryModes?: Readonly<Record<string, number>>
   readonly mainFilePath: string | null
   readonly files: Readonly<Record<string, string>>
   readonly folders?: readonly string[]
