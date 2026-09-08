@@ -114,6 +114,7 @@ function remapWorkspaceStatePaths(
     ...workspace,
     rootPath: remapWorkspacePath(workspace.rootPath, pathMove),
     mainFilePath: remapWorkspacePath(workspace.mainFilePath, pathMove),
+    folders: workspace.folders?.map((path) => remapWorkspacePath(path, pathMove)),
     filePaths: workspace.filePaths?.map((path) => remapWorkspacePath(path, pathMove)),
     files: remapWorkspaceFiles(workspace.files, pathMove),
     resources: remapWorkspaceResources(workspace.resources, pathMove),

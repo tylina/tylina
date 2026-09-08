@@ -670,6 +670,7 @@ export interface WorkspaceResource {
 }
 
 export interface WorkspaceState {
+  folders?: string[]
   rootPath: string
   mainFilePath: string
   rootAccess?: 'memory' | 'filesystem'
@@ -765,7 +766,7 @@ export function createWorkspaceState({
   mainFilePath,
   rootAccess,
   diskRevision,
-  filePaths,
+  filePaths, folders,
   files,
   resources = {}
 }: {
@@ -774,6 +775,7 @@ export function createWorkspaceState({
   rootAccess?: WorkspaceState['rootAccess']
   diskRevision?: string
   filePaths?: string[]
+  folders?: string[]
   files: Record<string, string>
   resources?: Record<string, WorkspaceResource>
 }): WorkspaceState {
@@ -787,6 +789,7 @@ export function createWorkspaceState({
     ...(rootAccess ? { rootAccess } : {}),
     ...(diskRevision ? { diskRevision } : {}),
     ...(filePaths ? { filePaths: [...filePaths] } : {}),
+    ...(folders ? { folders: [...folders] } : {}),
     files: workspaceFiles,
     resources,
     sourceRevision: 0,

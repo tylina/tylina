@@ -132,4 +132,6 @@ export { requireWorkspaceRelativePath, nativeWorkspacePath, checkWorkspacePath }
 export { createNodeWorkspaceFileSystem } from './file-system'
 export { importNodeWorkspaceEntries } from './import'
 export { loadTylinaMcpWorkspaceSnapshot } from './inspection'
-export { createNodeWorkspaceFileCommands, type NodeWorkspaceFileChange } from './file-commands'
+export { createNodeWorkspaceFileCommands, type NodeWorkspaceFileChange, type NodeWorkspaceDirectoryChange } from './file-commands'
+
+export { WorkspaceVersionConflict } from './commit'

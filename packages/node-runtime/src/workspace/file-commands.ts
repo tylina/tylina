@@ -6,6 +6,7 @@ import { requireWorkspaceRelativePath } from './paths'
 import { commitProjectSnapshot, WorkspaceVersionConflict } from './commit'
 import { readProjectFile, workspaceSizeLimit, fileSizeLimit, type DiskSnapshot } from './snapshot'
 
+export interface NodeWorkspaceDirectoryChange { directory: string; expected: boolean; next: boolean }
 export interface NodeWorkspaceFileChange { file: string; expectedSha256: string | null; bytes: Uint8Array<ArrayBuffer> | null }
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
@@ -18,9 +19,9 @@ export function createNodeWorkspaceFileCommands(root: string) {
     tail = result.then(() => undefined, () => undefined)
     return result
   }
-  const apply = (changes: NodeWorkspaceFileChange[], signal?: AbortSignal) => serialize(async () => {
+  const apply = (changes: NodeWorkspaceFileChange[], signal?: AbortSignal, directories: readonly NodeWorkspaceDirectoryChange[] = []) => serialize(async () => {
     signal?.throwIfAborted()
-    if (!changes.length || changes.length > 4096) throw new Error('Supply 1–4096 file changes')
+    if (!changes.length && !directories.length || changes.length + directories.length > 4096) throw new Error('Supply 1–4096 file or directory changes')
     const before: DiskSnapshot = { files: new Map(), folders: new Set(), revision: '' }
     const desired: DiskSnapshot = { files: new Map(), folders: new Set(), revision: '' }
     const seen = new Set<string>()
@@ -48,6 +49,24 @@ export function createNodeWorkspaceFileCommands(root: string) {
             before.folders.add(directory)
           }
         }
+      }
+    }
+    for (const change of directories) {
+      const path = requireWorkspaceRelativePath(change.directory)
+      if (seen.has(path)) throw new Error('A path can appear only once in a transaction')
+      seen.add(path)
+      const actual = await fs.stat(path, signal)
+      if (actual ? actual.kind !== 'directory' || !change.expected : change.expected) throw new WorkspaceVersionConflict()
+      if (change.expected) before.folders.add(path)
+      if (change.next) desired.folders.add(path)
+      else desired.folders.delete(path)
+      for (let parent = posix.dirname(path); parent !== '.'; parent = posix.dirname(parent)) {
+        const actual = await fs.stat(parent, signal)
+        if (actual) {
+          if (actual.kind !== 'directory') throw new Error('A parent path is not a directory')
+          before.folders.add(parent)
+        }
+        if (!directories.some(change => change.directory === parent && !change.next)) desired.folders.add(parent)
       }
     }
     await commitProjectSnapshot(root, before, desired, signal)

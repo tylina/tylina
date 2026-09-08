@@ -46,6 +46,6 @@ export function createWorkspaceFileChanges(
   return [...changes.values()]
 }
 
-export function decodeWorkspaceFileContents(value: FileContents): Buffer {
+export function decodeWorkspaceFileContents(value: FileContents): Buffer<ArrayBuffer> {
   return Buffer.from(value.contents, value.encoding)
 }

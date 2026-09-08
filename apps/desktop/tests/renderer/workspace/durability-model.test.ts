@@ -9,6 +9,22 @@ import {
 } from '../../../../../packages/editor/src/workspace/durability-model'
 
 describe('workspace durability model', () => {
+  test('empty directory edits are dirty and their metadata is retained for saving', () => {
+    const baseline = { ...createWorkspace('Same text'), folders: [] }
+    const current = { ...baseline, folders: ['/workspace/empty'] }
+    expect(isWorkspaceContentDirty({ current, baseline })).toBe(true)
+    expect(isWorkspaceContentDirty({ current: baseline, baseline: current })).toBe(true)
+    expect(createWorkspaceSaveRecord(current).folders).toEqual(['/workspace/empty'])
+  })
+
+  test('selecting an external directory conflict preserves unrelated local directories and source', () => {
+    const current = { ...createWorkspace('Local text'), folders: ['/workspace/local', '/workspace/conflict'] }
+    const external = { ...createWorkspace('External text'), folders: ['/workspace/external'] }
+    const accepted = applyExternalWorkspaceConflictVersion({ current, external, paths: ['/workspace/conflict', '/workspace/external'] })
+    expect(new Set(accepted.folders)).toEqual(new Set(['/workspace/local', '/workspace/external']))
+    expect(accepted.files['/workspace/main.typ'].contents).toBe('Local text')
+  })
+
   test('distinguishes an ordinary disk refresh from a concurrent edit conflict', () => {
     const previousDisk = createWorkspace('before')
     expect(findConcurrentWorkspaceChanges({
@@ -119,7 +135,7 @@ describe('workspace durability model', () => {
     }
 
     expect(createWorkspaceSaveRecord(workspace)).toEqual({
-      filePaths: workspace.filePaths,
+      filePaths: workspace.filePaths, folders: workspace.folders,
       rootPath: '/workspace',
       mainFilePath: '/workspace/main.typ',
       rootAccess: 'filesystem',

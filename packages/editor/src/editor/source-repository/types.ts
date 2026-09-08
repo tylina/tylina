@@ -78,6 +78,7 @@ export interface WorkspaceSourceSnapshot {
   readonly rootPath: string
   readonly mainFilePath: string | null
   readonly files: ReadonlyMap<string, WorkspaceSourceFileSnapshot>
+  readonly folders: readonly string[]
   readonly resources: ReadonlyMap<string, WorkspaceSourceResource>
   readonly revision: number
 }
@@ -155,6 +156,7 @@ export interface WorkspaceSourceRepositoryOptions {
   rootPath: string
   mainFilePath: string | null
   files: Readonly<Record<string, string>>
+  folders?: readonly string[]
   resources?: Readonly<Record<string, WorkspaceSourceResource>>
   modelFactory: WorkspaceTextModelFactory
 }
@@ -162,5 +164,6 @@ export interface WorkspaceSourceRepositoryOptions {
 export interface WorkspaceSourceBaseline {
   readonly mainFilePath: string | null
   readonly files: Readonly<Record<string, string>>
+  readonly folders?: readonly string[]
   readonly resources?: Readonly<Record<string, WorkspaceSourceResource>>
 }

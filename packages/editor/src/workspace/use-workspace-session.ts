@@ -1,3 +1,4 @@
+import { equalWorkspaceFolders } from '../editor/source-repository/workspace-folders'
 import { createMainlessSourceOwner, type WorkspaceSourceProjection } from './mainless-source-owner'
 import type { EditorSourceRuntime } from '../editor/source-repository/editor-source-runtime'
 import { createEditorFileOwner } from './agent-file-owner'
@@ -127,7 +128,15 @@ export function useWorkspaceSession({
     runtime: editorSourceRuntimeRef, record: browsingWorkspaceRecordRef, editorState: editorStateRef,
     renderRecord: setRenderedBrowsingWorkspaceRecord, setEditorState, folderPaths: () => workspaceFolderPathsRef.current
   })
-  workspaceSourceProjectionRef.current = mainlessSourceRef.current.project
+  workspaceSourceProjectionRef.current = (event) => {
+    if ('snapshot' in event && event.fileSetChanged && event.snapshot.rootPath ===
+      (browsingWorkspaceRecordRef.current?.rootPath ?? editorStateRef.current.workspace.rootPath) &&
+      !equalWorkspaceFolders(workspaceFolderPathsRef.current, event.snapshot.folders)) {
+      workspaceFolderPathsRef.current = [...event.snapshot.folders]
+      setWorkspaceFolderPaths(workspaceFolderPathsRef.current)
+    }
+    return mainlessSourceRef.current!.project(event)
+  }
   const setBrowsingWorkspaceRecord = mainlessSourceRef.current.setRecord
   const workspaceAgentEpochRef = useRef(0)
   const diskWorkspaceRecordRef = useRef<PersistedWorkspaceRecord | null>(null)
@@ -309,7 +318,7 @@ export function useWorkspaceSession({
       current: refreshedRecord,
       disk: nextDisk
     })
-    setWorkspaceFolderPaths(nextDisk.folders ?? [])
+    setWorkspaceFolderPaths(refreshedRecord.folders ?? [])
     if (browsingWorkspaceRecordRef.current?.rootPath === rootPath || !refreshedRecord.mainFilePath) {
       setBrowsingWorkspaceRecord(refreshedRecord)
       return
@@ -856,7 +865,7 @@ export function useWorkspaceSession({
 
     workspaceRefreshGenerationRef.current += 1
     diskWorkspaceRecordRef.current = record
-    setWorkspaceFolderPaths(record.folders ?? [])
+    setWorkspaceFolderPaths(reconciledRecord.folders ?? [])
     const history: WorkspaceRefreshOptions = deletedPath && currentRecord.folders?.includes(deletedPath)
       ? {} : { history: 'external' }
 

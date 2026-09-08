@@ -1,3 +1,4 @@
+import { assertWorkspaceFolders, createWorkspaceFolderLifecycle, equalWorkspaceFolders } from './workspace-folders'
 import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
 import { detectSourceLineEnding, normalizeSourceFileLineEndings } from '@tylina/editor-host/source-line-endings'
 import type { MonacoAtomicModelEdit, MonacoUndoAdapter } from './monaco-undo-adapter'
@@ -13,8 +14,11 @@ export function applyExternalWorkspaceEdit(
   resourceUri: (path: string) => monaco.Uri
 ): void {
   const before = repository.getSnapshot()
+  const folders = baseline.folders ?? before.folders
+  const foldersChanged = !equalWorkspaceFolders(before.folders, folders)
+  assertWorkspaceFolders(before.rootPath, folders, [...Object.keys(baseline.files), ...Object.keys(baseline.resources ?? {})])
   if (baseline.mainFilePath !== null && baseline.files[baseline.mainFilePath] === undefined) throw new Error('The external workspace main file is missing')
-  for (const path of [...Object.keys(baseline.files), ...Object.keys(baseline.resources ?? {})]) {
+  for (const path of [...Object.keys(baseline.files), ...Object.keys(baseline.resources ?? {}), ...folders]) {
     if (!createWorkspacePathRelative({ rootPath: before.rootPath, path })) throw new Error('External workspace path escapes its root')
     if (baseline.files[path] !== undefined && baseline.resources?.[path]) throw new Error('External text conflicts with a resource')
   }
@@ -44,12 +48,13 @@ export function applyExternalWorkspaceEdit(
     afterResources.set(path, next ? Object.freeze({ ...next, path }) : null)
   }
   const changesFiles = created.length > 0 || deleted.length > 0 || baseline.mainFilePath !== before.mainFilePath
-  if (!changesFiles && changedText.length === 0 && afterResources.size === 0) {
+  if (!changesFiles && changedText.length === 0 && afterResources.size === 0 && !foldersChanged) {
     if (discoveredResources.size) repository.runWorkspaceMutation('workspace', () => repository.stageResourceChanges(discoveredResources))
     return
   }
 
   repository.runWorkspaceMutation('workspace', () => {
+    repository.stageFolders(folders)
     // The transaction remains unpublished while a path changes between bytes and editable text.
     repository.stageResourceChanges(new Map([...discoveredResources, ...afterResources]))
     const prepared = changesFiles ? repository.prepareTextFileLifecycle({ createFiles: created,
@@ -68,8 +73,9 @@ export function applyExternalWorkspaceEdit(
       if (before.mainFilePath !== null) addHistory(requireMonacoTextModel(repository.getModel(before.mainFilePath)))
       if (baseline.mainFilePath !== null) addHistory(requireMonacoTextModel(repository.getModel(baseline.mainFilePath)))
       const result = undo.applyAtomicTextEdit({ label: 'Apply external workspace changes', code: 'tylina.externalWorkspaceEdit', models,
-        resources: [...afterResources.keys()].map(resourceUri),
-        lifecycle: createWorkspaceResourceLifecycle(repository, beforeResources, afterResources, prepared?.lifecycle)
+        resources: [...afterResources.keys(), ...(foldersChanged ? [...before.folders, ...folders] : [])].map(resourceUri),
+        lifecycle: createWorkspaceFolderLifecycle(repository, before.folders, folders,
+          createWorkspaceResourceLifecycle(repository, beforeResources, afterResources, prepared?.lifecycle))
       })
       if (result.status !== 'applied') throw new Error(result.status === 'invalid' ? result.reason : 'External workspace changes produced no history action')
       prepared?.commit()

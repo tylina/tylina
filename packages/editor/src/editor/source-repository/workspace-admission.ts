@@ -4,6 +4,7 @@ import type { WorkspaceSourceBaseline, WorkspaceSourceSnapshot } from './types'
 /** Loading bytes adds knowledge, not an edit. Existing authored state and retained history stay authoritative. */
 export function assertWorkspaceAdmission(current: WorkspaceSourceSnapshot, next: WorkspaceSourceBaseline,
   hasDetachedFile: (path: string) => boolean): void {
+  if (next.folders && current.folders.some(path => !next.folders!.includes(path))) throw new Error('Workspace admission cannot remove a directory')
   for (const [path, file] of current.files) {
     if (next.files[path] !== file.text.getText()) throw new Error('Workspace admission cannot replace existing source')
   }

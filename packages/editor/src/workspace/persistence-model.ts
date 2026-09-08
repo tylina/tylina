@@ -1,4 +1,4 @@
-import { reconcileWorkspaceEntries } from './reconcile-entries'
+import { reconcileWorkspaceEntries, reconcileWorkspaceFolders } from './reconcile-entries'
 import { createWorkspaceState, type WorkspaceState } from '@tylina/document-intelligence'
 
 import type {
@@ -211,7 +211,7 @@ export function reconcileWorkspaceFolderSnapshot({
       policy: current.documentFileNavigationPolicy,
       filePaths
     }),
-    folders: nextDisk.folders ? [...nextDisk.folders] : undefined,
+    folders: reconcileWorkspaceFolders(current.folders, previousDisk.folders, nextDisk.folders),
     files,
     resources
   }
@@ -519,7 +519,7 @@ export function createPersistedWorkspaceRecord({
       policy: documentFileNavigationPolicy
     }),
     ...(workspace.filePaths ? { filePaths: workspace.filePaths } : {}),
-    ...(folders ? { folders } : {}),
+    ...((folders ?? workspace.folders) ? { folders: folders ?? workspace.folders } : {}),
     files: workspace.files,
     resources: workspace.resources
   }
@@ -561,7 +561,7 @@ function createWorkspaceFromPersistedRecord(
     files: Object.fromEntries(
       Object.entries(record.files).map(([path, file]) => [path, file.contents])
     ),
-    resources: record.resources
+    resources: record.resources, folders: record.folders
   })
 }
 

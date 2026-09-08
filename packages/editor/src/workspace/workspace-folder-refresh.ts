@@ -48,6 +48,7 @@ export function applyWorkspaceFolderRefreshToEditorState(
     changedPaths
   })
   if (
+    areWorkspacePathListsEqual(state.workspace.folders ?? [], record.folders ?? []) &&
     !hasFilesChanged &&
     !hasResourcesChanged &&
     !hasFilePathsChanged &&
@@ -71,7 +72,7 @@ export function applyWorkspaceFolderRefreshToEditorState(
       mainFilePath,
       rootAccess: record.rootAccess,
       diskRevision: record.diskRevision,
-      filePaths,
+      filePaths, folders: record.folders,
       files,
       resources,
       sourceRevision: state.workspace.sourceRevision + 1

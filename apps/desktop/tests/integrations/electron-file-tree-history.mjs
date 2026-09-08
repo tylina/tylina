@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -123,11 +123,20 @@ try {
   await expect.poll(() => readFile(movedMain, 'utf8').catch(() => null)).toBe('= Original\nx')
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
   await verifyFileTreeImport({ page, project, temporary: directory, history, expect })
-  if (draftMode) {
+  {
     await page.locator('[data-workspace-action="new-folder"]').click()
     await page.locator('[data-workspace-tree-inline-editor] input').fill('empty')
     await page.keyboard.press('Enter')
     await expect(page.locator('.workspaceFolderItem').filter({ hasText: 'empty' })).toBeVisible()
+    await expect.poll(() => stat(join(project, 'empty')).then(info => info.isDirectory(), () => false)).toBe(true)
+    await history(false)
+    await expect(page.locator('.workspaceFolderItem').filter({ hasText: 'empty' })).toHaveCount(0)
+    await expect.poll(() => stat(join(project, 'empty')).then(() => false, error => error.code === 'ENOENT')).toBe(true)
+    await history(true)
+    await expect(page.locator('.workspaceFolderItem').filter({ hasText: 'empty' })).toBeVisible()
+    await expect.poll(() => stat(join(project, 'empty')).then(info => info.isDirectory(), () => false)).toBe(true)
+  }
+  if (draftMode) {
     await app.close(); app = undefined
     app = await _electron.launch({ executablePath: require('electron'), args: [join(root, 'apps/desktop')], env, timeout: 60_000 })
     const reopened = await app.firstWindow()

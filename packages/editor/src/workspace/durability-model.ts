@@ -11,6 +11,7 @@ export function createWorkspaceSaveRecord(
     ...(workspace.rootAccess ? { rootAccess: workspace.rootAccess } : {}),
     ...(workspace.diskRevision ? { diskRevision: workspace.diskRevision } : {}),
     activeSourceFilePath: workspace.activeSourceFilePath,
+    ...(workspace.folders ? { folders: workspace.folders } : {}),
     ...(workspace.filePaths ? { filePaths: workspace.filePaths } : {}),
     ...(workspace.documentFileNavigationPolicy
       ? { documentFileNavigationPolicy: workspace.documentFileNavigationPolicy }
@@ -57,10 +58,11 @@ export function findConcurrentWorkspaceChanges({
     ...listWorkspaceContentPaths(previousDisk),
     ...listWorkspaceContentPaths(nextDisk)
   ])
+  const currentFolders = new Set(current.folders), previousFolders = new Set(previousDisk.folders), nextFolders = new Set(nextDisk.folders)
   return Array.from(paths).filter((path) => {
-    const currentValue = readWorkspaceContent(current, path)
-    const previousValue = readWorkspaceContent(previousDisk, path)
-    const nextValue = readWorkspaceContent(nextDisk, path)
+    const currentValue = readWorkspaceContent(current, path, currentFolders)
+    const previousValue = readWorkspaceContent(previousDisk, path, previousFolders)
+    const nextValue = readWorkspaceContent(nextDisk, path, nextFolders)
     return currentValue !== previousValue && nextValue !== previousValue && currentValue !== nextValue
   })
 }
@@ -78,6 +80,7 @@ export function applyExternalWorkspaceConflictVersion({
 
   const files = { ...current.files }
   const resources = { ...current.resources }
+  const folders = new Set(current.folders ?? [])
   const filePaths = new Set(
     current.filePaths ?? [
       ...Object.keys(current.files),
@@ -91,6 +94,7 @@ export function applyExternalWorkspaceConflictVersion({
     ]
   )
   for (const path of paths) {
+    if (external.folders?.includes(path)) folders.add(path); else folders.delete(path)
     const externalFile = external.files[path]
     const externalResource = external.resources[path]
     if (externalFile) {
@@ -126,6 +130,7 @@ export function applyExternalWorkspaceConflictVersion({
       : {}),
     mainFilePath,
     activeSourceFilePath,
+    ...((current.folders || external.folders) ? { folders: [...folders] } : {}),
     filePaths: [...filePaths],
     files,
     resources
@@ -140,13 +145,15 @@ export function listWorkspaceContentDifferences(
     ...listWorkspaceContentPaths(left),
     ...listWorkspaceContentPaths(right)
   ])
+  const leftFolders = new Set(left.folders), rightFolders = new Set(right.folders)
   return Array.from(paths).filter(
-    (path) => readWorkspaceContent(left, path) !== readWorkspaceContent(right, path)
+    (path) => readWorkspaceContent(left, path, leftFolders) !== readWorkspaceContent(right, path, rightFolders)
   )
 }
 
 function listWorkspaceContentPaths(workspace: PersistedWorkspaceRecord): string[] {
   return [
+    ...(workspace.folders ?? []),
     ...Object.keys(workspace.files),
     ...listMemoryResourcePaths(workspace.resources)
   ]
@@ -166,8 +173,10 @@ function listMemoryResourcePaths(
 
 function readWorkspaceContent(
   workspace: PersistedWorkspaceRecord,
-  path: string
+  path: string,
+  folders: ReadonlySet<string>
 ): string | undefined {
+  if (folders.has(path)) return 'directory'
   const file = workspace.files[path]
   if (file) return `text:${file.contents}`
   const resource = workspace.resources[path]

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { isWorkspaceContentDirty } from '../../../../../packages/editor/src/workspace/durability-model'
 import { createMainlessSourceOwner } from '../../../../../packages/editor/src/workspace/mainless-source-owner'
 import { afterEach, expect, test, vi } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
@@ -21,6 +22,7 @@ function setup() {
     mainFilePath: workspace.mainFilePath, activeSourceFilePath: workspace.mainFilePath,
     files: workspace.files, resources: {}, filePaths: workspace.filePaths } }
   const readWorkspaceFile = vi.fn(async () => ({ bytes: new TextEncoder().encode('Original chapter'), version: 'disk-v1' }))
+  const readWorkspaceDirectoryEntries = vi.fn(async () => [{ name: 'unread-folder', kind: 'directory' as const, version: 'disk-v1' }])
   const persist = vi.fn(async () => true)
   const replace = (next: typeof state.current, options?: WorkspaceRefreshOptions) => { runtime.syncWorkspace(next.workspace, options); state.current = projectWorkspaceSourceSnapshot(next, runtime.repository.getSnapshot()) }
   let epoch = 0
@@ -28,7 +30,7 @@ function setup() {
   const mainless = createMainlessSourceOwner({ runtime: { current: runtime }, record: browsing, editorState: state,
     renderRecord() {}, setEditorState(next) { state.current = next }, folderPaths: () => [] })
   runtime.setChangeHandler((change) => { if (!mainless.project(change)) state.current = projectWorkspaceSourceChange(state.current, change) })
-  const owner = createEditorFileOwner({ api: { readWorkspaceFile } as unknown as WorkspacePersistenceApi,
+  const owner = createEditorFileOwner({ api: { readWorkspaceFile, readWorkspaceDirectoryEntries } as unknown as WorkspacePersistenceApi,
     editorStateRef: state, browsingWorkspaceRef: browsing, diskWorkspaceRef: disk, folderPathsRef: { current: [] },
     identity: () => epoch, setBrowsingWorkspace: mainless.setRecord,
     canEditBrowsingWorkspace: () => !runtime.repository.hasActiveComposition(), setFolderPaths: vi.fn(), replaceEditorState: replace,
@@ -87,4 +89,15 @@ test('deleting main and creating another file is one mainless transaction with n
   expect(owner.snapshot().mainFilePath).toBe('/workspace/main.typ')
   expect(owner.snapshot().files['/workspace/main.typ'].contents).toBe('Main')
   expect(owner.snapshot().files['/workspace/created.typ']).toBeUndefined()
+})
+
+
+test('directory discovery advances metadata baseline without loading bytes or creating a dirty edit', async () => {
+  const { owner, disk, runtime, readWorkspaceFile } = setup()
+  await owner.discoverDirectory!('/workspace')
+  expect(runtime.repository.getSnapshot().folders).toEqual(['/workspace/unread-folder'])
+  expect(disk.current?.folders).toEqual(['/workspace/unread-folder'])
+  expect(isWorkspaceContentDirty({ current: owner.snapshot(), baseline: disk.current })).toBe(false)
+  expect(readWorkspaceFile).not.toHaveBeenCalled()
+  expect((await runtime.repository.undo('/workspace/main.typ')).status).toBe('noop')
 })

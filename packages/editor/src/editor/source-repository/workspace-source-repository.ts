@@ -1,3 +1,5 @@
+import { SourceEventQueue } from './source-event-queue'
+import { assertWorkspaceFolders, equalWorkspaceFolders } from './workspace-folders'
 import {
   createReaderSourceTextSnapshot,
   createStringSourceTextSnapshot
@@ -53,6 +55,7 @@ interface PendingModelChange {
 interface WorkspaceMutation {
   origin: WorkspaceSourceChange['origin']
   changes: Map<string, PendingModelChange>
+  foldersBefore?: readonly string[]
   resourceRestores: Map<string, WorkspaceSourceResource | null>
   fileSetChanged: boolean
 }
@@ -98,16 +101,15 @@ export class WorkspaceSourceRepository {
   readonly #detachedFiles = new Set<MaterializedSourceFile>()
   readonly #resources = new Map<string, WorkspaceSourceResource>()
   #resourceSnapshot: ReadonlyMap<string, WorkspaceSourceResource> = new Map()
-  readonly #subscribers = new Set<WorkspaceSourceSubscriber>()
+  readonly #events = new SourceEventQueue<WorkspaceSourceChange>()
+  #folders: readonly string[] = []
   readonly #compositionPreviewSubscribers =
     new Set<WorkspaceSourceCompositionPreviewSubscriber>()
-  readonly #notificationQueue: WorkspaceSourceChange[] = []
 
   #revision = 0
   #snapshot: WorkspaceSourceSnapshot
   #mutation: WorkspaceMutation | null = null
   #composition: SourceComposition | null = null
-  #publishing = false
   #disposed = false
 
   constructor(options: WorkspaceSourceRepositoryOptions) {
@@ -133,6 +135,8 @@ export class WorkspaceSourceRepository {
       this.#resources.set(path, Object.freeze({ ...resource, path }))
     }
     this.#resourceSnapshot = new Map(this.#resources)
+    this.#folders = Object.freeze([...(options.folders ?? [])])
+    assertWorkspaceFolders(this.#rootPath, this.#folders, [...this.#files.keys(), ...this.#resources.keys()])
     this.#snapshot = this.#createSnapshot()
   }
 
@@ -182,11 +186,11 @@ export class WorkspaceSourceRepository {
 
   subscribe(subscriber: WorkspaceSourceSubscriber): Disposable {
     this.#assertActive()
-    this.#subscribers.add(subscriber)
+    this.#events.subscribers.add(subscriber)
 
     return {
       dispose: () => {
-        this.#subscribers.delete(subscriber)
+        this.#events.subscribers.delete(subscriber)
       }
     }
   }
@@ -262,10 +266,13 @@ export class WorkspaceSourceRepository {
         changedPaths.add(path)
       }
     }
+    const folders = baseline.folders ?? this.#folders
+    assertWorkspaceFolders(this.#rootPath, folders, [...Object.keys(baseline.files), ...Object.keys(baseline.resources ?? {})])
+    const foldersChanged = !equalWorkspaceFolders(this.#folders, folders)
     const resourcesChanged = !areResourceMapsEqual(this.#resources, nextResources)
     if (
       changedPaths.size === 0 &&
-      !resourcesChanged &&
+      !resourcesChanged && !foldersChanged &&
       baseline.mainFilePath === this.#mainFilePath
     ) {
       return this.#snapshot
@@ -329,6 +336,7 @@ export class WorkspaceSourceRepository {
     for (const [path, resource] of nextResources) {
       this.#resources.set(path, resource)
     }
+    this.#folders = Object.freeze([...folders])
     this.#mainFilePath = baseline.mainFilePath
 
     const pendingChanges = [...(mutation?.changes.values() ?? [])]
@@ -341,7 +349,7 @@ export class WorkspaceSourceRepository {
       this.#resourceSnapshot = new Map(this.#resources)
     }
     this.#snapshot = this.#createSnapshot()
-    this.#notificationQueue.push({
+    this.#events.pending.push({
       workspaceId: this.#id,
       workspaceRevision: this.#revision,
       files: pendingChanges.map((pending) => ({
@@ -354,11 +362,11 @@ export class WorkspaceSourceRepository {
         resultingSelections: null
       })),
       origin: 'workspace',
-      fileSetChanged: changedPaths.size > 0,
+      fileSetChanged: changedPaths.size > 0 || foldersChanged,
       resourcesChanged,
       snapshot: this.#snapshot
     })
-    this.#flushNotifications()
+    this.#events.flush()
     return this.#snapshot
   }
 
@@ -377,7 +385,7 @@ export class WorkspaceSourceRepository {
     this.#mainFilePath = filePath
     this.#revision += 1
     this.#snapshot = this.#createSnapshot()
-    this.#notificationQueue.push({
+    this.#events.pending.push({
       workspaceId: this.#id,
       workspaceRevision: this.#revision,
       files: [],
@@ -386,7 +394,7 @@ export class WorkspaceSourceRepository {
       resourcesChanged: false,
       snapshot: this.#snapshot
     })
-    this.#flushNotifications()
+    this.#events.flush()
     return this.#snapshot
   }
 
@@ -496,6 +504,16 @@ export class WorkspaceSourceRepository {
       this.#cancelMutation()
       throw error
     }
+  }
+
+  stageFolders(folders: readonly string[]): void {
+    this.#assertActive()
+    const mutation = this.#mutation
+    if (!mutation) throw new Error('Workspace folders must change inside a workspace mutation')
+    if (equalWorkspaceFolders(this.#folders, folders)) return
+    mutation.foldersBefore ??= this.#folders
+    this.#folders = Object.freeze([...new Set(folders)])
+    mutation.fileSetChanged = true
   }
 
   stageResourceCreations(resources: readonly WorkspaceSourceResource[]): void {
@@ -705,9 +723,9 @@ export class WorkspaceSourceRepository {
     this.discardDetachedFiles()
     this.#disposed = true
     this.#composition = null
-    this.#subscribers.clear()
+    this.#events.subscribers.clear()
     this.#compositionPreviewSubscribers.clear()
-    this.#notificationQueue.length = 0
+    this.#events.pending.length = 0
 
     for (const file of this.#files.values()) {
       if (file.kind === 'model') {
@@ -811,7 +829,7 @@ export class WorkspaceSourceRepository {
     }
     this.#snapshot = this.#createSnapshot()
 
-    this.#notificationQueue.push({
+    this.#events.pending.push({
       workspaceId: this.#id,
       workspaceRevision: this.#revision,
       files: pendingChanges.map((pending) => ({
@@ -828,7 +846,7 @@ export class WorkspaceSourceRepository {
       resourcesChanged,
       snapshot: this.#snapshot
     })
-    this.#flushNotifications()
+    this.#events.flush()
   }
 
   #beginMutation(origin: Exclude<WorkspaceSourceChange['origin'], 'native'>): void {
@@ -862,35 +880,12 @@ export class WorkspaceSourceRepository {
   }
 
   #cancelMutation(): void {
+    if (this.#mutation?.foldersBefore) this.#folders = this.#mutation.foldersBefore
     for (const [path, resource] of this.#mutation?.resourceRestores ?? []) {
       if (resource) this.#resources.set(path, resource)
       else this.#resources.delete(path)
     }
     this.#mutation = null
-  }
-
-  #flushNotifications(): void {
-    if (this.#publishing) {
-      return
-    }
-
-    this.#publishing = true
-    try {
-      while (this.#notificationQueue.length > 0) {
-        const change = this.#notificationQueue.shift()
-        if (!change) {
-          continue
-        }
-
-        for (const subscriber of [...this.#subscribers]) {
-          if (this.#subscribers.has(subscriber)) {
-            subscriber(change)
-          }
-        }
-      }
-    } finally {
-      this.#publishing = false
-    }
   }
 
   #createSnapshot(): WorkspaceSourceSnapshot {
@@ -902,6 +897,7 @@ export class WorkspaceSourceRepository {
         [...this.#files].map(([path, file]) => [path, this.#createFileSnapshot(file)])
       ),
       resources: this.#resourceSnapshot,
+      folders: this.#folders,
       revision: this.#revision
     })
   }

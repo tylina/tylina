@@ -86,10 +86,14 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Canonica
       const current = snapshot(), baseline = diskWorkspaceRef.current
       if (options.identity() !== identity || current.rootPath !== before.rootPath) throw new Error('The Agent workspace is no longer open')
       const filePaths = new Set(current.filePaths ?? Object.keys(current.files)), folders = new Set(current.folders ?? [])
+      const discoveredFolders: string[] = []
       for (const entry of entries) {
         const child = createWorkspacePathChild({ rootPath: path, relativePath: entry.name })
         if (!hasEntry(current, child) && baseline?.rootPath === current.rootPath && hasEntry(baseline, child)) continue
-        if (entry.kind === 'directory') folders.add(child)
+        if (entry.kind === 'directory') {
+          if (!folders.has(child)) discoveredFolders.push(child)
+          folders.add(child)
+        }
         else filePaths.add(child)
       }
       const next = { ...current, filePaths: [...filePaths], folders: [...folders] }
@@ -98,6 +102,9 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Canonica
       } else {
         if (!canEdit()) throw new Error('Finish the current composition or source draft before loading a directory')
         options.replaceEditorState(applyWorkspaceFolderRefreshToEditorState(editorStateRef.current, next), { history: 'admission' })
+      }
+      if (baseline?.rootPath === current.rootPath && discoveredFolders.length) {
+        diskWorkspaceRef.current = { ...baseline, folders: [...new Set([...(baseline.folders ?? []), ...discoveredFolders])] }
       }
       folderPathsRef.current = next.folders; options.setFolderPaths(next.folders)
     },

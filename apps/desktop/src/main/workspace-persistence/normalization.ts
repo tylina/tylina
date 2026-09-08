@@ -278,7 +278,7 @@ export function normalizeWorkspaceRecord(value: unknown): PersistedWorkspaceReco
       Object.fromEntries(filePaths.map((path) => [path, files[path] ?? { path, contents: '' }]))
     ),
     ...(requestedFilePaths.length > 0 ? { filePaths } : {}),
-    ...(folders.length > 0 ? { folders } : {}),
+    ...(Array.isArray(value.folders) ? { folders } : {}),
     files,
     resources: normalizeResources(value.resources)
   }

@@ -55,6 +55,7 @@ Tylina 同时需要三类状态，不能混写:
 
 - workspace root、main file、active Source file；
 - 可编辑 UTF-8 workspace text，以及图片、二进制数据、字体等 byte resources；
+- 已知目录元信息，与源码及资源共用 revision 和 Undo，不为目录创建伪造文本模型；
 - committed source revision；
 - 已接受、尚在等待 compile 的 source edit；
 - stable Monaco text models 与同一 undo service 中可撤销的 source/resource actions；
@@ -1692,7 +1693,13 @@ Draft 与普通工作区的 recent 身份都由 kind 和 root 决定，main 改�
 Draft 文件树通过虚拟路径适配器执行新建、重命名、移动和删除，再经原有冲突检查与内容 writer 保存；
 不能把虚拟路径直接交给普通磁盘目录操作，也不能绕过统一写队列。
 空目录进入 Draft 的 folders 投影、保存和恢复；比较基线时同时计入文件所隐含的父目录。
-单文件路径和资源操作沿用共享 Undo；目录自身的整体 Undo 仍需完成。
+单文件路径和资源操作沿用共享 Undo；目录移动、重命名和删除的整体 Undo 仍需完成。
+目录元信息随源码仓库 snapshot 投影，并参与同一原子历史事务；新建空目录可 Undo/Redo、保存和重启恢复。
+只发现已有目录时采用 admission，同时补齐磁盘基线；不读取其文件内容，不产生待保存的编辑。
+目录列表按 current／previous disk／next disk 合并，监听器回声不能恢复刚被 Undo 的目录。
+显式空目录列表必须穿过保存与规范化边界，不能被当作未提供目录信息。
+Electron 普通工作区的保存与独立 Node 命令共用受保护写入事务，只读取发生变化的文件。
+目录删除使用非递归移除；遇到未预期的子文件时保留它，并尝试按版本保护回滚本批已发布的文件。
 Electron 普通工作区与 Draft 的外部导入共用 Node 文件事务，
 只遍历选中的子树，先检查全部目标冲突与总量，再读取内容和提交。
 单次导入限制为 4096 个条目、单文件 64 MiB、内容总量 128 MiB；不因此读取无关的兄弟文件。

@@ -16,7 +16,7 @@ describe('workspace folder refresh', () => {
       rootPath,
       mainFilePath,
       rootAccess: 'filesystem',
-      diskRevision: 'before',
+      diskRevision: 'before', folders: [projectPath],
       filePaths: [mainFilePath, imagePath],
       files: { [mainFilePath]: '= Main\n' },
       resources: {

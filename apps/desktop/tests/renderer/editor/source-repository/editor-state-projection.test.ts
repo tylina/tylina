@@ -19,7 +19,7 @@ import { readWorkspaceMainSource } from '../../../../../../packages/editor/src/e
 
 function createSnapshot(revision: number, main = 'Main', chapter = 'Chapter') {
   return {
-    id: 'workspace-1',
+    id: 'workspace-1', folders: [],
     rootPath: '/workspace',
     mainFilePath: '/workspace/main.typ',
     revision,

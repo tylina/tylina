@@ -1,6 +1,8 @@
+import { WorkspaceVersionConflict } from '@tylina/node-runtime/workspace'
+import { commitWorkspaceFileChanges } from './file-transaction'
 import { materializedWorkspaceFilePaths } from '@tylina/editor-host/workspace-materialized-files'
 import { constants } from 'node:fs'
-import { access, readFile, unlink } from 'node:fs/promises'
+import { access, readFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 
 import type {
@@ -104,10 +106,12 @@ export async function writeExternalWorkspaceChanges({
   }
 
   const changes = createWorkspaceFileChanges(workspace, baseline)
-  const paths = changes.map((change) => change.path)
+  const beforeFolders = new Set(baseline.folders), nextFolders = new Set(workspace.folders ?? baseline.folders)
+  const paths = [...changes.map((change) => change.path),
+    ...[...new Set([...beforeFolders, ...nextFolders])].filter(path => beforeFolders.has(path) !== nextFolders.has(path))]
   assertWorkspacePaths(rootPath, paths)
 
-  const conflictPaths: string[] = []
+  const conflictPaths: string[] = [], alreadyDeleted = new Set<string>()
   for (const change of changes) {
     if (change.expected === undefined) {
       conflictPaths.push(change.path)
@@ -115,7 +119,7 @@ export async function writeExternalWorkspaceChanges({
     }
     const actual = await readOptionalFile(change.path)
     // Already absent deletion targets are harmless. Replacements require an exact byte baseline.
-    if (change.next === null && actual === null) continue
+    if (change.next === null && actual === null) { alreadyDeleted.add(change.path); continue }
     if (change.expected === null ? actual !== null
       : actual === null || !actual.equals(decodeWorkspaceFileContents(change.expected))) {
       conflictPaths.push(change.path)
@@ -142,14 +146,10 @@ export async function writeExternalWorkspaceChanges({
   }
 
   try {
-    for (const change of changes) {
-      if (change.next === null) {
-        await unlink(change.path).catch((error) => { if (!isNodeErrorCode(error, 'ENOENT')) throw error })
-      } else {
-        await writeAtomicBufferFile(change.path, decodeWorkspaceFileContents(change.next))
-      }
-    }
+    await commitWorkspaceFileChanges(rootPath, changes.filter(change => !alreadyDeleted.has(change.path)),
+      baseline.folders, workspace.folders)
   } catch (error) {
+    if (error instanceof WorkspaceVersionConflict) return { status: 'conflict', paths }
     if (isReadOnlyFileSystemError(error)) {
       return { status: 'read-only', paths }
     }

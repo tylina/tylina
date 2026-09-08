@@ -22,3 +22,11 @@ export function reconcileWorkspaceEntries(current: PersistedWorkspaceRecord, pre
   }
   return { files, resources, filePaths: [...new Set([...nextIndex].filter((path) => !removed.has(path)).concat(Object.keys(files), Object.keys(resources)))] }
 }
+/** An unchanged disk listing must not undo a directory edit which has not been saved yet. */
+export function reconcileWorkspaceFolders(current: readonly string[] | undefined,
+  previous: readonly string[] | undefined, incoming: readonly string[] | undefined): string[] | undefined {
+  if (!current && !previous && !incoming) return undefined
+  const local = new Set(current), before = new Set(previous), disk = new Set(incoming)
+  return [...new Set([...local, ...before, ...disk])]
+    .filter(path => local.has(path) !== before.has(path) ? local.has(path) : disk.has(path))
+}

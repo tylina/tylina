@@ -1,3 +1,4 @@
+import { firstChangedFolder } from '../editor/source-repository/workspace-folders'
 import type { MutableRefObject, SetStateAction } from 'react'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { createInitialLoadingEditorStateFromWorkspace, type EditorState } from '../editor/state'
@@ -32,7 +33,7 @@ export function createMainlessSourceOwner(options: {
     const state = createInitialLoadingEditorStateFromWorkspace({
       rootPath: next.rootPath, mainFilePath: snapshot.mainFilePath, rootAccess: next.rootAccess,
       diskRevision: next.diskRevision, filePaths: next.filePaths, files: next.files,
-      resources: next.resources, sourceRevision: snapshot.revision, renderGeneration: 0
+      resources: next.resources, folders: next.folders, sourceRevision: snapshot.revision, renderGeneration: 0
     })
     state.mode = options.editorState.current.mode
     state.activeSourceFilePath = next.activeSourceFilePath ?? snapshot.mainFilePath
@@ -60,7 +61,7 @@ export function createMainlessSourceOwner(options: {
       if (!options.record.current || options.record.current.rootPath !== rootPath) return false
       if ('snapshot' in event) {
         historyPath = event.files[0]?.filePath ?? firstChangedResource(
-          new Map(Object.entries(options.record.current.resources)), event.snapshot.resources) ?? historyPath
+          new Map(Object.entries(options.record.current.resources)), event.snapshot.resources) ?? firstChangedFolder(options.record.current.folders ?? [], event.snapshot.folders) ?? historyPath
         project(event.snapshot)
       }
       return true
@@ -76,7 +77,8 @@ export function createMainlessSourceOwner(options: {
         const affected = [...new Set([...before.files.keys(), ...Object.keys(next.files)])]
           .find((path) => before.files.get(path)?.text.getText() !== next.files[path]?.contents)
         historyPath = before.mainFilePath ?? next.mainFilePath ?? affected ??
-          firstChangedResource(before.resources, new Map(Object.entries(next.resources))) ?? historyPath
+          firstChangedResource(before.resources, new Map(Object.entries(next.resources))) ??
+          firstChangedFolder(before.folders, next.folders ?? before.folders) ?? historyPath
       }
       historyPath ??= next.activeSourceFilePath ?? Object.keys(next.files)[0] ?? null
       options.record.current = next
@@ -107,7 +109,7 @@ export function projectBrowsingSourceSnapshot(record: PersistedWorkspaceRecord, 
   const filePaths = [...new Set([...(record.filePaths ?? []).filter((path) =>
     !previouslyLoaded.has(path) || snapshot.files.has(path) || snapshot.resources.has(path)),
   ...snapshot.files.keys(), ...snapshot.resources.keys()])]
-  return { ...record, mainFilePath: snapshot.mainFilePath, files, resources, filePaths,
+  return { ...record, mainFilePath: snapshot.mainFilePath, files, resources, filePaths, folders: [...snapshot.folders],
     activeSourceFilePath: record.activeSourceFilePath && snapshot.files.has(record.activeSourceFilePath)
       ? record.activeSourceFilePath : snapshot.mainFilePath }
 }
