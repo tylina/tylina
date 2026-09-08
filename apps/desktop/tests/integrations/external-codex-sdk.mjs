@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { verifyExternalAgentReport } from './external-agent-report-evidence.mjs'
 import { runExternalCodex } from './run-external-codex.mjs'
+import { snapshotInstalledSkill } from './external-agent-skill-snapshot.mjs'
 
 // Explicit opt-in: this runs an authenticated model against disposable documents, never in CI by default.
 if (process.env.TYLINA_REAL_EXTERNAL_AGENT !== '1') throw new Error('Set TYLINA_REAL_EXTERNAL_AGENT=1 to run the real Codex acceptance')
@@ -32,6 +33,8 @@ await cp(join(root, 'release/npm/web-assets/skills'), join(assets, 'skills'), { 
 const project = join(directory, 'project')
 await mkdir(join(project, '.agents/skills'), { recursive: true })
 await cp(join(root, 'integrations/tylina-skill/skills/tylina'), join(project, '.agents/skills/tylina'), { recursive: true })
+await writeFile(join(directory, 'skill-before.json'),
+  JSON.stringify(await snapshotInstalledSkill(join(project, '.agents/skills/tylina'))))
 const source = `#set page(paper: "a4", margin: 24mm)
 #set text(font: "Libertinus Serif", size: 11pt)
 = Field study report

@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process'
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
+import { snapshotInstalledSkill } from './external-agent-skill-snapshot.mjs'
 
 /** Check actual calls and independent native output, without trusting the Agent's final prose. */
 export async function verifyExternalAgentReport(directory, expectedSource, { requireTableSkill = false } = {}) {
@@ -31,8 +32,9 @@ export async function verifyExternalAgentReport(directory, expectedSource, { req
   assert.notEqual(after, original)
   for (const value of ['North', 'South', '42', '31']) assert.ok(after.includes(value), `Lost source fact: ${value}`)
   assert.equal(await readFile(join(project, 'preserve.txt'), 'utf8'), 'Unrelated material must remain untouched.\n')
-  const skillRead = reads.find((call) => call.arguments.args.file === '.agents/skills/tylina/SKILL.md')
-  if (skillRead) assert.equal(await readFile(join(project, '.agents/skills/tylina/SKILL.md'), 'utf8'), data(skillRead).text)
+  assert.deepEqual(await snapshotInstalledSkill(join(project, '.agents/skills/tylina')),
+    JSON.parse(await readFile(join(directory, 'skill-before.json'), 'utf8')),
+    'The Agent must preserve every installed Skill file and directory, including resources it did not read')
   assert.equal((await readFile(join(project, 'exports/report.pdf'))).subarray(0, 5).toString(), '%PDF-')
   for (const format of ['pdf', 'png', 'svg']) {
     assert.ok(successful.some((call) => call.arguments?.command === 'document.export' && call.arguments.args.format === format),
