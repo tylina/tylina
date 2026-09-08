@@ -55,6 +55,8 @@ import {
   requestSourceEditorLanguageServiceRangeFormatting,
   requestSourceEditorLanguageServiceReferences,
   requestSourceEditorLanguageServiceRename,
+  requestSourceEditorWillRenameFiles,
+  type SourceEditorFileRename,
   requestSourceEditorLanguageServiceSelectionRanges,
   requestSourceEditorLanguageServiceSemanticTokens,
   requestSourceEditorLanguageServiceSemanticTokensDelta
@@ -70,6 +72,7 @@ export type SourceEditorLanguageServiceRequestMethod =
   | 'tinymist/fsChange'
   | 'workspace/executeCommand'
   | 'workspace/symbol'
+  | 'workspace/willRenameFiles'
   | 'textDocument/codeAction'
   | 'textDocument/colorPresentation'
   | 'textDocument/completion'
@@ -123,6 +126,10 @@ export interface SourceEditorLanguageServiceTransport {
 }
 
 export interface SourceEditorLanguageServiceClient {
+  requestWillRenameFiles<TResponse = unknown>(request: {
+    files: SourceEditorFileRename[]
+    signal?: AbortSignal
+  }): Promise<TResponse>
   getState(): SourceEditorLanguageServiceState
   resetState(): void
   syncDocument({
@@ -335,6 +342,9 @@ export function createSourceEditorLanguageServiceClient({
   let documentsByUri: Record<string, SourceEditorDocument> = {}
 
   return {
+    requestWillRenameFiles({ files, signal }) {
+      return requestSourceEditorWillRenameFiles({ transport, files, signal })
+    },
     getState() {
       return state
     },

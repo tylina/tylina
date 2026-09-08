@@ -5,6 +5,7 @@ import type { WorkspaceState } from '@tylina/document-intelligence'
 import { createWorkspaceFileUri } from '@tylina/editor-host/workspace-path'
 import { manifestUrl, fontUrls } from '../../../../../packages/wasm-runtime/generated/asset-urls.js'
 import { encodeBase64 } from '../../../../../packages/browser-host/src/workspace/bytes'
+import { createSourceEditorLanguageServiceClient } from '../../../../../packages/editor/src/source-editor/language-service/client'
 
 function check(value: unknown, message: string): asserts value { if (!value) throw new Error(message) }
 
@@ -39,6 +40,20 @@ export async function verifyLanguageService() {
     check((await request('textDocument/semanticTokens/full', { textDocument: { uri } }))?.data.length > 0, 'Missing semantic tokens')
     const renamed = await request('textDocument/rename', { ...position, newName: 'renamed' })
     check(JSON.stringify(renamed).includes('renamed') && JSON.stringify(renamed).includes('main.typ'), `Rename did not return workspace edits: ${JSON.stringify(renamed)}`)
+    const client = createSourceEditorLanguageServiceClient({ transport: {
+      request: (method, params) => api.request({ method, params }),
+      notify: (method, params) => api.notify({ method, params })
+    } })
+    const fileRename = await client.requestWillRenameFiles<any>({ files: [{ oldUri: dependency,
+      newUri: createWorkspaceFileUri(`${root}/chapters/renamed.typ`) }] })
+    check(fileRename?.documentChanges?.length === 1, `File rename did not return one source edit: ${JSON.stringify(fileRename)}`)
+    const change = fileRename.documentChanges[0]
+    check(change.textDocument.uri === uri && change.edits.length === 1, 'File rename changed an unrelated document')
+    const edit = change.edits[0]
+    check(edit.range.start.line === 0 && edit.range.end.line === 0, 'File rename changed unrelated lines')
+    const rewritten = text.slice(0, edit.range.start.character) + edit.newText + text.slice(edit.range.end.character)
+    check(rewritten === '#import "chapters/renamed.typ": value\n#let x = value\n#text(fill: rgb("#123456"))[你好]\n#x',
+      `File rename did not preserve the remaining source: ${JSON.stringify(fileRename)}`)
     const colors = await request('textDocument/documentColor', { textDocument: { uri } })
     check(colors.length === 1 && Math.abs(colors[0].color.red - 0x12 / 255) < 0.001, 'Color query did not use the source')
     const fonts = await request('workspace/executeCommand', { command: 'tinymist.getResources', arguments: ['/fonts'] })

@@ -140,3 +140,23 @@ describe('source editor language service client', () => {
     expect(client.getState().diagnostics?.['untitled:///missing.typ']).toEqual(diagnostics)
   })
 })
+
+test('file rename assistance preserves provider edits and cancellation without mutating open documents', async () => {
+  const files = [{ oldUri: 'file:///workspace/%E4%B8%AD%E6%96%87%20%23.typ', newUri: 'file:///workspace/new.typ' }]
+  const receipt = { documentChanges: [{ textDocument: { uri: 'file:///workspace/main.typ', version: 4 },
+    edits: [{ range: { start: { line: 0, character: 10 }, end: { line: 0, character: 18 } }, newText: 'new.typ' }] }] }
+  const controller = new AbortController()
+  const calls: unknown[] = []
+  const client = createSourceEditorLanguageServiceClient({ transport: {
+    notify() { throw new Error('Rename planning must not mutate documents') },
+    async request(method, params, signal) { calls.push({ method, params, signal }); return receipt }
+  } })
+  const before = client.getState()
+  expect(await client.requestWillRenameFiles({ files, signal: controller.signal })).toBe(receipt)
+  expect(client.getState()).toBe(before)
+  expect(calls).toEqual([{ method: 'workspace/willRenameFiles', params: { files }, signal: controller.signal }])
+  const reason = new Error('Workspace changed')
+  controller.abort(reason)
+  await expect(client.requestWillRenameFiles({ files, signal: controller.signal })).rejects.toBe(reason)
+  expect(calls).toHaveLength(1)
+})

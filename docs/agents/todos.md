@@ -213,6 +213,8 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       单独改名被 include 的文件已验证旧缓存失效、缺失引用报错与最后成功预览保留；
       通过统一 Agent 命令修正引用后恢复编译，逐次撤销引用修改与改名后恢复原文档。
       文件树尚未接入 Tinymist 的引用重写请求；自动更新引用须与路径变化共用一次可撤销事务。
+      共享 LSP 客户端已支持可取消的 `workspace/willRenameFiles`；真实 WASM 验证中文及特殊字符路径，
+      返回编辑只改变 import 路径，其余源码逐字符保留。文件树事务接入仍未完成。
       跨子树引用和其它宿主仍需验证。
 - [ ] 补 fonts、bib、data、images 与 package cache 的用户可见管理和错误体验。
 - [ ] 重启验收 settings/recent/templates/drafts、sidebar、split ratio、active/main file 与 first render；

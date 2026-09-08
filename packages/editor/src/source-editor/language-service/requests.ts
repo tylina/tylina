@@ -29,6 +29,22 @@ import type {
   SourceEditorLanguageServiceTransport
 } from './client'
 
+export interface SourceEditorFileRename {
+  oldUri: string
+  newUri: string
+}
+
+/** Ask before mutating paths; the caller must accept these edits with the same rename transaction. */
+export async function requestSourceEditorWillRenameFiles<TResponse>({ transport, files, signal }: {
+  transport: SourceEditorLanguageServiceTransport
+  files: SourceEditorFileRename[]
+  signal?: AbortSignal
+}): Promise<TResponse> {
+  signal?.throwIfAborted()
+  if (!transport.request) throw new Error('Source editor language service transport does not support workspace/willRenameFiles')
+  return await transport.request('workspace/willRenameFiles', { files }, signal) as TResponse
+}
+
 export async function requestSourceEditorLanguageServiceExecuteCommand<TResponse>({
   transport,
   method,
