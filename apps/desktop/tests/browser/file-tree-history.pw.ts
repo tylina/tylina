@@ -182,12 +182,13 @@ test('file-tree rename preserves human history and admits only the chosen binary
   expect(errors).toEqual([])
   await page.evaluate(() => (window as any).editor.dispose())
 })
-test('directory rename and delete preserve a lazy subtree and empty folders through Undo and Redo', async ({ page }) => {
+for (const mainless of [false, true]) {
+test(`directory rename and delete preserve a lazy subtree through Undo and Redo (${mainless ? 'without main' : 'with main'})`, async ({ page }) => {
   test.setTimeout(120_000)
   await page.route('**/directory-history-host', route => route.fulfill({ contentType: 'text/html', body:
     '<!doctype html><html><body style="margin:0"><div id="editor" style="height:100vh"></div></body></html>' }))
   await page.goto('/directory-history-host')
-  await page.evaluate(async () => {
+  await page.evaluate(async (mainless) => {
     const url = '/tylina-embed.js'
     const { createTylinaEditor } = await import(/* @vite-ignore */ url)
     const bytes = new Map<string, Uint8Array>([
@@ -198,9 +199,10 @@ test('directory rename and delete preserve a lazy subtree and empty folders thro
     ])
     let folders = ['chapters', 'chapters/nested', 'chapters/empty', 'unrelated']
     const reads: string[] = [], lists: string[] = [], saves: any[] = []
+    const saveState = { fail: false }
     const editor = await createTylinaEditor(document.getElementById('editor'), {
       editorUrl: '/embed.html', tools: true, locale: 'en', theme: 'light',
-      workspace: { name: 'Directory history', mainFile: 'main.typ', files: { 'main.typ': '= Directory history\n' },
+      workspace: { name: 'Directory history', mainFile: mainless ? null : 'main.typ', files: { 'main.typ': '= Directory history\n' },
         filePaths: ['main.typ'], folders: ['chapters', 'unrelated'] },
       fileSystem: {
         async readFile(path: string) {
@@ -219,26 +221,35 @@ test('directory rename and delete preserve a lazy subtree and empty folders thro
         }
       },
       async onSave(workspace: any, context: any) {
+        if (saveState.fail) throw new Error('Directory save unavailable')
         saves.push({ workspace, removals: context.removals })
         for (const path of context.removals.removedFiles) bytes.delete(path)
         for (const [path, text] of Object.entries(workspace.files)) bytes.set(path, new TextEncoder().encode(text as string))
         for (const [path, data] of Object.entries(workspace.resources ?? {})) bytes.set(path, data as Uint8Array)
-        folders = workspace.folders ?? []
+        folders = [...new Set([...folders.filter(path => !context.removals.removedFolders.includes(path)),
+          ...(workspace.folders ?? [])])]
       }
     })
-    Object.assign(window, { directoryEditor: editor, directoryReads: reads, directoryLists: lists, directorySaves: saves })
-  })
+    Object.assign(window, { directoryEditor: editor, directoryReads: reads, directoryLists: lists,
+      directorySaves: saves, directorySaveState: saveState })
+  }, mainless)
   const frame = page.frameLocator('#editor iframe')
-  await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+  if (mainless) await expect(frame.getByTestId('workspace-empty-document')).toBeVisible()
+  else await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
   const call = (command: string, args = {}) => page.evaluate(({ command, args }) =>
     (window as any).directoryEditor.callTool('tylina', { command, args }), { command, args })
   await call('view.set', { target: 'workspace', value: true })
   await call('view.set', { target: 'workspaceView', value: 'files' })
+  if (mainless) {
+    await frame.locator('.workspaceFileButton').filter({ hasText: 'main.typ' }).click()
+    await expect(frame.getByTestId('monaco-source-editor')).toBeVisible()
+  }
   await call('view.set', { target: 'mode', value: 'split' })
   const source = frame.getByTestId('monaco-source-editor')
+  await expect(source).toBeVisible()
   const saved = () => page.evaluate(() => {
     const latest = (window as any).directorySaves.at(-1)?.workspace
-    return latest && { files: latest.files, folders: latest.folders, entryModes: latest.entryModes,
+    return latest && { mainFile: latest.mainFile, files: latest.files, folders: latest.folders, entryModes: latest.entryModes,
       resources: Object.fromEntries(Object.entries(latest.resources ?? {}).map(([path, bytes]) => [path, Array.from(bytes as Uint8Array)])) }
   })
   const history = async (redo = false) => {
@@ -249,6 +260,7 @@ test('directory rename and delete preserve a lazy subtree and empty folders thro
     await expect.poll(saved).toMatchObject({ files: { [`${name}/nested/notes.txt`]: 'Exact notes\r\n中文', [`${name}/empty.bin`]: '' },
       resources: { [`${name}/nested/image.bin`]: [0, 255, 128, 13, 10] } })
     expect((await saved()).folders).toContain(`${name}/empty`)
+    expect((await saved()).mainFile).toBe(mainless ? null : 'main.typ')
     expect((await saved()).entryModes).toMatchObject({ [name]: 0o700, [`${name}/empty`]: 0o700,
       [`${name}/nested`]: 0o700, [`${name}/nested/notes.txt`]: 0o750,
       [`${name}/nested/image.bin`]: 0o750, [`${name}/empty.bin`]: 0o750 })
@@ -258,16 +270,30 @@ test('directory rename and delete preserve a lazy subtree and empty folders thro
   await frame.getByRole('textbox', { name: 'Rename', exact: true }).fill('renamed')
   await frame.getByRole('textbox', { name: 'Rename', exact: true }).press('Enter')
   await assertTree('renamed')
+  await expect(source).toBeVisible()
   await history(); await assertTree('chapters')
   await history(true); await assertTree('renamed')
+  if (mainless) await page.evaluate(() => { (window as any).directorySaveState.fail = true })
   await frame.locator('.workspaceFolderItem').filter({ hasText: 'renamed' }).click({ button: 'right' })
   await frame.getByRole('menuitem', { name: 'Delete', exact: true }).click()
   await frame.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  if (mainless) {
+    const notice = frame.locator('.workspaceSaveNotice')
+    await expect(notice).toContainText('Directory save unavailable')
+    expect((await saved()).folders).toContain('renamed')
+    await expect.poll(async () => (await page.evaluate(() => (window as any).directoryEditor.getWorkspace())).folders)
+      .not.toContain('renamed')
+    await expect(source).toBeVisible()
+    await page.evaluate(() => { (window as any).directorySaveState.fail = false })
+    await notice.getByRole('button', { name: /Retry/ }).click()
+    await expect(notice).toBeHidden()
+  }
   await expect.poll(async () => (await saved()).folders).not.toContain('renamed')
   await history(); await assertTree('renamed')
   await history(true)
   await expect.poll(async () => (await saved()).folders).not.toContain('renamed')
   expect(await page.evaluate(() => (window as any).directoryReads.some((path: string) => path.startsWith('unrelated')))).toBe(false)
   expect(await page.evaluate(() => (window as any).directoryLists.some((path: string) => path.startsWith('unrelated')))).toBe(false)
-  await page.screenshot({ path: '../../.benchmarks/web-directory-history.png' })
+  await page.screenshot({ path: `../../.benchmarks/web-directory-history${mainless ? '-mainless' : ''}.png` })
 })
+}

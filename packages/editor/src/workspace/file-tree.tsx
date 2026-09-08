@@ -217,7 +217,7 @@ export function WorkspaceFileTree({
     if (!item.canOpenAsSource || event.detail > 1) return
     setLocatedFilePath(null)
 
-    if (item.canOpenAsMain && !isSourceVisible) {
+    if (workspace.mainFilePath !== null && item.canOpenAsMain && !isSourceVisible) {
       showSourceOpenHint()
       return
     }

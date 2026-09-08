@@ -132,6 +132,27 @@ describe('WorkspaceSidebar', () => {
     expect(screenText(container)).toContain('Files')
   })
 
+  test('a workspace without main opens Typst source on click and selects main only on double click', () => {
+    const model = createFileTreeSidebarModel()
+    model.workspaces[0].mainFilePath = null
+    const onOpenSourceFile = vi.fn(), onSwitchMainFile = vi.fn()
+    const container = document.createElement('div')
+    document.body.append(container)
+    act(() => {
+      const root = createRoot(container)
+      mountedRoots.push(() => { root.unmount(); container.remove() })
+      root.render(<WorkspaceSidebar model={model} onRequestOpenItem={vi.fn()} onCreateDraft={vi.fn()}
+        onOpenRecentEntry={vi.fn()} onDeleteRecentEntry={vi.fn()} onOpenSourceFile={onOpenSourceFile}
+        onSwitchMainFile={onSwitchMainFile} isSourceVisible={false} />)
+    })
+    click(container, '[title="chapters"]')
+    click(container, '[title="chapters/intro.typ"]')
+    expect(onOpenSourceFile).toHaveBeenCalledExactlyOnceWith('/Users/example/workspace/paper/chapters/intro.typ')
+    expect(onSwitchMainFile).not.toHaveBeenCalled()
+    doubleClick(container, '[title="chapters/intro.typ"]')
+    expect(onSwitchMainFile).toHaveBeenCalledExactlyOnceWith('/Users/example/workspace/paper/chapters/intro.typ')
+  })
+
   test('keeps Typst clicks in Document view while other text opens Source immediately', () => {
     vi.useFakeTimers()
     const onOpenSourceFile = vi.fn()

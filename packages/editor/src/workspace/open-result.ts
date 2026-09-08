@@ -1,3 +1,4 @@
+import { resolveActiveRecentEntryKind } from './current-entry'
 import type {
   PersistedRecentEntry,
   PersistedWorkspaceOpenResult,
@@ -51,9 +52,9 @@ export function createDraftWorkspaceOpenResult({
 export function isBrowsingWorkspaceOpenResult(
   result: PersistedWorkspaceOpenResult
 ): result is PersistedWorkspaceOpenResult & {
-  workspace: PersistedWorkspaceRecord & { mainFilePath: null; activeSourceFilePath: null }
+  workspace: PersistedWorkspaceRecord & { mainFilePath: null }
 } {
-  return result.recentEntry.kind === 'workspace' && result.workspace.mainFilePath === null
+  return result.recentEntry.kind !== 'file' && result.workspace.mainFilePath === null
 }
 
 export function createWorkspaceMainFileOpenResult({
@@ -67,6 +68,8 @@ export function createWorkspaceMainFileOpenResult({
   recentEntries?: readonly PersistedRecentEntry[]
   now: number
 }): PersistedWorkspaceOpenResult {
+  const kind = resolveActiveRecentEntryKind({ rootPath: workspace.rootPath,
+    documentInteractionScope: 'workspace', isBrowsingWorkspace: true })
   return {
     workspace: {
       ...workspace,
@@ -74,10 +77,10 @@ export function createWorkspaceMainFileOpenResult({
       activeSourceFilePath: filePath
     },
     recentEntry: {
-      kind: 'workspace',
+      kind,
       rootPath: workspace.rootPath,
-      label: createPathBasename(workspace.rootPath),
-      ...recentEntries.find((entry) => entry.kind === 'workspace' && entry.rootPath === workspace.rootPath),
+      label: kind === 'untitled' ? 'Untitled' : createPathBasename(workspace.rootPath),
+      ...recentEntries.find((entry) => entry.kind === kind && entry.rootPath === workspace.rootPath),
       mainFilePath: filePath,
       updatedAt: now
     }

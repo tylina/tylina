@@ -136,10 +136,12 @@ export function createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord({
   now?: number
   recentEntries?: PersistedRecentEntry[]
 }): PersistedWorkspaceSession {
+  const kind = resolveActiveRecentEntryKind({ rootPath: record.rootPath,
+    documentInteractionScope: 'workspace', isBrowsingWorkspace: true })
   const currentRecentEntry = createCurrentRecentEntry({
     record,
     recentEntries,
-    kind: 'workspace',
+    kind,
     updatedAt: now
   })
 
@@ -148,7 +150,7 @@ export function createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord({
     updatedAt: now,
     sidebarCollapsed,
     currentWorkspaceRootPath: record.rootPath,
-    currentRecentEntryKind: 'workspace',
+    currentRecentEntryKind: kind,
     activeSourceFilePath: record.activeSourceFilePath,
     mode,
     workspaces: [record],

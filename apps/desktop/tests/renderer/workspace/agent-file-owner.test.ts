@@ -37,7 +37,7 @@ function setup() {
     applyExternalRefresh: (_before, next) => replace(next, { history: 'external' }), persist })
   const command = createEditorFileCommandHandler(owner, () => runtime.repository.hasActiveComposition())!
   const run = (tool: Parameters<typeof command>[0]['tool'], args: Record<string, unknown>, signal?: AbortSignal) => command({ kind: 'file-command', tool, args }, signal)
-  return { owner, runtime, state, disk, readWorkspaceFile, persist, run, changeLifetime: () => { epoch++ } }
+  return { owner, runtime, state, disk, readWorkspaceFile, readWorkspaceDirectoryEntries, persist, run, changeLifetime: () => { epoch++ } }
 }
 
 test('lazy Agent reads retain active file, baseline and original bytes for exact-edit Undo', async () => {
@@ -101,3 +101,44 @@ test('directory discovery advances metadata baseline without loading bytes or cr
   expect(readWorkspaceFile).not.toHaveBeenCalled()
   expect((await runtime.repository.undo('/workspace/main.typ')).status).toBe('noop')
 })
+
+for (const mainless of [false, true]) {
+  test(`directory discovery retains nested metadata without loading siblings (mainless=${mainless})`, async () => {
+    const f = setup()
+    if (mainless) f.owner.commit([{ path: '/workspace/main.typ', contents: null, expectedSha256: null }])
+    await f.owner.discoverDirectory!('/workspace')
+    f.readWorkspaceDirectoryEntries.mockResolvedValueOnce([{ name: 'nested', kind: 'directory', version: 'disk-v2' }])
+    await f.owner.discoverDirectory!('/workspace/unread-folder')
+    expect(f.owner.snapshot().folders).toEqual(['/workspace/unread-folder', '/workspace/unread-folder/nested'])
+    expect(f.runtime.repository.getSnapshot().folders).toEqual(f.owner.snapshot().folders)
+    expect(f.readWorkspaceFile).not.toHaveBeenCalled()
+  })
+
+  test(`a removed parent discards its pending child listing (mainless=${mainless})`, async () => {
+    const f = setup()
+    if (mainless) f.owner.commit([{ path: '/workspace/main.typ', contents: null, expectedSha256: null }])
+    await f.owner.discoverDirectory!('/workspace')
+    f.readWorkspaceDirectoryEntries.mockImplementationOnce(async () => {
+      f.owner.applyEntrySnapshot({ ...f.owner.snapshot(), folders: [] })
+      return [{ name: 'nested', kind: 'directory', version: 'disk-v1' }]
+    })
+    await f.owner.discoverDirectory!('/workspace/unread-folder')
+    expect(f.owner.snapshot().folders).toEqual([])
+    expect(f.runtime.repository.getSnapshot().folders).toEqual([])
+    expect(f.disk.current?.folders).toEqual(['/workspace/unread-folder'])
+  })
+
+  test(`pending directory discovery cannot resurrect a deleted directory (mainless=${mainless})`, async () => {
+    const f = setup()
+    if (mainless) f.owner.commit([{ path: '/workspace/main.typ', contents: null, expectedSha256: null }])
+    await f.owner.discoverDirectory!('/workspace')
+    f.readWorkspaceDirectoryEntries.mockImplementationOnce(async () => {
+      f.owner.applyEntrySnapshot({ ...f.owner.snapshot(), folders: [] })
+      return [{ name: 'unread-folder', kind: 'directory', version: 'disk-v1' }]
+    })
+    await f.owner.discoverDirectory!('/workspace')
+    expect(f.owner.snapshot().folders).toEqual([])
+    expect(f.runtime.repository.getSnapshot().folders).toEqual([])
+    expect(f.disk.current?.folders).toEqual(['/workspace/unread-folder'])
+  })
+}

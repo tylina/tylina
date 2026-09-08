@@ -123,12 +123,15 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 删除后的 model 仅为撤销保留，不出现在 canonical 文件列表中，也不能用于普通读取或编辑。
 命令省略 main 表示保留当前选择，显式 `null` 才表示清除；非空 main 必须属于事务后的文件集。
 无 main 的工作区记录是同一源码仓库的界面投影，不拥有独立可写正文或 History。
+草稿的身份由共享工作区类型规则确定，保存、选择或清除 main 不得将其转换成普通文件夹；
+用户名称与同一 recent 记录随该身份保留，无 main 草稿仍按浏览工作区打开并恢复 active Source。
 Agent 文件命令、保存与全局 Undo 继续使用该 owner；保存失败保留已接受编辑，并允许单独重试保存。
 删除 main 会进入无 main 界面，Undo 恢复文件及入口后重新编译，Redo 可再次清除；不重建原有 Monaco History。
 全局 Undo 只接管尚未处理的快捷键，不抢走输入框、对话框、Source 和 IME 自己的编辑。
 Document 投影仍要求真实 main，无 main 不能退回旧文档或猜测编译入口。
 无 main 时打开文本沿用 Source/Split 与同一 Monaco model，支持输入、保存、每文件 Undo 和 Agent 源码选区。
 重启恢复已保存的 Split 模式与 active Source 文件，不要求先选择 main。
+无 main 时单击 Typst 文件也直接打开 Source；双击才选择编译入口。
 Source 文件按需加载仅作 admission，不产生撤销项；尚未指定 main 时不启动文档排版或 Typst 语言服务。
 尚未加载字节的资源元信息可在实际读取后确认为文本，包含空文本；已有资源字节不能通过 admission 改写。
 原始内容进入比较基线时，同一路径只保留确认后的正文或资源种类，不同时保留旧元信息。
@@ -1716,6 +1719,7 @@ Web 嵌入保存通过工作区相对路径的 `entryModes` 传递元信息，�
 目录元信息随源码仓库 snapshot 投影，并参与同一原子历史事务；新建空目录可 Undo/Redo、保存和重启恢复。
 只发现已有目录时采用 admission，同时补齐磁盘基线；不读取其文件内容，不产生待保存的编辑。
 目录列表按 current／previous disk／next disk 合并，监听器回声不能恢复刚被 Undo 的目录。
+按需枚举的迟到结果也不能恢复已删除条目；请求期间父目录被删除时，丢弃该次子条目列表。
 显式空目录列表必须穿过保存与规范化边界，不能被当作未提供目录信息。
 Electron 普通工作区的保存与独立 Node 命令共用受保护写入事务，只读取发生变化的文件。
 目录删除使用非递归移除；遇到未预期的子文件时保留它，并尝试按版本保护回滚本批已发布的文件。

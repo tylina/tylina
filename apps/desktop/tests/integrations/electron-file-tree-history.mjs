@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
-import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { verifyFileTreeImport } from './file-tree-import-check.mjs'
-import { verifyDirectoryHistory } from './directory-history-check.mjs'
+import { createDirectoryHistoryFixture, verifyDirectoryHistory } from './directory-history-check.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const require = createRequire(join(root, 'apps/desktop/package.json'))
@@ -16,18 +16,7 @@ const project = draftMode ? join(directory, 'profile/v1/drafts/file-tree') : joi
 const workspaceIdentity = draftMode ? '/drafts/file-tree' : project
 const main = join(project, 'main.typ'), renamed = join(project, 'renamed.typ')
 await mkdir(project, { recursive: true }); await writeFile(main, '= Original\n')
-await mkdir(join(project, 'chapters'))
-await mkdir(join(project, 'undo-tree/nested'), { recursive: true })
-await mkdir(join(project, 'undo-tree/empty'))
-await chmod(join(project, 'undo-tree'), 0o770)
-await chmod(join(project, 'undo-tree/nested'), 0o750)
-await chmod(join(project, 'undo-tree/empty'), 0o700)
-await writeFile(join(project, 'undo-tree/nested/notes.txt'), 'Exact notes\r\n中文')
-await writeFile(join(project, 'undo-tree/nested/data.bin'), Buffer.from([0, 255, 128, 13, 10]))
-await writeFile(join(project, 'undo-tree/empty.bin'), Buffer.alloc(0))
-await chmod(join(project, 'undo-tree/nested/notes.txt'), 0o750)
-await chmod(join(project, 'undo-tree/nested/data.bin'), 0o700)
-await chmod(join(project, 'undo-tree/empty.bin'), 0o600)
+await createDirectoryHistoryFixture(project)
 const image = join(project, 'image.png'), renamedImage = join(project, 'renamed.png'), imageBytes = Buffer.from([0, 255, 128, 13, 10])
 await writeFile(image, imageBytes)
 if (draftMode) {

@@ -41,7 +41,7 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Workspac
     return !(state.sourceComposition || state.documentComposition ||
       state.sourceLensPreview || state.preamblePreview || state.documentNodeDragPreview || state.documentInlineMarkupProjection)
   }
-  const hasEntry = (record: PersistedWorkspaceRecord, path: string) => Boolean(record.files[path] || record.resources[path] || record.filePaths?.includes(path))
+  const hasEntry = (record: PersistedWorkspaceRecord, path: string) => Boolean(record.files[path] || record.resources[path] || record.filePaths?.includes(path) || record.folders?.includes(path))
   return {
     identity: options.identity, snapshot, canEdit, persist: options.persist,
     applyEntrySnapshot(next, move) {
@@ -101,11 +101,14 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Workspac
       signal?.throwIfAborted()
       const current = snapshot(), baseline = diskWorkspaceRef.current
       if (options.identity() !== identity || current.rootPath !== before.rootPath) throw new Error('The Agent workspace is no longer open')
+      // A late child listing cannot recreate a parent removed while the host was reading it.
+      if (before.folders?.includes(path) && !current.folders?.includes(path)) return
       const filePaths = new Set(current.filePaths ?? Object.keys(current.files)), folders = new Set(current.folders ?? [])
       const discoveredFolders: string[] = [], entryModes = { ...current.entryModes }
       for (const entry of entries) {
         const child = createWorkspacePathChild({ rootPath: path, relativePath: entry.name })
-        if (!hasEntry(current, child) && baseline?.rootPath === current.rootPath && hasEntry(baseline, child)) continue
+        if (!hasEntry(current, child) && (hasEntry(before, child) ||
+          (baseline?.rootPath === current.rootPath && hasEntry(baseline, child)))) continue
         if (entry.mode !== undefined) entryModes[child] = requireWorkspaceEntryMode(entry.mode)
         if (entry.kind === 'directory') {
           if (!folders.has(child)) discoveredFolders.push(child)

@@ -4,14 +4,27 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createDirectoryHistoryFixture, verifyDirectoryHistory } from './directory-history-check.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const require = createRequire(join(root, 'apps/desktop/package.json'))
 const { _electron, expect } = require('@playwright/test')
 const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-mainless-ui-')))
-const project = join(directory, 'project'), main = join(project, 'main.typ'), notes = join(project, 'notes.txt')
-await mkdir(project)
+const draftMode = process.env.TYLINA_MAINLESS_DRAFT === '1'
+const project = draftMode ? join(directory, 'app-data/v1/drafts/mainless') : join(directory, 'project')
+const workspaceIdentity = draftMode ? '/drafts/mainless' : project
+const main = join(project, 'main.typ'), notes = join(project, 'notes.txt')
+await mkdir(project, { recursive: true })
 await writeFile(notes, 'Original notes')
+await createDirectoryHistoryFixture(project)
+if (draftMode) {
+  const entry = { kind: 'untitled', rootPath: workspaceIdentity, mainFilePath: null, label: 'Mainless Draft', updatedAt: 1 }
+  await writeFile(join(project, 'metadata.json'), JSON.stringify({ version: 1, ...entry, activeSourceFilePath: null, title: null }))
+  await writeFile(join(directory, 'app-data/v1/recent.json'), JSON.stringify({ version: 2, updatedAt: 1, recentEntries: [entry], workspaces: [] }))
+  await writeFile(join(directory, 'app-data/v1/settings.json'), JSON.stringify({ version: 2, updatedAt: 1,
+    sidebarCollapsed: false, currentWorkspaceRootPath: workspaceIdentity, activeSourceFilePath: null, mode: 'split',
+    currentWorkspace: { workspaceRootPath: workspaceIdentity, activeSourceFilePath: null, entry } }))
+}
 const env = { ...process.env, TYLINA_USER_DATA_DIR: join(directory, 'app-data'),
   TYLINA_TINYMIST_SIDECAR: join(root, 'target/release/tylina-tinymist') }
 delete env.ELECTRON_RUN_AS_NODE
@@ -30,9 +43,17 @@ const control = (request) => application.evaluate(async ({ BrowserWindow, ipcMai
     ipcMain.on('tylina:mcp-control:response', receive)
     window.webContents.send('tylina:mcp-control:request', { ...request, requestId, workspaceIdentityPath: project })
   })
-}, { request, project })
+}, { request, project: workspaceIdentity })
 const command = async (tool, args) => (await control({ kind: 'file-command', tool, args })).data
 const exists = async (file) => { try { await stat(file); return true } catch { return false } }
+const checkDraftIdentity = async page => {
+  if (!draftMode) return
+  const session = await page.evaluate(() => window.tylina.workspacePersistence.loadSession())
+  const entries = session.recentEntries.filter(entry => entry.rootPath === '/drafts/mainless')
+  assert.equal(entries.length, 1)
+  assert.equal(entries[0].kind, 'untitled')
+  assert.equal(entries[0].label, 'Mainless Draft')
+}
 try {
   application = await launch()
   let page = await application.firstWindow()
@@ -44,7 +65,7 @@ try {
     window.__tylinaEditorCompileRequestObserver = (event) => window.compileObservations.push(event)
   })
   await expect(page.getByTestId('tylina-root')).toBeVisible({ timeout: 30_000 })
-  await application.evaluate(({ dialog, BrowserWindow }, project) => {
+  if (!draftMode) await application.evaluate(({ dialog, BrowserWindow }, project) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [project] })
     BrowserWindow.getAllWindows()[0].webContents.send('tylina:application-menu:open-workspace-item', 'workspace')
   }, project)
@@ -65,12 +86,20 @@ try {
   await page.keyboard.press('ControlOrMeta+Z')
   await expect.poll(() => readFile(notes, 'utf8')).toBe('Original notes')
   assert.equal((await control({ kind: 'get-current-main-file' })).mainFile, null)
+  await verifyDirectoryHistory({ page, project, expect, history: async redo => {
+    await source.click({ position: { x: 100, y: 12 } })
+    await page.keyboard.press(redo ? 'ControlOrMeta+Shift+Z' : 'ControlOrMeta+Z')
+  } })
+  assert.equal((await control({ kind: 'get-current-main-file' })).mainFile, null)
   await command('tylina_save_workspace', {})
+  await checkDraftIdentity(page)
   await application.close()
   application = await launch(); page = await application.firstWindow()
   page.on('pageerror', (error) => errors.push(error.message))
   await expect(page.getByTestId('monaco-source-editor')).toBeVisible({ timeout: 15_000 })
   await expect(page.getByTestId('monaco-source-editor')).toContainText('Original notes')
+  assert.equal((await stat(join(project, 'chapters/collection'))).mode & 0o777, 0o770)
+  assert.equal(await readFile(join(project, 'chapters/collection/nested/notes.txt'), 'utf8'), 'Exact notes\r\n中文')
   assert.equal((await control({ kind: 'get-current-main-file' })).mainFile, null)
   const read = await command('tylina_read_file', { file: 'notes.txt' })
   assert.equal(read.text, 'Original notes')
@@ -105,8 +134,9 @@ try {
   await expect.poll(async () => { try { return (await control({ kind: 'get-current-main-file' })).mainFile } catch (error) { return error.message } }, { timeout: 20_000 }).toBe(null)
   assert.equal((await command('tylina_read_file', { file: 'notes.txt' })).text, 'Edited notes')
   assert.equal(await exists(main), false)
+  await checkDraftIdentity(page)
   assert.deepEqual(errors, [])
-  console.log(`PASS: mainless Agent editing, persistence, main selection, deletion, user Undo/Redo and restart; ${directory}`)
+  console.log(`PASS: mainless ${draftMode ? 'Draft' : 'workspace'} Agent editing, directory rename/move/delete, permissions, main selection, Undo/Redo and restart; ${directory}`)
 } catch (error) {
   if (application) console.error('Compile observations', await (await application.firstWindow()).evaluate(() => window.compileObservations))
   if (application) await (await application.firstWindow()).screenshot({ path: join(directory, 'failure.png') }).catch(() => undefined)

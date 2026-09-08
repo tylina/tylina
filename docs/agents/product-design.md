@@ -1433,7 +1433,8 @@ Hilbert 的 matrix、plot、diagram、citation 和 visual builder 可作为后�
   没有本地修改时文件重现可自动接续；
   缺失期间已有本地修改时，重现内容与本地内容不同就进入冲突。
   带本地修改的缺失文档不能静默切换工作区或退出。
-- Workspace 打开目录后可以没有 main；用户双击 `.typ` 才设为 main。第一次选择 main 进入 Document-only；
+- Workspace 打开目录后可以没有 main；单击文本文件（含 `.typ`）即可打开 Source。
+  用户双击 `.typ` 才设为 main。第一次选择 main 进入 Document-only；
   已有 main 后再双击切换，只改变编译入口并保持当前 Document 或 Split 模式，不能先按单击语义打开 Source。重新打开时可以恢复上次 main。
 - Main、Ignore in Document 与 Focus in Document 属于 Tylina app-data 中的 workspace session 偏好；真实项目旁不写 metadata。
   文件/目录重命名时这些路径随 workspace path remap，删除文件时清理失效角色。
