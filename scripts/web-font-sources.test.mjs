@@ -31,7 +31,7 @@ test('Google fonts and their licenses use explicit requests without enumerating 
   assert.equal(requests.length, Object.keys(source.files).length)
   assert.ok(requests.every(url => !url.includes('/git/trees/')))
   assert.deepEqual(entries.map(entry => source.files[entry.path]), Object.values(source.files))
-  for (const family of ['notosanssc', 'inter', 'stixtwotext', 'stixtwomath']) {
+  for (const family of ['notosanssc', 'inter', 'firacode', 'stixtwotext', 'stixtwomath']) {
     assert.ok(entries.some(entry => entry.path === `ofl/${family}/OFL.txt`))
     assert.ok(entries.some(entry => dirname(entry.path) === `ofl/${family}` && extname(entry.path) === '.ttf'))
   }

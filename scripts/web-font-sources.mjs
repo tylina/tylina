@@ -15,6 +15,8 @@ export const webFontSources = [
       'ofl/inter/Inter[opsz,wght].ttf': 'Inter-Variable.ttf',
       'ofl/inter/Inter-Italic[opsz,wght].ttf': 'Inter-Italic-Variable.ttf',
       'ofl/inter/OFL.txt': 'Inter-LICENSE',
+      'ofl/firacode/FiraCode[wght].ttf': 'FiraCode-Variable.ttf',
+      'ofl/firacode/OFL.txt': 'FiraCode-LICENSE',
       'ofl/stixtwotext/STIXTwoText[wght].ttf': 'STIXTwoText-Variable.ttf',
       'ofl/stixtwotext/STIXTwoText-Italic[wght].ttf': 'STIXTwoText-Italic-Variable.ttf',
       'ofl/stixtwotext/OFL.txt': 'STIXTwoText-LICENSE',

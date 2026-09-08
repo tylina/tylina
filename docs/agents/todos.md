@@ -80,8 +80,8 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       继续完成其它宿主、客户端和跨平台验收；本机 Claude Code 尚未登录。
 - [ ] 梳理全部 Skills 的渐进发现、核心约束、领域资源和脚本；用实际 Agent 验证任务闭环。
 - [ ] 对照 Typst Web Playground、typst-assets、Noto CJK 与 IBM Plex 审核字体覆盖、许可和懒加载。
-      继续补充 Playground 的常用代码字体；Fira Code 可变文件目前只识别出默认 300 字重，
-      应选择合适的静态发布文件，不能宣称支持全部字重。
+      字体面板使用的 Tinymist `/fonts` 响应尚未保留可变轴范围；
+      补齐时应传递实际 FontInfo.axes，不能把默认字重误当作唯一支持的字重。
       补充时固定上游文件和独立许可证，验证真实字体元数据与按需加载，不复制整个 Playground 目录。
       真实 WASM 已复现：纯拉丁文档的首选 Libertinus 尚未加载时，
       临时 fallback 会额外请求约 17 MB 的 Noto Sans SC；关闭 fallback 后只请求 Libertinus。

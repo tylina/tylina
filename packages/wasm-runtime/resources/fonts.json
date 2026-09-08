@@ -810,6 +810,18 @@
     "bytes": 4377
   },
   {
+    "file": "FiraCode-Variable.ttf",
+    "url": "https://raw.githubusercontent.com/google/fonts/a85815a42757630ce188fdad368c2dfc444d4773/ofl/firacode/FiraCode%5Bwght%5D.ttf",
+    "sha256": "9335b082b3c7850d98a64b584f3417f65355f3471278bb5eeb8c6c0e8657aeeb",
+    "bytes": 260364
+  },
+  {
+    "file": "FiraCode-LICENSE",
+    "url": "https://raw.githubusercontent.com/google/fonts/a85815a42757630ce188fdad368c2dfc444d4773/ofl/firacode/OFL.txt",
+    "sha256": "926041dac670e6922505e35ac1661a4e8d20f1ffeabbbcb5edb5544370702369",
+    "bytes": 4391
+  },
+  {
     "file": "STIXTwoText-Variable.ttf",
     "url": "https://raw.githubusercontent.com/google/fonts/a85815a42757630ce188fdad368c2dfc444d4773/ofl/stixtwotext/STIXTwoText%5Bwght%5D.ttf",
     "sha256": "7962b8b7811e6a896c9a91a0bccbb5241047770eb24d4997c5cb5fe21d5c0df2",

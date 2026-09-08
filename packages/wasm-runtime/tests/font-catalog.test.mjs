@@ -50,7 +50,7 @@ test('every catalog face agrees with the actual pinned font bytes', async () => 
 
 test('common Playground text and math families keep their own licenses', () => {
   for (const [family, license] of [
-    ['Inter', 'Inter-LICENSE'],
+    ['Inter', 'Inter-LICENSE'], ['Fira Code', 'FiraCode-LICENSE'],
     ['STIX Two Text', 'STIXTwoText-LICENSE'], ['STIX Two Math', 'STIXTwoMath-LICENSE']
   ]) {
     assert.ok(families.has(family), `Missing ${family}`)
@@ -59,6 +59,8 @@ test('common Playground text and math families keep their own licenses', () => {
   for (const family of ['Inter', 'STIX Two Text']) {
     assert.ok(families.get(family).some(({ face }) => face.variant.style === 'italic'), `${family} italic`)
   }
+  const axis = families.get('Fira Code')[0].face.axes.find(axis => axis.tag === 'wght')
+  assert.deepEqual(axis, { tag: 'wght', min: 300, max: 700, default: 300 })
 })
 
 test('regional Sans and Mono selection shares one collection without fetching other weights', async (t) => {
@@ -94,6 +96,7 @@ test('Plex and common Playground families typeset with real lazy font slots', as
   ]
   const fixtures = samples.map(([name, sample]) => [`IBM Plex ${name}`, sample, name === 'Math'])
   fixtures.push(['Inter', 'Typography _italic_ 0123456789', false],
+    ['Fira Code', '#text(weight: 400)[let value = 42;] #text(weight: 700)[let value = 42;]', false],
     ['STIX Two Text', 'Typography _italic_ 0123456789', false],
     ['STIX Two Math', '$integral_0^1 x^2 dif x = 1/3$', true])
   for (const [family, sample, math] of fixtures) {
