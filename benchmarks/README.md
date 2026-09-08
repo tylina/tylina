@@ -12,6 +12,32 @@ responsive, so changes that affect visible interaction should use all relevant l
 | `renderer` | Real sidecar + production renderer/Node models | Incremental frame/DOM phases and large workspace/LSP/sidebar models |
 | `electron` | Real Electron window driven through CDP | Canonical input acceptance, visible preview, selection, viewport behavior, renderer phases, and sidecar phases |
 
+## Continuous Document navigation
+
+After preparing the release sidecar and building Electron, run the real-window matrix:
+
+```sh
+node benchmarks/electron/document-interaction-matrix-smoke.mjs
+```
+
+It compares Document and Split-right outcomes for 75 operations per layout, including text and
+structure edits, selections, partial copy and exact cross-page drag endpoints. To also traverse
+continuously through the fixture's nested blocks, grid, table, caption and generated theorem body:
+
+```sh
+TYLINA_BENCH_FIXTURE=apps/desktop/tests/fixtures/performance/document-interaction-matrix.typ \
+TYLINA_BENCH_EDIT_MARKER='Matrix paragraph alpha' \
+TYLINA_BENCH_END_MARKER='Cross page focus omega' \
+node benchmarks/electron/document-navigation-traversal-smoke.mjs
+```
+
+Repeat with `TYLINA_DOCUMENT_TRAVERSAL_MODE=split-right`. The default phases are Down, Up,
+Right and Left; `TYLINA_DOCUMENT_TRAVERSAL_PHASES=right,left` selects a subset. Traversal checks
+provider-backed feedback, progress toward the endpoint and unchanged canonical source. It can
+cross Document and source-lens surfaces according to the editor's existing navigation contract.
+This fixed fixture does not cover arbitrary packages, drag autoscroll or physical IME input.
+Run these GUI suites serially, with no concurrent builds or other interaction benchmarks.
+
 ## Web stability checks
 
 After `pnpm prepare:web-runtime`, run the real browser checks with:

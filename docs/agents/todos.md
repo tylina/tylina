@@ -140,6 +140,9 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
 - [ ] 在现有 provider-backed visual Up/Down 与单段落跨多条 source line 回归上，
       补跨视觉行、分页、不同字号和不可见 source 边界。
 - [ ] 完整测试 nested/multi-content structure 的内外导航、return target 与方向边界，避免 structure/text 循环。
+      固定交互 fixture 的真实 Electron Document／Split 各 75 项通过且指纹一致；
+      两种布局均通过从多行段落跨嵌套块、grid、table、caption、theorem body 到后续物理页的四向连续导航，
+      全程保留 provider feedback 与原始源码；仍需补齐其它结构边界与组合选择。
 - [ ] 覆盖 `#box[Text]`、多参数 content blocks、table cells、figure caption+label、
       theorem title/body 的 Left/Right/Up/Down sequence。
 - [ ] 完成 Shift+Arrow、Primary+Shift+Arrow、Shift-click、drag 与 selection ladder 的跨结构语义；
