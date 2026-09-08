@@ -288,6 +288,22 @@ SHA-256, through one existing workspace transaction. `file.write` creates/replac
 Validate after source changes; use `render.page`/`render.overview` to inspect layout. `document.export`
 supports **PDF, PNG and SVG**; PDF takes an output file, PNG/SVG take a directory.
 
+### Retry a save without repeating an edit
+
+Connected editors expose `workspace.save`. It saves the current canonical working set, including
+pending human edits, through the editor's existing persistence owner. It does not edit source, add
+an Undo entry, open Save As, validate Typst or push Git changes.
+
+```ts
+const receipt = await tylina.query<{ saved: boolean; persistenceError?: string }>('workspace.save')
+if (!receipt.saved) showSaveIssue(receipt.persistenceError ?? 'Review the editor’s save issue and retry.')
+```
+
+If an edit returns `applied: true, saved: false`, preserve that edit and retry **saving**, never replay
+the mutation. A conflict needs user review. Cancelling a request does not roll back a write that has
+already started. Standalone disk commands persist their files directly and do not advertise this
+editor-only command; use `help` to discover the connected host's capabilities.
+
 ### Control application views
 
 ```ts
