@@ -23,6 +23,8 @@ export interface WorkspaceSessionController {
   hasLoadedWorkspaceSession: boolean
   hasUnsavedChanges: boolean
   workspaceSaveIssue: WorkspaceSaveIssue | null
+  workspaceEntryIssue: string | null
+  dismissWorkspaceEntryIssue(): void
   applyPersistedWorkspaceOpenResult(result: PersistedWorkspaceOpenResult): void
   handleOpenPreparedWorkspace(result: PersistedWorkspaceOpenResult): void
   prepareApplicationClose(): Promise<boolean>

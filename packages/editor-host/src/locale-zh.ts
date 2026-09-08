@@ -291,6 +291,8 @@ export const zh: Record<TranslationKey, string> = {
   'workspace.mainFileParentMissing': '原文件夹已不存在，请使用“另存为”保留修改。',
   'workspace.restoreFile': '恢复文件',
   'workspace.saveFailed': '无法保存此文档：{detail}',
+  'workspace.operationFailed': '文件操作失败',
+  'workspace.operationUnavailable': '工作区未能完成此操作。请检查文件名和访问权限后重试。',
   'workspace.kindFolder': '文件夹', 'workspace.kindFile': '文件', 'workspace.kindDraft': '草稿',
   'workspace.itemCount': '{count} 项', 'workspace.createEntry': '新建文件或文件夹',
   'workspace.typstSourceOpenHint': '双击可将此文件设为主文件；如需查看源码，请手动打开双栏模式。',

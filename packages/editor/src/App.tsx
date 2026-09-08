@@ -168,7 +168,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     workspaceFolderPaths,
     hasLoadedWorkspaceSession,
     hasUnsavedChanges,
-    workspaceSaveIssue,
+    workspaceSaveIssue, workspaceEntryIssue, dismissWorkspaceEntryIssue,
     applyPersistedWorkspaceOpenResult,
     handleOpenPreparedWorkspace,
     prepareApplicationClose,
@@ -939,6 +939,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     />
   )
   return {
+    workspaceEntryIssue, dismissWorkspaceEntryIssue,
     activeWorkspaceTitle, applicationUpdate, applyPersistedWorkspaceOpenResult, browsingWorkspaceRecord,
     clipboardController, colorThemePreference, contentImportApi,
     document, documentIntelligence, documentPane,

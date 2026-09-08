@@ -1,3 +1,4 @@
+import { invokeWorkspaceOperation } from './workspace-operation'
 import { EXTERNAL_AGENT_CONNECTION_CHANNEL } from '@tylina/editor-host/external-agent-connection'
 import { createEngineOperationsPreload } from './engine-operations'
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
@@ -563,16 +564,16 @@ const api: TylinaApi = {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.renameRecentEntry, request)
     },
     createWorkspaceEntry(request) {
-      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.createWorkspaceEntry, request)
+      return invokeWorkspaceOperation(WORKSPACE_PERSISTENCE_CHANNELS.createWorkspaceEntry, request)
     },
     renameWorkspaceEntry(request) {
-      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.renameWorkspaceEntry, request)
+      return invokeWorkspaceOperation(WORKSPACE_PERSISTENCE_CHANNELS.renameWorkspaceEntry, request)
     },
     moveWorkspaceEntry(request) {
-      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.moveWorkspaceEntry, request)
+      return invokeWorkspaceOperation(WORKSPACE_PERSISTENCE_CHANNELS.moveWorkspaceEntry, request)
     },
     importWorkspaceEntries(request) {
-      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.importWorkspaceEntries, request)
+      return invokeWorkspaceOperation(WORKSPACE_PERSISTENCE_CHANNELS.importWorkspaceEntries, request)
     },
     writePastedWorkspaceImage(request) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.writePastedWorkspaceImage, request)
@@ -584,7 +585,7 @@ const api: TylinaApi = {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.discardPastedWorkspaceImage, request)
     },
     deleteWorkspaceEntry(request) {
-      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.deleteWorkspaceEntry, request)
+      return invokeWorkspaceOperation(WORKSPACE_PERSISTENCE_CHANNELS.deleteWorkspaceEntry, request)
     },
     resolveDroppedFilePath(file) {
       return webUtils.getPathForFile(file)

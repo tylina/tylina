@@ -150,7 +150,9 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     sourceEditorLanguageService: languageService,
     workspacePersistence: options.onError
       ? reportAsyncErrors(persistence, reportPersistenceError,
-        ['readWorkspaceDirectory', 'readWorkspaceFile', 'readWorkspaceDirectoryEntries']) : persistence,
+        ['readWorkspaceDirectory', 'readWorkspaceFile', 'readWorkspaceDirectoryEntries',
+          'createWorkspaceEntry', 'renameWorkspaceEntry', 'moveWorkspaceEntry',
+          'importWorkspaceEntries', 'importWorkspaceFiles', 'deleteWorkspaceEntry']) : persistence,
     applicationMenu: menus.api, editorSettings: settings.api, editorTools: tools.api, applicationLifecycle: lifecycle.api
   }
   return {

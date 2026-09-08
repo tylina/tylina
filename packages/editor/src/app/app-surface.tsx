@@ -33,6 +33,7 @@ import { MainlessSourceSurface } from '../workspace/mainless-source-surface'
 export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Element {
   const host = useEditorHost()
   const {
+    workspaceEntryIssue, dismissWorkspaceEntryIssue,
     activeWorkspaceTitle, applicationUpdate, applyPersistedWorkspaceOpenResult, browsingWorkspaceRecord,
     clipboardController, colorThemePreference, contentImportApi,
     document, documentIntelligence, documentPane,
@@ -92,6 +93,7 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
       data-smooth-caret-animation={smoothCaretAnimationEnabled ? 'true' : 'false'}
     >
       <WorkspaceSidebar
+        entryIssue={workspaceEntryIssue} onDismissEntryIssue={dismissWorkspaceEntryIssue}
         model={workspaceSidebarModel} nodesOpenRequestId={nodesOpenRequestId}
         isSourceVisible={workspaceSessionSurfaceKind !== 'restoring' && shouldShowSplitSurface}
         onRequestOpenItem={handleRequestOpenItem} onCreateDraft={handleCreateDraftWorkspace}

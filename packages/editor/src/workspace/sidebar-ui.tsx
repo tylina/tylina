@@ -1,3 +1,4 @@
+import { WorkspaceEntryNotice } from './entry-notice'
 import { useOwnedViewState } from '../document-tools/use-view-control'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
@@ -81,6 +82,7 @@ export function WorkspaceSidebar({
   onToggleMainFile = onSwitchMainFile,
   onToggleDocumentFileInvisible = () => undefined,
   onToggleDocumentFileFocus = () => undefined,
+  entryIssue = null, onDismissEntryIssue,
   onCreateWorkspaceEntry = () => undefined,
   onRenameWorkspaceEntry = () => undefined,
   onMoveWorkspaceEntry = () => undefined,
@@ -101,6 +103,8 @@ export function WorkspaceSidebar({
   outlineView,
   onOutlineViewChange
 }: {
+  entryIssue?: string | null
+  onDismissEntryIssue?: () => void
   model: WorkspaceSidebarModel
   onRequestOpenItem: (kind: 'file' | 'workspace') => Promise<'file' | 'workspace' | null>
   onCreateDraft: () => void
@@ -381,6 +385,7 @@ export function WorkspaceSidebar({
               </div>
             )
           ) : null}
+          <WorkspaceEntryNotice detail={entryIssue} onDismiss={onDismissEntryIssue} />
           {workspaceSidebarView === 'workspaces' ? (
             <section className="workspaceSidebarRecent" aria-label={t('workspace.recent')}>
               <div className="workspaceRecentList">

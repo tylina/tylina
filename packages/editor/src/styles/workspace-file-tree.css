@@ -1,3 +1,34 @@
+.workspaceEntryNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin: 8px 12px;
+  padding: 9px;
+  border: 1px solid color-mix(in srgb, var(--tylina-danger, #b24b4b) 30%, var(--tylina-border));
+  border-radius: 6px;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.workspaceEntryNotice > svg { flex: 0 0 auto; margin-top: 2px; color: var(--tylina-danger, #b24b4b); }
+.workspaceEntryNotice > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.workspaceEntryNotice strong { font-weight: 600; }
+.workspaceEntryNotice p { margin: 3px 0 0; }
+.workspaceEntryNotice button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  padding: 3px;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+.workspaceEntryNotice button:hover { background: var(--tylina-border); }
+.workspaceEntryNotice button:focus-visible { outline: 2px solid var(--tylina-accent); outline-offset: 1px; }
+
 .workspaceFileTree {
   flex: 1 0 auto;
   min-height: 72px;

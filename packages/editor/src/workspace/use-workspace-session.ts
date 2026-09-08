@@ -142,6 +142,7 @@ export function useWorkspaceSession({
   const [hasLoadedWorkspaceSession, setHasLoadedWorkspaceSession] = useState(
     () => !workspacePersistence
   )
+  const [workspaceEntryIssue, setWorkspaceEntryIssue] = useState<string | null>(null)
   const currentWorkspaceRecord = useMemo(
     () => browsingWorkspaceRecord ?? createPersistedWorkspaceRecord({
       workspace: editorState.workspace,
@@ -157,6 +158,7 @@ export function useWorkspaceSession({
       workspaceFolderPaths
     ]
   )
+  useEffect(() => setWorkspaceEntryIssue(null), [currentWorkspaceRecord.rootPath])
   const activeRecentEntryKind = resolveActiveRecentEntryKind({
     rootPath: currentWorkspaceRecord.rootPath,
     documentInteractionScope: editorState.documentInteractionScope,
@@ -802,6 +804,10 @@ export function useWorkspaceSession({
     handleImportWorkspaceEntries, handleImportWorkspaceFiles, handleDeleteWorkspaceEntry, handleCopyWorkspaceText
   } = createWorkspaceEntryActions({
     api: workspacePersistence,
+    onIssue: (rootPath, detail) => {
+      const currentRoot = browsingWorkspaceRecordRef.current?.rootPath ?? editorStateRef.current.workspace.rootPath
+      if (currentRoot === rootPath) setWorkspaceEntryIssue(detail)
+    },
     prepare: () => workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow),
     queue: workspaceWriteQueue,
     preparePath: agentFileOwner ? (request) => prepareWorkspaceEntryHistory(agentFileOwner, request) : undefined,
@@ -915,6 +921,7 @@ export function useWorkspaceSession({
   }
 
   return {
+    workspaceEntryIssue, dismissWorkspaceEntryIssue: () => setWorkspaceEntryIssue(null),
     getMainlessHistoryTarget: mainlessSourceRef.current.historyTarget,
     agentFileOwner,
     workspaceRecentEntries,

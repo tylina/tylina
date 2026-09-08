@@ -364,6 +364,8 @@ const en = {
     'The original folder no longer exists. Choose Save As to keep your changes.',
   'workspace.restoreFile': 'Restore File',
   'workspace.saveFailed': 'Could not save this document: {detail}',
+  'workspace.operationFailed': 'File operation failed',
+  'workspace.operationUnavailable': 'The workspace could not complete this operation. Check the file names and permissions, then try again.',
   'workspace.kindFolder': 'Folder',
   'workspace.kindFile': 'File',
   'workspace.kindDraft': 'Draft',

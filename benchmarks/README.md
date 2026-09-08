@@ -54,6 +54,8 @@ controls, preserve earlier human Undo, compare binary bytes, and recompile after
 The Draft variant also restarts Electron and checks its single recent identity, user title, moved main and empty folders.
 Both native variants drop actual file-picker File objects, confirm the import, and Undo/Redo text, binary and zero-byte
 resources together while comparing destination bytes and preserving external originals. These do not prove folder Undo.
+Import checks also reject a real duplicate destination, inspect the visible sidebar error and continue operations;
+Electron verifies unchanged bytes and working Undo/Redo, while Web retries with a new file name.
 The Web fixture rejects reads of an unrelated file. These single-file checks do not prove directory-wide Undo.
 
 The compiler recovery suite also cancels a stopped engine through the actual 1000ms notice,

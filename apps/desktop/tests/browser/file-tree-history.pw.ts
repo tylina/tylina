@@ -1,6 +1,41 @@
 import { expect, test } from '@playwright/test'
 import { savedMain, savedWorkspace, webMenuAction } from './helpers'
 
+test('a rejected browser import is visible and does not block later file operations', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('tylina.locale', 'en')
+    localStorage.setItem('tylina.getting-started.acknowledged', 'true')
+  })
+  await page.goto('/')
+  await webMenuAction(page, 'File', 'New')
+  await page.getByRole('button', { name: 'Split', exact: true }).click()
+  await page.getByTestId('monaco-source-editor').click({ position: { x: 120, y: 12 } })
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.insertText('= Import recovery')
+  await expect.poll(() => savedMain(page)).toBe('= Import recovery')
+  const before = (await savedWorkspace(page))!
+  if (!await page.getByTestId('workspace-sidebar').isVisible()) await page.getByRole('button', { name: 'Sidebar', exact: true }).click()
+  if (!await page.locator('[data-sidebar-view="files"]').isVisible()) await page.locator('[data-sidebar-view-toggle]').click()
+  const drop = (name: string) => page.locator('[data-workspace-root-drop-zone]').evaluate((element, name) => {
+    const transfer = new DataTransfer()
+    transfer.items.add(new File(['Imported content'], name, { type: 'text/plain' }))
+    element.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: transfer }))
+  }, name)
+  await drop('main.typ')
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Copy', exact: true }).click()
+  const failure = page.locator('[data-workspace-entry-error]')
+  await expect(failure).toContainText('File operation failed')
+  await expect(failure).toContainText('already exists: main.typ')
+  await expect(page.locator('#web-notice')).toBeHidden()
+  expect(await savedMain(page)).toBe(before.files[before.mainFilePath!].contents)
+  await page.screenshot({ path: '../../.benchmarks/web-file-operation-failure.png' })
+  await drop('notes.txt')
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Copy', exact: true }).click()
+  await expect.poll(async () => (await savedWorkspace(page))?.files[`${before.rootPath}/notes.txt`]?.contents).toBe('Imported content')
+  await expect(failure).toHaveCount(0)
+  await expect(page.locator('.workspaceFileButton').filter({ hasText: 'notes.txt' })).toBeVisible()
+})
+
 test('a browser Draft keeps one recent identity through main rename, Undo and reload', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('tylina.locale', 'en')
