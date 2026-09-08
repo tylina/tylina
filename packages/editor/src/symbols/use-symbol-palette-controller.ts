@@ -596,7 +596,7 @@ function createSymbolInsertionWorkspace({
   filePath: string
 }): EditorState['workspace'] | null {
   const source = snapshot.files.get(filePath)?.text.getText()
-  if (source === undefined) return null
+  if (source === undefined || snapshot.mainFilePath === null) return null
   if (
     state.workspace.rootPath === snapshot.rootPath &&
     state.workspace.mainFilePath === snapshot.mainFilePath &&

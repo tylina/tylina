@@ -12,12 +12,15 @@ import type { WorkspaceSourceBaseline } from './types'
 
 export interface WorkspaceRefreshOptions { history?: 'external' | 'admission' }
 
+/** Source ownership does not require a selected compilation entry. */
+export type EditorSourceWorkspace = Omit<WorkspaceState, 'mainFilePath'> & { mainFilePath: string | null }
+
 let workspaceGeneration = 0
 
 export class EditorSourceRuntime {
   #repository: MonacoWorkspaceSourceRepository
   #subscriptions: Disposable[]
-  #workspace: WorkspaceState
+  #workspace: EditorSourceWorkspace
   #languageId = 'plaintext'
   #onChange: ((change: WorkspaceSourceEvent) => void) | null
   readonly #workspaceEditHandler: MonacoWorkspaceEditHandler
@@ -26,7 +29,7 @@ export class EditorSourceRuntime {
     workspace,
     onChange
   }: {
-    workspace: WorkspaceState
+    workspace: EditorSourceWorkspace
     onChange?: (change: WorkspaceSourceEvent) => void
   }) {
     const bridge = initializeTylinaMonacoServices()
@@ -51,7 +54,7 @@ export class EditorSourceRuntime {
     this.#repository.setLanguageId(languageId)
   }
 
-  openWorkspace(workspace: WorkspaceState): MonacoWorkspaceSourceRepository {
+  openWorkspace(workspace: EditorSourceWorkspace): MonacoWorkspaceSourceRepository {
     const previousRepository = this.#repository
     const previousSubscriptions = this.#subscriptions
     const nextRepository = createRepository(workspace, this.#languageId)
@@ -65,7 +68,7 @@ export class EditorSourceRuntime {
     return nextRepository
   }
 
-  syncWorkspace(workspace: WorkspaceState, options: WorkspaceRefreshOptions = {}): MonacoWorkspaceSourceRepository {
+  syncWorkspace(workspace: EditorSourceWorkspace, options: WorkspaceRefreshOptions = {}): MonacoWorkspaceSourceRepository {
     const snapshot = this.#repository.getSnapshot()
     if (snapshot.rootPath !== workspace.rootPath) {
       return this.openWorkspace(workspace)
@@ -165,7 +168,7 @@ export class EditorSourceRuntime {
 }
 
 function createRepository(
-  workspace: WorkspaceState,
+  workspace: EditorSourceWorkspace,
   languageId: string
 ): MonacoWorkspaceSourceRepository {
   workspaceGeneration += 1

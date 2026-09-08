@@ -92,7 +92,7 @@ type WorkspaceSourceCompositionPreviewSubscriber = (
 export class WorkspaceSourceRepository {
   readonly #id: string
   readonly #rootPath: string
-  #mainFilePath: string
+  #mainFilePath: string | null
   readonly #modelFactory: WorkspaceSourceRepositoryOptions['modelFactory']
   readonly #files = new Map<string, SourceFile>()
   readonly #detachedFiles = new Set<MaterializedSourceFile>()
@@ -113,7 +113,7 @@ export class WorkspaceSourceRepository {
   constructor(options: WorkspaceSourceRepositoryOptions) {
     this.#id = requireNonEmpty(options.id, 'workspace id')
     this.#rootPath = requireNonEmpty(options.rootPath, 'workspace root path')
-    this.#mainFilePath = requireNonEmpty(options.mainFilePath, 'main file path')
+    this.#mainFilePath = options.mainFilePath === null ? null : requireNonEmpty(options.mainFilePath, 'main file path')
     this.#modelFactory = options.modelFactory
 
     for (const [path, contents] of Object.entries(options.files)) {
@@ -125,7 +125,7 @@ export class WorkspaceSourceRepository {
       })
     }
 
-    if (!this.#files.has(this.#mainFilePath)) {
+    if (this.#mainFilePath !== null && !this.#files.has(this.#mainFilePath)) {
       throw new Error(`Workspace main file does not exist: ${this.#mainFilePath}`)
     }
 
@@ -217,6 +217,12 @@ export class WorkspaceSourceRepository {
     return file?.kind === 'model' ? file.model : null
   }
 
+  /** Retained models participate in Undo only; they never reappear in canonical snapshots. */
+  getRetainedHistoryModel(path: string): WorkspaceTextModel | null {
+    this.#assertActive()
+    return [...this.#detachedFiles].find((file) => file.path === path)?.model ?? null
+  }
+
   hasDetachedFile(path: string): boolean {
     return [...this.#detachedFiles].some((file) => file.path === path)
   }
@@ -235,7 +241,7 @@ export class WorkspaceSourceRepository {
     if (this.#composition || this.#mutation) {
       throw new Error('Cannot replace workspace baseline during an active edit')
     }
-    if (baseline.files[baseline.mainFilePath] === undefined) {
+    if (baseline.mainFilePath !== null && baseline.files[baseline.mainFilePath] === undefined) {
       throw new Error(`Workspace baseline main file does not exist: ${baseline.mainFilePath}`)
     }
 
@@ -356,12 +362,12 @@ export class WorkspaceSourceRepository {
     return this.#snapshot
   }
 
-  setMainFilePath(filePath: string): WorkspaceSourceSnapshot {
+  setMainFilePath(filePath: string | null): WorkspaceSourceSnapshot {
     this.#assertActive()
     if (this.#composition || this.#mutation) {
       throw new Error('Cannot switch workspace main file during an active edit')
     }
-    if (!this.#files.has(filePath)) {
+    if (filePath !== null && !this.#files.has(filePath)) {
       throw new Error(`Workspace main file does not exist: ${filePath}`)
     }
     if (filePath === this.#mainFilePath) {
@@ -527,7 +533,7 @@ export class WorkspaceSourceRepository {
   }: {
     createFiles: readonly WorkspaceTextFileCreation[]
     deleteFilePaths: readonly string[]
-    nextMainFilePath: string
+    nextMainFilePath: string | null
   }): PreparedWorkspaceTextFileLifecycle {
     this.#assertActive()
     const mutation = this.#mutation

@@ -50,6 +50,7 @@ export function projectWorkspaceSourceSnapshot(
     ])
   )
   const resources = projectWorkspaceSourceResources(snapshot.resources)
+  if (snapshot.mainFilePath === null) throw new Error('Cannot project a workspace without main into a Document surface')
   const mainSource = files[snapshot.mainFilePath]?.contents
   if (mainSource === undefined) {
     throw new Error(`Workspace source snapshot has no main file: ${snapshot.mainFilePath}`)

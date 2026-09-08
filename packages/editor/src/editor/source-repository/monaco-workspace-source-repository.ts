@@ -62,7 +62,7 @@ export interface MonacoWorkspaceTextEditCommand {
   files: readonly MonacoWorkspaceFileEdit[]
   createFiles?: readonly MonacoWorkspaceFileCreation[]
   deleteFiles?: readonly MonacoWorkspaceFileDeletion[]
-  mainFilePath?: string
+  mainFilePath?: string | null
   resources?: readonly WorkspaceSourceResource[]
 }
 
@@ -146,7 +146,7 @@ export class MonacoWorkspaceSourceRepository {
     }
   }
 
-  setMainFilePath(filePath: string): WorkspaceSourceSnapshot {
+  setMainFilePath(filePath: string | null): WorkspaceSourceSnapshot {
     return this.#repository.setMainFilePath(filePath)
   }
 
@@ -282,11 +282,11 @@ export class MonacoWorkspaceSourceRepository {
       }
     }
 
-    const nextMainFilePath = command.mainFilePath ?? snapshot.mainFilePath
+    const nextMainFilePath = command.mainFilePath === undefined ? snapshot.mainFilePath : command.mainFilePath
     const nextPaths = new Set(snapshot.files.keys())
     for (const filePath of deletePaths) nextPaths.delete(filePath)
     for (const filePath of createPaths) nextPaths.add(filePath)
-    if (!nextPaths.has(nextMainFilePath)) {
+    if (nextMainFilePath !== null && !nextPaths.has(nextMainFilePath)) {
       return {
         status: 'invalid',
         reason: `Workspace edit main file does not exist: ${nextMainFilePath}`
@@ -402,8 +402,8 @@ export class MonacoWorkspaceSourceRepository {
           addHistoryModel(requireMonacoTextModel(model))
         }
         if (prepared) {
-          addHistoryModel(this.getModel(snapshot.mainFilePath))
-          addHistoryModel(this.getModel(nextMainFilePath))
+          if (snapshot.mainFilePath !== null) addHistoryModel(this.getModel(snapshot.mainFilePath))
+          if (nextMainFilePath !== null) addHistoryModel(this.getModel(nextMainFilePath))
         }
 
         const applied = this.#undoAdapter.applyAtomicTextEdit({
@@ -592,14 +592,15 @@ export class MonacoWorkspaceSourceRepository {
     filePath: string
   ): Promise<MonacoWorkspaceUndoRedoResult> {
     const file = this.#repository.getSnapshot().files.get(filePath)
-    if (!file) {
+    const retained = file ? null : this.#repository.getRetainedHistoryModel(filePath)
+    if (!file && !retained) {
       return {
         status: 'invalid',
         reason: `Workspace source file does not exist: ${filePath}`
       }
     }
 
-    const model = this.getModel(filePath)
+    const model = retained ? requireMonacoTextModel(retained) : this.getModel(filePath)
     const result: MonacoUndoRedoResult = await this.#repository.runWorkspaceMutationAsync(
       direction,
       () => this.#undoAdapter[direction](model)

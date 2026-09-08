@@ -304,6 +304,7 @@ export function WorkspaceHistoryRuntime({
       setMessage('restored')
       return
     }
+    if (snapshot.mainFilePath === null) { setMessage('checkpoint-unavailable'); return }
     setStage('restoring')
     const generation = ++restoreGenerationRef.current
     const rootPath = workspace.rootPath

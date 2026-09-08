@@ -138,8 +138,10 @@ SDK tarball 独立安装与类型检查、Skill 的 Skills CLI 安装均已本�
 独立安装的 SDK tarball 通过 `tylina mcp --connection` 读取标准 MCP JSON，
 HTTP 配置复用 DSH 授权，stdio 配置复用 Electron 授权；其它配置项中的服务器不会启动。
 SDK 的 `connectTylinaFromConfigFile` 与直接连接共用协议和关闭机制，不产生第二个文档 owner。
-这证明已授权连接上的协作与配置读取，不代表 Electron 的直接授予／撤销连接界面已完成。
-该界面、其它宿主和客户端、跨平台与发布继续保留在任务清单中。
+Electron 的 Agent 侧栏已提供直接导出／撤销连接入口，不要求创建内置 AI 会话。
+`electron-external-connection.mjs` 验证真实按钮、IPC、配置及 MCP 的编辑、保存、拒绝已撤销连接与 Undo；
+测试仅替代系统文件对话框的选择结果，使用真实文档服务，并在结束后删除凭据文件。
+其它宿主和客户端、跨平台与发布继续保留在任务清单中。
 
 ## 验收
 

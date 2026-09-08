@@ -117,6 +117,13 @@ Native adapter 可补充系统剪贴板格式，不能因 Web 入口而丢失 Of
 React renderer 负责产品 UI、Document target 状态机、输入、overlays、Monaco、workspace chrome 和用户意图。
 它不直接读取任意磁盘路径，不根据 SVG/DOM 猜 Typst 结构。
 
+源码仓库的 `mainFilePath` 可以为 `null`，表示尚未选择编译入口，不创建占位源文件。
+文件创建、删除及 main 选择仍使用同一 WorkspaceEdit 与 Monaco Undo；
+删除后的 model 仅为撤销保留，不出现在 canonical 文件列表中，也不能用于普通读取或编辑。
+命令省略 main 表示保留当前选择，显式 `null` 才表示清除；非空 main 必须属于事务后的文件集。
+这只是源码仓库契约；无 main 的工作区界面、保存与全局 Undo 尚待接入同一 owner。
+Document 投影仍要求真实 main，无 main 不能退回旧文档或猜测编译入口。
+
 主要职责边界:
 
 - `document`: Document surface、pointer、keyboard、IME、feedback 与 scrolling；

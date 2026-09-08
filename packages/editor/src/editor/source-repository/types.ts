@@ -76,7 +76,7 @@ export interface WorkspaceSourceResource {
 export interface WorkspaceSourceSnapshot {
   readonly id: string
   readonly rootPath: string
-  readonly mainFilePath: string
+  readonly mainFilePath: string | null
   readonly files: ReadonlyMap<string, WorkspaceSourceFileSnapshot>
   readonly resources: ReadonlyMap<string, WorkspaceSourceResource>
   readonly revision: number
@@ -113,7 +113,7 @@ export interface WorkspaceSourceCompositionPreview {
   readonly origin: 'composition-preview'
   readonly workspaceId: string
   readonly rootPath: string
-  readonly mainFilePath: string
+  readonly mainFilePath: string | null
   readonly workspaceRevision: number
   readonly filePath: string
   readonly startModelVersion: number
@@ -153,14 +153,14 @@ export type WorkspaceSourceEditResult =
 export interface WorkspaceSourceRepositoryOptions {
   id: string
   rootPath: string
-  mainFilePath: string
+  mainFilePath: string | null
   files: Readonly<Record<string, string>>
   resources?: Readonly<Record<string, WorkspaceSourceResource>>
   modelFactory: WorkspaceTextModelFactory
 }
 
 export interface WorkspaceSourceBaseline {
-  readonly mainFilePath: string
+  readonly mainFilePath: string | null
   readonly files: Readonly<Record<string, string>>
   readonly resources?: Readonly<Record<string, WorkspaceSourceResource>>
 }

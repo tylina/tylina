@@ -25,6 +25,7 @@ export interface DocumentFormattingOptions {
 export async function formatDocumentSource(options: DocumentFormattingOptions): Promise<boolean> {
   const repository = options.repository()
   const snapshot = repository.getSnapshot()
+  if (snapshot.mainFilePath === null) return false
   const state = options.getState()
   const range = state.selectedSourceRange
   const filePath = range?.filePath ?? snapshot.mainFilePath

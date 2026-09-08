@@ -221,7 +221,7 @@ export function createSourceEditorUri({
   workspace,
   filePath
 }: {
-  workspace: WorkspaceState
+  workspace: Pick<WorkspaceState, 'rootPath'>
   filePath: string
 }): string {
   if (isVirtualWorkspaceRootPath(workspace.rootPath)) {

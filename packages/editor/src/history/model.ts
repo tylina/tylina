@@ -90,7 +90,7 @@ export function createWorkspaceHistoryRestorePlan({
       filePath,
       fileVersion: snapshot.files.get(filePath)?.version ?? -1
     }))
-  const nextMainFilePath = versionPathSet.has(snapshot.mainFilePath)
+  const nextMainFilePath = snapshot.mainFilePath !== null && versionPathSet.has(snapshot.mainFilePath)
     ? snapshot.mainFilePath
     : version.entry.mainFilePath
   if (

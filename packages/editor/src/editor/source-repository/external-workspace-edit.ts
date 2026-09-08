@@ -11,7 +11,7 @@ export function applyExternalWorkspaceEdit(
   repository: WorkspaceSourceRepository, undo: MonacoUndoAdapter, baseline: WorkspaceSourceBaseline
 ): void {
   const before = repository.getSnapshot()
-  if (baseline.files[baseline.mainFilePath] === undefined) throw new Error('The external workspace main file is missing')
+  if (baseline.mainFilePath !== null && baseline.files[baseline.mainFilePath] === undefined) throw new Error('The external workspace main file is missing')
   for (const path of [...Object.keys(baseline.files), ...Object.keys(baseline.resources ?? {})]) {
     if (!createWorkspacePathRelative({ rootPath: before.rootPath, path })) throw new Error('External workspace path escapes its root')
     if (baseline.files[path] !== undefined && baseline.resources?.[path]) throw new Error('External text conflicts with a resource')
@@ -63,8 +63,8 @@ export function applyExternalWorkspaceEdit(
         if (!included.has(model.uri.toString())) { included.add(model.uri.toString()); models.push({ model, edits: [], historyOnly: true }) }
       }
       for (const model of prepared?.historyModels ?? []) addHistory(requireMonacoTextModel(model))
-      addHistory(requireMonacoTextModel(repository.getModel(before.mainFilePath)))
-      addHistory(requireMonacoTextModel(repository.getModel(baseline.mainFilePath)))
+      if (before.mainFilePath !== null) addHistory(requireMonacoTextModel(repository.getModel(before.mainFilePath)))
+      if (baseline.mainFilePath !== null) addHistory(requireMonacoTextModel(repository.getModel(baseline.mainFilePath)))
       const result = undo.applyAtomicTextEdit({ label: 'Apply external workspace changes', code: 'tylina.externalWorkspaceEdit', models,
         lifecycle: {
           preflight(direction) {
