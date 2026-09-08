@@ -42,7 +42,9 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       DSH WASM 本地候选已通过真实 DeepSeek 的移焦选区读取、精确编辑、保存及 PDF/PNG/SVG 导出，
       完整流程含窗口恢复、取消与无未捕获错误检查；修复了连续 Source 选区触发 React 更新深度错误。
       Electron 已验证连续 Source 导航、移焦后 MCP 选区读取、精确编辑与文件／资源 Undo/Redo。
-      该修复尚需新的 Web assets／DSH 匹配发布，已发布的 Web assets 0.4.4 不含此修复。
+      Web assets 0.4.5 已发布并核对注册表摘要；DSH 0.4.7 已通过匹配依赖的安装验收，
+      已推送公开仓库并创建 GitHub Release。npm 已接受发布，仍需确认匿名注册表可见与真实更新。
+      官网 Web app 尚未部署此修复，继续完成实际归档与公开站点验收。
       其它 Native 平台及 Native 正式发布仍待最终统一 CI，不能把受控回复算作真实模型验收。
 - [ ] 补齐 Draft 二进制资源、目录和文件生命周期的统一 Undo 与 durability；
       普通工作区的单文件移动、重命名和删除沿用同一源码 Undo，按需加载原始字节；
