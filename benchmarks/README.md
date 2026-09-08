@@ -545,6 +545,22 @@ Host GC runs only after iframe disposal, not during editing. The instrumentation
 and confirms terminated Workers disappear from the measurements.
 These lifecycle diagnostics do not replace the real Electron interaction or long-document suites.
 
+## Lazy Web workspace memory
+
+With the same production preview running, use `node benchmarks/web/lazy-workspace.mjs`.
+Five paired rounds open identical documents from real temporary disk workspaces. One additionally
+contains a sparse 1 GiB unrelated file and 10,000 entries under `.git`. The production embedded
+editor compiles an include and SVG dependency, accepts a real Source edit, validates it, and disposes.
+The host adapter rejects unrelated content reads and enumeration of unopened directories. It records
+all requested paths and byte counts, serialized snapshot size, host heap, Worker isolate memory,
+and host heap after disposal/GC. Fixtures are removed after the run, including on failure.
+
+The report is `.benchmarks/web-lazy-workspace.json`. The same URL, rounds and output environment
+variables as the font lifecycle benchmark apply. This checks the shared embedded FS boundary with
+real disk and WASM, not DSH transport memory or Browser Draft persistence. The sparse file's logical
+size is not allocated memory. Opening order is fixed; inspect raw cold/warm samples separately.
+Do not interpret uncollected heap growth or backing-storage totals as retained leaks or total WASM memory.
+
 ## Reports and baselines
 
 An ordinary run writes `.benchmarks/current.json`. This directory is ignored because

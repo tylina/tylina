@@ -172,6 +172,10 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
 - [ ] 构建并发布匹配的跨平台 Native runtime、SDK 与 Web assets，再为 Native DSH 启用按需工作区。
 - [ ] Native bundle 更新等待配套跨平台运行时；本机 macOS arm64 已通过实际安装验收。
 - [ ] 后续量化浏览器、编译器和临时编码缓冲的内存占用；
+      真实嵌入式 Web/WASM 已通过五轮成对磁盘工作区检查：
+      一侧额外含 1 GiB 稀疏文件和一万个 `.git` 条目，十次打开仅读取实际 include 与 SVG，共 1490 字节。
+      每次销毁后 Worker 归零，宿主 GC 后堆约 24.13–24.28 MiB；
+      该结果不替代 Browser Draft 资源持久化、DSH 传输或总进程内存验收。
       嵌入文件树与 DSH 的超大单层目录策略按实际需求决定，不预设必须分页，不阻塞本次部署。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
 - [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步与可撤销 durability transaction。
