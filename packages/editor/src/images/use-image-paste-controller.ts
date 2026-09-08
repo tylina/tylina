@@ -8,7 +8,7 @@ import type {
 
 import type { TranslationKey } from '@tylina/editor-host/locale'
 import type { InsertImageCommand } from '@tylina/editor-host/editor-commands'
-import type { WorkspacePersistenceApi, WorkspacePastedImageWriteResult } from '@tylina/editor-host/workspace-persistence'
+import type { WorkspacePersistenceApi } from '@tylina/editor-host/workspace-persistence'
 import { createSourceRangeForSelection, type EditorState } from '../editor/state'
 import { projectWorkspaceSourceSnapshot } from '../editor/source-repository/editor-state-projection'
 import type { MonacoWorkspaceSourceRepository } from '../editor/source-repository/monaco-workspace-source-repository'
@@ -188,7 +188,6 @@ async function applyImagePaste({
   showNotice(notice: ImagePasteNoticeState): void
   t(key: TranslationKey, values?: Record<string, string | number>): string
 }): Promise<void> {
-  let written: WorkspacePastedImageWriteResult | null = null
   try {
     const snapshot = repository.getSnapshot()
     const workspace = projectWorkspaceSourceSnapshot(editorStateRef.current, snapshot).workspace
@@ -204,14 +203,14 @@ async function applyImagePaste({
     if (mode === 'comment' || mode === 'raw') throw new Error('unsupported-context')
     assertCurrentImagePasteSession({ session, state: editorStateRef.current, repository })
 
-    written = await workspacePersistence.writePastedWorkspaceImage({
+    const prepared = await workspacePersistence.preparePastedWorkspaceImage({
       rootPath: session.rootPath,
       sourceFilePath: session.filePath,
       mimeType: image.mimeType,
       contentsBase64: image.contentsBase64,
       ...(image.suggestedName ? { suggestedName: image.suggestedName } : {})
     })
-    const replacement = createTypstImageInsertion({ mode, relativePath: written.relativePath })
+    const replacement = createTypstImageInsertion({ mode, relativePath: prepared.relativePath })
     if (replacement === null) throw new Error('unsupported-context')
     assertCurrentImagePasteSession({ session, state: editorStateRef.current, repository })
 
@@ -229,7 +228,7 @@ async function applyImagePaste({
           insert: replacement
         }]
       }],
-      resources: [written.resource]
+      resources: [prepared.resource]
     })
     if (result.status !== 'applied') throw new Error('stale')
     const nextSource = result.snapshot.files.get(session.filePath)?.text.getText()
@@ -254,21 +253,13 @@ async function applyImagePaste({
       selectedRenderedPositions: [],
       selectedRenderedSelectionBoxes: []
     }))
-    const insertedPath = written.relativePath
-    written = null
+    const insertedPath = prepared.relativePath
     restoreImagePasteFocus(session.activeSurface, {
       restorePreambleFocus,
       requestDocumentFocus
     })
     showNotice({ kind: 'success', message: t('image.pasted', { path: insertedPath }) })
   } catch (error) {
-    if (written) {
-      await workspacePersistence.discardPastedWorkspaceImage({
-        rootPath: session.rootPath,
-        resourcePath: written.resource.path,
-        contentsBase64: written.resource.contentsBase64 ?? ''
-      }).catch(() => undefined)
-    }
     const code = error instanceof Error ? error.message : ''
     showNotice({
       kind: 'error',

@@ -575,14 +575,11 @@ const api: TylinaApi = {
     importWorkspaceEntries(request) {
       return invokeWorkspaceOperation(WORKSPACE_PERSISTENCE_CHANNELS.importWorkspaceEntries, request)
     },
-    writePastedWorkspaceImage(request) {
-      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.writePastedWorkspaceImage, request)
+    preparePastedWorkspaceImage(request) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.preparePastedWorkspaceImage, request)
     },
     importRichPasteImages(request) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.importRichPasteImages, request)
-    },
-    discardPastedWorkspaceImage(request) {
-      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.discardPastedWorkspaceImage, request)
     },
     deleteWorkspaceEntry(request) {
       return invokeWorkspaceOperation(WORKSPACE_PERSISTENCE_CHANNELS.deleteWorkspaceEntry, request)

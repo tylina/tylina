@@ -5,7 +5,7 @@ import type { ContentInputFormat, MathConversionMode } from '@tylina/document-in
 import type { EditorPasteCommand } from '@tylina/editor-host/clipboard'
 import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import type {
-  WorkspacePastedImageWriteResult,
+  WorkspacePastedImagePrepareResult,
   WorkspacePersistenceApi
 } from '@tylina/editor-host/workspace-persistence'
 import type { EditorState } from '../editor/state'
@@ -45,7 +45,6 @@ import {
   prepareAndApplyPlainTextDocumentPaste
 } from './document-paste-application'
 import { prepareDocumentPasteCandidates } from './document-paste-plan'
-import { discardWrittenRichPasteImages } from './rich-paste-resources'
 import { observeDocumentPaste } from './document-paste-observer'
 import {
   activeClipboardSurface,
@@ -432,7 +431,7 @@ async function prepareAndApplySmartContentPaste({
   onPasteSessionChange(session: ContentPasteSession | null): void
   mathConversionMode: MathConversionMode
 }): Promise<void> {
-  let written: WorkspacePastedImageWriteResult[] = []
+  let written: WorkspacePastedImagePrepareResult[] = []
   observeDocumentPaste({
     stage: 'started',
     sourceRevision: target.expectedRevision
@@ -451,7 +450,7 @@ async function prepareAndApplySmartContentPaste({
         images: preparedHtml.images.map((image, id) => ({ id, url: image.source }))
       })
       for (const image of imported.images) {
-        if (image.status !== 'written' || image.id >= imagePaths.length) continue
+        if (image.status !== 'prepared' || image.id >= imagePaths.length) continue
         imagePaths[image.id] = image.relativePath
         written.push({ resource: image.resource, relativePath: image.relativePath })
       }
@@ -624,12 +623,6 @@ async function prepareAndApplySmartContentPaste({
       sourceRevision: target.expectedRevision
     })
     console.error('Smart content paste failed', error)
-  } finally {
-    await discardWrittenRichPasteImages({
-      workspacePersistence,
-      rootPath: target.workspace.rootPath,
-      written
-    })
   }
 }
 
@@ -714,7 +707,7 @@ async function prepareAndApplyHtmlPaste({
   sourceRepository?(): MonacoWorkspaceSourceRepository
   mathConversionMode: MathConversionMode
 }): Promise<void> {
-  let written: WorkspacePastedImageWriteResult[] = []
+  let written: WorkspacePastedImagePrepareResult[] = []
   try {
     const imagePaths: Array<string | null> = prepared.images.map(() => null)
     if (
@@ -729,17 +722,12 @@ async function prepareAndApplyHtmlPaste({
         images: prepared.images.map((image, id) => ({ id, url: image.source }))
       })
       for (const image of imported.images) {
-        if (image.status !== 'written' || image.id >= imagePaths.length) continue
+        if (image.status !== 'prepared' || image.id >= imagePaths.length) continue
         imagePaths[image.id] = image.relativePath
         written.push({ resource: image.resource, relativePath: image.relativePath })
       }
     }
     if (!isMarkdownPasteTargetCurrent(target, editorState())) {
-      await discardWrittenRichPasteImages({
-        workspacePersistence,
-        rootPath: target.workspace.rootPath,
-        written
-      })
       return
     }
 
@@ -761,11 +749,6 @@ async function prepareAndApplyHtmlPaste({
   } catch (error) {
     console.error('Rich-text paste conversion failed', error)
   }
-  await discardWrittenRichPasteImages({
-    workspacePersistence,
-    rootPath: target.workspace.rootPath,
-    written
-  })
   if (
     plainFallback &&
     isMarkdownPasteTargetCurrent(target, editorState())
@@ -813,7 +796,7 @@ async function prepareAndApplyMarkdownPaste({
   documentIntelligence: TylinaApi['documentIntelligence']
   sourceRepository?(): MonacoWorkspaceSourceRepository
   mathConversionMode: MathConversionMode
-  resources?: readonly WorkspacePastedImageWriteResult[]
+  resources?: readonly WorkspacePastedImagePrepareResult[]
 }): Promise<boolean> {
   try {
     if (target.surface === 'document') {

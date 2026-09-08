@@ -1543,9 +1543,11 @@ Web 菜单粘贴等待剪贴板权限时，新的键鼠输入、后续粘贴请�
   MiTeX 模式经 Typst AST 生成直接的 `#mi(raw)` / `#mitex(raw)`，provider 在 exact insertion scope 检查绑定并只在整次插入开头导入一次缺失项；
   原生 Typst 模式把 math 节点交给固定版本 Tylax AST 转换器并生成 `$...$` source，不导入 MiTeX。
   renderer 不解析或改写 TeX，两个模式的版本、语法校验和失败都由 provider policy 持有。
-- Rich HTML 图片先作为 MDAST image 节点参与结构转换，再由 Electron main 通过受限网络管线导入当前 workspace 的 `assets/`。每张图片独立下载；
-  失败项降级为 alt text 或跳过，不得阻止其余可保真内容粘贴。成功下载的 resource 与最终 source replacement 必须作为同一 workspace edit 提交；
-  转换过期或 source edit 失败时清理本次新建文件。Source 的显式 rich paste 可使用该事务；
+- Rich HTML 图片先作为 MDAST image 节点参与结构转换；Electron main 通过受限网络管线逐张下载。
+  失败项降级为 alt text 或跳过，不得阻止其余可保真内容粘贴。
+  成功下载的 resource 与最终 source replacement 必须作为同一 workspace edit 提交；
+  准备阶段只持有字节和唯一 `assets/` 路径，不写入文件系统或浏览器持久化存储。
+  转换过期、取消或 source edit 失败时丢弃准备结果。Source 的显式 rich paste 可使用该事务；
   Preamble 与 Lens 在具备 resource lifecycle 前只保留文本/alt，不下载或提交 workspace resource。
 - Markdown/rich conversion 是异步 provider plan。
   Source、Preamble、Lens 与 Import Content 固定 workspace source、file、range 或 transient Monaco model；
@@ -1572,8 +1574,11 @@ Web 菜单粘贴等待剪贴板权限时，新的键鼠输入、后续粘贴请�
 普通 text paste 不被图片管线接管。
 “插入 → 图像”的剪贴板/本地文件入口与直接图片 paste 共享同一事务。
 操作先固定 workspace revision、file version 与 selection，再用 Tinymist `modeAt` 决定 `#image(...)`、`image(...)` 或 string path，
-comment/raw 明确拒绝。Electron main 把 bytes 以不覆盖已有文件的名称写入 workspace 根目录 `assets/`，
-renderer 随后把相对路径 source edit 与 resource 放进同一次 canonical revision；任一异步阶段发现 stale target 都清理本次新建文件并拒绝，不允许改投其它 caret。
+comment/raw 明确拒绝。Web 与 Electron 共用图片准备逻辑，生成 workspace 根目录 `assets/` 下的唯一名称，
+保留 source-relative 路径与有界字节；此时不发布资源。
+renderer 把相对路径 source edit 与 resource 放进同一次 canonical revision，随后由统一保存流程持久化。
+任一异步阶段发现 stale target 都丢弃准备结果并拒绝，不允许改投其它 caret。
+首次保存前撤销或取消不得留下孤立资源；保存失败保留 canonical 内容与 Undo，重做恢复同一图片字节和路径。
 Preamble 与 Source Lens 都是未提交草稿；
 在 resource lifecycle 能随 finish 原子提交前拒绝图片插入，
 不能因此关闭或污染当前 draft。

@@ -1541,9 +1541,14 @@ Rich HTML 先由 HTML/HAST parser 转成 MDAST/Markdown，Markdown 再由 sideca
 cmarker 的 math 节点经 Typst AST 转成 MiTeX `mi`/`mitex` 调用，provider 在 exact workspace/range 用真实 Typst 编译探测可用绑定，
 并在整次 paste 开头至多导入一次缺失项。完整 `.tex` 文本或显式 TeX MIME 由 provider 中精确锁定版本的 Tylax AST converter 生成可切换的 Typst 候选；
 Tylina 不自行维护正则或命令特判的 TeX 翻译器。
-HTML image 节点由 Renderer 生成下载计划，Electron main 仅接受 `data:`/public `http(s):`，使用 Chromium 网络栈与系统代理，限制重定向、MIME、
-单项/总大小并拒绝私网目标；失败图片按项跳过。成功的 `assets/` resource 与 source replacement 通过 repository workspace edit 原子发布，
-stale/失败则按 exact bytes 清理。
+HTML image 节点由 Renderer 生成下载计划，Electron main 仅接受 `data:`/public `http(s):`，
+使用 Chromium 网络栈与系统代理，限制重定向、MIME、单项/总大小并拒绝私网目标；失败图片按项跳过。
+Web 和 Electron 共用 `preparePastedWorkspaceImage`，只生成有界字节与唯一 `assets/` 路径；
+下载和准备阶段不修改磁盘、Browser store 或 canonical snapshot。
+图片准备限制单张解码后 32 MiB，富文本单次最多 32 张、解码后合计 64 MiB；
+Web 流式读取同时受剩余总预算约束，超过预算取消读取，总预算用尽后不再发起下载。
+成功的 resource 与 source replacement 经同一 repository workspace edit 接受，并由统一保存流程持久化；
+stale、取消或失败只丢弃准备结果，不通过异步清理去删除用户文件。
 
 cmarker 产生的 strong、emphasis、raw、
 list 与 enum function calls 必须在 sidecar provider adapter 中按真实 Typst AST 节点规范化为原生 markup source：

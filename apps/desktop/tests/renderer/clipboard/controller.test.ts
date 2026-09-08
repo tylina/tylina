@@ -563,7 +563,7 @@ describe('editor clipboard controller', () => {
     })
     const importRichPasteImages = vi.fn().mockResolvedValue({
       images: [
-        { id: 0, status: 'written', resource, relativePath: 'assets/diagram.png' },
+        { id: 0, status: 'prepared', resource, relativePath: 'assets/diagram.png' },
         { id: 1, status: 'skipped', reason: 'download-failed' }
       ]
     })
@@ -579,7 +579,6 @@ describe('editor clipboard controller', () => {
       }),
       workspacePersistence: {
         importRichPasteImages,
-        discardPastedWorkspaceImage: vi.fn()
       } as unknown as NonNullable<Parameters<typeof createEditorClipboardController>[0]['workspacePersistence']>
     })
     const event = createClipboardEvent('documentSurface', new Map([
@@ -606,13 +605,12 @@ describe('editor clipboard controller', () => {
     )
   })
 
-  test('discards downloaded rich HTML images when the paste target becomes stale', async () => {
+  test('drops prepared rich HTML images when the paste target becomes stale', async () => {
     let state = createCaretState('Before ', 7)
     let resolveImport!: (value: unknown) => void
     const importRichPasteImages = vi.fn(() => new Promise((resolve) => {
       resolveImport = resolve
     }))
-    const discardPastedWorkspaceImage = vi.fn().mockResolvedValue(undefined)
     const resource = {
       path: '/untitled/assets/diagram.png',
       kind: 'image' as const,
@@ -628,7 +626,6 @@ describe('editor clipboard controller', () => {
       }),
       workspacePersistence: {
         importRichPasteImages,
-        discardPastedWorkspaceImage
       } as unknown as NonNullable<Parameters<typeof createEditorClipboardController>[0]['workspacePersistence']>
     })
 
@@ -643,19 +640,16 @@ describe('editor clipboard controller', () => {
     resolveImport({
       images: [{
         id: 0,
-        status: 'written',
+        status: 'prepared',
         resource,
         relativePath: 'assets/diagram.png'
       }]
     })
 
-    await vi.waitFor(() => expect(discardPastedWorkspaceImage).toHaveBeenCalledOnce())
+    await importRichPasteImages.mock.results[0].value
+    await Promise.resolve()
     expect(prepareMarkdownPaste).not.toHaveBeenCalled()
-    expect(discardPastedWorkspaceImage).toHaveBeenCalledWith({
-      rootPath: '/untitled',
-      resourcePath: resource.path,
-      contentsBase64: resource.contentsBase64
-    })
+
   })
 
   test('keeps rich image paste inside a Preamble draft without writing resources', async () => {
@@ -683,7 +677,6 @@ describe('editor clipboard controller', () => {
       }),
       workspacePersistence: {
         importRichPasteImages,
-        discardPastedWorkspaceImage: vi.fn()
       } as unknown as NonNullable<Parameters<
         typeof createEditorClipboardController
       >[0]['workspacePersistence']>
@@ -744,7 +737,6 @@ describe('editor clipboard controller', () => {
         snapshot: { ...repositorySnapshot, revision: repositorySnapshot.revision + 1 }
       }
     })
-    const discardPastedWorkspaceImage = vi.fn().mockResolvedValue(undefined)
     const controller = createEditorClipboardController({
       editorState: () => state,
       sourceCommands: {} as DocumentSourceCommands,
@@ -759,12 +751,11 @@ describe('editor clipboard controller', () => {
         importRichPasteImages: vi.fn().mockResolvedValue({
           images: [{
             id: 0,
-            status: 'written',
+            status: 'prepared',
             resource,
             relativePath: 'assets/diagram.png'
           }]
         }),
-        discardPastedWorkspaceImage
       } as unknown as NonNullable<Parameters<typeof createEditorClipboardController>[0]['workspacePersistence']>,
       sourceRepository: () => ({
         getSnapshot: () => repositorySnapshot,
@@ -785,7 +776,6 @@ describe('editor clipboard controller', () => {
     expect(applyWorkspaceTextEdit).toHaveBeenCalledWith(expect.objectContaining({
       resources: [resource]
     }))
-    expect(discardPastedWorkspaceImage).not.toHaveBeenCalled()
   })
 
   test('pastes into Source through Monaco and selects the complete insertion', () => {

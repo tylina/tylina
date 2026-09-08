@@ -46,7 +46,7 @@ afterEach(() => {
 describe('image paste controller', () => {
   test('inserts a menu image through the same resource and source transaction', async () => {
     const initial = createCaretState('Hello', 5)
-    const writePastedWorkspaceImage = vi.fn(async () => ({
+    const preparePastedWorkspaceImage = vi.fn(async () => ({
       resource: {
         path: '/untitled/assets/local.png',
         kind: 'image' as const,
@@ -56,7 +56,7 @@ describe('image paste controller', () => {
     }))
     await renderHarness(initial, {
       languageServiceSession: createLanguageSession([{ mode: 'markup' }]),
-      workspacePersistence: createWorkspacePersistence({ writePastedWorkspaceImage })
+      workspacePersistence: createWorkspacePersistence({ preparePastedWorkspaceImage })
     })
 
     await act(async () => {
@@ -71,7 +71,7 @@ describe('image paste controller', () => {
       ))
     })
 
-    expect(writePastedWorkspaceImage).toHaveBeenCalledWith(expect.objectContaining({
+    expect(preparePastedWorkspaceImage).toHaveBeenCalledWith(expect.objectContaining({
       mimeType: 'image/png',
       contentsBase64: 'AQID',
       suggestedName: 'local.png'
@@ -100,10 +100,10 @@ describe('image paste controller', () => {
       ...createCaretState('Hello', 5),
       activeEditingSurface: 'preamble' as const
     }
-    const writePastedWorkspaceImage = vi.fn()
+    const preparePastedWorkspaceImage = vi.fn()
     await renderHarness(initial, {
       languageServiceSession: createLanguageSession([{ mode: 'markup' }]),
-      workspacePersistence: createWorkspacePersistence({ writePastedWorkspaceImage })
+      workspacePersistence: createWorkspacePersistence({ preparePastedWorkspaceImage })
     })
 
     act(() => harness?.controller.insertImage({
@@ -116,14 +116,14 @@ describe('image paste controller', () => {
       kind: 'error',
       message: 'image.finishPreamble'
     })
-    expect(writePastedWorkspaceImage).not.toHaveBeenCalled()
+    expect(preparePastedWorkspaceImage).not.toHaveBeenCalled()
     expect(readSource()).toBe('Hello')
   })
 
   test('intercepts an image and publishes its resource with one source edit', async () => {
     const initial = createCaretState('Hello', 5)
     const image = new File([new Uint8Array([1, 2, 3])], 'diagram.png', { type: 'image/png' })
-    const writePastedWorkspaceImage = vi.fn(async () => ({
+    const preparePastedWorkspaceImage = vi.fn(async () => ({
       resource: {
         path: '/untitled/assets/diagram.png',
         kind: 'image' as const,
@@ -133,13 +133,13 @@ describe('image paste controller', () => {
     }))
     await renderHarness(initial, {
       languageServiceSession: createLanguageSession([{ mode: 'markup' }]),
-      workspacePersistence: createWorkspacePersistence({ writePastedWorkspaceImage })
+      workspacePersistence: createWorkspacePersistence({ preparePastedWorkspaceImage })
     })
     const event = createPasteEvent(image)
 
     await act(async () => {
       harness?.controller.handlePasteCapture(event)
-      await vi.waitFor(() => expect(writePastedWorkspaceImage).toHaveBeenCalledOnce())
+      await vi.waitFor(() => expect(preparePastedWorkspaceImage).toHaveBeenCalledOnce())
       await vi.waitFor(() => expect(readSource()).toBe('Hello#image("assets/diagram.png")'))
     })
 
@@ -174,10 +174,10 @@ describe('image paste controller', () => {
 
   test('leaves mixed Document HTML and image items to the rich paste controller', async () => {
     const initial = createCaretState('Hello', 5)
-    const writePastedWorkspaceImage = vi.fn()
+    const preparePastedWorkspaceImage = vi.fn()
     await renderHarness(initial, {
       languageServiceSession: createLanguageSession([{ mode: 'markup' }]),
-      workspacePersistence: createWorkspacePersistence({ writePastedWorkspaceImage })
+      workspacePersistence: createWorkspacePersistence({ preparePastedWorkspaceImage })
     })
     const event = createPasteEvent(
       new File([new Uint8Array([1])], 'image.png', { type: 'image/png' })
@@ -190,15 +190,15 @@ describe('image paste controller', () => {
 
     expect(harness?.controller.handlePasteCapture(event)).toBe(false)
     expect(event.preventDefault).not.toHaveBeenCalled()
-    expect(writePastedWorkspaceImage).not.toHaveBeenCalled()
+    expect(preparePastedWorkspaceImage).not.toHaveBeenCalled()
   })
 
   test('does not intercept image paste outside editor surfaces such as the terminal', async () => {
     const initial = createCaretState('Hello', 5)
-    const writePastedWorkspaceImage = vi.fn()
+    const preparePastedWorkspaceImage = vi.fn()
     await renderHarness(initial, {
       languageServiceSession: createLanguageSession([{ mode: 'markup' }]),
-      workspacePersistence: createWorkspacePersistence({ writePastedWorkspaceImage })
+      workspacePersistence: createWorkspacePersistence({ preparePastedWorkspaceImage })
     })
     const event = createPasteEvent(
       new File([new Uint8Array([1])], 'image.png', { type: 'image/png' })
@@ -209,16 +209,16 @@ describe('image paste controller', () => {
     act(() => harness?.controller.handlePasteCapture(event))
 
     expect(event.preventDefault).not.toHaveBeenCalled()
-    expect(writePastedWorkspaceImage).not.toHaveBeenCalled()
+    expect(preparePastedWorkspaceImage).not.toHaveBeenCalled()
   })
 
   test('rejects a delayed mode response after canonical source changes without writing a file', async () => {
     const initial = createCaretState('Hello', 5)
     const mode = createDeferred<unknown>()
-    const writePastedWorkspaceImage = vi.fn()
+    const preparePastedWorkspaceImage = vi.fn()
     await renderHarness(initial, {
       languageServiceSession: createLanguageSession(mode.promise),
-      workspacePersistence: createWorkspacePersistence({ writePastedWorkspaceImage })
+      workspacePersistence: createWorkspacePersistence({ preparePastedWorkspaceImage })
     })
     const event = createPasteEvent(
       new File([new Uint8Array([1])], 'image.png', { type: 'image/png' })
@@ -242,7 +242,7 @@ describe('image paste controller', () => {
       await new Promise((resolve) => window.setTimeout(resolve, 50))
     })
 
-    expect(writePastedWorkspaceImage).not.toHaveBeenCalled()
+    expect(preparePastedWorkspaceImage).not.toHaveBeenCalled()
     expect(readSource()).toBe('Hello!')
     expect(harness?.controller.notice?.kind).toBe('error')
   })
@@ -310,8 +310,7 @@ function createWorkspacePersistence(
   overrides: Partial<WorkspacePersistenceApi> = {}
 ): WorkspacePersistenceApi {
   return {
-    writePastedWorkspaceImage: vi.fn(),
-    discardPastedWorkspaceImage: vi.fn(),
+    preparePastedWorkspaceImage: vi.fn(),
     ...overrides
   } as unknown as WorkspacePersistenceApi
 }

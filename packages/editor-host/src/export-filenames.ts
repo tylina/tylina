@@ -18,8 +18,12 @@ export function createPageFileStem({ template, outputBaseName, page, totalPages 
     .replaceAll('{t}', String(totalPages))
   const name = createWorkspacePathBasename(formatted)
   // A page template is a filename stem; dots in titles are not extensions.
-  const safeName = name.replace(/[<>:"/\\|?*\u0000-\u001f]/gu, '-').trim()
+  const safeName = createSafeFileStem(name)
   return safeName || `${outputBaseName}-${String(page).padStart(width, '0')}`
+}
+
+export function createSafeFileStem(name: string): string {
+  return name.replace(/[<>:"/\\|?*\u0000-\u001f]/gu, '-').trim()
 }
 
 export function normalizeExportExtension(extension: string): string {

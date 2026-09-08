@@ -45,15 +45,15 @@ describe('rich paste image imports', () => {
 
       expect(result.images[0]).toMatchObject({
         id: 0,
-        status: 'written',
-        relativePath: '../assets/diagram.png'
+        status: 'prepared',
+        relativePath: expect.stringMatching(/^\.\.\/assets\/diagram-[0-9a-f-]+\.png$/)
       })
       expect(result.images[1]).toEqual({
         id: 1,
         status: 'skipped',
         reason: 'download-failed'
       })
-      await expect(readFile(join(rootPath, 'assets', 'diagram.png'))).resolves.toEqual(pngBytes)
+      await expect(readFile(join(rootPath, 'assets', 'diagram.png'))).rejects.toMatchObject({ code: 'ENOENT' })
     } finally {
       service.dispose()
       await rm(rootPath, { recursive: true, force: true })

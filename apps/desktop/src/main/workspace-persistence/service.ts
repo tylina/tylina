@@ -16,8 +16,7 @@ import {
   type WorkspaceFolderRefreshRequest,
   type WorkspaceImportEntriesRequest,
   type WorkspaceMoveEntryRequest,
-  type WorkspacePastedImageDiscardRequest,
-  type WorkspacePastedImageWriteRequest,
+  type WorkspacePastedImagePrepareRequest,
   type WorkspaceRichPasteImagesImportRequest,
   type WorkspaceSaveAsRequest,
   type WorkspaceSaveRequest,
@@ -61,7 +60,7 @@ import { createWorkspaceWatchController } from './watch-controller'
 import { moveWorkspaceEntryOnDisk } from './entry-transfers'
 import { importWorkspaceEntries } from './entry-imports'
 import { isPathInsideWorkspace, isSafeWorkspaceEntryName } from './path-boundary'
-import { discardPastedWorkspaceImage, writePastedWorkspaceImage } from './pasted-image'
+import { preparePastedWorkspaceImage } from '@tylina/editor-host/pasted-image'
 import { importRichPasteImages } from './rich-paste-images'
 import {
   createElectronRichPasteImageFetcher,
@@ -487,18 +486,14 @@ export function createWorkspacePersistenceService({
       return importWorkspaceEntries({ request, draftsDirPath,
         onDraftSaved: workspace => serviceDraftBaselines.set(workspace.rootPath, workspace) })
     },
-    async writePastedWorkspaceImage(request) {
-      return writePastedWorkspaceImage({ request, draftsDirPath })
+    async preparePastedWorkspaceImage(request) {
+      return preparePastedWorkspaceImage(request)
     },
     async importRichPasteImages(request) {
       return importRichPasteImages({
         request,
-        draftsDirPath,
         fetchImage: fetchRichPasteImage
       })
-    },
-    async discardPastedWorkspaceImage(request) {
-      await discardPastedWorkspaceImage({ request, draftsDirPath })
     },
     async deleteWorkspaceEntry(request) {
       if (isUntitledDraftRootPath(request.rootPath)) return draftEntries.deleteWorkspaceEntry(request)
@@ -679,19 +674,14 @@ export function registerWorkspacePersistenceIpc(
       service.importWorkspaceEntries(request as WorkspaceImportEntriesRequest)
   )
   ipcMain.handle(
-    WORKSPACE_PERSISTENCE_CHANNELS.writePastedWorkspaceImage,
+    WORKSPACE_PERSISTENCE_CHANNELS.preparePastedWorkspaceImage,
     (_event, request: unknown) =>
-      service.writePastedWorkspaceImage(request as WorkspacePastedImageWriteRequest)
+      service.preparePastedWorkspaceImage(request as WorkspacePastedImagePrepareRequest)
   )
   ipcMain.handle(
     WORKSPACE_PERSISTENCE_CHANNELS.importRichPasteImages,
     (_event, request: unknown) =>
       service.importRichPasteImages(request as WorkspaceRichPasteImagesImportRequest)
-  )
-  ipcMain.handle(
-    WORKSPACE_PERSISTENCE_CHANNELS.discardPastedWorkspaceImage,
-    (_event, request: unknown) =>
-      service.discardPastedWorkspaceImage(request as WorkspacePastedImageDiscardRequest)
   )
   ipcMain.handle(WORKSPACE_PERSISTENCE_CHANNELS.deleteWorkspaceEntry, (_event, request: unknown) =>
     service.deleteWorkspaceEntry(request as WorkspaceDeleteEntryRequest)

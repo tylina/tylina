@@ -16,9 +16,8 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
   renameWorkspaceEntry: 'tylina:workspace-persistence:rename-workspace-entry',
   moveWorkspaceEntry: 'tylina:workspace-persistence:move-workspace-entry',
   importWorkspaceEntries: 'tylina:workspace-persistence:import-workspace-entries',
-  writePastedWorkspaceImage: 'tylina:workspace-persistence:write-pasted-workspace-image',
+  preparePastedWorkspaceImage: 'tylina:workspace-persistence:prepare-pasted-workspace-image',
   importRichPasteImages: 'tylina:workspace-persistence:import-rich-paste-images',
-  discardPastedWorkspaceImage: 'tylina:workspace-persistence:discard-pasted-workspace-image',
   deleteWorkspaceEntry: 'tylina:workspace-persistence:delete-workspace-entry',
   revealWorkspacePath: 'tylina:workspace-persistence:reveal-workspace-path',
   showWorkspacePathInfo: 'tylina:workspace-persistence:show-workspace-path-info',
@@ -187,7 +186,7 @@ export interface WorkspaceImportFilesRequest extends WorkspaceEntryMutationBase 
   resourceKind?: 'font'
 }
 
-export interface WorkspacePastedImageWriteRequest {
+export interface WorkspacePastedImagePrepareRequest {
   rootPath: string
   sourceFilePath: string
   mimeType: string
@@ -195,16 +194,12 @@ export interface WorkspacePastedImageWriteRequest {
   suggestedName?: string
 }
 
-export interface WorkspacePastedImageWriteResult {
+export interface WorkspacePastedImagePrepareResult {
   resource: WorkspaceResource
   relativePath: string
 }
 
-export interface WorkspacePastedImageDiscardRequest {
-  rootPath: string
-  resourcePath: string
-  contentsBase64: string
-}
+
 
 export interface WorkspaceRichPasteImageRequest {
   id: number
@@ -226,7 +221,7 @@ export type WorkspaceRichPasteImageSkipReason =
   | 'unsupported-type'
 
 export type WorkspaceRichPasteImageImportResult =
-  | ({ id: number; status: 'written' } & WorkspacePastedImageWriteResult)
+  | ({ id: number; status: 'prepared' } & WorkspacePastedImagePrepareResult)
   | { id: number; status: 'skipped'; reason: WorkspaceRichPasteImageSkipReason }
 
 export interface WorkspaceRichPasteImagesImportResult {
@@ -329,13 +324,13 @@ export interface WorkspacePersistenceApi {
   importWorkspaceEntries(
     request: WorkspaceImportEntriesRequest
   ): Promise<PersistedWorkspaceRecord | null>
-  writePastedWorkspaceImage(
-    request: WorkspacePastedImageWriteRequest
-  ): Promise<WorkspacePastedImageWriteResult>
+  /** Prepare bytes and a unique path; persistence happens only after canonical acceptance and save. */
+  preparePastedWorkspaceImage(
+    request: WorkspacePastedImagePrepareRequest
+  ): Promise<WorkspacePastedImagePrepareResult>
   importRichPasteImages(
     request: WorkspaceRichPasteImagesImportRequest
   ): Promise<WorkspaceRichPasteImagesImportResult>
-  discardPastedWorkspaceImage(request: WorkspacePastedImageDiscardRequest): Promise<void>
   deleteWorkspaceEntry(
     request: WorkspaceDeleteEntryRequest
   ): Promise<PersistedWorkspaceRecord | null>

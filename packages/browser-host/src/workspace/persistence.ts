@@ -1,6 +1,7 @@
+import { preparePastedWorkspaceImage, MAX_PASTED_IMAGE_BYTES, MAX_RICH_PASTE_IMAGES, MAX_RICH_PASTE_IMAGE_BYTES } from '@tylina/editor-host/pasted-image'
 import type {
   WorkspacePersistenceApi, PersistedWorkspaceRecord, PersistedWorkspaceOpenResult,
-  WorkspacePastedImageWriteResult, WorkspaceRichPasteImageImportResult
+  WorkspaceRichPasteImageImportResult
 } from '@tylina/editor-host/workspace-persistence'
 import { createWorkspacePathBasename, createWorkspacePathParent } from '@tylina/editor-host/workspace-path'
 import { imageMimeTypeForFileName, preferredExtensionForImageMimeType } from '@tylina/editor-host/image-types'
@@ -136,36 +137,21 @@ export function createBrowserWorkspacePersistence(
         return removeEntry(workspace, request.path)
       })
     },
-    async writePastedWorkspaceImage(request) {
-      const extension = preferredExtensionForImageMimeType(request.mimeType)
-      if (!extension) throw new Error('Unsupported clipboard image type')
-      const bytes = decodeBase64(request.contentsBase64)
-      if (!bytes.length || bytes.length > 32 * 1024 * 1024) throw new Error('Clipboard images must be between 1 byte and 32 MB')
-      let result: WorkspacePastedImageWriteResult | undefined
-      await store.mutate(request.rootPath, (workspace) => {
-        requireWorkspacePath(workspace, request.sourceFilePath)
-        const parentPath = createWorkspacePathParent(request.sourceFilePath)
-        const relativePath = `assets/image-${crypto.randomUUID()}${extension}`
-        const path = childPath(workspace, parentPath, relativePath)
-        ensureParents(workspace, path)
-        const resource = { path, kind: 'image' as const, contentsBase64: encodeBase64(bytes) }
-        workspace.resources[path] = resource
-        workspace.filePaths = [...new Set([...workspace.filePaths ?? [], ...Object.keys(workspace.files), ...Object.keys(workspace.resources)])].sort()
-        result = { resource, relativePath }
-        return workspace
-      })
-      return result!
-    },
-    async discardPastedWorkspaceImage(request) {
-      await store.mutate(request.rootPath, (workspace) => {
-        requireWorkspacePath(workspace, request.resourcePath)
-        if (workspace.resources[request.resourcePath]?.contentsBase64 !== request.contentsBase64) return workspace
-        return removeEntry(workspace, request.resourcePath)
-      })
+    async preparePastedWorkspaceImage(request) {
+      return preparePastedWorkspaceImage(request)
     },
     async importRichPasteImages(request) {
       const images: WorkspaceRichPasteImageImportResult[] = []
-      for (const image of request.images.slice(0, 64)) {
+      const seenIds = new Set<number>()
+      let totalBytes = 0
+      for (const image of request.images.slice(0, MAX_RICH_PASTE_IMAGES)) {
+        if (!Number.isSafeInteger(image.id) || image.id < 0 || seenIds.has(image.id)) {
+          images.push({ id: image.id, status: 'skipped', reason: 'invalid-url' }); continue
+        }
+        seenIds.add(image.id)
+        if (totalBytes >= MAX_RICH_PASTE_IMAGE_BYTES) {
+          images.push({ id: image.id, status: 'skipped', reason: 'too-large' }); continue
+        }
         let url: URL
         try { url = new URL(image.url) } catch { images.push({ id: image.id, status: 'skipped', reason: 'invalid-url' }); continue }
         if (!['https:', 'http:', 'data:'].includes(url.protocol)) {
@@ -179,13 +165,14 @@ export function createBrowserWorkspacePersistence(
             await response.body?.cancel()
             images.push({ id: image.id, status: 'skipped', reason: 'unsupported-type' }); continue
           }
-          const bytes = await boundedImageBytes(response)
+          const bytes = await boundedImageBytes(response, Math.min(MAX_PASTED_IMAGE_BYTES, MAX_RICH_PASTE_IMAGE_BYTES - totalBytes))
           if (!bytes) { images.push({ id: image.id, status: 'skipped', reason: 'too-large' }); continue }
-          const result = await api.writePastedWorkspaceImage({ ...request, mimeType, contentsBase64: encodeBase64(bytes) })
-          images.push({ id: image.id, status: 'written', ...result })
+          const result = await api.preparePastedWorkspaceImage({ ...request, mimeType, contentsBase64: encodeBase64(bytes) })
+          totalBytes += bytes.length
+          images.push({ id: image.id, status: 'prepared', ...result })
         } catch { images.push({ id: image.id, status: 'skipped', reason: 'download-failed' }) }
       }
-      for (const image of request.images.slice(64)) images.push({ id: image.id, status: 'skipped', reason: 'too-large' })
+      for (const image of request.images.slice(MAX_RICH_PASTE_IMAGES)) images.push({ id: image.id, status: 'skipped', reason: 'too-large' })
       return { images }
     },
     async showWorkspacePathInfo({ rootPath, path }) {
@@ -251,7 +238,7 @@ export function createBrowserWorkspacePersistence(
   return api
 }
 
-async function boundedImageBytes(response: Response): Promise<Uint8Array | null> {
+async function boundedImageBytes(response: Response, limit: number): Promise<Uint8Array | null> {
   const reader = response.body?.getReader()
   if (!reader) throw new Error('The downloaded image is empty')
   const chunks: Uint8Array[] = []
@@ -261,7 +248,7 @@ async function boundedImageBytes(response: Response): Promise<Uint8Array | null>
       const { done, value } = await reader.read()
       if (done) break
       length += value.length
-      if (length > Math.min(FILE_SIZE_LIMIT, 32 * 1024 * 1024)) { await reader.cancel(); return null }
+      if (length > Math.min(FILE_SIZE_LIMIT, limit)) { await reader.cancel(); return null }
       chunks.push(value)
     }
   } finally { reader.releaseLock() }

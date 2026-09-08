@@ -20,7 +20,7 @@ import type {
   TylinaApi
 } from '@tylina/editor-host/document-intelligence'
 import type {
-  WorkspacePastedImageWriteResult,
+  WorkspacePastedImagePrepareResult,
   WorkspacePersistenceApi
 } from '@tylina/editor-host/workspace-persistence'
 import type { AppLocale } from '@tylina/editor-host/locale'
@@ -198,7 +198,7 @@ export function ContentImportTool({
   onMathConversionModeChange?(mode: MathConversionMode): void
   readClipboard?: (eventPayload?: EditorClipboardPayload) => Promise<EditorClipboardPayload>
   onClose(): void
-  onInsert(source: string, resources: readonly WorkspacePastedImageWriteResult[]): boolean
+  onInsert(source: string, resources: readonly WorkspacePastedImagePrepareResult[]): boolean
 }): JSX.Element {
   const copy = COPY[locale]
   const dialogRef = useRef<HTMLElement>(null)
@@ -229,8 +229,7 @@ export function ContentImportTool({
   const [previewOnBlankDocument, setPreviewOnBlankDocument] = useState(false)
   const candidateGenerationRef = useRef(0)
   const previewGenerationRef = useRef(0)
-  const ownedImagesRef = useRef<WorkspacePastedImageWriteResult[]>([])
-  const committedRef = useRef(false)
+  const ownedImagesRef = useRef<WorkspacePastedImagePrepareResult[]>([])
   const activeSource = useMemo(
     () => sources.find((source) => source.id === activeSourceId) ?? sources[0],
     [sources, activeSourceId]
@@ -252,14 +251,6 @@ export function ContentImportTool({
   const candidateContext = useMemo(() => ({}), [activeSourceId, input, formatHint, clipboardPayload,
     insertionTarget, state, documentIntelligence, mathConversionMode, workspacePersistence, copy])
   const candidates = prepared?.context === candidateContext ? prepared.candidates : null
-
-  useEffect(() => {
-    return () => {
-      if (!committedRef.current) {
-        void discardOwnedImages(workspacePersistence, state.workspace.rootPath, ownedImagesRef.current)
-      }
-    }
-  }, [state.workspace.rootPath, workspacePersistence])
 
   useEffect(() => {
     setSelectedFormat(activeSource?.selectedFormat ?? 'plain')
@@ -657,7 +648,6 @@ export function ContentImportTool({
                   setStatus({ kind: 'error', message: copy.insertFailed })
                   return
                 }
-                committedRef.current = true
                 ownedImagesRef.current = []
                 onClose()
               }}
@@ -700,7 +690,7 @@ async function prepareCandidates({
   workspacePersistence?: WorkspacePersistenceApi
   generation: number
   generationRef: MutableRefObject<number>
-  ownedImagesRef: MutableRefObject<WorkspacePastedImageWriteResult[]>
+  ownedImagesRef: MutableRefObject<WorkspacePastedImagePrepareResult[]>
   setCandidates(value: ContentImportToolCandidates | null): void
   setSelectedFormat(value: ContentImportSourceFormat): void
   setDetectedFormat(value: ContentImportSourceFormat | null): void
@@ -714,11 +704,10 @@ async function prepareCandidates({
     return
   }
   setStatus({ kind: 'converting', message: copy.converting })
-  await discardOwnedImages(workspacePersistence, state.workspace.rootPath, ownedImagesRef.current)
   ownedImagesRef.current = []
   if (generationRef.current !== generation) return
 
-  const writtenImages: WorkspacePastedImageWriteResult[] = []
+  const writtenImages: WorkspacePastedImagePrepareResult[] = []
   try {
     const workspace = {
       ...state.workspace,
@@ -762,7 +751,7 @@ async function prepareCandidates({
           images: preparedHtml.images.map((image, id) => ({ id, url: image.source }))
         })
         for (const image of imported.images) {
-          if (image.status !== 'written' || image.id >= imagePaths.length) continue
+          if (image.status !== 'prepared' || image.id >= imagePaths.length) continue
           imagePaths[image.id] = image.relativePath
           writtenImages.push({ resource: image.resource, relativePath: image.relativePath })
         }
@@ -779,7 +768,6 @@ async function prepareCandidates({
       richSource = htmlPlan.source
     }
     if (generationRef.current !== generation) {
-      await discardOwnedImages(workspacePersistence, state.workspace.rootPath, writtenImages)
       return
     }
     const nextCandidates: ContentImportToolCandidates = {
@@ -812,7 +800,6 @@ async function prepareCandidates({
     setCandidates(nextCandidates)
     setSelectedFormat(preferred)
   } catch (error) {
-    await discardOwnedImages(workspacePersistence, state.workspace.rootPath, writtenImages)
     if (generationRef.current === generation) {
       setCandidates(null)
       setDetectedFormat(null)
@@ -884,21 +871,6 @@ function formatForFileName(fileName: string): ContentImportSourceFormat {
   if (extension === 'mml' || extension === 'mathml') return 'mathml'
   if (extension === 'tex' || extension === 'latex') return 'tex'
   return 'plain'
-}
-
-async function discardOwnedImages(
-  workspacePersistence: WorkspacePersistenceApi | undefined,
-  rootPath: string,
-  images: readonly WorkspacePastedImageWriteResult[]
-): Promise<void> {
-  if (!workspacePersistence || images.length === 0) return
-  await Promise.all(images.map(({ resource }) =>
-    Promise.resolve(workspacePersistence.discardPastedWorkspaceImage({
-      rootPath,
-      resourcePath: resource.path,
-      contentsBase64: resource.contentsBase64 ?? ''
-    })).catch(() => undefined)
-  ))
 }
 
 function errorMessage(error: unknown): string {

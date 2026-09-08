@@ -4,22 +4,17 @@ import type {
   WorkspaceRichPasteImagesImportResult,
   WorkspaceRichPasteImageSkipReason
 } from '@tylina/editor-host/workspace-persistence'
-import { writePastedWorkspaceImage } from './pasted-image'
+import { preparePastedWorkspaceImage, MAX_RICH_PASTE_IMAGES, MAX_RICH_PASTE_IMAGE_BYTES } from '@tylina/editor-host/pasted-image'
 import {
   RichPasteImageFetchError,
   type RichPasteImageFetcher
 } from './rich-paste-image-fetcher'
 
-const MAX_IMAGES_PER_PASTE = 32
-const MAX_TOTAL_IMAGE_BYTES = 64 * 1024 * 1024
-
 export async function importRichPasteImages({
   request,
-  draftsDirPath,
   fetchImage
 }: {
   request: WorkspaceRichPasteImagesImportRequest
-  draftsDirPath: string
   fetchImage: RichPasteImageFetcher
 }): Promise<WorkspaceRichPasteImagesImportResult> {
   const results: WorkspaceRichPasteImageImportResult[] = []
@@ -32,28 +27,25 @@ export async function importRichPasteImages({
       continue
     }
     seenIds.add(image.id)
-    if (results.length >= MAX_IMAGES_PER_PASTE) {
+    if (results.length >= MAX_RICH_PASTE_IMAGES || totalBytes >= MAX_RICH_PASTE_IMAGE_BYTES) {
       results.push({ id: image.id, status: 'skipped', reason: 'too-large' })
       continue
     }
     try {
       const fetched = await fetchImage(image.url)
-      if (totalBytes + fetched.byteLength > MAX_TOTAL_IMAGE_BYTES) {
+      if (totalBytes + fetched.byteLength > MAX_RICH_PASTE_IMAGE_BYTES) {
         results.push({ id: image.id, status: 'skipped', reason: 'too-large' })
         continue
       }
-      const written = await writePastedWorkspaceImage({
-        request: {
+      const written = preparePastedWorkspaceImage({
           rootPath: request.rootPath,
           sourceFilePath: request.sourceFilePath,
           mimeType: fetched.mimeType,
           contentsBase64: fetched.contentsBase64,
           ...(fetched.suggestedName ? { suggestedName: fetched.suggestedName } : {})
-        },
-        draftsDirPath
       })
       totalBytes += fetched.byteLength
-      results.push({ id: image.id, status: 'written', ...written })
+      results.push({ id: image.id, status: 'prepared', ...written })
     } catch (error) {
       results.push({
         id: image.id,
