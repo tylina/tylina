@@ -13,7 +13,6 @@ import {
   canAcceptDocumentInput,
   createDocumentWhitespaceHint,
   isDocumentBlankLineInsertionPoint,
-  createSourcePaneState,
   setEditorMode,
   type DocumentArrowDirection,
   type EditorState
@@ -34,7 +33,7 @@ import type { SourceEditSurfaceResolver } from './editor/source-edit-surface'
 import { SplitSurface } from './split/surface-ui'
 import { useSourceEditorLanguageServiceSession } from './source-editor/language-service/use-session'
 import { ConnectedSourcePane } from './source-editor/connected-pane'
-import { bindSourceEditorDocumentToModel } from './source-editor/model'
+import { createAppSourcePane } from './app/source-pane-projection'
 import { TemplateGalleryModal } from './templates/gallery/ui'
 import { ExportToolModal } from './export/tool-ui'
 import { useExportController } from './export/use-export-controller'
@@ -124,7 +123,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   const { preference: localePreference, locale, t } = useI18n()
   const {
     editorState, setEditorState, editorStateRef, editorSourceRuntimeRef,
-    documentSourceCommandsRef, replaceEditorState
+    documentSourceCommandsRef, replaceEditorState, workspaceSourceProjectionRef
   } = useAppEditorRuntime({ initialEditorState, editorSourceRuntime })
   const { quickInsertOpenRequest, requestQuickInsert } = useQuickInsertRequest()
   const { executeCurrentSourceCommand, executeCurrentTextColor } =
@@ -162,7 +161,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] = useState<string | null>(null)
   const externalEditTransition = useExternalEditTransition({ provider: documentIntelligence, mode: externalEditAnimationMode, editorState, editorStateRef, setEditorState, replaceEditorState })
   const {
-    agentFileOwner,
+    agentFileOwner, getMainlessHistoryTarget,
     workspaceRecentEntries,
     browsingWorkspaceRecord,
     activeRecentEntryKind,
@@ -200,6 +199,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     handleCopyWorkspacePath,
     handleCopyWorkspaceText
   } = useWorkspaceSession({
+    editorSourceRuntimeRef, workspaceSourceProjectionRef,
     workspacePersistence,
     workspaceIdentity: () => editorSourceRuntimeRef.current.repository.getSnapshot().id,
     editorState,
@@ -246,7 +246,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   })
   useWorkspaceFileMenu({
     applicationMenu,
-    canSave: hasLoadedWorkspaceSession && browsingWorkspaceRecord === null,
+    canSave: hasLoadedWorkspaceSession,
     canShowHistory: isWorkspaceHistoryAvailable,
     recentEntries: workspaceRecentEntries,
     onNewDraft: handleCreateDraftWorkspace,
@@ -365,17 +365,8 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   const documentBlankLineInsertionActive = isDocumentBlankLineInsertionPoint(editorState)
   const quickInsertDefaultInvocation: QuickInsertInvocation =
     documentBlankLineInsertionActive ? 'blank-line' : 'general'
-  const projectedSourcePaneState = createSourcePaneState(editorState)
   const sourceRepository = editorSourceRuntimeRef.current.repository
-  const sourcePaneModel = sourceRepository.getModel(projectedSourcePaneState.filePath)
-  const sourcePaneState = {
-    ...projectedSourcePaneState,
-    source: sourcePaneModel.getValue(),
-    document: bindSourceEditorDocumentToModel(
-      projectedSourcePaneState.document,
-      sourcePaneModel
-    )
-  }
+  const { sourcePaneModel, sourcePaneState } = createAppSourcePane(editorState, sourceRepository, isBrowsingWorkspaceWithoutMain)
   const {
     controller: documentPreambleArea,
     languageContext: preambleLanguageContext
@@ -478,7 +469,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   } = visualSourceTools
   const handleEditorHistory = useEditorHistoryCommand({
     tableEditor: tableEditorController, sourceLensDraftRef,
-    requestSourceLensHistory, editorStateRef, editorSourceRuntimeRef
+    requestSourceLensHistory, editorStateRef, editorSourceRuntimeRef, getMainlessHistoryTarget
   })
   const bibliographyController = useBibliographyController({
     api: documentIntelligence,

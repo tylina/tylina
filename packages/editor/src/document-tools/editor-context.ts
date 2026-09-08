@@ -10,6 +10,10 @@ import type { WorkspaceSourceSnapshot } from '../editor/source-repository/types'
 export async function readTylinaEditorContext(state: EditorState, monaco: ActiveMonacoCommandSelection | null,
   lens: SourceLensDraft | null, hash: (source: string) => Promise<string> = hashSource,
   canonical?: WorkspaceSourceSnapshot): Promise<TylinaEditorContext> {
+  if (canonical?.mainFilePath === null) return {
+    mainFile: null, activeFile: null, mode: state.mode, surface: 'document', revision: canonical.revision,
+    selectionStatus: 'none', selection: null
+  }
   const { workspace } = state
   if (canonical && canonical.rootPath !== workspace.rootPath) throw new Error('The editor workspace is changing; query its state again')
   const text = (path: string) => canonical ? canonical.files.get(path)?.text.getText() : workspace.files[path]?.contents

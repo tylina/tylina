@@ -6,7 +6,7 @@ import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
 import { createTylinaCommandRegistry } from '@tylina/agent-tools/commands'
 import { sha256 } from '@tylina/agent-tools/crypto'
 import { createAgentWorkspace } from './workspace'
-import { registerAgentFileTools } from '@tylina/agent-tools/files'
+import { registerWorkspaceFileCommandTools } from '@tylina/agent-tools/file-command-gateway'
 import { createAgentExport } from './export'
 import { createAgentTemplateTools } from './templates'
 import type { BrowserAgentOptions } from './index'
@@ -85,14 +85,14 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
     }
   })
   const operations = createTylinaToolRegistry(documentTools)
-  registerAgentFileTools(operations, { ...files, async save(requestSignal) {
-    const combined = AbortSignal.any([signal, requestSignal])
+  registerWorkspaceFileCommandTools(operations, async (request, requestSignal) => {
+    const combined = requestSignal ? AbortSignal.any([signal, requestSignal]) : signal
     combined.throwIfAborted()
-    const result = await options.control({ kind: 'file-command', tool: 'tylina_save_workspace', args: {},
+    const result = await options.control({ ...request,
       requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath }, combined)
-    if (result.kind !== 'file-command') throw new Error('The editor returned an invalid save receipt')
+    if (result.kind !== 'file-command') throw new Error('The editor returned an invalid file receipt')
     return result.data
-  } }, mutated)
+  }, mutated)
   const registry = createTylinaCommandRegistry(operations.definitions(), operations.call.bind(operations))
   return { registry, operations, documentTools, files, dispose: () => documentTools.dispose() }
 }

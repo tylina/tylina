@@ -155,7 +155,7 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
           renderDocumentChromeSurface(
             <WorkspaceNoMainDocumentSurface title={activeWorkspaceTitle} />
           )
-        ) : shouldShowSplitSurface ? (
+        ) : shouldShowSplitSurface && sourcePaneModel ? (
           <SplitSurface
             sourcePane={
               <ConnectedSourcePane

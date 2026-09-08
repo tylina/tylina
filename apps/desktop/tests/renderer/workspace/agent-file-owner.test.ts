@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createMainlessSourceOwner } from '../../../../../packages/editor/src/workspace/mainless-source-owner'
 import { afterEach, expect, test, vi } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 import type { PersistedWorkspaceRecord, WorkspacePersistenceApi } from '@tylina/editor-host/workspace-persistence'
@@ -23,9 +24,14 @@ function setup() {
   const persist = vi.fn(async () => true)
   const replace = (next: typeof state.current, options?: WorkspaceRefreshOptions) => { runtime.syncWorkspace(next.workspace, options); state.current = projectWorkspaceSourceSnapshot(next, runtime.repository.getSnapshot()) }
   let epoch = 0
+  const browsing = { current: null as PersistedWorkspaceRecord | null }
+  const mainless = createMainlessSourceOwner({ runtime: { current: runtime }, record: browsing, editorState: state,
+    renderRecord() {}, setEditorState(next) { state.current = next }, folderPaths: () => [] })
+  runtime.setChangeHandler((change) => { if (!mainless.project(change)) state.current = projectWorkspaceSourceChange(state.current, change) })
   const owner = createEditorFileOwner({ api: { readWorkspaceFile } as unknown as WorkspacePersistenceApi,
-    editorStateRef: state, browsingWorkspaceRef: { current: null }, diskWorkspaceRef: disk, folderPathsRef: { current: [] },
-    identity: () => epoch, setBrowsingWorkspace: vi.fn(), setFolderPaths: vi.fn(), replaceEditorState: replace,
+    editorStateRef: state, browsingWorkspaceRef: browsing, diskWorkspaceRef: disk, folderPathsRef: { current: [] },
+    identity: () => epoch, setBrowsingWorkspace: mainless.setRecord,
+    canEditBrowsingWorkspace: () => !runtime.repository.hasActiveComposition(), setFolderPaths: vi.fn(), replaceEditorState: replace,
     applyExternalRefresh: (_before, next) => replace(next, { history: 'external' }), persist })
   const command = createEditorFileCommandHandler(owner, () => runtime.repository.hasActiveComposition())!
   const run = (tool: Parameters<typeof command>[0]['tool'], args: Record<string, unknown>, signal?: AbortSignal) => command({ kind: 'file-command', tool, args }, signal)
@@ -68,10 +74,17 @@ test('a canonical deletion does not resurrect from pending disk contents', async
   expect(state.current.workspace.files['/workspace/deleted.typ']).toBeUndefined()
 })
 
-test('deleting the active main is rejected before changing any other file', async () => {
-  const { owner, state, persist } = setup()
-  const before = state.current
-  expect(() => owner.commit([{ path: '/workspace/created.typ', contents: 'Should not be applied', expectedSha256: null },
-    { path: '/workspace/main.typ', contents: null, expectedSha256: null }])).toThrow('Select another main')
-  expect(state.current).toBe(before); expect(persist).not.toHaveBeenCalled()
+test('deleting main and creating another file is one mainless transaction with normal Undo', async () => {
+  const { owner, runtime, persist } = setup()
+  owner.commit([{ path: '/workspace/created.typ', contents: 'Created', expectedSha256: null },
+    { path: '/workspace/main.typ', contents: null, expectedSha256: null }])
+  expect(owner.snapshot().mainFilePath).toBeNull()
+  expect(owner.snapshot().files['/workspace/main.typ']).toBeUndefined()
+  expect(owner.snapshot().files['/workspace/created.typ'].contents).toBe('Created')
+  expect(owner.canEdit()).toBe(true)
+  expect(persist).not.toHaveBeenCalled()
+  await runtime.repository.undo('/workspace/main.typ')
+  expect(owner.snapshot().mainFilePath).toBe('/workspace/main.typ')
+  expect(owner.snapshot().files['/workspace/main.typ'].contents).toBe('Main')
+  expect(owner.snapshot().files['/workspace/created.typ']).toBeUndefined()
 })

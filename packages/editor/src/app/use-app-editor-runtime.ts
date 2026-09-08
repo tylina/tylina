@@ -1,3 +1,4 @@
+import type { WorkspaceSourceProjection } from '../workspace/mainless-source-owner'
 import {
   useCallback,
   useEffect,
@@ -28,6 +29,7 @@ import {
 import type { QuickInsertInvocation } from '../quick-insert/model'
 
 interface AppEditorRuntime {
+  workspaceSourceProjectionRef: MutableRefObject<WorkspaceSourceProjection | null>
   editorState: EditorState
   setEditorState: Dispatch<SetStateAction<EditorState>>
   editorStateRef: MutableRefObject<EditorState>
@@ -48,6 +50,7 @@ export function useAppEditorRuntime({
   const editorStateRef = useRef(editorState)
   editorStateRef.current = editorState
   const editorSourceRuntimeRef = useRef(editorSourceRuntime)
+  const workspaceSourceProjectionRef = useRef<WorkspaceSourceProjection | null>(null)
   const setEditorState = useCallback<Dispatch<SetStateAction<EditorState>>>((update) => {
     const nextState = typeof update === 'function'
       ? update(editorStateRef.current)
@@ -58,6 +61,7 @@ export function useAppEditorRuntime({
 
   useEffect(() => {
     editorSourceRuntime.setChangeHandler((change) => {
+      if (workspaceSourceProjectionRef.current?.(change)) return
       setEditorState((currentState) => projectWorkspaceSourceChange(currentState, change))
     })
     return () => editorSourceRuntime.setChangeHandler(null)
@@ -97,6 +101,7 @@ export function useAppEditorRuntime({
   }, [])
 
   return {
+    workspaceSourceProjectionRef,
     editorState,
     setEditorState,
     editorStateRef,

@@ -1,3 +1,5 @@
+import { createMainlessSourceOwner, type WorkspaceSourceProjection } from './mainless-source-owner'
+import type { EditorSourceRuntime } from '../editor/source-repository/editor-source-runtime'
 import { createEditorFileOwner } from './agent-file-owner'
 import { flushSync } from 'react-dom'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -76,6 +78,7 @@ import type { WorkspaceSessionController } from './workspace-session-controller'
 export type { WorkspaceSessionController } from './workspace-session-controller'
 
 export function useWorkspaceSession({
+  editorSourceRuntimeRef, workspaceSourceProjectionRef,
   workspacePersistence,
   workspaceIdentity,
   editorState,
@@ -88,6 +91,8 @@ export function useWorkspaceSession({
   applyExternalEditorRefresh,
   finishExternalEditTransition
 }: {
+  editorSourceRuntimeRef: MutableRefObject<EditorSourceRuntime>
+  workspaceSourceProjectionRef: MutableRefObject<WorkspaceSourceProjection | null>
   workspacePersistence: WorkspacePersistenceApi | undefined
   workspaceIdentity?(): unknown
   editorState: EditorState
@@ -116,11 +121,13 @@ export function useWorkspaceSession({
   workspaceFolderPathsRef.current = workspaceFolderPaths
   const browsingWorkspaceRecordRef = useRef(browsingWorkspaceRecord)
   browsingWorkspaceRecordRef.current = browsingWorkspaceRecord
-  const setBrowsingWorkspaceRecord = useCallback<Dispatch<SetStateAction<PersistedWorkspaceRecord | null>>>((update) => {
-    const next = typeof update === 'function' ? update(browsingWorkspaceRecordRef.current) : update
-    browsingWorkspaceRecordRef.current = next
-    setRenderedBrowsingWorkspaceRecord(next)
-  }, [])
+  const mainlessSourceRef = useRef<ReturnType<typeof createMainlessSourceOwner> | null>(null)
+  if (!mainlessSourceRef.current) mainlessSourceRef.current = createMainlessSourceOwner({
+    runtime: editorSourceRuntimeRef, record: browsingWorkspaceRecordRef, editorState: editorStateRef,
+    renderRecord: setRenderedBrowsingWorkspaceRecord, setEditorState, folderPaths: () => workspaceFolderPathsRef.current
+  })
+  workspaceSourceProjectionRef.current = mainlessSourceRef.current.project
+  const setBrowsingWorkspaceRecord = mainlessSourceRef.current.setRecord
   const workspaceAgentEpochRef = useRef(0)
   const diskWorkspaceRecordRef = useRef<PersistedWorkspaceRecord | null>(null)
   const draftContentPersistenceGateRef = useRef(
@@ -888,11 +895,13 @@ export function useWorkspaceSession({
   }
 
   return {
+    getMainlessHistoryTarget: mainlessSourceRef.current.historyTarget,
     agentFileOwner: workspacePersistence && hasLoadedWorkspaceSession && applyExternalEditorRefresh
       ? createEditorFileOwner({ api: workspacePersistence, editorStateRef, browsingWorkspaceRef: browsingWorkspaceRecordRef,
         diskWorkspaceRef: diskWorkspaceRecordRef, folderPathsRef: workspaceFolderPathsRef,
         identity: () => `${workspaceIdentity?.()}\u0000${workspaceAgentEpochRef.current}`,
         setBrowsingWorkspace: setBrowsingWorkspaceRecord, setFolderPaths: setWorkspaceFolderPaths, replaceEditorState,
+        canEditBrowsingWorkspace: () => !editorSourceRuntimeRef.current.repository.hasActiveComposition(),
         applyExternalRefresh: applyExternalEditorRefresh, persist: workspaceDurability.persistCurrent }) : undefined,
     workspaceRecentEntries,
     browsingWorkspaceRecord,

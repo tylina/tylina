@@ -121,8 +121,12 @@ React renderer 负责产品 UI、Document target 状态机、输入、overlays�
 文件创建、删除及 main 选择仍使用同一 WorkspaceEdit 与 Monaco Undo；
 删除后的 model 仅为撤销保留，不出现在 canonical 文件列表中，也不能用于普通读取或编辑。
 命令省略 main 表示保留当前选择，显式 `null` 才表示清除；非空 main 必须属于事务后的文件集。
-这只是源码仓库契约；无 main 的工作区界面、保存与全局 Undo 尚待接入同一 owner。
+无 main 的工作区记录是同一源码仓库的界面投影，不拥有独立可写正文或 History。
+Agent 文件命令、保存与全局 Undo 继续使用该 owner；保存失败保留已接受编辑，并允许单独重试保存。
+删除 main 会进入无 main 界面，Undo 恢复文件及入口后重新编译，Redo 可再次清除；不重建原有 Monaco History。
+全局 Undo 只接管尚未处理的快捷键，不抢走输入框、对话框、Source 和 IME 自己的编辑。
 Document 投影仍要求真实 main，无 main 不能退回旧文档或猜测编译入口。
+无 main 的人类 Source 编辑界面及纯二进制事务的统一 Undo 仍待完成。
 
 主要职责边界:
 
@@ -264,6 +268,8 @@ main 选择只控制文档入口；取消 main 后仍报告未保存内容并自
 宿主在初始化时显式启用 `tools` 后，可通过实例专属 port 发现并调用共享文档工具。
 工具读取当前 canonical workspace，包括未保存的文本；文件修改复用 SHA-256 检查、
 外部变更协调与 History。取消等待真实操作收口；切换或关闭工作区会取消该实例的工具调用。
+Web 与 Electron 的公开文件命令通过同一 renderer gateway 执行，返回相同的编辑与持久化回执；
+不能先写宿主存储，再等待界面刷新来代替 canonical 文件事务。
 MessagePort 以请求 ID 传递取消，接收端创建自己的 AbortSignal；不再为工具单独维护取消事件协议。
 超时通知接收端停止对应工作，连接关闭取消全部接收端请求；已完成请求移除监听。
 无超时的保存和工具调用仍等待真实确认，取消不提前释放已经开始的持久化操作。
@@ -1756,6 +1762,8 @@ Draft 内容单独写入 `drafts/`，不塞进 settings/recent JSON。显式 wor
 `readWorkspaceDirectoryEntries` 单独返回指定目录的直接子项 metadata，最多 4096 项；
 列目录不读取 bytes，遇到 `.git` 等排除目录和 symlink 时遵守共享 Node FS 策略。
 Native 将虚拟 Draft root 映射到物理存储，并复用 64 MiB 上限、版本校验与 symlink/metadata 拒绝策略。
+Browser 通过现有远程／嵌入 FS 只解析所请求的文件；目录读取只补充直接子项 metadata，不能物化目录正文。
+Browser 读取同时接受调用方取消和宿主销毁；原始 BOM 与行尾保持不变，缺失文件返回空结果。
 这个接口读取持久化 bytes；Agent 读取仍须先由 canonical owner 处理未保存内容，不能用磁盘替代内存。
 Sidebar tree 由 root、entry set、resource index、folder set、main/active file 与 navigation policy 决定；
 普通 source revision 只能读取最新 search content，不能重建、重排或复制整棵结构树。

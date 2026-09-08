@@ -1,5 +1,60 @@
 import { expect, test } from '@playwright/test'
 
+test('mainless Agent edits survive save failure and main deletion stays undoable through the shared editor', async ({ page }) => {
+  test.setTimeout(120_000)
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.route('**/mainless-agent-host', (route) => route.fulfill({ contentType: 'text/html', body:
+    '<!doctype html><html><body style="margin:0"><div id="editor" style="height:100vh"></div></body></html>' }))
+  await page.goto('/mainless-agent-host')
+  await page.evaluate(async () => {
+    const url = '/tylina-embed.js'
+    const { createTylinaEditor } = await import(/* @vite-ignore */ url)
+    ;(window as any).embedding = await createTylinaEditor(document.getElementById('editor'), {
+      editorUrl: '/embed.html', tools: true, locale: 'en', theme: 'light',
+      workspace: { id: 'mainless-agent', name: 'Mainless project', mainFile: null,
+        files: { 'notes.txt': 'Original notes' }, resources: {} },
+      async onSave(workspace: any) {
+        if ((window as any).failSave) throw new Error('Test storage unavailable')
+        ;(window as any).lastSavedWorkspace = workspace
+      }
+    })
+  })
+  const frame = page.frameLocator('#editor iframe')
+  await expect(frame.getByTestId('workspace-empty-document')).toBeVisible({ timeout: 30_000 })
+  const command = (command: string, args = {}) => page.evaluate(({ command, args }) =>
+    (window as any).embedding.callTool('tylina', { command, args }), { command, args })
+  expect((await command('editor.state')).structuredContent).toMatchObject({ mainFile: null, selection: null })
+  const read = (await command('file.read', { file: 'notes.txt' })).structuredContent
+  await page.evaluate(() => { (window as any).failSave = true })
+  const edit = await command('file.edit', { file: 'notes.txt', expectedSha256: read.sha256,
+    edits: [{ start: 0, end: 8, text: 'Edited' }] })
+  expect(edit.structuredContent.saved).toBe(false)
+  expect((await command('file.read', { file: 'notes.txt' })).structuredContent.text).toBe('Edited notes')
+  await page.evaluate(() => { (window as any).failSave = false })
+  expect((await command('workspace.save')).structuredContent.saved).toBe(true)
+  expect(await page.evaluate(() => (window as any).lastSavedWorkspace.files['notes.txt'])).toBe('Edited notes')
+  expect((await command('file.write', { file: 'main.typ', contents: 'A real document.', expectedSha256: null })).isError).not.toBe(true)
+  expect((await command('document.setMain', { file: 'main.typ' })).isError).not.toBe(true)
+  await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 90_000 })
+  const main = (await command('file.read', { file: 'main.typ' })).structuredContent
+  expect((await command('file.delete', { files: [{ file: 'main.typ', expectedSha256: main.sha256 }] })).isError).not.toBe(true)
+  await expect(frame.getByTestId('workspace-empty-document')).toBeVisible()
+  await frame.getByTestId('workspace-empty-document').click()
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect.poll(async () => (await command('editor.state')).structuredContent.mainFile).toBe('main.typ')
+  expect((await command('file.read', { file: 'main.typ' })).structuredContent.text).toBe('A real document.')
+  await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
+  await page.keyboard.press('ControlOrMeta+Shift+Z')
+  await expect(frame.getByTestId('workspace-empty-document')).toBeVisible()
+  expect((await command('editor.state')).structuredContent.mainFile).toBe(null)
+  expect((await command('workspace.save')).structuredContent.saved).toBe(true)
+  expect(await page.evaluate(() => (window as any).lastSavedWorkspace.files)).toEqual({ 'notes.txt': 'Edited notes' })
+  await page.screenshot({ path: '../../.benchmarks/web-mainless-agent.png' })
+  await page.evaluate(() => (window as any).embedding.dispose())
+  expect(errors).toEqual([])
+})
+
 test('one command entry reads Document and Split selection after chat focus and applies exact source edits', async ({ page }) => {
   test.setTimeout(120_000)
   const errors: string[] = []

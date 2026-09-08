@@ -1,4 +1,5 @@
-import { useCallback, type MutableRefObject } from 'react'
+import { isRedoShortcut, isUndoShortcut } from '../document/keyboard-shortcuts'
+import { useCallback, useEffect, type MutableRefObject } from 'react'
 
 import {
   createSourcePaneState,
@@ -22,15 +23,22 @@ export function useEditorHistoryCommand({
   sourceLensDraftRef,
   requestSourceLensHistory,
   editorStateRef,
-  editorSourceRuntimeRef
+  editorSourceRuntimeRef, getMainlessHistoryTarget
 }: {
+  getMainlessHistoryTarget?(): string | null
   tableEditor: EditorHistorySurface
   sourceLensDraftRef: MutableRefObject<unknown | null>
   requestSourceLensHistory: (direction: EditorHistoryDirection) => void
   editorStateRef: MutableRefObject<EditorState>
   editorSourceRuntimeRef: MutableRefObject<EditorSourceRuntime>
 }): (direction: EditorHistoryDirection) => void {
-  return useCallback((direction: EditorHistoryDirection): void => {
+  const runHistory = useCallback((direction: EditorHistoryDirection): void => {
+    const browsingTarget = getMainlessHistoryTarget?.()
+    if (browsingTarget) {
+      const repository = editorSourceRuntimeRef.current.repository
+      if (!repository.hasActiveComposition()) void repository[direction](browsingTarget)
+      return
+    }
     if (tableEditor.isOpen) {
       tableEditor[direction]()
       return
@@ -57,9 +65,25 @@ export function useEditorHistoryCommand({
     void repository[direction](filePath ?? state.workspace.mainFilePath)
   }, [
     editorSourceRuntimeRef,
+    getMainlessHistoryTarget,
     editorStateRef,
     requestSourceLensHistory,
     sourceLensDraftRef,
     tableEditor
   ])
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return
+      const target = event.target
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"]')) return
+      const direction = isUndoShortcut(event) ? 'undo' : isRedoShortcut(event) ? 'redo' : null
+      if (!direction) return
+      event.preventDefault()
+      runHistory(direction)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [runHistory])
+  return runHistory
+
 }

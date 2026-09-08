@@ -29,6 +29,7 @@ import { createHistoryStorage, createMemoryHistoryStorage } from './history/stor
 import { createBrowserLifecycle } from './lifecycle'
 import { packWorkspace } from './workspace/archive'
 import { createWorkspaceMaterializer } from './workspace/materialization'
+import { createBrowserWorkspaceReads } from './workspace/file-reads'
 import { createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
 import { translateBrowser } from './locale'
 import { validateFontFiles } from './font-import'
@@ -106,6 +107,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const history = createBrowserHistory(options.database ? createMemoryHistoryStorage() : createHistoryStorage(`${storageName}-history`))
   history.api.storage = options.database ? 'session' : 'browser'
   const persistence = createBrowserWorkspacePersistence(store, surface, (files) => validateFontFiles(sourceCommands, files), materialize)
+  Object.assign(persistence, createBrowserWorkspaceReads(store, resolveFiles, fileLifetime.signal, options.resolveDirectory))
   if (options.resolveDirectory) persistence.readWorkspaceDirectory = async ({ rootPath, path }, signal) => {
     try { await options.resolveDirectory!(rootPath, path, AbortSignal.any([fileLifetime.signal, ...signal ? [signal] : []])) }
     catch (error) {
@@ -147,7 +149,8 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     documentIntelligence: createDocumentIntelligenceHost(compiler, sourceCommands),
     sourceEditorLanguageService: languageService,
     workspacePersistence: options.onError
-      ? reportAsyncErrors(persistence, reportPersistenceError, ['readWorkspaceDirectory']) : persistence,
+      ? reportAsyncErrors(persistence, reportPersistenceError,
+        ['readWorkspaceDirectory', 'readWorkspaceFile', 'readWorkspaceDirectoryEntries']) : persistence,
     applicationMenu: menus.api, editorSettings: settings.api, editorTools: tools.api, applicationLifecycle: lifecycle.api
   }
   return {

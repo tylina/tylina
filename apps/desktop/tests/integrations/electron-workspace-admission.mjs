@@ -46,6 +46,10 @@ try {
       window.webContents.send('tylina:mcp-control:request', { ...request, requestId, workspaceIdentityPath: directory })
     })
   }, { request, directory })
+  await expect.poll(async () => {
+    try { return (await control({ kind: 'get-current-main-file' })).mainFile } catch { return null }
+  }, { timeout: 20_000 }).toBe('main.typ')
+  await ready()
   await control({ kind: 'set-view', change: { target: 'mode', value: 'split' } })
   const source = page.getByTestId('monaco-source-editor')
   await source.click({ position: { x: 160, y: 12 } })

@@ -17,7 +17,8 @@ export interface EditorFileOwnerOptions {
   folderPathsRef: MutableRefObject<string[]>
   identity(): unknown
   setFolderPaths(paths: string[]): void
-  setBrowsingWorkspace(record: PersistedWorkspaceRecord): void
+  setBrowsingWorkspace(record: PersistedWorkspaceRecord, options?: WorkspaceRefreshOptions): void
+  canEditBrowsingWorkspace?(): boolean
   replaceEditorState(state: EditorState, options?: WorkspaceRefreshOptions): void
   applyExternalRefresh(current: EditorState, next: EditorState, paths: readonly string[]): void
   persist(): Promise<boolean>
@@ -34,7 +35,8 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Canonica
   }
   const canEdit = () => {
     const state = editorStateRef.current
-    return !browsingWorkspaceRef.current && !(state.sourceComposition || state.documentComposition ||
+    if (browsingWorkspaceRef.current) return options.canEditBrowsingWorkspace?.() ?? false
+    return !(state.sourceComposition || state.documentComposition ||
       state.sourceLensPreview || state.preamblePreview || state.documentNodeDragPreview || state.documentInlineMarkupProjection)
   }
   const hasEntry = (record: PersistedWorkspaceRecord, path: string) => Boolean(record.files[path] || record.resources[path] || record.filePaths?.includes(path))
@@ -47,7 +49,7 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Canonica
       // A canonical deletion wins over a still-existing disk file awaiting persistence.
       if (!hasEntry(before, path) && baseline?.rootPath === before.rootPath && hasEntry(baseline, path)) return
       if (!api.readWorkspaceFile) throw new Error('This host cannot read unloaded workspace files')
-      const file = await api.readWorkspaceFile({ rootPath: before.rootPath, path })
+      const file = await api.readWorkspaceFile({ rootPath: before.rootPath, path }, signal)
       signal?.throwIfAborted()
       const current = snapshot()
       if (options.identity() !== identity || current.rootPath !== before.rootPath) throw new Error('The Agent workspace is no longer open')
@@ -60,8 +62,7 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Canonica
       const next = { ...current, files, resources,
         filePaths: [...new Set([...(current.filePaths ?? []), path])] }
       if (browsingWorkspaceRef.current) {
-        browsingWorkspaceRef.current = next
-        options.setBrowsingWorkspace(next)
+        options.setBrowsingWorkspace(next, { history: 'admission' })
       } else {
         if (!canEdit()) throw new Error('Finish the current composition or source draft before loading another file')
         const state = editorStateRef.current
@@ -80,7 +81,7 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Canonica
       if (!api.readWorkspaceDirectoryEntries) return
       signal?.throwIfAborted()
       const before = snapshot(), identity = options.identity()
-      const entries = await api.readWorkspaceDirectoryEntries({ rootPath: before.rootPath, path })
+      const entries = await api.readWorkspaceDirectoryEntries({ rootPath: before.rootPath, path }, signal)
       signal?.throwIfAborted()
       const current = snapshot(), baseline = diskWorkspaceRef.current
       if (options.identity() !== identity || current.rootPath !== before.rootPath) throw new Error('The Agent workspace is no longer open')
@@ -93,7 +94,7 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Canonica
       }
       const next = { ...current, filePaths: [...filePaths], folders: [...folders] }
       if (browsingWorkspaceRef.current) {
-        browsingWorkspaceRef.current = next; options.setBrowsingWorkspace(next)
+        options.setBrowsingWorkspace(next, { history: 'admission' })
       } else {
         if (!canEdit()) throw new Error('Finish the current composition or source draft before loading a directory')
         options.replaceEditorState(applyWorkspaceFolderRefreshToEditorState(editorStateRef.current, next), { history: 'admission' })
@@ -101,18 +102,20 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Canonica
       folderPathsRef.current = next.folders; options.setFolderPaths(next.folders)
     },
     commit(changes) {
-      if (!canEdit()) throw new Error('Finish the current source draft and open a main document before changing files')
+      if (!canEdit()) throw new Error('Finish the current composition or source draft before changing files')
       const current = snapshot(), state = editorStateRef.current
       const files = { ...current.files }, resources = { ...current.resources }
       const filePaths = new Set(current.filePaths ?? [...Object.keys(files), ...Object.keys(resources)])
       for (const change of changes) {
-        if (change.path === current.mainFilePath && change.contents === null) {
-          throw new Error('Select another main document before deleting the current main file')
-        }
         delete files[change.path]; delete resources[change.path]; filePaths.delete(change.path)
         if (change.contents !== null) { files[change.path] = { path: change.path, contents: change.contents }; filePaths.add(change.path) }
       }
-      const next = { ...current, files, resources, filePaths: [...filePaths] }
+      const mainFilePath = current.mainFilePath && files[current.mainFilePath] ? current.mainFilePath : null
+      const next = { ...current, mainFilePath, files, resources, filePaths: [...filePaths] }
+      if (browsingWorkspaceRef.current || mainFilePath === null) {
+        options.setBrowsingWorkspace(next, { history: 'external' })
+        return
+      }
       const refreshed = applyWorkspaceFolderRefreshToEditorState(state, next)
       options.applyExternalRefresh(state, refreshed, changes.map(({ path }) => path))
     }

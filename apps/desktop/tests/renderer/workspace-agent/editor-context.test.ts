@@ -7,6 +7,14 @@ import { normalizeEditorContext } from '@tylina/editor-host/editor-context'
 import type { WorkspaceSourceSnapshot } from '../../../../../packages/editor/src/editor/source-repository/types'
 
 const hash = async (text: string) => createHash('sha256').update(text).digest('hex')
+test('a mainless workspace never exposes the retained Document view or selection from another workspace', async () => {
+  const state = createInitialEditorState('Private previous document')
+  const canonical: WorkspaceSourceSnapshot = { id: 'empty', rootPath: '/new-project', mainFilePath: null,
+    revision: 7, files: new Map(), resources: new Map() }
+  const context = await readTylinaEditorContext(state, null, null, hash, canonical)
+  expect(context).toMatchObject({ mainFile: null, activeFile: null, revision: 7, selectionStatus: 'none', selection: null })
+  expect(normalizeEditorContext(context)).toEqual(context)
+})
 test('Document context uses canonical source ranges and carries a hash suitable for precise edits', async () => {
   const state = createInitialEditorState()
   const filePath = state.workspace.mainFilePath

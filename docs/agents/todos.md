@@ -33,10 +33,10 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       Web 继续验收真实模型请求、凭据隔离、工具活动与失败恢复；
       DSH 的 WASM/native bundle 使用同一工具和 Skills，在实际宿主验收加载、编辑、保存、
       会话隔离和销毁，不把已存在的基础接入重新列为未实现。
-- [ ] 在已接通的 Electron canonical 文件命令上补齐无 main 工作区修改、main 删除，
-      以及 Draft 二进制资源和保存失败的真实窗口验收；
-      源码仓库已支持空工作区、显式清除 main 和最后一个文件删除后的 Monaco Undo/Redo；
-      继续将无 main 界面、文件命令、保存与全局 Undo 接入该 owner，不保留独立可写副本。
+- [ ] 补齐无 main 的人类 Source 编辑、Draft 二进制资源和文件移动／重命名的统一 Undo；
+      Web 与 Electron 已将无 main 界面投影、Agent 文件命令、保存及全局 Undo 接入同一源码仓库。
+      真实窗口已验证无 main 编辑、main 创建和删除、Undo/Redo 后重新编译；
+      Web 已验证保存失败后保留编辑并单独重试，Electron 已验证保存后重启恢复。
       完成 Web/DSH/Electron 全部命令的一致性验收，覆盖持久化失败和并发用户编辑期间的验证回执。
 - [ ] 在已接入侧栏子视图、History 和缩放的 `view.state` / `view.set` 上补齐窗口、
       受支持设置与粘贴；读取真实状态，保留焦点、IME、History 和用户手势限制。

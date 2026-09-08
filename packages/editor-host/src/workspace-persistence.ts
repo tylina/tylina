@@ -353,8 +353,8 @@ export interface WorkspacePersistenceApi {
   ): Promise<WorkspaceMainFileRestoreResult>
   readWorkspaceTextFile(request: WorkspaceTextFileReadRequest): Promise<WorkspaceFile | null>
   /** Read one file through the host filesystem without scanning or snapshotting its workspace. */
-  readWorkspaceFile?(request: WorkspacePathActionRequest): Promise<import('./workspace-file-system').WorkspaceFileContent | null>
-  readWorkspaceDirectoryEntries?(request: WorkspacePathActionRequest): Promise<import('./workspace-file-system').WorkspaceDirectoryEntry[]>
+  readWorkspaceFile?(request: WorkspacePathActionRequest, signal?: AbortSignal): Promise<import('./workspace-file-system').WorkspaceFileContent | null>
+  readWorkspaceDirectoryEntries?(request: WorkspacePathActionRequest, signal?: AbortSignal): Promise<import('./workspace-file-system').WorkspaceDirectoryEntry[]>
   /** Populate only the requested directory's metadata, without reading file contents. */
   readWorkspaceDirectory?(request: WorkspacePathActionRequest, signal?: AbortSignal): Promise<void>
   setWorkspaceFolderWatch(rootPath: string | null): Promise<void>
