@@ -1,5 +1,28 @@
 import { expect, test } from '@playwright/test'
 
+test('a narrow file drawer preserves double-click main selection after opening Source', async ({ page }) => {
+  await page.setViewportSize({ width: 500, height: 800 })
+  await page.route('**/mainless-drawer-host', route => route.fulfill({ contentType: 'text/html', body:
+    '<!doctype html><html><body style="margin:0"><div id="editor" style="height:100vh"></div></body></html>' }))
+  await page.goto('/mainless-drawer-host')
+  await page.evaluate(async () => {
+    const url = '/tylina-embed.js'
+    const { createTylinaEditor } = await import(/* @vite-ignore */ url)
+    const editor = await createTylinaEditor(document.getElementById('editor'), {
+      editorUrl: '/embed.html', locale: 'en',
+      workspace: { id: 'mainless-drawer', name: 'Notes', mainFile: null, files: { 'main.typ': 'A real document.' } },
+      async onSave() {}
+    })
+    Object.assign(window, { editor })
+  })
+  const frame = page.frameLocator('#editor iframe')
+  const file = frame.getByTitle('main.typ', { exact: true })
+  await expect(file).toBeVisible()
+  await file.dblclick()
+  await expect.poll(() => page.evaluate(async () => (await (window as any).editor.getWorkspace()).mainFile)).toBe('main.typ')
+  await expect(frame.locator('.typst-doc')).toBeVisible({ timeout: 30_000 })
+})
+
 test('a workspace without main supports human Source edits, per-file Undo and live Agent selection', async ({ page }) => {
   await page.route('**/mainless-source-host', (route) => route.fulfill({ contentType: 'text/html', body:
     '<!doctype html><html><body style="margin:0"><div id="editor" style="height:100vh"></div></body></html>' }))

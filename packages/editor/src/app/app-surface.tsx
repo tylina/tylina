@@ -114,7 +114,8 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
         }}
         onOpenRecentEntry={(entry) => { handleOpenRecentEntry(entry); if (compact) setWorkspaceSidebarCollapsed(true) }} onDeleteRecentEntry={handleDeleteRecentEntry}
         onRenameRecentEntry={handleRenameRecentEntry}
-        onOpenSourceFile={(path) => { handleOpenWorkspaceSourceFile(path); if (compact) setWorkspaceSidebarCollapsed(true) }} onSwitchMainFile={handleSwitchWorkspaceMainFile}
+        onOpenSourceFile={handleOpenWorkspaceSourceFile}
+        onSwitchMainFile={(path) => { handleSwitchWorkspaceMainFile(path); if (compact) setWorkspaceSidebarCollapsed(true) }}
         onToggleMainFile={handleToggleWorkspaceMainFile} onToggleDocumentFileInvisible={handleToggleDocumentFileInvisible}
         onToggleDocumentFileFocus={handleToggleDocumentFileFocus}
         onCreateWorkspaceEntry={handleCreateWorkspaceEntry} onRenameWorkspaceEntry={handleRenameWorkspaceEntry}

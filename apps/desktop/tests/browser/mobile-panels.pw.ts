@@ -48,6 +48,9 @@ test('mobile panels preserve the document width and expose every toolbar action 
   await toolbar.getByRole('button', { name: 'Sidebar', exact: true }).tap()
   const sidebar = page.getByTestId('workspace-sidebar')
   await expect(sidebar).toBeVisible()
+  const closeBounds = (await page.locator('.workspaceSidebarDrawerClose').boundingBox())!
+  const searchBounds = (await sidebar.locator('[data-sidebar-icon="search"]').boundingBox())!
+  expect(closeBounds.y + closeBounds.height / 2).toBeCloseTo(searchBounds.y + searchBounds.height / 2, 0)
   expect((await sidebar.boundingBox())!.width).toBeGreaterThan(280)
   expect((await page.locator('.editorShell').boundingBox())!.width).toBeCloseTo(before.width, 0)
   await page.screenshot({ path: '../../.benchmarks/mobile-workspace-drawer.png' })

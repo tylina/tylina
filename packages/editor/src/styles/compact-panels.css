@@ -26,7 +26,8 @@
     position: absolute;
     z-index: 7;
     right: max(48px, calc(100% - 332px));
-    top: 4px;
+    /* Center in the 52px header's content area, above its 1px bottom border. */
+    top: calc((52px - 1px - 36px) / 2);
     display: grid;
     place-items: center;
     width: 36px;
