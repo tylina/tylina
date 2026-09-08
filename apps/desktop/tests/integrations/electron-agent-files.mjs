@@ -81,6 +81,7 @@ try {
   assert.equal(other.text, 'Original chapter')
   await call('file.edit', { file: 'chapter.typ', expectedSha256: other.sha256, edits: [{ start: 0, end: 8, text: 'Updated' }] })
   assert.equal(await readFile(chapter, 'utf8'), 'Updated chapter')
+  assert.deepEqual(await call('workspace.save'), { saved: true })
   await source.click({ position: { x: 160, y: 12 } })
   await page.keyboard.press('ControlOrMeta+Z')
   await expect.poll(() => readFile(chapter, 'utf8'), { timeout: 15_000 }).toBe('Original chapter')

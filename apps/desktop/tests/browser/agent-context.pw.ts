@@ -14,7 +14,10 @@ test('one command entry reads Document and Split selection after chat focus and 
       editorUrl: '/embed.html', tools: true, locale: 'en', theme: 'light',
       workspace: { id: 'agent-context', name: 'Agent context', mainFile: 'main.typ',
         files: { 'main.typ': '', 'notes.txt': 'Selected notes 中文 😀' }, resources: {} },
-      async onSave() {}
+      async onSave(workspace: any) {
+        if ((window as any).failSave) throw new Error('Test storage unavailable')
+        ;(window as any).lastSavedWorkspace = workspace
+      }
     })
   })
   const frame = page.frameLocator('#editor iframe')
@@ -74,6 +77,18 @@ test('one command entry reads Document and Split selection after chat focus and 
     expect((await command('file.read', { file: 'main.typ' })).structuredContent.text).toBe('Human and AI edit together.')
     await sourceInput.send('Input.imeSetComposition', { text: '', selectionStart: 0, selectionEnd: 0 })
   } finally { await sourceInput.detach() }
+  await expect.poll(async () => (await command('file.read', { file: 'main.typ' })).structuredContent.text).toBe('Human and AI edit together.')
+  await source.click()
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+  await page.evaluate(() => { (window as any).failSave = true })
+  await page.keyboard.insertText('!')
+  expect((await command('workspace.save')).structuredContent.saved).toBe(false)
+  expect((await command('file.read', { file: 'main.typ' })).structuredContent.text).toBe('Human and AI edit together.!')
+  await page.evaluate(() => { (window as any).failSave = false })
+  expect((await command('workspace.save')).structuredContent).toEqual({ saved: true })
+  expect(await page.evaluate(() => (window as any).lastSavedWorkspace.files['main.typ'])).toBe('Human and AI edit together.!')
+  await source.click()
+  await page.keyboard.press('ControlOrMeta+Z')
   await expect.poll(async () => (await command('file.read', { file: 'main.typ' })).structuredContent.text).toBe('Human and AI edit together.')
   await page.screenshot({ path: '../../.benchmarks/web-agent-context.png' })
   await page.evaluate(() => (window as any).embedding.dispose())

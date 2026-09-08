@@ -157,3 +157,10 @@ for (const outcome of ['saved', 'conflict', 'error'] as const) test(`old Draft c
   expect(h.baseline.current).toBe(current)
   expect(h.controller().issue).toBeNull()
 })
+
+for (const status of ['metadata-only', 'saved'] as const) test(`Draft explicit save requires persisted contents: ${status}`, async () => {
+  const h = await setup(true)
+  h.draftSave.resolve(status === 'saved' ? { status, workspace: h.old } : { status })
+  await act(async () => { expect(await h.controller().persistCurrent()).toBe(status === 'saved') })
+  expect(h.api.saveWorkspaceAs).not.toHaveBeenCalled()
+})

@@ -95,6 +95,14 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
     return { files: receipts, applied: true, saved, ...(persistenceError ? { persistenceError } : {}) }
   }
   return {
+    async save(signal) {
+      current(signal)
+      let saved = false, persistenceError: string | undefined
+      try { saved = await owner.persist() } catch (error) { persistenceError = error instanceof Error ? error.message : String(error) }
+      // A started write settles normally; cancellation must not replay it or imply a rollback.
+      current()
+      return { saved, ...(persistenceError ? { persistenceError } : {}) }
+    },
     async read(file, signal) {
       const path = absolute(file), snapshot = await load(path, signal), bytes = entryBytes(snapshot, path)
       if (bytes === null) throw new Error(`Workspace file is unavailable: ${file}`)

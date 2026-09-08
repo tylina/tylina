@@ -41,11 +41,12 @@ test('lazy Agent reads retain active file, baseline and original bytes for exact
   const write = await run('tylina_edit_file', { file: 'chapter.typ', expectedSha256: read.sha256,
     edits: [{ start: 0, end: 8, text: 'Edited' }] })
   expect(write).toMatchObject({ applied: true, saved: true })
+  expect(await run('tylina_save_workspace', {})).toEqual({ saved: true })
   expect(state.current.workspace.files['/workspace/chapter.typ'].contents).toBe('Edited chapter')
   expect((await runtime.repository.undo('/workspace/main.typ')).status).toBe('applied')
   expect(runtime.repository.getSnapshot().files.get('/workspace/chapter.typ')?.text.getText()).toBe('Original chapter')
   expect(state.current.workspace.files['/workspace/chapter.typ'].contents).toBe('Original chapter')
-  expect(persist).toHaveBeenCalledOnce()
+  expect(persist).toHaveBeenCalledTimes(2)
 })
 
 test('same-root lifecycle replacement discards read bytes before admission or baseline updates', async () => {

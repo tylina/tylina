@@ -81,6 +81,7 @@ try {
   const changed = await call('file.edit', { file: 'main.typ', expectedSha256: context.selection.sourceSha256,
     edits: [{ start: 9, end: 14, text: 'Agent' }] })
   assert.equal(changed.applied, true); assert.equal(changed.saved, true)
+  assert.deepEqual(await call('workspace.save'), { saved: true })
   const authored = (await call('file.read', { file: 'main.typ' })).text
   assert.equal(authored, '= Draft\n\nAgent text.')
   assert.equal(await readFile(join(physical, 'main.typ'), 'utf8'), authored)

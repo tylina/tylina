@@ -496,7 +496,14 @@ export function useWorkspaceDurability({
     const current = getCurrentWorkspaceRef.current()
     if (activeRecentEntryKindRef.current === 'untitled') {
       const persist = persistDraftWorkspaceRef.current
-      return persist ? persistSessionChecked(persist) : false
+      if (!persist) return false
+      let savedContents = false
+      const accepted = await persistSessionChecked(async () => {
+        const result = await persist()
+        savedContents = result.status === 'saved' && result.workspace.rootPath === current.rootPath
+        return result
+      })
+      return accepted && savedContents
     }
     return saveExternal(current)
   }, [persistSessionChecked, saveExternal])

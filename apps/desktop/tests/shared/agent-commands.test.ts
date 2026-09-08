@@ -2,7 +2,7 @@ import { expect, test, vi } from 'vitest'
 import { z } from 'zod'
 import { ToolRegistry } from '@tylina/agent-tools/registry'
 import { createTylinaCommandClient, createTylinaCommandRegistry } from '@tylina/agent-tools/commands'
-import { registerAgentFileTools } from '@tylina/agent-tools/files'
+import { createWorkspaceFileToolRegistry, registerAgentFileTools } from '@tylina/agent-tools/files'
 import { createTylinaToolDefinitions } from '@tylina/agent-tools/catalog'
 
 test('one command entry discovers only available schemas and preserves images, errors and cancellation', async () => {
@@ -54,4 +54,23 @@ test('Skill discovery is a command and reads no Skill bodies', async () => {
   expect(call).not.toHaveBeenCalled()
   expect((await registry.call('tylina', { command: 'help', args: { command: 'skill.list' } })).structuredContent)
     .toMatchObject({ command: 'skill.list', annotations: { readOnlyHint: true } })
+})
+
+
+test('workspace save is discoverable only with a persistence owner and does not invalidate validation', async () => {
+  const files = { read: vi.fn(), list: () => [], apply: vi.fn(), writeText: vi.fn() }
+  const operations = createWorkspaceFileToolRegistry(files)
+  const standalone = createTylinaCommandRegistry(operations.definitions(), operations.call.bind(operations))
+  const client = createTylinaCommandClient(standalone.call.bind(standalone))
+  await expect(client.query('help', { command: 'workspace.save' })).rejects.toThrow('Unavailable')
+  expect(createWorkspaceFileToolRegistry().definitions().some(({ name }) => name === 'tylina_save_workspace')).toBe(true)
+  const connected = new ToolRegistry(), mutated = vi.fn(), save = vi.fn(async () => ({ saved: true }))
+  registerAgentFileTools(connected, { ...files, save }, mutated)
+  const gateway = createTylinaCommandRegistry(connected.definitions(), connected.call.bind(connected))
+  expect(gateway.definitions().map(({ name }) => name)).toEqual(['tylina'])
+  const signal = new AbortController().signal
+  expect((await gateway.call('tylina', { command: 'workspace.save' }, { signal })).structuredContent).toEqual({ saved: true })
+  expect(save).toHaveBeenCalledWith(signal)
+  expect(mutated).not.toHaveBeenCalled()
+  await expect(gateway.call('tylina', { command: 'workspace.save', args: { contents: 'Do not replay' } })).rejects.toThrow()
 })

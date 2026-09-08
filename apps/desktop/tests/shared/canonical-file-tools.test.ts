@@ -96,3 +96,41 @@ test('checks every deletion hash before one transaction and preserves transient 
   await expect(tools.writeText('main.typ', 'Agent', await sha256('Human 👋 text'), signal())).rejects.toThrow('composition or source draft')
   expect(owner.commit).not.toHaveBeenCalled()
 })
+
+test('save retry persists current human and Agent edits without replaying an edit', async () => {
+  const { registry, owner, current, replace } = setup()
+  vi.mocked(owner.persist).mockRejectedValueOnce(new Error('Disk full'))
+  const edit = await registry.call('tylina_edit_file', { file: 'main.typ', expectedSha256: await sha256('Human 👋 text'),
+    edits: [{ start: 0, end: 5, text: 'Agent' }] })
+  expect(edit.structuredContent).toMatchObject({ applied: true, saved: false })
+  replace({ ...current(), files: { '/workspace/main.typ': { path: '/workspace/main.typ', contents: 'Agent and new human input' } } })
+  owner.persist = vi.fn(async () => {
+    expect(current().files['/workspace/main.typ'].contents).toBe('Agent and new human input')
+    return true
+  })
+  expect((await registry.call('tylina_save_workspace', {})).structuredContent).toEqual({ saved: true })
+  expect(owner.persist).toHaveBeenCalledOnce()
+  expect(owner.commit).toHaveBeenCalledOnce()
+})
+
+test('save receipts preserve failures and reject closed workspace ownership', async () => {
+  const { registry, owner, switchLifetime } = setup()
+  vi.mocked(owner.persist).mockResolvedValueOnce(false).mockRejectedValueOnce(new Error('Disk full'))
+  expect((await registry.call('tylina_save_workspace', {})).structuredContent).toEqual({ saved: false })
+  expect((await registry.call('tylina_save_workspace', {})).structuredContent).toEqual({ saved: false, persistenceError: 'Disk full' })
+  vi.mocked(owner.persist).mockImplementationOnce(async () => { switchLifetime(); return true })
+  await expect(registry.call('tylina_save_workspace', {})).rejects.toThrow('no longer open')
+  await expect(registry.call('tylina_save_workspace', {})).rejects.toThrow('no longer open')
+  expect(owner.persist).toHaveBeenCalledTimes(3)
+  expect(owner.commit).not.toHaveBeenCalled()
+})
+
+test('save cancels before persistence and never replays an already started write', async () => {
+  const { registry, owner } = setup(), abort = new AbortController()
+  await expect(registry.call('tylina_save_workspace', {}, { signal: AbortSignal.abort(new Error('Cancelled')) })).rejects.toThrow('Cancelled')
+  expect(owner.persist).not.toHaveBeenCalled()
+  owner.persist = vi.fn(async () => { abort.abort(); return true })
+  await registry.call('tylina_save_workspace', {}, { signal: abort.signal })
+  expect(owner.persist).toHaveBeenCalledOnce()
+  expect(owner.commit).not.toHaveBeenCalled()
+})

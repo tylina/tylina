@@ -85,7 +85,14 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
     }
   })
   const operations = createTylinaToolRegistry(documentTools)
-  registerAgentFileTools(operations, files, mutated)
+  registerAgentFileTools(operations, { ...files, async save(requestSignal) {
+    const combined = AbortSignal.any([signal, requestSignal])
+    combined.throwIfAborted()
+    const result = await options.control({ kind: 'file-command', tool: 'tylina_save_workspace', args: {},
+      requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath }, combined)
+    if (result.kind !== 'file-command') throw new Error('The editor returned an invalid save receipt')
+    return result.data
+  } }, mutated)
   const registry = createTylinaCommandRegistry(operations.definitions(), operations.call.bind(operations))
   return { registry, operations, documentTools, files, dispose: () => documentTools.dispose() }
 }

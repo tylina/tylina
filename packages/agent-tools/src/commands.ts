@@ -8,6 +8,7 @@ export const TYLINA_COMMANDS: Readonly<Record<string, string>> = {
   'view.state': 'tylina_view_state',
   'view.set': 'tylina_set_view',
   'editor.state': 'tylina_editor_context',
+  'workspace.save': 'tylina_save_workspace',
   'workspace.info': 'tylina_workspace_info',
   'runtime.prepare': 'tylina_tool_runtime',
   'document.setMain': 'tylina_set_main_file',

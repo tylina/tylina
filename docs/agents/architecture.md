@@ -1677,6 +1677,8 @@ Draft 的物理 app-data path 映射回稳定的虚拟 workspace path。
 renderer 的 File/Workspace Save/Restore 与 Draft session 内容写入共用一条 workspace 写队列。
 main 对 Draft 内容写入返回 `saved` 或 `conflict`；
 renderer 只在 `saved` 后推进 Draft disk baseline，再让写队列进入 idle。
+Agent 的显式 Draft 保存还必须收到当前 root 的内容写入回执；
+`metadata-only` 仅确认会话信息，不能作为文档已保存的证明。
 初始化 disk refresh 与 watcher refresh 在读盘前后都等待这条写队列进入 idle；
 若读盘期间 disk baseline 已推进，必须基于新 baseline 重读，
 不能接受旧快照或把本地写入确认判成外部冲突。

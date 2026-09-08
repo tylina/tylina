@@ -888,7 +888,7 @@ export function useWorkspaceSession({
   }
 
   return {
-    agentFileOwner: workspacePersistence?.readWorkspaceFile && hasLoadedWorkspaceSession && applyExternalEditorRefresh
+    agentFileOwner: workspacePersistence && hasLoadedWorkspaceSession && applyExternalEditorRefresh
       ? createEditorFileOwner({ api: workspacePersistence, editorStateRef, browsingWorkspaceRef: browsingWorkspaceRecordRef,
         diskWorkspaceRef: diskWorkspaceRecordRef, folderPathsRef: workspaceFolderPathsRef,
         identity: () => `${workspaceIdentity?.()}\u0000${workspaceAgentEpochRef.current}`,

@@ -105,6 +105,11 @@ Electron 的原生持久化和浏览器工作区事务仍由各自宿主负责�
 最后一个满页之后可能还有空结束页。内存列表继续使用 nextOffset；嵌入文件树与 DSH 的 provider 分页尚未接通。
 文件读取、hash 计算后再次核对 workspace lifetime，最终同步提交前校验文件内容与 transient editor。
 Electron 写入回执区分 `applied` 与 `saved`；保存失败保留已应用修改，不能重放命令或静默回滚。
+连接编辑器时，`workspace.save` 经同一控制通道调用 durability owner，保存当前 canonical 内容，
+不修改 source、不增加 History、不触发 Save As，也不编译或推送 Git。
+返回 `saved` 与可用的 `persistenceError`；保存失败后重试此命令，不能重新执行已应用的编辑。
+冲突仍需用户审阅；取消前尚未开始的保存不执行，已开始的写入正常收口，不能把取消当作回滚。
+独立磁盘命令直接持久化文件，没有编辑器待保存状态，不在 help 中提供 `workspace.save`。
 当前 Electron 文件修改要求已打开 main；删除当前 main 前需显式切换另一个 main。
 无 main 工作区的修改与完整生命周期验收仍在任务清单中。
 
