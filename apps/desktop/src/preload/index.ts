@@ -1,3 +1,4 @@
+import { EXTERNAL_AGENT_CONNECTION_CHANNEL } from '@tylina/editor-host/external-agent-connection'
 import { createEngineOperationsPreload } from './engine-operations'
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 
@@ -748,6 +749,9 @@ const api: TylinaApi = {
     }
   },
   workspaceAgent: {
+    manageExternalConnection(request) {
+      return ipcRenderer.invoke(EXTERNAL_AGENT_CONNECTION_CHANNEL, request)
+    },
     listAgents() {
       return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.listAgents)
     },

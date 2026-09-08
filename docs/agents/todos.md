@@ -43,8 +43,9 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
 - [ ] 在已接入模板与 Skill 运行时的独立磁盘 SDK/CLI/stdio 上补齐可视化窗口连接，发布匹配 SDK；
       外部 Codex 已通过独立磁盘报告任务验收发现、编辑、编译、渲染与 PDF/PNG/SVG 导出。
       Electron 已授权连接已通过真实 Codex 的 Document 移焦选区、精确编辑、渲染、保存与 Undo/Redo。
-      SDK/CLI 已支持显式 MCP JSON 配置；继续完成 Electron 的直接授予／撤销连接界面，
-      以及其它宿主、客户端和跨平台验收；本机 Claude Code 尚未登录。
+      SDK/CLI 已支持显式 MCP JSON 配置；Electron 已提供直接导出／撤销入口，
+      真实窗口和 MCP 验证无需内置会话的编辑、保存、撤销授权及 Undo。
+      继续完成其它宿主、客户端和跨平台验收；本机 Claude Code 尚未登录。
 - [ ] 梳理全部 Skills 的渐进发现、核心约束、领域资源和脚本；用实际 Agent 验证任务闭环。
 - [ ] 对照 Typst Web Playground、typst-assets、Noto CJK 与 IBM Plex 审核字体覆盖、许可和懒加载。
 - [ ] 完成下文既有稳定性、内存、性能、发布、网站与 Native 验收；最后再统一跨平台 CI。

@@ -481,6 +481,7 @@ export type WorkspaceAgentRestoreSessionResponse =
     }
 
 export interface WorkspaceAgentApi {
+  manageExternalConnection?(request: import('./external-agent-connection').ExternalAgentConnectionRequest): Promise<void>
   /** Absent on native hosts that support both process configuration surfaces. */
   configuration?: { agentProcesses: boolean; mcpProcesses: boolean }
   modelConnections?: import('./agent-models').AgentModelConnectionsApi

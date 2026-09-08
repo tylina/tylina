@@ -78,6 +78,7 @@ export const zh: Record<TranslationKey, string> = {
   'menu.toggleTerminalMaximized': '最大化/还原终端',
   'agent.title': 'Agent', 'agent.draft': '草稿', 'agent.workspace': '工作目录：{name}',
   'agent.sessionLocation': '{agent} · {workspace}',
+  'agent.externalConnection': '连接外部 Agent',
   'agent.newConversation': '新建会话', 'agent.startingConversation': '新建中…',
   'agent.conversations': '会话',
   'agent.recentConversations': '最近会话',

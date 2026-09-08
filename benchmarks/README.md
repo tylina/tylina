@@ -50,6 +50,12 @@ Worker timing observers count only final query receipts, excluding progress and 
 
 ## Package footprint
 
+`node apps/desktop/tests/integrations/electron-external-connection.mjs` verifies the desktop Agent
+sidebar's external connection button against the real release sidecar and stdio MCP process.
+Only OS dialog responses are supplied by the test: the actual UI click, IPC, private configuration,
+canonical edit/save, revocation and user Undo run through production owners, without an internal AI session.
+The test removes the exported credential file after completion and saves window screenshots separately.
+
 After producing an unpacked application with `pnpm package:dir`, audit its component sizes and ASAR contents:
 
 ```sh

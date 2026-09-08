@@ -1,3 +1,4 @@
+import IconPlugConnected from '@tabler/icons-react/dist/esm/icons/IconPlugConnected.mjs'
 import { useOwnedViewAction } from '../document-tools/use-view-control'
 import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
 import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
@@ -95,7 +96,7 @@ export function WorkspaceAgentDock({
   occupiedRightWidth: number
   onOpenChange(isOpen: boolean): void
 }): JSX.Element {
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const [width, setWidth] = useState(readInitialAgentDockWidth)
   const [status, setStatus] = useState<WorkspaceAgentSessionStatus | null>(null)
   const [newConversationRequest, setNewConversationRequest] = useState(0)
@@ -246,6 +247,10 @@ export function WorkspaceAgentDock({
               onStatusChange={setStatus}
               headerActions={(
                 <div className="workspaceAgentDockActions">
+                  {api.manageExternalConnection ? <AgentDockAction
+                    label={t('agent.externalConnection')}
+                    onClick={() => { void api.manageExternalConnection!({ workspaceRootPath, locale }) }}
+                  ><IconPlugConnected size={15} stroke={1.8} /></AgentDockAction> : null}
                   <AgentDockAction
                     label={t('agent.newConversation')}
                     onClick={() => setNewConversationRequest((current) => current + 1)}

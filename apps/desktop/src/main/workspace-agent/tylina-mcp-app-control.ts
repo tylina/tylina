@@ -97,6 +97,7 @@ export interface TylinaMcpAppControlServer {
     rootPath: string
     workspaceIdentityPath: string
   }): Promise<TylinaMcpAppControlSession>
+  revokeSession(token: string): void
   dispose(): Promise<void>
 }
 
@@ -152,6 +153,7 @@ interface ControlSessionRecord {
   workspaceIdentityPath: string
   expiresAt: number
   mutationQueue: Promise<void>
+  requests: Set<AbortController>
 }
 
 export function createTylinaMcpAppControlServer({
@@ -198,13 +200,16 @@ export function createTylinaMcpAppControlServer({
         rootPath: canonicalRootPath,
         workspaceIdentityPath,
         expiresAt: now() + CONTROL_SESSION_TTL_MS,
-        mutationQueue: Promise.resolve()
+        mutationQueue: Promise.resolve(),
+        requests: new Set()
       })
       return {
         endpoint: await ensureEndpoint(),
         token
       }
     },
+
+    revokeSession,
 
     async dispose() {
       disposed = true
@@ -229,7 +234,7 @@ export function createTylinaMcpAppControlServer({
     const session = token ? sessions.get(token) : null
     const currentTime = now()
     if (!token || !session || session.expiresAt <= currentTime) {
-      if (token) sessions.delete(token)
+      if (token) revokeSession(token)
       writeJson(response, 401, { ok: false, error: 'Unauthorized' })
       return
     }
@@ -240,6 +245,7 @@ export function createTylinaMcpAppControlServer({
     }
     const controller = new AbortController()
     activeRequests.add(controller)
+    session.requests.add(controller)
     const disconnected = () => {
       if (!response.writableFinished) controller.abort(new Error('Tylina MCP client disconnected'))
     }
@@ -287,6 +293,7 @@ export function createTylinaMcpAppControlServer({
       response.off('close', disconnected)
       controller.signal.removeEventListener('abort', cancelled)
       activeRequests.delete(controller)
+      session.requests.delete(controller)
     }
   }
 
@@ -454,9 +461,17 @@ export function createTylinaMcpAppControlServer({
     return endpointPromise
   }
 
+  function revokeSession(token: string): void {
+    const session = sessions.get(token)
+    sessions.delete(token)
+    for (const controller of session?.requests ?? []) {
+      controller.abort(new Error('Tylina MCP connection revoked'))
+    }
+  }
+
   function pruneSessions(currentTime: number): void {
     for (const [token, session] of sessions) {
-      if (session.expiresAt <= currentTime) sessions.delete(token)
+      if (session.expiresAt <= currentTime) revokeSession(token)
     }
   }
 }

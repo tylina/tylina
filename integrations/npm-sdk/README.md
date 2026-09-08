@@ -360,6 +360,13 @@ Cancellation must not automatically replay a write whose result was lost.
 
 ### CLI and external MCP connections
 
+In the Tylina desktop app, open the Agent sidebar and click **Connect external Agent** (the plug icon).
+Choose **Export MCP configuration…** and save a new private JSON file outside your project.
+This works without starting an internal AI conversation. Connect the SDK using `--connection` below,
+or use its `mcpServers.tylina` entry in your MCP client. Keep Tylina and that workspace open.
+The same button can revoke access. Re-exporting successfully replaces the previous grant; closing the
+editor window also revokes it. Accepted edits remain in the document and support normal Undo.
+
 The SDK also installs a `tylina` executable. Use an explicitly granted live-editor MCP endpoint,
 such as the connection copied from the DSH integration. Set `TYLINA_MCP_URL` and, if required,
 `TYLINA_MCP_TOKEN` in the calling process environment; keep them out of project files and prompts.

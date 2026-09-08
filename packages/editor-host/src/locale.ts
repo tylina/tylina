@@ -109,6 +109,7 @@ const en = {
   'agent.draft': 'Draft',
   'agent.workspace': 'Working in {name}',
   'agent.sessionLocation': '{agent} · {workspace}',
+  'agent.externalConnection': 'Connect external Agent',
   'agent.newConversation': 'New conversation',
   'agent.startingConversation': 'Starting…',
   'agent.conversations': 'Conversations',

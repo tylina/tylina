@@ -125,9 +125,8 @@ import {
 import { WORKSPACE_TERMINAL_CHANNELS } from '@tylina/editor-host/workspace-terminal'
 import { createWorkspaceAgentService } from './workspace-agent/service'
 import { registerWorkspaceAgentIpc } from './workspace-agent/ipc'
-import {
-  createTylinaMcpServerDefinition
-} from './workspace-agent/tylina-mcp-launch'
+import { createBuiltInMcpLauncher } from './workspace-agent/built-in-mcp'
+import { registerExternalAgentConnectionIpc } from './workspace-agent/external-connection-ipc'
 import {
   createExecutableInspector,
   createWorkspaceAgentCatalogService,
@@ -333,25 +332,19 @@ const tylinaMcpAppControlServer = createTylinaMcpAppControlServer({
     materializeTemplate: (request) => templateWorkspaceMaterializer.materialize(request)
   }
 })
+const launchBuiltInMcp = createBuiltInMcpLauncher(tylinaMcpAppControlServer, {
+  executablePath: process.execPath, entrypointPath: join(import.meta.dirname, 'tylina-mcp.js'),
+  skillsRootPath: builtInSkillsRootPath, sidecar: sidecarProcessOptions
+})
+registerExternalAgentConnectionIpc({ ipcMain, getWindow: () => editorWindow,
+  draftsDirPath: workspacePersistencePaths.draftsDirPath, rendererControl: tylinaMcpRendererControl,
+  launch: launchBuiltInMcp, revoke: (token) => tylinaMcpAppControlServer.revokeSession(token)
+})
 const workspaceAgentMcpService = createWorkspaceAgentMcpService({
   configuredServerStore: createConfiguredMcpServerStore({
     filePath: workspacePersistencePaths.mcpServerConfigFilePath
   }),
-  createBuiltInServer: async ({ cwd, workspaceIdentityPath, mainFilePath }) => {
-    const control = await tylinaMcpAppControlServer.createSession({
-      rootPath: cwd,
-      workspaceIdentityPath
-    })
-    return createTylinaMcpServerDefinition({
-      executablePath: process.execPath,
-      entrypointPath: join(import.meta.dirname, 'tylina-mcp.js'),
-      rootPath: cwd,
-      mainFilePath,
-      skillsRootPath: builtInSkillsRootPath,
-      sidecar: sidecarProcessOptions,
-      control
-    })
-  },
+  createBuiltInServer: launchBuiltInMcp,
   resolveExecutable: (command) => resolveConfiguredExecutable(command, {
     env: process.env,
     platform: process.platform,
