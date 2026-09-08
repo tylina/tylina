@@ -27,7 +27,6 @@ export function createPresenterAudienceWindow({
     title: 'Tylina Presenter',
     backgroundColor: '#000000',
     autoHideMenuBar: true,
-    fullscreen: true,
     fullscreenable: true,
     show: false,
     webPreferences: {

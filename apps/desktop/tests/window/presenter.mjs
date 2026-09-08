@@ -31,6 +31,22 @@ try {
   await expect(speaker).toBeVisible({ timeout: 60_000 })
   await expect(speaker.locator('.presenterNotes')).toContainText('Native notes')
   await expect(audience.getByAltText('Slide 1')).toBeVisible()
+  const nativeAudience = await app.browserWindow(audience)
+  await expect.poll(() => nativeAudience.evaluate((window) => window.isFullScreen())).toBe(true)
+  expect(await audience.evaluate(async () => (await window.tylinaPresenter.getSession()).state.audienceFullscreen)).toBe(true)
+  await audience.keyboard.press('f')
+  await expect.poll(() => nativeAudience.evaluate((window) => window.isFullScreen()), { timeout: 15_000 }).toBe(false)
+  await expect.poll(() => audience.evaluate(async () => (await window.tylinaPresenter.getSession()).state.audienceFullscreen)).toBe(false)
+  // Two requests arrive before the first macOS transition completes. Each acknowledgement must
+  // follow its native event, and the second toggle must operate on the first transition's result.
+  const fullscreenResults = await audience.evaluate(async () => {
+    const { state } = await window.tylinaPresenter.getSession()
+    const request = { sessionId: state.sessionId, command: { kind: 'toggle-fullscreen' } }
+    return Promise.all([window.tylinaPresenter.command(request), window.tylinaPresenter.command(request)])
+  })
+  expect(fullscreenResults.map((state) => state.audienceFullscreen)).toEqual([true, false])
+  expect(await nativeAudience.evaluate((window) => window.isFullScreen())).toBe(false)
+  await audience.screenshot({ path: join(root, '.benchmarks/electron-presenter-windowed.png') })
   await audience.keyboard.press('End')
   await expect(audience.getByAltText('Slide 2')).toBeVisible()
   await expect(speaker.locator('.presenterSpeakerStatus')).toContainText('2 / 2')
@@ -49,7 +65,7 @@ try {
   await expect(speaker).toBeHidden()
   await expect.poll(() => audience.isClosed()).toBe(true)
   expect(await readFile(main, 'utf8')).toBe(source)
-  console.log('PASS: native presenter, real notes, physical pages, nested focus, shutdown and unchanged source')
+  console.log('PASS: native presenter, observed fullscreen events, rapid toggles, real notes, physical pages, nested focus, shutdown and unchanged source')
 } finally {
   await app?.close()
   await rm(temporary, { recursive: true, force: true })

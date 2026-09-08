@@ -12,11 +12,12 @@ import {
   type PresenterState
 } from '@tylina/editor-host/presenter'
 import { createPresenterAudienceWindow } from '../application/presenter-window'
+import { createPresenterFullscreen } from './fullscreen'
 
 export interface PresenterService {
-  start(sender: WebContents, value: unknown): PresenterState
+  start(sender: WebContents, value: unknown): Promise<PresenterState>
   getSession(sender: WebContents): PresenterSession | null
-  command(sender: WebContents, value: unknown): PresenterState | null
+  command(sender: WebContents, value: unknown): Promise<PresenterState | null>
   stop(sender: WebContents, sessionId: unknown): void
   dispose(): void
 }
@@ -37,8 +38,9 @@ export function createPresenterService({
   let ownerWindow: BrowserWindow | null = null
   let audienceWindow: BrowserWindow | null = null
   let ownerClosedListener: (() => void) | null = null
+  let fullscreen: ReturnType<typeof createPresenterFullscreen> | null = null
 
-  function start(sender: WebContents, value: unknown): PresenterState {
+  async function start(sender: WebContents, value: unknown): Promise<PresenterState> {
     const nextDeck = normalizePresenterDeck(value)
     const nextOwnerWindow = BrowserWindow.fromWebContents(sender)
     if (!nextDeck || !nextOwnerWindow) {
@@ -50,7 +52,7 @@ export function createPresenterService({
       sessionId: randomUUID(),
       currentPage: 0,
       pageCount: nextDeck.pages.length,
-      audienceFullscreen: true,
+      audienceFullscreen: false,
       startedAt: Date.now()
     }
     ownerWindow = nextOwnerWindow
@@ -64,6 +66,9 @@ export function createPresenterService({
       rendererUrl
     })
     const sessionId = state.sessionId
+    state = { ...state, audienceFullscreen: audienceWindow.isFullScreen() }
+    const transitions = createPresenterFullscreen(audienceWindow, (value) => updateFullscreen(sessionId, value))
+    fullscreen = transitions
     audienceWindow.webContents.on('before-input-event', (event, input) => {
       if (
         state?.sessionId === sessionId &&
@@ -78,8 +83,6 @@ export function createPresenterService({
         clearSession(true)
       }
     })
-    audienceWindow.on('enter-full-screen', () => updateFullscreen(sessionId, true))
-    audienceWindow.on('leave-full-screen', () => updateFullscreen(sessionId, false))
     audienceWindow.once('closed', () => {
       if (state?.sessionId === sessionId) clearSession(false)
     })
@@ -87,7 +90,14 @@ export function createPresenterService({
       if (state?.sessionId === sessionId) clearSession(true)
     })
     broadcastState()
-    return { ...state }
+    try {
+      await transitions.request(true)
+      if (!state || state.sessionId !== sessionId) throw new Error('The audience session ended while starting')
+      return { ...state }
+    } catch (error) {
+      if (state?.sessionId === sessionId) clearSession(true)
+      throw error
+    }
   }
 
   function getSession(sender: WebContents): PresenterSession | null {
@@ -95,16 +105,21 @@ export function createPresenterService({
     return { deck, state: { ...state } }
   }
 
-  function command(sender: WebContents, value: unknown): PresenterState | null {
+  async function command(sender: WebContents, value: unknown): Promise<PresenterState | null> {
     const request = normalizePresenterCommandRequest(value)
     if (!request || !state || request.sessionId !== state.sessionId || !isAuthorized(sender)) {
       return null
     }
     const nextPage = applyPresenterCommand(state, request.command)
     if (request.command.kind === 'toggle-fullscreen') {
-      const fullscreen = !state.audienceFullscreen
-      state = { ...state, audienceFullscreen: fullscreen }
-      audienceWindow?.setFullScreen(fullscreen)
+      const transitions = fullscreen
+      if (!transitions) return null
+      try { await transitions.request('toggle') }
+      catch (error) {
+        if (state?.sessionId !== request.sessionId) return null
+        throw error
+      }
+      return state?.sessionId === request.sessionId ? { ...state } : null
     } else if (nextPage !== state.currentPage) {
       state = { ...state, currentPage: nextPage }
     }
@@ -144,6 +159,8 @@ export function createPresenterService({
     ownerWindow = null
     audienceWindow = null
     ownerClosedListener = null
+    fullscreen?.dispose()
+    fullscreen = null
     sendState(previousOwner?.webContents, null)
     if (destroyAudience && previousAudience && !previousAudience.isDestroyed()) {
       previousAudience.destroy()
