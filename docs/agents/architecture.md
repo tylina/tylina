@@ -1498,6 +1498,8 @@ Main path 与 Focus path 是独立维度。默认 `template.typ` / `lib.typ` Ign
   Canonical revision 变化统一使旧 anchor/composition/lens transient state 失效。
 - Source 获焦时使用 Monaco 原生 caret/selection/IME、文本编辑与自然 undo grouping；
   Document mirror 是 decoration，不参与 Source 编辑状态。
+  Source 光标及工具选区同步更新；对应 Document 视觉映射以非紧急 React transition 请求，
+  连续输入可以合并其投影，不让视觉映射加入每次光标更新的紧急渲染链。
   Mirror 结果同时绑定 workspace、main、active Source、source/render revision 与 exact selection request；
   每次 render 同步检查身份，不能等 passive effect 清理后才使旧坐标失效，
   否则新主文件的首次 layout 会错误跟随旧光标滚动。

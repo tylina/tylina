@@ -45,3 +45,30 @@ test.each(['main', 'source'])('switching the %s file never displays the previous
   expect(layouts.every((count) => count === 0)).toBe(true)
   expect(mirror.revealKey).toBeNull()
 })
+
+test('a burst of Source selections resolves only the latest visual projection', async () => {
+  const source = 'Selection '.repeat(20)
+  const rendered = applyRenderedSvgPages(createInitialEditorState(source), [{
+    pageIndex: 0, pageSize: { width: 595, height: 842 }, svg: '<svg xmlns="http://www.w3.org/2000/svg" />'
+  }])
+  const state: EditorState = { ...rendered, mode: 'split', activeEditingSurface: 'source' }
+  const position = { pageIndex: 0, x: 42, y: 80, height: 16, kind: 'text' as const }
+  const resolve = vi.fn(async () => [position])
+  const provider = { renderedPositionsForSourceOffset: resolve,
+    renderedSelectionBoxesForSourceRange: vi.fn() } as unknown as TylinaApi['documentIntelligence']
+  let mirror!: ReturnType<typeof useSourceDocumentMirrorFeedback>
+  function Surface() {
+    mirror = useSourceDocumentMirrorFeedback({ editorState: state, documentIntelligence: provider })
+    return null
+  }
+  const container = document.createElement('div'); document.body.append(container); root = createRoot(container)
+  await act(async () => { root!.render(<Surface />) })
+  await act(async () => {
+    for (let offset = 0; offset < 100; offset++) {
+      mirror.recordSourceSelection(state.workspace.mainFilePath, source, { start: offset, end: offset })
+    }
+  })
+  expect(resolve).toHaveBeenCalledTimes(1)
+  expect(mirror.feedback.positions).toEqual([position])
+  expect(resolve.mock.calls[0]).toEqual(expect.arrayContaining([expect.objectContaining({ offset: 99 })]))
+})

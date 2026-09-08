@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { startTransition, useCallback, useEffect, useRef, useState } from 'react'
 import type { SourceRange } from '@tylina/document-intelligence'
 import type { RenderedPosition, RenderedSelectionBox, TylinaApi } from '@tylina/editor-host/document-intelligence'
 import { createSourceRangeForSelection, createWorkspaceProviderInput, type EditorState, type SourceSelection } from '../editor/state'
@@ -163,12 +163,10 @@ export function useSourceDocumentMirrorFeedback({
     source: string,
     selection: SourceSelection
   ): void => {
-    setRecorded({ session: sourceSession, request: createSourceDocumentMirrorRequest({
-      workspaceRootPath,
-      filePath,
-      source,
-      selection
-    }) })
+    const request = createSourceDocumentMirrorRequest({ workspaceRootPath, filePath, source, selection })
+    // Source owns the live cursor synchronously. Its compiled Document projection
+    // may yield to subsequent input instead of joining every urgent cursor update.
+    startTransition(() => setRecorded({ session: sourceSession, request }))
   }, [workspaceRootPath, sourceSession])
 
   useEffect(() => {
