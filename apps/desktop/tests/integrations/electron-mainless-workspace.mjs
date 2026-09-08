@@ -25,12 +25,14 @@ if (draftMode) {
     sidebarCollapsed: false, currentWorkspaceRootPath: workspaceIdentity, activeSourceFilePath: null, mode: 'split',
     currentWorkspace: { workspaceRootPath: workspaceIdentity, activeSourceFilePath: null, entry } }))
 }
-const env = { ...process.env, TYLINA_USER_DATA_DIR: join(directory, 'app-data'),
-  TYLINA_TINYMIST_SIDECAR: join(root, 'target/release/tylina-tinymist') }
+const packagedExecutable = process.env.TYLINA_PACKAGED_EXECUTABLE
+const env = { ...process.env, TYLINA_USER_DATA_DIR: join(directory, 'app-data') }
+if (packagedExecutable) delete env.TYLINA_TINYMIST_SIDECAR
+else env.TYLINA_TINYMIST_SIDECAR = join(root, 'target/release/tylina-tinymist')
 delete env.ELECTRON_RUN_AS_NODE
 let application
-const launch = () => _electron.launch({ executablePath: require('electron'),
-  args: [join(root, 'apps/desktop')], env, timeout: 60_000 })
+const launch = () => _electron.launch({ executablePath: packagedExecutable ?? require('electron'),
+  args: packagedExecutable ? [] : [join(root, 'apps/desktop')], env, timeout: 60_000 })
 const control = (request) => application.evaluate(async ({ BrowserWindow, ipcMain }, { request, project }) => {
   const window = BrowserWindow.getAllWindows()[0], requestId = crypto.randomUUID()
   return new Promise((resolve, reject) => {
@@ -86,7 +88,9 @@ try {
   await page.keyboard.press('ControlOrMeta+Z')
   await expect.poll(() => readFile(notes, 'utf8')).toBe('Original notes')
   assert.equal((await control({ kind: 'get-current-main-file' })).mainFile, null)
-  await verifyDirectoryHistory({ page, project, expect, history: async redo => {
+  await verifyDirectoryHistory({ page, project, expect,
+    persist: async () => { assert.equal((await command('tylina_save_workspace', {})).saved, true) },
+    history: async redo => {
     await source.click({ position: { x: 100, y: 12 } })
     await page.keyboard.press(redo ? 'ControlOrMeta+Shift+Z' : 'ControlOrMeta+Z')
   } })

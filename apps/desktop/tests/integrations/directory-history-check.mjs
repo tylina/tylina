@@ -17,11 +17,13 @@ export async function createDirectoryHistoryFixture(project) {
   await chmod(join(project, 'undo-tree/empty.bin'), 0o600)
 }
 
-export async function verifyDirectoryHistory({ page, project, history, expect }) {
+export async function verifyDirectoryHistory({ page, project, history, expect, persist }) {
   const folder = name => page.locator('.workspaceFolderItem').filter({ hasText: name })
   const check = async name => {
     await expect.poll(() => readFile(join(project, name, 'nested/notes.txt'), 'utf8').catch(() => null))
       .toBe('Exact notes\r\n中文')
+    // Content can exist before the batch finishes restoring directory permissions.
+    await persist()
     assert.deepEqual(await readFile(join(project, name, 'nested/data.bin')), Buffer.from([0, 255, 128, 13, 10]))
     assert.equal((await readFile(join(project, name, 'empty.bin'))).length, 0)
     assert.equal((await stat(join(project, name, 'nested/notes.txt'))).mode & 0o777, 0o750)

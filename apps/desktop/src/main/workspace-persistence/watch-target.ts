@@ -1,8 +1,8 @@
 import { mkdir, stat } from 'node:fs/promises'
-import { dirname, relative, resolve, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 
 import type { WorkspaceFolderChangedEvent } from '@tylina/editor-host/workspace-persistence'
-import { createWorkspacePathKey } from '@tylina/editor-host/workspace-path'
+import { createWorkspacePathKey, createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
 import {
   createVirtualWorkspacePath,
   readPersistedDraftWorkspaceId
@@ -11,15 +11,18 @@ import { createDraftDirectoryPath } from './drafts'
 
 export interface WorkspaceWatchTarget {
   watchRootPath: string
+  filePaths: string[]
   createChangedEvent(changedPaths: string[] | null): WorkspaceFolderChangedEvent | null
 }
 
 export async function createWorkspaceWatchTarget({
   rootPath,
-  draftsDirPath
+  draftsDirPath,
+  filePaths = []
 }: {
   rootPath: string
   draftsDirPath: string
+  filePaths?: readonly string[]
 }): Promise<WorkspaceWatchTarget> {
   const draftId = readPersistedDraftWorkspaceId(rootPath)
   if (draftId) {
@@ -27,6 +30,10 @@ export async function createWorkspaceWatchTarget({
     await mkdir(physicalRootPath, { recursive: true })
     return {
       watchRootPath: physicalRootPath,
+      filePaths: filePaths.flatMap(path => {
+        const child = createWorkspacePathRelative({ rootPath, path })
+        return child ? [join(physicalRootPath, child)] : []
+      }),
       createChangedEvent: (changedPaths) =>
         createDraftChangedEvent({
           virtualRootPath: rootPath,
@@ -42,6 +49,7 @@ export async function createWorkspaceWatchTarget({
     const watchedFileKey = createWorkspacePathKey(normalizedRootPath)
     return {
       watchRootPath: dirname(normalizedRootPath),
+      filePaths: [normalizedRootPath],
       createChangedEvent: (changedPaths) => {
         if (changedPaths === null) {
           return { rootPath: normalizedRootPath }
@@ -58,6 +66,7 @@ export async function createWorkspaceWatchTarget({
 
   return {
     watchRootPath: normalizedRootPath,
+    filePaths: filePaths.filter(path => !!createWorkspacePathRelative({ rootPath, path })),
     createChangedEvent: (changedPaths) => ({
       rootPath: normalizedRootPath,
       ...(changedPaths ? { changedPaths } : {})

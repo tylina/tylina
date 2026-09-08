@@ -91,6 +91,14 @@ After publishing the verified archive and deploying the website manifest, repeat
 with `TYLINA_DEPLOYMENT_URL=https://tylina.github.io/app/` and the same expected source revision.
 Static website deployment does not require a cross-platform Native runtime build.
 
+## Filesystem watcher resources
+
+On macOS with Node 24, `node benchmarks/workspace/admitted-watcher-resources.mjs` audits the
+supplemental native file watcher against 10,000 unopened Git entries and eight admitted files.
+It measures subscription p50/p95 and actual open descriptors through deletion and disposal over five rounds.
+Override `TYLINA_WATCH_UNOPENED_FILES`, `TYLINA_WATCH_ADMITTED_FILES` or `TYLINA_WATCH_ROUNDS` for larger fixtures.
+This filesystem-only audit does not measure compiler or visible editor performance.
+
 ## Package footprint
 
 `node apps/desktop/tests/integrations/electron-external-connection.mjs` verifies the desktop Agent

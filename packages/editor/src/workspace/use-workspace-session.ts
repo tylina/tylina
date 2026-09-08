@@ -1,3 +1,4 @@
+import { useWorkspaceFolderWatch } from './use-workspace-folder-watch'
 import { equalWorkspaceFolders } from '../editor/source-repository/workspace-folders'
 import { createMainlessSourceOwner, type WorkspaceSourceProjection } from './mainless-source-owner'
 import type { EditorSourceRuntime } from '../editor/source-repository/editor-source-runtime'
@@ -68,7 +69,6 @@ import {
 } from './use-workspace-folder-changes'
 import { openWorkspaceSourceFile } from './workspace-source-file-opening'
 import { applyWorkspaceFolderRefreshToEditorState } from './workspace-folder-refresh'
-import { isPersistedDraftWorkspaceRootPath } from '@tylina/editor-host/virtual-workspace-path'
 import { createDraftContentPersistenceGate, resolveDraftPersistenceRecord } from './draft-content-persistence'
 import { createWorkspaceWriteQueue } from './workspace-write-queue'
 import { acceptExternalWorkspaceConflictVersion } from './conflict-resolution'
@@ -413,34 +413,8 @@ export function useWorkspaceSession({
     }
   }, [workspacePersistence, hasDocumentIntelligence])
 
-  useEffect(() => {
-    if (!workspacePersistence || !hasLoadedWorkspaceSession) {
-      return
-    }
-
-    const currentRootPath =
-      browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath
-    const shouldWatchFilesystemEntry =
-      currentRecentEntry?.kind === 'workspace' ||
-      currentRecentEntry?.kind === 'file' ||
-      (
-        currentRecentEntry?.kind === 'untitled' &&
-        isPersistedDraftWorkspaceRootPath(currentRootPath)
-      )
-    void workspacePersistence
-      .setWorkspaceFolderWatch(shouldWatchFilesystemEntry ? currentRootPath : null)
-      .catch((error) => console.error('Workspace folder watch failed', error))
-
-    return () => {
-      void workspacePersistence.setWorkspaceFolderWatch(null)
-    }
-  }, [
-    workspacePersistence,
-    hasLoadedWorkspaceSession,
-    browsingWorkspaceRecord?.rootPath,
-    editorState.workspace.rootPath,
-    currentRecentEntry?.kind
-  ])
+  useWorkspaceFolderWatch({ api: workspacePersistence, loaded: hasLoadedWorkspaceSession,
+    workspace: currentWorkspaceRecord, kind: currentRecentEntry?.kind })
 
   const prepareWorkspaceSave = useCallback((): Promise<boolean> =>
     workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow), [

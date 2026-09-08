@@ -101,6 +101,7 @@ export interface WorkspacePersistenceServiceOptions {
   recoverWorkspace?: RecoverPersistedWorkspace
   createWorkspaceFolderWatcher?: (options: {
     rootPath: string
+    filePaths?: readonly string[]
     onInvalidate: (changedPaths: string[] | null) => void
   }) => WorkspaceFolderWatcher
   fetchRichPasteImage?: RichPasteImageFetcher
@@ -127,7 +128,8 @@ export interface WorkspacePersistenceService
   ): Promise<WorkspaceSessionSaveResult>
   watchWorkspaceFolder(
     rootPath: string | null,
-    onChanged: (event: WorkspaceFolderChangedEvent) => void
+    onChanged: (event: WorkspaceFolderChangedEvent) => void,
+    filePaths?: readonly string[]
   ): Promise<void>
   dispose(): void
 }
@@ -546,8 +548,8 @@ export function createWorkspacePersistenceService({
     async readWorkspaceTextFile(request) {
       return workspaceDiskController.readText(request)
     },
-    async watchWorkspaceFolder(rootPath, onChanged) {
-      await workspaceWatchController.watch(rootPath, onChanged)
+    async watchWorkspaceFolder(rootPath, onChanged, filePaths) {
+      await workspaceWatchController.watch(rootPath, onChanged, filePaths)
     },
     dispose() {
       workspaceWatchController.dispose()
@@ -734,12 +736,12 @@ export function registerWorkspacePersistenceIpc(
   )
   ipcMain.handle(
     WORKSPACE_PERSISTENCE_CHANNELS.setWorkspaceFolderWatch,
-    (event, rootPath: unknown) =>
+    (event, rootPath: unknown, filePaths: unknown) =>
       service.watchWorkspaceFolder(typeof rootPath === 'string' ? rootPath : null, (change) => {
         if (!event.sender.isDestroyed()) {
           event.sender.send(WORKSPACE_PERSISTENCE_CHANNELS.workspaceFolderChanged, change)
         }
-      })
+      }, Array.isArray(filePaths) ? filePaths.filter((path): path is string => typeof path === 'string') : [])
   )
 }
 

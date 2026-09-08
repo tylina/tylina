@@ -44,11 +44,13 @@ describe('workspace watch targets', () => {
     const draftsDirPath = join(rootPath, 'drafts')
     const target = await createWorkspaceWatchTarget({
       rootPath: '/drafts/review',
-      draftsDirPath
+      draftsDirPath,
+      filePaths: ['/drafts/review/main.typ', '/drafts/another/private.typ']
     })
     const physicalDraftRoot = join(draftsDirPath, 'review')
 
     expect(target.watchRootPath).toBe(physicalDraftRoot)
+    expect(target.filePaths).toEqual([join(physicalDraftRoot, 'main.typ')])
     expect(target.createChangedEvent([join(physicalDraftRoot, 'metadata.json')])).toBeNull()
     expect(target.createChangedEvent([join(physicalDraftRoot, 'main.typ')])).toEqual({
       rootPath: '/drafts/review',

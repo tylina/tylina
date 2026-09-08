@@ -1,9 +1,11 @@
+import { createAdmittedFileWatcher } from './admitted-file-watcher'
 import { watch, type FSWatcher } from 'node:fs'
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
 
 import { normalizeAtomicFileWatchPath } from './atomic-file'
 
 export interface WorkspaceFolderWatcher {
+  ready?: Promise<void>
   close(): void
 }
 
@@ -17,12 +19,14 @@ export function createWorkspaceFolderWatcher({
   rootPath,
   onInvalidate,
   debounceMs = 80,
-  watchPath = watch
+  watchPath,
+  filePaths = []
 }: {
   rootPath: string
   onInvalidate: (changedPaths: string[] | null) => void
   debounceMs?: number
   watchPath?: WatchPath
+  filePaths?: readonly string[]
 }): WorkspaceFolderWatcher {
   let closed = false
   let timeoutId: ReturnType<typeof setTimeout> | null = null
@@ -58,8 +62,14 @@ export function createWorkspaceFolderWatcher({
   }
 
   let watcher: Pick<FSWatcher, 'close' | 'on'> | null = null
+  const admitted = !watchPath && process.platform === 'darwin'
+    ? createAdmittedFileWatcher({ rootPath, paths: filePaths,
+        onInvalidate: path => scheduleInvalidate(relative(normalizedRootPath, path)) })
+    : null
   try {
-    watcher = watchPath(rootPath, { recursive: true }, (_eventType, filename) => {
+    watcher = (watchPath ?? watch)(rootPath, { recursive: true }, (_eventType, filename) => {
+      const path = resolveWorkspaceWatchPath(normalizedRootPath, filename)
+      admitted?.refresh(typeof path === 'string' ? normalizeAtomicFileWatchPath(path) : undefined)
       scheduleInvalidate(filename)
     })
     watcher.on('error', () => scheduleInvalidate(null))
@@ -68,6 +78,7 @@ export function createWorkspaceFolderWatcher({
   }
 
   return {
+    ready: admitted?.ready,
     close() {
       if (closed) {
         return
@@ -78,6 +89,7 @@ export function createWorkspaceFolderWatcher({
         timeoutId = null
       }
       watcher?.close()
+      admitted?.close()
     }
   }
 }

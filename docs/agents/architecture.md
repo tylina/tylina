@@ -1740,6 +1740,11 @@ main 为当前 File、Workspace 和已持久化 Draft 维护一个文件系统 w
 watch burst 合并为一次 invalidation，
 原子保存临时路径归一化到最终目标，
 无法确定具体路径时请求完整 refresh；
+macOS 为已经 admission 的正文和已加载资源补充 Node 文件监听，接收 exclusive-link 发布后的删除通知，
+避免 FSEvents 漏报；文件替换后重新绑定 inode，关闭或移出 admission 时释放句柄。
+监听列表只由当前 canonical 文件与已加载资源产生，不递归枚举目录，也不读取文件字节；
+未打开资源、目录索引与 `.git` 等无关内容不因此进入监听列表。正文变化不重启监听。
+Windows、Linux 保留 Node 目录监听；所有平台在切换工作区后丢弃旧监听的初始化失败并释放其订阅。
 Draft 的物理 app-data path 映射回稳定的虚拟 workspace path。
 renderer 的 File/Workspace Save/Restore 与 Draft session 内容写入共用一条 workspace 写队列。
 main 对 Draft 内容写入返回 `saved` 或 `conflict`；
@@ -1766,10 +1771,12 @@ Restore 结果回读为新的 disk baseline；
 目标抢先重现时返回 conflict，并等待普通 watcher refresh 合并。
 Draft session 重写时保留被 watcher 与 terminal 持有的根目录 inode，
 仅对变化的文件作原子替换，未变化的资源与父目录保留原有身份。
-不能先清空 Draft；全部内容写入成功后才更新 metadata 和清理已删除的文件，
+不能先清空 Draft；正文、资源、metadata 与目录改动复用普通工作区的受保护 Node 事务。
+基线读取时一并记录原始字节哈希，不保留第二份内容；提交时再次核对变化文件，防止读取后的外部修改被覆盖。
 清理目录只允许移除空目录，不递归删除保存期间新出现的文件。
-写入失败不提前删除旧 main、资源或发布新的 main metadata；
-已成功替换的其它文件可能仍是新内容，多文件保存不宣称整体原子提交。
+整批失败尝试按发布版本回滚正文、资源、metadata 与目录权限；
+已被外部改写或无法确认发布结果的条目保留并明确报告，不能宣称多文件保存整体原子。
+损坏的已有 metadata 不得被当作新草稿覆盖；仅改 metadata 的保存也执行相同版本保护。
 写入路径必须位于 Draft 内，已有父目录和目标不能通过符号链接指向其它位置。
 Draft source 写入也必须携带 renderer 上次接受的物理 disk baseline。
 main 在写入前重新读取整个 Draft；

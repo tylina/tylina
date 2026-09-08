@@ -358,6 +358,7 @@ export interface WorkspacePersistenceApi {
   readWorkspaceDirectoryEntries?(request: WorkspacePathActionRequest, signal?: AbortSignal): Promise<import('./workspace-file-system').WorkspaceDirectoryEntry[]>
   /** Populate only the requested directory's metadata, without reading file contents. */
   readWorkspaceDirectory?(request: WorkspacePathActionRequest, signal?: AbortSignal): Promise<void>
-  setWorkspaceFolderWatch(rootPath: string | null): Promise<void>
+  /** Only admitted files supplement the root watch; hosts must not enumerate a tree to build this list. */
+  setWorkspaceFolderWatch(rootPath: string | null, filePaths?: readonly string[]): Promise<void>
   onWorkspaceFolderChanged(handler: (event: WorkspaceFolderChangedEvent) => void): () => void
 }

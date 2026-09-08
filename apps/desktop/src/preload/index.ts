@@ -623,8 +623,8 @@ const api: TylinaApi = {
     readWorkspaceTextFile(request) {
       return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.readWorkspaceTextFile, request)
     },
-    setWorkspaceFolderWatch(rootPath) {
-      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.setWorkspaceFolderWatch, rootPath)
+    setWorkspaceFolderWatch(rootPath, filePaths) {
+      return ipcRenderer.invoke(WORKSPACE_PERSISTENCE_CHANNELS.setWorkspaceFolderWatch, rootPath, filePaths)
     },
     onWorkspaceFolderChanged(handler) {
       const listener = (_event: IpcRendererEvent, value: unknown): void => {

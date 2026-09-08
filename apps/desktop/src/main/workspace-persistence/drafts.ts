@@ -1,6 +1,6 @@
-import { createNodeWorkspaceFileSystem } from '@tylina/node-runtime/workspace'
+import { createNodeWorkspaceFileSystem, WorkspaceVersionConflict } from '@tylina/node-runtime/workspace'
 import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
-import { lstat, mkdir, readFile, readdir, realpath } from 'node:fs/promises'
+import { lstat, readFile, readdir, realpath } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import type {
@@ -31,9 +31,8 @@ import {
   createWorkspaceRecordFromTypstFile
 } from './workspace-record'
 import { mergeRecoveredWorkspace } from './recovery-workspace'
-import { writeDraftContents } from './draft-writer'
+import { writeDraftContents, draftFileHash, type DraftStorageBaseline } from './draft-writer'
 import {
-  writeAtomicTextFile,
   writeNewAtomicTextFile
 } from './atomic-file'
 
@@ -79,14 +78,13 @@ export async function writePersistedDraftFileIfCurrent({
   baseline: PersistedWorkspaceRecord | null
   serviceBaseline?: PersistedWorkspaceRecord | null
 }): Promise<PersistedDraftWriteResult> {
-  const actual = await readPersistedDraftWorkspace(draft.dirPath)
-  if (actual && arePersistedDraftContentsEqual(actual, workspace)) {
-    await writePersistedDraftMetadata(draft)
-    return { status: 'unchanged' }
-  }
-  if (
+  const storageBaseline: DraftStorageBaseline = { files: new Map(), directories: new Set() }
+  const actual = await readPersistedDraftWorkspaceSnapshot({ dirPath: draft.dirPath, requireMainFile: true, storageBaseline })
+  const unchanged = actual !== null && arePersistedDraftContentsEqual(actual, workspace)
+  if (unchanged || (
     (
       actual === null &&
+      storageBaseline.files.size === 0 &&
       baseline === null &&
       !serviceBaseline
     ) ||
@@ -103,9 +101,13 @@ export async function writePersistedDraftFileIfCurrent({
         )
       )
     )
-  ) {
-    await writePersistedDraftFile(draft)
-    return { status: 'written' }
+  )) {
+    try { await writeDraftContents(draft, storageBaseline) }
+    catch (error) {
+      if (error instanceof WorkspaceVersionConflict) return { status: 'conflict' }
+      throw error
+    }
+    return { status: unchanged ? 'unchanged' : 'written' }
   }
   return { status: 'conflict' }
 }
@@ -172,14 +174,6 @@ export async function restoreMissingPersistedDraftMainFile({
     throw new Error('Restored Draft could not be read back from disk')
   }
   return { status: 'restored', workspace: restored }
-}
-
-async function writePersistedDraftMetadata(draft: PersistedDraftFile): Promise<void> {
-  await mkdir(draft.dirPath, { recursive: true })
-  await writeAtomicTextFile(
-    draft.metadataPath,
-    `${JSON.stringify(draft.metadata, null, 2)}\n`
-  )
 }
 
 function arePersistedDraftContentsEqual(
@@ -441,15 +435,17 @@ export async function readPersistedDraftWorkspace(
 
 async function readPersistedDraftWorkspaceSnapshot({
   dirPath,
-  requireMainFile
+  requireMainFile,
+  storageBaseline
 }: {
   dirPath: string
   requireMainFile: boolean
+  storageBaseline?: DraftStorageBaseline
 }): Promise<PersistedWorkspaceRecord | null> {
   try {
-    const metadata = parsePersistedDraftMetadata(
-      await readFile(join(dirPath, 'metadata.json'), 'utf8')
-    )
+    const metadataPath = join(dirPath, 'metadata.json'), metadataBytes = await readFile(metadataPath)
+    storageBaseline?.files.set(metadataPath, draftFileHash(metadataBytes))
+    const metadata = parsePersistedDraftMetadata(metadataBytes.toString('utf8'))
     const folders: string[] = []
     const entries = await scanPersistedDraftFolder({
       dirPath,
@@ -464,6 +460,7 @@ async function readPersistedDraftWorkspaceSnapshot({
       if (!relative) throw new Error('Draft directory escapes its workspace')
       const entry = await filesystem.stat(relative)
       if (entry?.kind !== 'directory') throw new Error('Draft directory disappeared while being read')
+      storageBaseline?.directories.add(join(dirPath, relative))
       if (entry.mode !== undefined) entryModes[path] = entry.mode
     }
     for (const entry of entries) {
@@ -472,6 +469,7 @@ async function readPersistedDraftWorkspaceSnapshot({
       const file = await filesystem.readFile(relative)
       if (!file) throw new Error('Draft file disappeared while being read')
       const bytes = Buffer.from(file.bytes)
+      storageBaseline?.files.set(entry.storagePath, draftFileHash(bytes))
       if (file.mode !== undefined) entryModes[entry.virtualPath] = file.mode
       const text = decodeEditableUtf8Text(bytes, entry.virtualPath)
       if (text !== null) {

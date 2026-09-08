@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
@@ -289,7 +289,7 @@ describe('workspace persistence host integration', () => {
   })
 
   test('keeps a Draft watcher alive across an AI delete and rewrite', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'tylina-rewrite-draft-'))
+    const dir = await realpath(await mkdtemp(join(tmpdir(), 'tylina-rewrite-draft-')))
     const draftsDirPath = join(dir, 'v1', 'drafts')
     const physicalMainFilePath = join(draftsDirPath, draftId, 'main.typ')
     const service = createWorkspacePersistenceService({
@@ -303,11 +303,13 @@ describe('workspace persistence host integration', () => {
       await service.saveSession(createDraftSession())
       await service.watchWorkspaceFolder(draftRootPath, (event) => {
         changedEvents.push(event)
-      })
-      await new Promise((resolve) => setTimeout(resolve, 50))
-
+      }, [draftMainFilePath])
+      // Observe a real write before testing deletion; a delay does not prove watcher readiness.
+      await writeFile(physicalMainFilePath, '= Watcher ready\n')
+      await waitFor(() => changedEvents.some(event => event.changedPaths?.includes(draftMainFilePath)))
+      const beforeDelete = changedEvents.length
       await rm(physicalMainFilePath)
-      await waitFor(() => changedEvents.length >= 1)
+      await waitFor(() => changedEvents.length > beforeDelete)
       await expect(service.refreshWorkspaceFolder({
         rootPath: draftRootPath,
         currentMainFilePath: draftMainFilePath
@@ -320,8 +322,9 @@ describe('workspace persistence host integration', () => {
         code: 'ENOENT'
       })
 
+      const beforeRewrite = changedEvents.length
       await writeFile(physicalMainFilePath, '= Rewritten Draft\n', 'utf8')
-      await waitFor(() => changedEvents.length >= 2)
+      await waitFor(() => changedEvents.slice(beforeRewrite).some(event => event.changedPaths?.includes(draftMainFilePath)))
       await expect(service.refreshWorkspaceFolder({
         rootPath: draftRootPath,
         currentMainFilePath: draftMainFilePath

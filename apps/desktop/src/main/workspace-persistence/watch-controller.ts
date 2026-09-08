@@ -7,7 +7,8 @@ import type { WorkspaceFolderWatcher } from './watcher'
 export interface WorkspaceWatchController {
   watch(
     rootPath: string | null,
-    onChanged: (event: WorkspaceFolderChangedEvent) => void
+    onChanged: (event: WorkspaceFolderChangedEvent) => void,
+    filePaths?: readonly string[]
   ): Promise<void>
   invalidate(rootPath: string): void
   dispose(): void
@@ -20,6 +21,7 @@ export function createWorkspaceWatchController({
   draftsDirPath: string
   createFolderWatcher(options: {
     rootPath: string
+    filePaths?: readonly string[]
     onInvalidate: (changedPaths: string[] | null) => void
   }): WorkspaceFolderWatcher
 }): WorkspaceWatchController {
@@ -36,23 +38,31 @@ export function createWorkspaceWatchController({
   }
 
   return {
-    async watch(rootPath, onChanged) {
+    async watch(rootPath, onChanged, filePaths) {
       const requestedGeneration = generation + 1
       generation = requestedGeneration
       disposeCurrentWatch()
       if (!rootPath) return
 
-      const target = await createWorkspaceWatchTarget({ rootPath, draftsDirPath })
+      const target = await createWorkspaceWatchTarget({ rootPath, draftsDirPath, filePaths })
       if (generation !== requestedGeneration) return
       watchedRootPath = rootPath
       changeListener = onChanged
-      watcher = createFolderWatcher({
+      const next = createFolderWatcher({
         rootPath: target.watchRootPath,
+        filePaths: target.filePaths,
         onInvalidate: (changedPaths) => {
           const event = target.createChangedEvent(changedPaths)
           if (event) onChanged(event)
         }
       })
+      watcher = next
+      try { await next.ready }
+      catch (error) {
+        if (generation !== requestedGeneration) return
+        disposeCurrentWatch()
+        throw error
+      }
     },
     invalidate(rootPath) {
       if (watchedRootPath === rootPath) {
