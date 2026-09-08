@@ -210,7 +210,10 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
 - [ ] 处理 source rename cache invalidation 与 imported/include dependency 更新。
       真实 Web/WASM 已验证包含 main 与相对 include 的整个目录改名、移动后继续编辑依赖，
       实际编译从一页更新为两页，保存路径与正文一致；撤销编辑、移动和改名后恢复原路径与一页预览。
-      单独迁移依赖文件时的引用更新、跨子树引用和其它宿主仍需验证。
+      单独改名被 include 的文件已验证旧缓存失效、缺失引用报错与最后成功预览保留；
+      通过统一 Agent 命令修正引用后恢复编译，逐次撤销引用修改与改名后恢复原文档。
+      文件树尚未接入 Tinymist 的引用重写请求；自动更新引用须与路径变化共用一次可撤销事务。
+      跨子树引用和其它宿主仍需验证。
 - [ ] 补 fonts、bib、data、images 与 package cache 的用户可见管理和错误体验。
 - [ ] 重启验收 settings/recent/templates/drafts、sidebar、split ratio、active/main file 与 first render；
       不持久化 SVG 或 transient draft。
