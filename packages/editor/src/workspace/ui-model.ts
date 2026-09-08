@@ -19,6 +19,7 @@ import {
 } from '../editor/state'
 import {
   createDefaultDraftTitle,
+  createPersistedRecentEntryId,
   createRecentEntryTitle,
   isPersistedRecentEntryActive
 } from './current-entry'
@@ -569,9 +570,7 @@ function createWorkspaceSidebarRecentEntry({
 }
 
 function createWorkspaceSidebarRecentEntryId(entry: PersistedRecentEntry): string {
-  return entry.kind === 'workspace'
-    ? `${entry.kind}:${entry.rootPath}`
-    : `${entry.kind}:${entry.rootPath}:${entry.mainFilePath}`
+  return createPersistedRecentEntryId(entry)
 }
 
 function createRecentEntryWorkspaceFileContents({

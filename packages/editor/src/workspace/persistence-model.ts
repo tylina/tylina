@@ -25,7 +25,8 @@ import {
   type DocumentInteractionScope,
   type EditorState
 } from '../editor/state'
-import { resolveActiveRecentEntryKind } from './current-entry'
+import { createPersistedRecentEntryId, resolveActiveRecentEntryKind } from './current-entry'
+export { createPersistedRecentEntryId } from './current-entry'
 
 export function createPersistedWorkspaceSessionFromEditorState({
   state,
@@ -288,18 +289,6 @@ export function mergePersistedRecentEntries(
         right.updatedAt - left.updatedAt || left.label.localeCompare(right.label, 'en')
     )
     .slice(0, limit)
-}
-
-export function createPersistedRecentEntryId(entry: {
-  kind: PersistedRecentEntry['kind']
-  rootPath: string
-  mainFilePath: string | null
-}): string {
-  if (entry.kind === 'workspace') {
-    return `${entry.kind}:${entry.rootPath}`
-  }
-
-  return `${entry.kind}:${entry.rootPath}:${entry.mainFilePath}`
 }
 
 export function removePersistedRecentEntry(
@@ -649,7 +638,7 @@ function isRecentEntryForWorkspaceRecord(
     return false
   }
   if (entry.mainFilePath !== record.mainFilePath) {
-    if (entry.kind === 'workspace') {
+    if (entry.kind !== 'file') {
       return entry.rootPath === record.rootPath
     }
     return false

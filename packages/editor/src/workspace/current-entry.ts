@@ -11,6 +11,12 @@ export interface ActiveWorkspaceIdentity {
   mainFilePath: string | null | undefined
 }
 
+export function createPersistedRecentEntryId(entry: Pick<PersistedRecentEntry, 'kind' | 'rootPath' | 'mainFilePath'>): string {
+  return entry.kind === 'file'
+    ? `${entry.kind}:${entry.rootPath}:${entry.mainFilePath}`
+    : `${entry.kind}:${entry.rootPath}`
+}
+
 export function isPersistedRecentEntryActive(
   entry: PersistedRecentEntry,
   identity: ActiveWorkspaceIdentity

@@ -223,7 +223,7 @@ describe('workspace UI model', () => {
         updatedAt: 20
       },
       {
-        id: 'untitled:/untitled:/untitled/main.typ',
+        id: 'untitled:/untitled',
         kind: 'untitled',
         label: 'Untitled',
         title: 'Untitled',

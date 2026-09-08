@@ -1,4 +1,53 @@
 import { expect, test } from '@playwright/test'
+import { savedMain, savedWorkspace, webMenuAction } from './helpers'
+
+test('a browser Draft keeps one recent identity through main rename, Undo and reload', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('tylina.locale', 'en')
+    localStorage.setItem('tylina.getting-started.acknowledged', 'true')
+  })
+  await page.goto('/')
+  await webMenuAction(page, 'File', 'New')
+  await page.getByRole('button', { name: 'Split', exact: true }).click()
+  const source = page.getByTestId('monaco-source-editor')
+  await source.click({ position: { x: 120, y: 12 } })
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.insertText('= Browser draft identity')
+  await expect.poll(() => savedMain(page)).toBe('= Browser draft identity')
+  const before = (await savedWorkspace(page))!
+  expect(before.rootPath).toMatch(/^\/drafts\//u)
+  if (!await page.getByTestId('workspace-sidebar').isVisible()) await page.getByRole('button', { name: 'Sidebar', exact: true }).click()
+  if (!await page.locator('[data-sidebar-view="files"]').isVisible()) await page.locator('[data-sidebar-view-toggle]').click()
+  await page.locator('.workspaceFileButton').filter({ hasText: 'main.typ' }).click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Rename', exact: true }).click()
+  await page.getByRole('textbox', { name: 'Rename', exact: true }).fill('report.typ')
+  await page.getByRole('textbox', { name: 'Rename', exact: true }).press('Enter')
+  await expect.poll(async () => (await savedWorkspace(page))?.mainFilePath).toBe(`${before.rootPath}/report.typ`)
+  await source.click({ position: { x: 120, y: 12 } })
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect.poll(async () => (await savedWorkspace(page))?.mainFilePath).toBe(before.mainFilePath)
+  await page.keyboard.press('ControlOrMeta+Shift+Z')
+  await expect.poll(async () => (await savedWorkspace(page))?.mainFilePath).toBe(`${before.rootPath}/report.typ`)
+  await page.reload()
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+  expect((await savedWorkspace(page))?.rootPath).toBe(before.rootPath)
+  expect(await savedMain(page)).toBe('= Browser draft identity')
+  const recent = await page.evaluate(async rootPath => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('tylina-workspaces')
+      request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error)
+    })
+    try {
+      return await new Promise<any[]>((resolve, reject) => {
+        const request = db.transaction('session').objectStore('session').get('current')
+        request.onsuccess = () => resolve(request.result.recentEntries.filter((entry: any) => entry.rootPath === rootPath))
+        request.onerror = () => reject(request.error)
+      })
+    } finally { db.close() }
+  }, before.rootPath)
+  expect(recent).toHaveLength(1)
+  expect(recent[0].mainFilePath).toBe(`${before.rootPath}/report.typ`)
+})
 
 test('file-tree rename preserves human history and admits only the chosen binary file for Undo', async ({ page }) => {
   const errors: string[] = []

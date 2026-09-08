@@ -78,6 +78,7 @@ import { writeExternalWorkspaceChanges, writeWorkspaceAs } from './durability'
 import { createWorkspaceDiskController } from './workspace-disk-controller'
 import { openRecentWorkspaceEntry } from './recent-entry-opening'
 import { requireWorkspacePathActionTarget } from './path-actions'
+import { createDraftEntryActions } from './draft-entry-actions'
 
 const WORKSPACE_SETTINGS_FILE_LIMIT_BYTES = 1024 * 1024
 const WORKSPACE_RECENT_FILE_LIMIT_BYTES = 1024 * 1024
@@ -159,6 +160,8 @@ export function createWorkspacePersistenceService({
     createFolderWatcher
   })
   const serviceDraftBaselines = new Map<string, PersistedWorkspaceRecord>()
+  const draftEntries = createDraftEntryActions({ draftsDirPath,
+    onSaved: workspace => serviceDraftBaselines.set(workspace.rootPath, workspace) })
   const workspaceDiskController = createWorkspaceDiskController(draftsDirPath)
 
   const createWorkspacePickerOptions = async (): Promise<WorkspacePickerOptions> => ({
@@ -374,6 +377,7 @@ export function createWorkspacePersistenceService({
       return renameRecentEntry(request)
     },
     async createWorkspaceEntry(request) {
+      if (isUntitledDraftRootPath(request.rootPath)) return draftEntries.createWorkspaceEntry(request)
       return mutateWorkspaceFolder(request, async ({ rootPath, currentMainFilePath }) => {
         const targetPath = createWorkspaceChildPath({
           rootPath,
@@ -400,6 +404,7 @@ export function createWorkspacePersistenceService({
     async renameWorkspaceEntry(
       request
     ): Promise<WorkspaceRenameEntryResult | null> {
+      if (isUntitledDraftRootPath(request.rootPath)) return draftEntries.renameWorkspaceEntry(request)
       let pathMove: WorkspacePathMove | null = null
       const workspace = await mutateWorkspaceFolder(request, async ({
         rootPath,
@@ -453,6 +458,7 @@ export function createWorkspacePersistenceService({
       return workspace && pathMove ? { workspace, pathMove } : null
     },
     async moveWorkspaceEntry(request): Promise<WorkspaceRenameEntryResult | null> {
+      if (isUntitledDraftRootPath(request.rootPath)) return draftEntries.moveWorkspaceEntry(request)
       let pathMove: WorkspacePathMove | null = null
       const workspace = await mutateWorkspaceFolder(request, async ({
         rootPath,
@@ -503,6 +509,7 @@ export function createWorkspacePersistenceService({
       await discardPastedWorkspaceImage({ request, draftsDirPath })
     },
     async deleteWorkspaceEntry(request) {
+      if (isUntitledDraftRootPath(request.rootPath)) return draftEntries.deleteWorkspaceEntry(request)
       return mutateWorkspaceFolder(request, async ({ rootPath, currentMainFilePath }) => {
         const targetPath = createWorkspaceExistingEntryPath({
           rootPath,

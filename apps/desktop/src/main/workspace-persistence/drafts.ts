@@ -38,6 +38,7 @@ import {
 export interface PersistedDraftFile {
   dirPath: string
   metadataPath: string
+  directories?: string[]
   files: Array<{
     storagePath: string
     contents: string
@@ -182,7 +183,8 @@ function arePersistedDraftContentsEqual(
 ): boolean {
   if (
     left.rootPath !== right.rootPath ||
-    left.mainFilePath !== right.mainFilePath
+    left.mainFilePath !== right.mainFilePath ||
+    !areSamePaths(draftFolderPaths(left), draftFolderPaths(right))
   ) {
     return false
   }
@@ -208,6 +210,20 @@ function arePersistedDraftContentsEqual(
 function areSamePaths(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length &&
     left.every((path, index) => path === right[index])
+}
+
+function draftFolderPaths(workspace: PersistedWorkspaceRecord): string[] {
+  const folders = new Set(workspace.folders ?? [])
+  for (const path of [...Object.keys(workspace.files), ...Object.keys(workspace.resources), ...(workspace.filePaths ?? [])]) {
+    const local = createVirtualWorkspaceRelativePath({ rootPath: workspace.rootPath, path })
+    if (!local) continue
+    const parts = local.split('/')
+    while (parts.length > 1) {
+      parts.pop()
+      folders.add(createVirtualWorkspacePath({ rootPath: workspace.rootPath, relativePath: parts.join('/') }))
+    }
+  }
+  return [...folders].sort()
 }
 
 export function createSplitWorkspacePersistenceState({
@@ -429,9 +445,11 @@ async function readPersistedDraftWorkspaceSnapshot({
     const metadata = parsePersistedDraftMetadata(
       await readFile(join(dirPath, 'metadata.json'), 'utf8')
     )
+    const folders: string[] = []
     const entries = await scanPersistedDraftFolder({
       dirPath,
-      rootPath: metadata.rootPath
+      rootPath: metadata.rootPath,
+      folders
     })
     const files: PersistedWorkspaceRecord['files'] = {}
     const resources: PersistedWorkspaceRecord['resources'] = {}
@@ -459,6 +477,7 @@ async function readPersistedDraftWorkspaceSnapshot({
 
     return {
       rootPath: metadata.rootPath,
+      ...(folders.length ? { folders } : {}),
       mainFilePath: metadata.mainFilePath,
       activeSourceFilePath: metadata.activeSourceFilePath && files[metadata.activeSourceFilePath]
         ? metadata.activeSourceFilePath
@@ -479,7 +498,7 @@ export function createDraftDirectoryPath(draftsDirPath: string, draftId: string)
   return join(draftsDirPath, sanitizeDraftId(draftId))
 }
 
-function createPersistedDraftFile({
+export function createPersistedDraftFile({
   workspace,
   session,
   draftsDirPath
@@ -512,6 +531,10 @@ function createPersistedDraftFile({
   return {
     dirPath,
     metadataPath: join(dirPath, 'metadata.json'),
+    directories: (workspace.folders ?? []).flatMap(virtualPath => {
+      const storagePath = createDraftStoragePath({ dirPath, rootPath: workspace.rootPath, virtualPath })
+      return storagePath ? [storagePath] : []
+    }),
     files,
     resources,
     metadata: {
@@ -583,17 +606,20 @@ interface PersistedDraftFolderEntry {
 
 async function scanPersistedDraftFolder({
   dirPath,
-  rootPath
+  rootPath,
+  folders
 }: {
   dirPath: string
   rootPath: string
+  folders: string[]
 }): Promise<PersistedDraftFolderEntry[]> {
   const entries: PersistedDraftFolderEntry[] = []
   await scanPersistedDraftFolderInto({
     dirPath,
     rootPath,
     relativeParts: [],
-    entries
+    entries,
+    folders
   })
   return entries.sort((left, right) => comparePath(left.virtualPath, right.virtualPath))
 }
@@ -602,12 +628,14 @@ async function scanPersistedDraftFolderInto({
   dirPath,
   rootPath,
   relativeParts,
-  entries
+  entries,
+  folders
 }: {
   dirPath: string
   rootPath: string
   relativeParts: string[]
   entries: PersistedDraftFolderEntry[]
+  folders: string[]
 }): Promise<void> {
   const currentPath = join(dirPath, ...relativeParts)
   const directoryEntries = await readdir(currentPath, { withFileTypes: true })
@@ -623,11 +651,13 @@ async function scanPersistedDraftFolderInto({
 
     const nextRelativeParts = [...relativeParts, entry.name]
     if (entry.isDirectory()) {
+      folders.push(createVirtualWorkspacePath({ rootPath, relativePath: nextRelativeParts.join('/') }))
       await scanPersistedDraftFolderInto({
         dirPath,
         rootPath,
         relativeParts: nextRelativeParts,
-        entries
+        entries,
+        folders
       })
       continue
     }

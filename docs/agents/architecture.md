@@ -1688,6 +1688,11 @@ Save As 把当前版本写到其它位置。
 决策前不能丢弃或覆盖任一版本。
 切换 workspace 前先完成待写入内容；Draft 仍写入 app data。
 Draft 的 main 和 active Source 均可为空；删除 main 后继续保存、重启与恢复其它文件，不补造 main。
+Draft 与普通工作区的 recent 身份都由 kind 和 root 决定，main 改名、移动或删除不产生新条目或丢失名称。
+Draft 文件树通过虚拟路径适配器执行新建、重命名、移动和删除，再经原有冲突检查与内容 writer 保存；
+不能把虚拟路径直接交给普通磁盘目录操作，也不能绕过统一写队列。
+空目录进入 Draft 的 folders 投影、保存和恢复；比较基线时同时计入文件所隐含的父目录。
+单文件路径和资源操作沿用共享 Undo；目录整体 Undo 与外部文件导入仍需完成。
 空资源以已加载的零字节内容保存；不能用 Base64 字符串的真假判断资源是否存在。
 有 main 的 Draft 在磁盘上丢失主文件仍须走显式恢复，不能混同用户已保存的无 main 状态。
 main 为当前 File、Workspace 和已持久化 Draft 维护一个文件系统 watcher。

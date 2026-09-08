@@ -604,7 +604,7 @@ export function useWorkspaceSession({
     opening.invalidate()
     workspaceDurability.acceptOpenedWorkspace(result)
     setWorkspaceFolderPaths(
-      result.recentEntry.kind === 'workspace' ? result.workspace.folders ?? [] : []
+      result.recentEntry.kind !== 'file' ? result.workspace.folders ?? [] : []
     )
     removedRecentEntryIdsRef.current.delete(createPersistedRecentEntryId(result.recentEntry))
     if (isBrowsingWorkspaceOpenResult(result)) {
@@ -675,7 +675,7 @@ export function useWorkspaceSession({
     setBrowsingWorkspaceRecord(nextBrowsingWorkspace)
 
     const currentRecentEntry = workspaceRecentEntriesRef.current.find(
-      (entry) => entry.kind === 'workspace' && entry.rootPath === nextBrowsingWorkspace.rootPath
+      (entry) => entry.kind !== 'file' && entry.rootPath === nextBrowsingWorkspace.rootPath
     )
     if (currentRecentEntry) {
       const nextRecentEntries = replacePersistedRecentEntry(
@@ -895,7 +895,7 @@ export function useWorkspaceSession({
     workspace: PersistedWorkspaceRecord
   ): void {
     const currentRecentEntry = workspaceRecentEntriesRef.current.find(
-      (entry) => entry.kind === 'workspace' && entry.rootPath === workspace.rootPath
+      (entry) => entry.kind !== 'file' && entry.rootPath === workspace.rootPath
     )
     if (!currentRecentEntry) {
       return

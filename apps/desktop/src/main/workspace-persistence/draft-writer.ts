@@ -10,9 +10,11 @@ export async function writeDraftContents(draft: PersistedDraftFile): Promise<voi
     ...draft.resources.map(resource => resource.storagePath)]
   if (new Set(destinations).size !== destinations.length) throw new Error('Duplicate Draft file destination')
   for (const path of destinations) await validateDestination(draft.dirPath, path)
+  for (const path of draft.directories ?? []) await validateDestination(draft.dirPath, path, true)
 
   const previousFiles: string[] = [], previousDirectories: string[] = []
   await collectFiles(draft.dirPath, previousFiles, previousDirectories)
+  for (const path of draft.directories ?? []) await mkdir(path, { recursive: true })
   for (const file of draft.files) {
     if (!await hasBytes(file.storagePath, Buffer.from(file.contents, 'utf8'))) {
       await writeAtomicTextFile(file.storagePath, file.contents)
@@ -28,6 +30,7 @@ export async function writeDraftContents(draft: PersistedDraftFile): Promise<voi
   for (const path of previousFiles) if (!retained.has(path)) await rm(path, { force: true })
   // Only remove empty directories. In particular, never recursively remove a concurrent new file.
   for (const path of previousDirectories.reverse()) {
+    if (draft.directories?.includes(path)) continue
     try { await rmdir(path) }
     catch (error) { if (!hasCode(error, 'ENOTEMPTY', 'EEXIST', 'ENOENT')) throw error }
   }
@@ -38,7 +41,7 @@ async function hasBytes(path: string, bytes: Buffer): Promise<boolean> {
   catch (error) { if (hasCode(error, 'ENOENT')) return false; throw error }
 }
 
-async function validateDestination(root: string, path: string): Promise<void> {
+async function validateDestination(root: string, path: string, directory = false): Promise<void> {
   const local = relative(root, path)
   if (!local || isAbsolute(local) || local.split(sep).includes('..')) throw new Error('Draft file is outside its workspace')
   let current = path
@@ -47,7 +50,7 @@ async function validateDestination(root: string, path: string): Promise<void> {
       if (hasCode(error, 'ENOENT')) return null
       throw error
     })
-    if (stats?.isSymbolicLink() || (stats && (current === path ? !stats.isFile() : !stats.isDirectory()))) {
+    if (stats?.isSymbolicLink() || (stats && (current === path && !directory ? !stats.isFile() : !stats.isDirectory()))) {
       throw new Error('Draft file destination has an unsupported filesystem entry')
     }
     if (current === root) break

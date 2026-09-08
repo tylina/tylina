@@ -9,11 +9,23 @@ const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const require = createRequire(join(root, 'apps/desktop/package.json'))
 const { _electron, expect } = require('@playwright/test')
 const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-file-tree-history-')))
-const project = join(directory, 'project'), main = join(project, 'main.typ'), renamed = join(project, 'renamed.typ')
-await mkdir(project); await writeFile(main, '= Original\n')
+const draftMode = process.env.TYLINA_FILE_TREE_DRAFT === '1'
+const project = draftMode ? join(directory, 'profile/v1/drafts/file-tree') : join(directory, 'project')
+const workspaceIdentity = draftMode ? '/drafts/file-tree' : project
+const main = join(project, 'main.typ'), renamed = join(project, 'renamed.typ')
+await mkdir(project, { recursive: true }); await writeFile(main, '= Original\n')
 await mkdir(join(project, 'chapters'))
 const image = join(project, 'image.png'), renamedImage = join(project, 'renamed.png'), imageBytes = Buffer.from([0, 255, 128, 13, 10])
 await writeFile(image, imageBytes)
+if (draftMode) {
+  const mainFilePath = `${workspaceIdentity}/main.typ`
+  const entry = { kind: 'untitled', rootPath: workspaceIdentity, mainFilePath, label: 'Draft files', updatedAt: 1 }
+  await writeFile(join(project, 'metadata.json'), JSON.stringify({ version: 1, ...entry, activeSourceFilePath: mainFilePath, title: null }))
+  await writeFile(join(directory, 'profile/v1/recent.json'), JSON.stringify({ version: 2, updatedAt: 1, recentEntries: [entry], workspaces: [] }))
+  await writeFile(join(directory, 'profile/v1/settings.json'), JSON.stringify({ version: 2, updatedAt: 1, sidebarCollapsed: false,
+    currentWorkspaceRootPath: workspaceIdentity, activeSourceFilePath: mainFilePath, mode: 'split',
+    currentWorkspace: { workspaceRootPath: workspaceIdentity, activeSourceFilePath: mainFilePath, entry } }))
+}
 const env = { ...process.env, TYLINA_USER_DATA_DIR: join(directory, 'profile'),
   TYLINA_TINYMIST_SIDECAR: join(root, 'target/release/tylina-tinymist') }
 delete env.ELECTRON_RUN_AS_NODE
@@ -30,7 +42,7 @@ const control = (request) => app.evaluate(async ({ BrowserWindow, ipcMain }, { r
     ipcMain.on('tylina:mcp-control:response', receive)
     window.webContents.send('tylina:mcp-control:request', { ...request, requestId, workspaceIdentityPath: project })
   })
-}, { request, project })
+}, { request, project: workspaceIdentity })
 const history = redo => app.evaluate(({ Menu }, redo) => {
   const visit = menu => { for (const item of menu.items) {
     if (item.label === (redo ? 'Redo' : 'Undo')) { item.click(); return true }
@@ -45,18 +57,22 @@ try {
   page.on('pageerror', error => errors.push(error.message))
   await expect(page.getByTestId('tylina-root')).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.tylina.editorSettings.updateLocale('en'))
-  await app.evaluate(({ dialog, BrowserWindow }, project) => {
-    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [project] })
-    BrowserWindow.getAllWindows()[0].webContents.send('tylina:application-menu:open-workspace-item', 'workspace')
-  }, project)
+  if (!draftMode) {
+    await app.evaluate(({ dialog, BrowserWindow }, project) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [project] })
+      BrowserWindow.getAllWindows()[0].webContents.send('tylina:application-menu:open-workspace-item', 'workspace')
+    }, project)
+  }
   await expect.poll(async () => {
     try { return (await control({ kind: 'get-current-main-file' })).mainFile } catch { return undefined }
-  }, { timeout: 20_000 }).toBe(null)
-  await control({ kind: 'set-main-file', mainFileRelativePath: 'main.typ' })
+  }, { timeout: 20_000 }).toBe(draftMode ? 'main.typ' : null)
+  if (!draftMode) await control({ kind: 'set-main-file', mainFileRelativePath: 'main.typ' })
   await control({ kind: 'set-view', change: { target: 'workspace', value: true } })
   await control({ kind: 'set-view', change: { target: 'workspaceView', value: 'files' } })
-  await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById('tylina.display.split-view').click())
   const source = page.getByTestId('monaco-source-editor')
+  if (!await source.isVisible()) {
+    await app.evaluate(({ Menu }) => Menu.getApplicationMenu().getMenuItemById('tylina.display.split-view').click())
+  }
   await expect(source).toContainText('Original')
   await source.click({ position: { x: 150, y: 12 } })
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End'); await page.keyboard.type('x')
@@ -105,7 +121,28 @@ try {
   await history(true)
   await expect.poll(() => readFile(movedMain, 'utf8').catch(() => null)).toBe('= Original\nx')
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
-  await page.screenshot({ path: join(root, '.benchmarks/electron-file-tree-history.png') })
+  if (draftMode) {
+    await page.locator('[data-workspace-action="new-folder"]').click()
+    await page.locator('[data-workspace-tree-inline-editor] input').fill('empty')
+    await page.keyboard.press('Enter')
+    await expect(page.locator('.workspaceFolderItem').filter({ hasText: 'empty' })).toBeVisible()
+    await app.close(); app = undefined
+    app = await _electron.launch({ executablePath: require('electron'), args: [join(root, 'apps/desktop')], env, timeout: 60_000 })
+    const reopened = await app.firstWindow()
+    reopened.on('pageerror', error => errors.push(error.message))
+    await expect(reopened.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
+    const restored = await reopened.evaluate(() => window.tylina.workspacePersistence.loadSession())
+    assert.equal(restored.recentEntries.filter(entry => entry.rootPath === workspaceIdentity).length, 1)
+    assert.equal(restored.recentEntries.find(entry => entry.rootPath === workspaceIdentity).label, 'Draft files')
+    await control({ kind: 'set-view', change: { target: 'workspaceView', value: 'files' } })
+    await expect(reopened.locator('.workspaceFolderItem').filter({ hasText: 'empty' })).toBeVisible()
+    assert.equal((await control({ kind: 'get-current-main-file' })).mainFile, 'chapters/renamed.typ')
+    if (await reopened.getByRole('button', { name: 'Got it', exact: true }).isVisible()) {
+      await reopened.getByRole('button', { name: 'Got it', exact: true }).click()
+    }
+    await expect(reopened.locator('.typst-doc').first()).toBeVisible()
+  }
+  await (await app.firstWindow()).screenshot({ path: join(root, `.benchmarks/electron-${draftMode ? 'draft-' : ''}file-tree-history.png`) })
   assert.deepEqual(errors, [])
   console.log('PASS: real file-tree main rename, binary rename/deletion, atomic Undo/Redo, earlier human history and exact disk bytes')
 } catch (error) {

@@ -44,12 +44,14 @@ File lifecycle checks use the same production builds:
 ```sh
 TYLINA_WEB_PRODUCTION=1 pnpm --filter @tylina/web exec playwright test file-tree-history.pw.ts resource-history.pw.ts mainless-source.pw.ts --workers=1
 node apps/desktop/tests/integrations/electron-file-tree-history.mjs
+TYLINA_FILE_TREE_DRAFT=1 node apps/desktop/tests/integrations/electron-file-tree-history.mjs
 node apps/desktop/tests/integrations/electron-resource-history.mjs
 node apps/desktop/tests/integrations/electron-agent-draft.mjs
 ```
 
 Run GUI suites serially, after builds finish. File-tree checks exercise actual rename, delete and drag/move
 controls, preserve earlier human Undo, compare binary bytes, and recompile after restoring main paths.
+The Draft variant also restarts Electron and checks its single recent identity, user title, moved main and empty folders.
 The Web fixture rejects reads of an unrelated file. These single-file checks do not prove directory-wide Undo.
 
 The compiler recovery suite also cancels a stopped engine through the actual 1000ms notice,

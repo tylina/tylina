@@ -35,7 +35,7 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       会话隔离和销毁，不把已存在的基础接入重新列为未实现。
 - [ ] 补齐 Draft 二进制资源、目录和文件生命周期的统一 Undo 与 durability；
       普通工作区的单文件移动、重命名和删除沿用同一源码 Undo，按需加载原始字节；
-      目录事务及 Draft 文件树的宿主路径操作仍待完成，不能只恢复目录中已经加载的一部分文件。
+      目录事务及 Draft 外部文件导入仍待完成，不能只恢复目录中已经加载的一部分文件。
       纯资源工作区及图片粘贴已加入同一 Monaco Undo，资源与正文共同恢复；
       真实 Web 已验证资源删除、保存失败重试及恢复后编译，Electron 已验证原始磁盘字节与联合 Undo/Redo。
       Web 与 Electron 已将无 main 界面投影、Agent 文件命令、保存及全局 Undo 接入同一源码仓库。
@@ -43,6 +43,8 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       真实窗口已验证无 main 编辑、main 创建和删除、Undo/Redo 后重新编译；
       Web 已验证保存失败后保留编辑并单独重试，Electron 已验证保存后重启恢复。
       桌面 Draft 已支持无 main 持久化、零字节资源和 main 删除后的 Undo/Redo 与真实窗口重启。
+      Draft 文件树已接入新建、重命名、移动和删除；真实窗口验证了单文件 Undo/Redo 与空目录重启恢复。
+      main 路径变化保留同一 Draft recent 身份与用户名称，保存不再预先清空 Draft 目录。
       完成 Web/DSH/Electron 全部命令的一致性验收，覆盖持久化失败和并发用户编辑期间的验证回执。
 - [ ] 在已接入侧栏子视图、History 和缩放的 `view.state` / `view.set` 上补齐窗口、
       受支持设置与粘贴；读取真实状态，保留焦点、IME、History 和用户手势限制。
@@ -134,7 +136,7 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       嵌入文件树与 DSH 的超大单层目录策略按实际需求决定，不预设必须分页，不阻塞本次部署。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
 - [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步与可撤销 durability transaction。
-      单文件 rename/move/delete 已接入共享 Undo；目录和 Draft 路径操作、创建及导入的完整事务仍需补齐。
+      单文件 rename/move/delete 已接入共享 Undo，包含 Draft；目录 Undo、创建及导入的完整事务仍需补齐。
 - [ ] 把 binary resource 生命周期纳入统一可撤销 durability transaction；Version History 仍只记录 canonical text，不复制资源 bytes。
 - [ ] 处理 source rename cache invalidation 与 imported/include dependency 更新。
 - [ ] 补 fonts、bib、data、images 与 package cache 的用户可见管理和错误体验。
