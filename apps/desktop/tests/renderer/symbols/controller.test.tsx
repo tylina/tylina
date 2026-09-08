@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-
+import { requireMainFile } from '../helpers/main-file'
 import { act, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
@@ -341,5 +341,5 @@ function createLensEditor(
 
 function readCanonicalSource(): string | undefined {
   const snapshot = runtime?.repository.getSnapshot()
-  return snapshot?.files.get(snapshot.mainFilePath)?.text.getText()
+  return snapshot?.files.get(requireMainFile(snapshot))?.text.getText()
 }

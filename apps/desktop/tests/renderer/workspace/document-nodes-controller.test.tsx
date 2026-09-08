@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-
+import { requireMainFile } from '../helpers/main-file'
 import { act, useEffect, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -479,7 +479,7 @@ describe('document nodes controller', () => {
       })
     })
     const snapshot = runtime!.repository.getSnapshot()
-    const file = snapshot.files.get(snapshot.mainFilePath)!
+    const file = snapshot.files.get(requireMainFile(snapshot))!
     act(() => {
       runtime!.repository.applyWorkspaceTextEdit({
         workspaceId: snapshot.id,
@@ -487,7 +487,7 @@ describe('document nodes controller', () => {
         label: 'Concurrent edit',
         code: 'test.concurrent',
         files: [{
-          filePath: snapshot.mainFilePath,
+          filePath: requireMainFile(snapshot),
           fileVersion: file.version,
           edits: [{ start: source.length, end: source.length, insert: '!' }]
         }]
@@ -562,7 +562,7 @@ describe('document nodes controller', () => {
     })
     await renderHarness(initial, api)
     const before = runtime!.repository.getSnapshot()
-    const beforeFile = before.files.get(before.mainFilePath)!
+    const beforeFile = before.files.get(requireMainFile(before))!
 
     await expect(harness?.controller.moveNode({
       filePath: initial.workspace.mainFilePath,
@@ -579,7 +579,7 @@ describe('document nodes controller', () => {
     const after = runtime!.repository.getSnapshot()
     expect(readSource()).toBe(source)
     expect(after.revision).toBe(before.revision)
-    expect(after.files.get(after.mainFilePath)?.version).toBe(beforeFile.version)
+    expect(after.files.get(requireMainFile(after))?.version).toBe(beforeFile.version)
 
     await act(async () => {
       await runtime?.repository.undo(initial.workspace.mainFilePath)
@@ -995,5 +995,5 @@ function createApi(
 
 function readSource(): string | undefined {
   const snapshot = runtime?.repository.getSnapshot()
-  return snapshot?.files.get(snapshot.mainFilePath)?.text.getText()
+  return snapshot?.files.get(requireMainFile(snapshot))?.text.getText()
 }

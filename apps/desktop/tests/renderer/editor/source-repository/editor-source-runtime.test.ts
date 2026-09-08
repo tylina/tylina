@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-
+import { requireMainFile } from '../../helpers/main-file'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
@@ -86,7 +86,7 @@ describe('EditorSourceRuntime', () => {
       code: 'test',
       files: [
         {
-          filePath: snapshot.mainFilePath,
+          filePath: requireMainFile(snapshot),
           fileVersion: 0,
           edits: [{ start: 4, end: 4, insert: '!' }]
         }

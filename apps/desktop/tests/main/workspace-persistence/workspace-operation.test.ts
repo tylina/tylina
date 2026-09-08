@@ -7,6 +7,7 @@ test('unwraps only the current IPC channel while preserving the actual failure a
   const original = new Error("Error invoking remote method 'import': Error: Destination exists")
   invoke.mockRejectedValueOnce(original)
   const error = await invokeWorkspaceOperation('import', {}).catch(error => error)
+  if (!(error instanceof Error)) throw new Error('Expected the IPC operation to fail with an Error')
   expect(error.message).toBe('Destination exists')
   expect(error.cause).toBe(original)
   const other = new Error("Error invoking remote method 'another-channel': Error: Failure")

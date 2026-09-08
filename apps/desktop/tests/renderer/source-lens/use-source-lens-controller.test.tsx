@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-
+import { requireMainFile } from '../helpers/main-file'
 import { act, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
@@ -334,7 +334,7 @@ describe('source lens controller finish lifecycle', () => {
     })
 
     const currentRepository = requireRepository()
-    const filePath = currentRepository.getSnapshot().mainFilePath
+    const filePath = requireMainFile(currentRepository.getSnapshot())
     const changes:
       import('../../../../../packages/editor/src/editor/source-repository').WorkspaceSourceChange[] = []
     currentRepository.subscribe((change) => changes.push(change))
@@ -986,7 +986,7 @@ function readRepositorySource(): string | undefined {
   const currentRepository = requireRepository()
   return currentRepository
     .getSnapshot()
-    .files.get(currentRepository.getSnapshot().mainFilePath)
+    .files.get(requireMainFile(currentRepository.getSnapshot()))
     ?.text.getText()
 }
 

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-
+import { requireMainFile } from '../helpers/main-file'
 import { act, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
@@ -98,8 +98,8 @@ describe('Quiver controller', () => {
     runtime!.repository.applyDocumentTextEdit({
       workspaceId: snapshot.id,
       workspaceRevision: snapshot.revision,
-      filePath: snapshot.mainFilePath,
-      fileVersion: snapshot.files.get(snapshot.mainFilePath)?.version ?? -1,
+      filePath: requireMainFile(snapshot),
+      fileVersion: snapshot.files.get(requireMainFile(snapshot))?.version ?? -1,
       edits: [{ start: 2, end: 2, insert: '!' }],
       operation: { kind: 'typing', text: '!' },
       beforeSelection: { anchor: 2, head: 2 },
@@ -219,7 +219,7 @@ function createApi({
 
 function readSource(): string | undefined {
   const snapshot = runtime?.repository.getSnapshot()
-  return snapshot?.files.get(snapshot.mainFilePath)?.text.getText()
+  return snapshot?.files.get(requireMainFile(snapshot))?.text.getText()
 }
 
 function createDeferred<T>(): {

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-
+import { requireMainFile } from '../../helpers/main-file'
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
@@ -41,7 +41,7 @@ function createRepository(): MonacoWorkspaceSourceRepository {
 
 function createTwoFileCommand(repository: MonacoWorkspaceSourceRepository) {
   const snapshot = repository.getSnapshot()
-  const mainPath = snapshot.mainFilePath
+  const mainPath = requireMainFile(snapshot)
   const chapterPath = `${snapshot.rootPath}/chapter.typ`
   return {
     workspaceId: snapshot.id,
@@ -66,7 +66,7 @@ function createTwoFileCommand(repository: MonacoWorkspaceSourceRepository) {
 test('external mixed endings share canonical admission and an equivalent refresh creates no extra history step', async () => {
   const repository = createRepository()
   const before = repository.getSnapshot()
-  const file = before.mainFilePath
+  const file = requireMainFile(before)
   const mixed = '\ufeff= Title\r\n\n中文.\rEnd.\n'
   const canonical = '\ufeff= Title\r\n\r\n中文.\r\nEnd.\r\n'
   const baseline = { rootPath: before.rootPath, mainFilePath: file,
@@ -174,7 +174,7 @@ describe('MonacoWorkspaceSourceRepository', () => {
   test('publishes a pasted resource with its source reference in one revision', async () => {
     const repository = createRepository()
     const before = repository.getSnapshot()
-    const filePath = before.mainFilePath
+    const filePath = requireMainFile(before)
     const resourcePath = `${before.rootPath}/assets/image.png`
     const changes: import('../../../../../../packages/editor/src/editor/source-repository').WorkspaceSourceChange[] = []
     repository.subscribe((change) => changes.push(change))
@@ -235,7 +235,7 @@ describe('MonacoWorkspaceSourceRepository', () => {
         }
       }
     })
-    const filePath = snapshot.mainFilePath
+    const filePath = requireMainFile(snapshot)
 
     const result = repository.applyWorkspaceTextEdit({
       workspaceId: snapshot.id,
@@ -261,7 +261,7 @@ describe('MonacoWorkspaceSourceRepository', () => {
   test('publishes Monaco resulting selections for headless Document undo', async () => {
     const repository = createRepository()
     const snapshot = repository.getSnapshot()
-    const filePath = snapshot.mainFilePath
+    const filePath = requireMainFile(snapshot)
     const changes: import('../../../../../../packages/editor/src/editor/source-repository').WorkspaceSourceChange[] = []
     repository.subscribe((change) => changes.push(change))
     repository.applyDocumentTextEdit({
@@ -285,7 +285,7 @@ describe('MonacoWorkspaceSourceRepository', () => {
   test('restores workspace-command selections across undo and redo', async () => {
     const repository = createRepository()
     const snapshot = repository.getSnapshot()
-    const filePath = snapshot.mainFilePath
+    const filePath = requireMainFile(snapshot)
     const changes: import('../../../../../../packages/editor/src/editor/source-repository').WorkspaceSourceChange[] = []
     repository.subscribe((change) => changes.push(change))
 
@@ -393,7 +393,7 @@ describe('MonacoWorkspaceSourceRepository', () => {
     const reopened = new MonacoWorkspaceSourceRepository({
       id: `${options.id}-reopened`,
       rootPath: options.rootPath,
-      mainFilePath: options.mainFilePath,
+      mainFilePath: requireMainFile(options),
       files: Object.fromEntries(
         [...options.files].map(([path, file]) => [path, file.text.getText()])
       ),
@@ -401,7 +401,7 @@ describe('MonacoWorkspaceSourceRepository', () => {
     })
     repositories.push(reopened)
 
-    expect(await reopened.undo(options.mainFilePath)).toMatchObject({ status: 'noop' })
+    expect(await reopened.undo(requireMainFile(options))).toMatchObject({ status: 'noop' })
     expect(reopened.getSnapshot().revision).toBe(0)
   })
 
@@ -412,7 +412,7 @@ describe('MonacoWorkspaceSourceRepository', () => {
     const snapshot = repository.getSnapshot()
 
     repository.replaceBaseline({
-      mainFilePath: snapshot.mainFilePath,
+      mainFilePath: requireMainFile(snapshot),
       files: {
         [command.files[0].filePath]: 'External',
         [command.files[1].filePath]: 'Chapter?'
@@ -429,7 +429,7 @@ describe('MonacoWorkspaceSourceRepository', () => {
   test('preserves native history when a baseline refresh changes only resources', async () => {
     const repository = createRepository()
     const snapshot = repository.getSnapshot()
-    const model = repository.getModel(snapshot.mainFilePath)
+    const model = repository.getModel(requireMainFile(snapshot))
     const end = model.getPositionAt(model.getValueLength())
     model.pushEditOperations(null, [{
       range: new monaco.Range(end.lineNumber, end.column, end.lineNumber, end.column),
@@ -438,7 +438,7 @@ describe('MonacoWorkspaceSourceRepository', () => {
     const edited = repository.getSnapshot()
 
     repository.replaceBaseline({
-      mainFilePath: edited.mainFilePath,
+      mainFilePath: requireMainFile(edited),
       files: Object.fromEntries(
         [...edited.files].map(([path, file]) => [path, file.text.getText()])
       ),
@@ -451,15 +451,15 @@ describe('MonacoWorkspaceSourceRepository', () => {
       }
     })
 
-    expect(repository.getModel(edited.mainFilePath)).toBe(model)
-    expect(await repository.undo(edited.mainFilePath)).toMatchObject({ status: 'applied' })
-    expect(repository.getSnapshot().files.get(edited.mainFilePath)?.text.getText()).toBe('Main')
+    expect(repository.getModel(requireMainFile(edited))).toBe(model)
+    expect(await repository.undo(requireMainFile(edited))).toMatchObject({ status: 'applied' })
+    expect(repository.getSnapshot().files.get(requireMainFile(edited))?.text.getText()).toBe('Main')
   })
 
   test('publishes every Document input synchronously while Monaco groups word-level undo', async () => {
     const repository = createRepository()
     const initial = repository.getSnapshot()
-    const filePath = initial.mainFilePath
+    const filePath = requireMainFile(initial)
     let offset = initial.files.get(filePath)?.text.getText().length ?? 0
 
     for (const character of 'abc def') {

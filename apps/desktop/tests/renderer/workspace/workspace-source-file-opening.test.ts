@@ -21,7 +21,7 @@ describe('workspace source file opening', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     try {
       expect(await openWorkspaceSourceFile({ filePath,
-        workspacePersistence: { readWorkspaceTextFile: async () => ({ path: filePath, contents: 'Notes' }) } as WorkspacePersistenceApi,
+        workspacePersistence: { readWorkspaceTextFile: async () => ({ path: filePath, contents: 'Notes' }) } as unknown as WorkspacePersistenceApi,
         browsingWorkspaceRef: { current: record }, setBrowsingWorkspace, editorStateRef: { current: createInitialEditorState() },
         setEditorState: vi.fn(), replaceEditorState: vi.fn(), diskWorkspaceRef, requestGenerationRef: { current: 0 }
       })).toBe(false)

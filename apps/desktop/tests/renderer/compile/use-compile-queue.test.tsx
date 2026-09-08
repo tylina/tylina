@@ -67,7 +67,7 @@ describe('editor compile queue', () => {
       requireHarness(mounted.harness).setEditorState((state) => ({ ...state,
         workspace: { ...state.workspace, diskRevision: 'disk-after' }
       }))
-      mounted.compileRequests[0].deferred.resolve(createFrame(initial.workspace.sourceRevision, 'old', 'old'))
+      mounted.compileRequests[0].deferred.resolve(createFrame(initial.workspace.sourceRevision, 'new', 'old'))
     })
     expect(mounted.compileRequests).toHaveLength(1)
     expect(requireHarness(mounted.harness).controller.incrementalSvgRenderJob?.request.workspace.diskRevision).toBe('disk-before')
@@ -80,7 +80,7 @@ describe('editor compile queue', () => {
       requireHarness(mounted.harness).setEditorState((state) => ({ ...state,
         workspace: { ...state.workspace, diskRevision: 'disk-after', sourceRevision: state.workspace.sourceRevision + 1 }
       }))
-      mounted.compileRequests[0].deferred.resolve(createFrame(initial.workspace.sourceRevision, 'old', 'old'))
+      mounted.compileRequests[0].deferred.resolve(createFrame(initial.workspace.sourceRevision, 'new', 'old'))
     })
     expect(requireHarness(mounted.harness).controller.incrementalSvgRenderJob).toBeNull()
     expect(mounted.compileRequests).toHaveLength(2)

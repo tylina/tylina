@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-
+import { requireMainFile } from '../helpers/main-file'
 import { act, useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest'
@@ -141,8 +141,8 @@ describe('document reuse controller', () => {
     runtime!.repository.applyDocumentTextEdit({
       workspaceId: snapshot.id,
       workspaceRevision: snapshot.revision,
-      filePath: snapshot.mainFilePath,
-      fileVersion: snapshot.files.get(snapshot.mainFilePath)?.version ?? -1,
+      filePath: requireMainFile(snapshot),
+      fileVersion: snapshot.files.get(requireMainFile(snapshot))?.version ?? -1,
       edits: [{ start: source.length, end: source.length, insert: '!' }],
       operation: { kind: 'typing', text: '!' },
       beforeSelection: { anchor: source.length, head: source.length },
