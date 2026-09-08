@@ -48,6 +48,19 @@ test('every catalog face agrees with the actual pinned font bytes', async () => 
   }
 })
 
+test('common Playground text and math families keep their own licenses', () => {
+  for (const [family, license] of [
+    ['Inter', 'Inter-LICENSE'],
+    ['STIX Two Text', 'STIXTwoText-LICENSE'], ['STIX Two Math', 'STIXTwoMath-LICENSE']
+  ]) {
+    assert.ok(families.has(family), `Missing ${family}`)
+    assert.ok(manifest.licenses.includes(`fonts/${license}`), `Missing ${license}`)
+  }
+  for (const family of ['Inter', 'STIX Two Text']) {
+    assert.ok(families.get(family).some(({ face }) => face.variant.style === 'italic'), `${family} italic`)
+  }
+})
+
 test('regional Sans and Mono selection shares one collection without fetching other weights', async (t) => {
   const compiler = new WasmCompiler()
   t.after(() => compiler.free())
@@ -72,19 +85,23 @@ test('regional Sans and Mono selection shares one collection without fetching ot
   assert.deepEqual(compiler.take_missing_fonts(), [])
 })
 
-test('IBM Plex families typeset their scripts and math with real selected font slots', async () => {
+test('Plex and common Playground families typeset with real lazy font slots', async () => {
   const samples = [
     ['Math', '$integral_0^1 x^2 dif x = 1/3$'], ['Mono', 'Monospaced 0123456789'],
     ['Sans', 'Typography 0123456789'], ['Serif', 'Typography 0123456789'],
     ['Sans Arabic', 'مرحبا بالعالم'], ['Sans Devanagari', 'नमस्ते'], ['Sans Hebrew', 'שלום'],
     ['Sans KR', '안녕하세요'], ['Sans Thai', 'สวัสดี'], ['Sans Thai Looped', 'สวัสดี']
   ]
-  for (const [name, sample] of samples) {
-    const family = `IBM Plex ${name}`, compiler = new WasmCompiler(), loaded = new Set()
+  const fixtures = samples.map(([name, sample]) => [`IBM Plex ${name}`, sample, name === 'Math'])
+  fixtures.push(['Inter', 'Typography _italic_ 0123456789', false],
+    ['STIX Two Text', 'Typography _italic_ 0123456789', false],
+    ['STIX Two Math', '$integral_0^1 x^2 dif x = 1/3$', true])
+  for (const [family, sample, math] of fixtures) {
+    const compiler = new WasmCompiler(), loaded = new Set()
     try {
       compiler.register_font_catalog(manifest.fontAssets.map(({ id, faces }) => ({ id, faces })))
       const path = '/workspace/main.typ'
-      const setting = name === 'Math' ? '#show math.equation: set text' : '#set text'
+      const setting = math ? '#show math.equation: set text' : '#set text'
       let result
       for (let attempt = 0; attempt < 16; attempt++) {
         result = JSON.parse(compiler.request(JSON.stringify({ id: attempt + 1,

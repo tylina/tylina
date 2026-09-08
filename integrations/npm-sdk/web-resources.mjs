@@ -29,7 +29,7 @@ export async function packageWebResources() {
     packages.push(name); await mkdir(join(directory, 'web/assets'), { recursive: true })
     await cp(join(root, 'apps/web/dist/licenses'), join(directory, 'licenses'), { recursive: true })
     for (const notice of notices) await cp(join(web, 'web/assets', notice), join(directory, 'licenses', notice))
-    await writeFile(join(directory, 'licenses/README.md'), '# Font licenses\n\nFonts retain their upstream licenses. IBM Plex and Noto CJK use SIL OFL 1.1; Typst assets include the Apache 2.0 license and upstream NOTICE. See the included LICENSE and NOTICE files.\n')
+    await writeFile(join(directory, 'licenses/README.md'), '# Font licenses\n\nFonts retain their upstream licenses. IBM Plex, Noto CJK, Inter and STIX Two use SIL OFL 1.1; Typst assets include the Apache 2.0 license and upstream NOTICE. See the included LICENSE and NOTICE files.\n')
     for (const file of files) await rename(join(web, 'web/assets', file), join(directory, 'web/assets', file))
     await writeFile(join(directory, 'package.json'), JSON.stringify({ ...metadata, version: fontVersion, name,
       license: 'SEE LICENSE IN licenses/README.md',

@@ -1,5 +1,5 @@
 import { createDocumentIntelligenceProviderApi } from '../document-intelligence/provider-api'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 import { useEditorHost } from '../app/editor-host'
 import { useI18n } from '../app/locale'
@@ -10,7 +10,12 @@ export function FontSample({ family, workspace }: { family: string; workspace: W
   const { t } = useI18n()
   const compile = createDocumentIntelligenceProviderApi(useEditorHost()?.documentIntelligence)?.compileToSvgPages
   const [sample, setSample] = useState('Typography 字体排版 0123456789')
-  const [preview, setPreview] = useState<{ svg?: string; error?: string }>({})
+  const scope = useMemo(() => ({ family, sample, root: workspace.rootPath,
+    main: workspace.mainFilePath, resources: workspace.resources }),
+  [family, sample, workspace.rootPath, workspace.mainFilePath, workspace.resources])
+  const [result, setPreview] = useState<{ scope?: typeof scope; svg?: string; error?: string }>({})
+  // A new label must never describe the previous family's image, even before effects run.
+  const preview = result.scope === scope ? result : {}
   const [retry, setRetry] = useState(0)
 
   useEffect(() => {
@@ -23,11 +28,11 @@ export function FontSample({ family, workspace }: { family: string; workspace: W
       const path = workspace.mainFilePath
       void compile({ workspace: { ...workspace, sourceRevision: workspace.sourceRevision + 1,
         files: { ...workspace.files, [path]: { path, contents: source } } } })
-        .then((pages) => { if (!cancelled) setPreview({ svg: pages[0]?.svg }) })
-        .catch((error: unknown) => { if (!cancelled) setPreview({ error: error instanceof Error ? error.message : String(error) }) })
+        .then((pages) => { if (!cancelled) setPreview({ scope, svg: pages[0]?.svg }) })
+        .catch((error: unknown) => { if (!cancelled) setPreview({ scope, error: error instanceof Error ? error.message : String(error) }) })
     }, 120)
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [compile, family, sample, retry, workspace.rootPath, workspace.mainFilePath, workspace.resources])
+  }, [compile, scope, retry])
 
   return <div className="fontBrowserSample">
     <label>

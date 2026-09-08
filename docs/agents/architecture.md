@@ -957,10 +957,12 @@ WASM 不读取宿主磁盘或系统字体；包依赖由真实 Typst registry qu
 字体资源与 WASM 分离，由宿主控制加载；替换环境后重新创建 compile session 和增量 renderer。
 Web FontBook 先注册由真实字体生成的 family、variant 与 Unicode coverage metadata。
 内置目录包含锁定的 Typst assets、Noto CJK 五种地区的 Sans、Serif、Mono 和常用 IBM Plex 系列。
+常用补充字体包括 Inter、STIX Two Text 的常规与斜体，以及 STIX Two Math。
+字体能力以引擎读取的真实 face 元数据为准；可变字体文件不代表已支持其全部轴或字重。
 Noto 集合文件共享地区字形，按真实选中的字重下载；目录元数据与字体 bytes 分离。
 构建固定 upstream revision、长度与 SHA-256，并保留每个来源的许可证与 Typst NOTICE。
 字体目录更新必须覆盖已锁定的字体与许可证；缺少许可证时失败，不发布不完整目录。
-Google Fonts 中的 Noto Sans SC 可变字体与许可证按指定路径读取，不枚举整个仓库。
+Google Fonts 的字体与独立许可证按指定路径读取，不枚举整个仓库。
 Typst 选择尚未下载的 font slot 时登记该 asset，Worker 验证并加载 bytes 后重试查询；
 有待加载字体的临时编译结果不交给 renderer。字体替换必须验证 bytes 与 metadata 一致。
 工作区中的字体 resources 变化会重建该 Worker 的字体环境，删除的字体不能残留在下一次编译中。

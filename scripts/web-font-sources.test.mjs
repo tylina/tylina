@@ -19,7 +19,7 @@ test('every currently pinned font and license remains owned by the catalog updat
   }
 })
 
-test('SC variable font and license use explicit requests without enumerating Google Fonts', async () => {
+test('Google fonts and their licenses use explicit requests without enumerating the repository', async () => {
   const source = webFontSources.find(source => source.repository === 'google/fonts')
   assert.ok(source)
   const requests = []
@@ -28,9 +28,13 @@ test('SC variable font and license use explicit requests without enumerating Goo
     const path = decodeURIComponent(new URL(url).pathname.split('/contents/')[1])
     return { ok: true, json: async () => ({ path, type: 'file', size: 123, sha: 'pinned' }) }
   })
-  assert.equal(requests.length, 2)
+  assert.equal(requests.length, Object.keys(source.files).length)
   assert.ok(requests.every(url => !url.includes('/git/trees/')))
-  assert.deepEqual(entries.map(entry => source.files[entry.path]), ['NotoSansSC-Variable.ttf', 'NotoSansSC-LICENSE'])
+  assert.deepEqual(entries.map(entry => source.files[entry.path]), Object.values(source.files))
+  for (const family of ['notosanssc', 'inter', 'stixtwotext', 'stixtwomath']) {
+    assert.ok(entries.some(entry => entry.path === `ofl/${family}/OFL.txt`))
+    assert.ok(entries.some(entry => dirname(entry.path) === `ofl/${family}` && extname(entry.path) === '.ttf'))
+  }
 })
 
 test('a missing license rejects a catalog update even when fonts are present', async () => {

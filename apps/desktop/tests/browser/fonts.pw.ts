@@ -103,7 +103,8 @@ test('the font catalog stays lazy and a failed sample can retry without editing 
   expect(downloads.some((file) => file.includes('CJK') || file.includes('Plex'))).toBe(false)
   await webMenuAction(page, 'Tools', 'Fonts')
   const dialog = page.getByRole('dialog', { name: 'Fonts', exact: true })
-  for (const name of ['Noto Sans CJK HK', 'Noto Sans Mono CJK TC', 'Noto Serif CJK JP', 'IBM Plex Math', 'IBM Plex Sans Thai Looped']) {
+  for (const name of ['Noto Sans CJK HK', 'Noto Sans Mono CJK TC', 'Noto Serif CJK JP', 'IBM Plex Math', 'IBM Plex Sans Thai Looped',
+    'Inter', 'STIX Two Text', 'STIX Two Math']) {
     await expect(dialog.locator('.fontBrowserList button').filter({ hasText: name }).first()).toBeAttached()
   }
   expect(downloads.some((file) => file.includes('Plex'))).toBe(false)
@@ -114,6 +115,14 @@ test('the font catalog stays lazy and a failed sample can retry without editing 
   await expect(dialog.getByRole('img', { name: 'Typst preview in IBM Plex Serif', exact: true })).toBeVisible()
   expect(plexAttempts).toBe(2)
   expect(await savedMain(page)).toBe(original)
+  expect(downloads.some(file => file.startsWith('Inter-') || file.startsWith('STIXTwo'))).toBe(false)
+  for (const [family, file] of [['Inter', 'Inter-Variable'], ['STIX Two Text', 'STIXTwoText-Variable'],
+    ['STIX Two Math', 'STIXTwoMath-Regular']]) {
+    await dialog.getByRole('button', { name: new RegExp(`^${family} \\d+$`) }).click()
+    await expect(dialog.getByRole('img', { name: `Typst preview in ${family}`, exact: true })).toBeVisible()
+    expect(downloads.some(name => name.startsWith(file))).toBe(true)
+    expect(await savedMain(page)).toBe(original)
+  }
   await page.screenshot({ path: '../../.benchmarks/web-expanded-fonts.png' })
 })
 

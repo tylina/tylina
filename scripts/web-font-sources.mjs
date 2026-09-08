@@ -11,7 +11,15 @@ export const webFontSources = [
     extensions: ['.otf'], licenses: { 'LICENSE.txt': 'IBMPlex-LICENSE.txt' } },
   { repository: 'google/fonts', revision: 'a85815a42757630ce188fdad368c2dfc444d4773',
     files: { 'ofl/notosanssc/NotoSansSC[wght].ttf': 'NotoSansSC-Variable.ttf',
-      'ofl/notosanssc/OFL.txt': 'NotoSansSC-LICENSE' } }
+      'ofl/notosanssc/OFL.txt': 'NotoSansSC-LICENSE',
+      'ofl/inter/Inter[opsz,wght].ttf': 'Inter-Variable.ttf',
+      'ofl/inter/Inter-Italic[opsz,wght].ttf': 'Inter-Italic-Variable.ttf',
+      'ofl/inter/OFL.txt': 'Inter-LICENSE',
+      'ofl/stixtwotext/STIXTwoText[wght].ttf': 'STIXTwoText-Variable.ttf',
+      'ofl/stixtwotext/STIXTwoText-Italic[wght].ttf': 'STIXTwoText-Italic-Variable.ttf',
+      'ofl/stixtwotext/OFL.txt': 'STIXTwoText-LICENSE',
+      'ofl/stixtwomath/STIXTwoMath-Regular.ttf': 'STIXTwoMath-Regular.ttf',
+      'ofl/stixtwomath/OFL.txt': 'STIXTwoMath-LICENSE' } }
 ]
 
 export async function loadFontSourceEntries(source, request = fetch) {
@@ -23,7 +31,7 @@ export async function loadFontSourceEntries(source, request = fetch) {
     return response.json()
   }
   if (source.files) {
-    // Fetch only the two pinned entries, not the enormous Google Fonts repository tree.
+    // Fetch only explicit pinned entries, not the enormous Google Fonts repository tree.
     return Promise.all(Object.keys(source.files).map(async path => {
       const entry = await read(`contents/${path.split('/').map(encodeURIComponent).join('/')}?ref=${source.revision}`)
       if (entry.type !== 'file' || entry.path !== path) throw new Error(`Missing pinned font asset: ${path}`)
