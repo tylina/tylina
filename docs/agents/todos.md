@@ -5,7 +5,20 @@
 设计记录按 [记录规则](../notes/README.md) 管理；
 原有完成项已移至 [历史快照](../notes/archived/2026-09-08-completed-task-snapshot.md)。
 
-## 当前已授权：统一 Agent 接口
+## 当前收口：准备部署
+
+当前优先完成可部署版本，不以全部长期待办完成作为部署前提。
+暂停扩展目录分页、复杂缓存和其它未经证据确认必要的优化；保留按需读取与已有安全边界。
+
+1. 本地构建实际发布产物，验证复杂 Slides 编辑、编译取消与恢复、工作区切换和保存。
+2. 验证 Agent 读取当前选区、精确修改与保存，以及 DSH 跟随会话、按需文件读取和单工具入口。
+3. 核对 npm 已发布版本，准备不冲突且相互匹配的 SDK、Web assets 与 DSH bundle。
+4. 打包并核验网站 `/app/` 产物，完成本地组合站点验收，再更新部署。
+   跨平台 Native CI 仍留到本地确认后的最终统一运行，不提前触发。
+
+下文未完成能力继续保留；只有影响本次关键流程的缺陷阻塞当前发布。
+
+## 已授权：统一 Agent 接口
 
 设计与取舍见 [统一 Agent 接口](../notes/active/2026-09-08-agent-command-interface.md)。
 以下工作已获用户授权。最终统一 CI 前只做本地验证。
@@ -24,9 +37,6 @@
 - [ ] 在已接入模板与 Skill 运行时的独立磁盘 SDK/CLI/stdio 上补齐可视化窗口连接，发布匹配 SDK；
       外部 Codex 已通过独立磁盘报告任务验收发现、编辑、编译、渲染与 PDF/PNG/SVG 导出。
       继续验证真实 Agent 的 live 选区协作、其它客户端和跨平台；本机 Claude Code 尚未登录。
-- [ ] 将嵌入文件树、DSH 与通用目录索引接入 provider 分页；
-      独立 Node SDK/CLI 的 `file.list` 已接通，真实 4200 文件目录和跨 CLI 进程续页已验证。
-      已知文件的独立 inspection 不再依赖目录枚举，分页不能重新阻塞编译或预载文件内容。
 - [ ] 梳理全部 Skills 的渐进发现、核心约束、领域资源和脚本；用实际 Agent 验证任务闭环。
 - [ ] 对照 Typst Web Playground、typst-assets、Noto CJK 与 IBM Plex 审核字体覆盖、许可和懒加载。
 - [ ] 完成下文既有稳定性、内存、性能、发布、网站与 Native 验收；最后再统一跨平台 CI。
@@ -102,7 +112,8 @@
 
 - [ ] 构建并发布匹配的跨平台 Native runtime、SDK 与 Web assets，再为 Native DSH 启用按需工作区。
 - [ ] Native bundle 更新等待配套跨平台运行时；本机 macOS arm64 已通过实际安装验收。
-- [ ] 完成嵌入文件树与 DSH 的单层超大目录分页；继续量化浏览器、编译器和临时编码缓冲的内存占用。
+- [ ] 后续量化浏览器、编译器和临时编码缓冲的内存占用；
+      嵌入文件树与 DSH 的超大单层目录策略按实际需求决定，不预设必须分页，不阻塞本次部署。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
 - [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步与可撤销 durability transaction。
 - [ ] 把 binary resource 生命周期纳入统一可撤销 durability transaction；Version History 仍只记录 canonical text，不复制资源 bytes。
