@@ -16,11 +16,13 @@ export interface SmokeDiagnostic {
 export async function initializeSmokeLanguageServer({
   transport,
   rootPath,
-  rootUri
+  rootUri,
+  initializationOptions
 }: {
   transport: TinymistLspTransport
   rootPath: string
   rootUri: string
+  initializationOptions?: Record<string, unknown>
 }): Promise<unknown> {
   const result = await requestWithTimeout(
     transport.request('initialize', {
@@ -137,7 +139,7 @@ export async function initializeSmokeLanguageServer({
           workspaceFolders: true
         }
       },
-      initializationOptions: createTinymistClientConfiguration(),
+      initializationOptions: { ...createTinymistClientConfiguration(), ...initializationOptions },
       workspaceFolders: [{ uri: rootUri, name: 'tylina-real-tinymist-lsp' }]
     }),
     'initialize'

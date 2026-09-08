@@ -1,8 +1,16 @@
+export interface FontAxis {
+  tag: string
+  min: number
+  max: number
+  default: number
+}
+
 export interface FontVariant {
   name: string
   style: string
   weight: number | null
   stretch: number | null
+  axes: FontAxis[]
 }
 
 export interface FontFamily {
@@ -52,10 +60,26 @@ function normalizeFontVariant(value: unknown): FontVariant[] {
     name: value.name,
     style: typeof value.style === 'string' ? value.style : 'normal',
     weight: typeof value.weight === 'number' ? value.weight : null,
-    stretch: typeof value.stretch === 'number' ? value.stretch : null
+    stretch: typeof value.stretch === 'number' ? value.stretch : null,
+    axes: Array.isArray(value.axes) ? value.axes.flatMap(normalizeFontAxis) : []
   }]
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
+}
+
+function normalizeFontAxis(value: unknown): FontAxis[] {
+  if (!isRecord(value) || typeof value.tag !== 'string' || value.tag.length !== 4 ||
+      typeof value.min !== 'number' || !Number.isFinite(value.min) ||
+      typeof value.max !== 'number' || !Number.isFinite(value.max) ||
+      typeof value.default !== 'number' || !Number.isFinite(value.default) ||
+      value.min > value.max || value.default < value.min || value.default > value.max) return []
+  return [{ tag: value.tag, min: value.min, max: value.max, default: value.default }]
+}
+
+export function fontWeightLabel(variant: FontVariant): string {
+  const weight = variant.axes.find((axis) => axis.tag === 'wght')
+  if (weight) return weight.min === weight.max ? `Weight ${weight.min}` : `Weight ${weight.min}–${weight.max}`
+  return variant.weight !== null ? `Weight ${variant.weight}` : variant.name
 }

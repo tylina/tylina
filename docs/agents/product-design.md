@@ -1404,6 +1404,8 @@ markup 插入使用无可见间距的 `#sym.name;`。Sidebar 的 Outline 导航�
 
 Fonts 使用 Tinymist `/fonts` 资源并提供搜索、真实字体预览、family name、可粘贴 `#set text` 复制，
 以及通过 provider 语义前置区边界执行的可撤销 `#set text` 插入。
+可变字体显示 provider 返回的实际轴范围，不能把默认字重当作唯一支持的字重。
+读取目录和轴信息不下载对应字体正文，样例仍按需加载。
 Document Statistics 只在用户主动打开时确保 LSP 文档同步；
 页数、词数、字符数与 CJK 字符数来自 Tinymist `compileStatus.wordsCount` 的成功编译文档，源码行数只按 canonical source 的换行统计，
 本次打开时长是明确标注的 UI session 数据。Profiling 只在用户主动打开时运行 `tinymist.getDocumentTrace`，并与 Tinymist 一样把原始 trace 交给 Perfetto；

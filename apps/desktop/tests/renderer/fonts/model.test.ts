@@ -3,6 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createTypstFontStyleSetting,
   filterFontFamilies,
+  fontWeightLabel,
   normalizeFontResource
 } from '../../../../../packages/editor/src/fonts/model'
 
@@ -34,4 +35,24 @@ describe('font browser model', () => {
       'invalid font resource'
     )
   })
+})
+
+test('preserves variable font axes instead of reducing them to the default weight', () => {
+  const axes = [{ tag: 'wght', min: 300, max: 700, default: 300 },
+    { tag: 'wdth', min: 75, max: 125, default: 100 }]
+  const [family] = normalizeFontResource({ families: [{ name: 'Variable fixture', infos: [{
+    name: 'Variable fixture', weight: 300, axes
+  }] }] })
+  expect(family.variants[0]).toMatchObject({ weight: 300, axes })
+  expect(fontWeightLabel(family.variants[0])).toBe('Weight 300–700')
+})
+
+test('ignores malformed axis ranges without inventing variable font coverage', () => {
+  const [family] = normalizeFontResource({ families: [{ name: 'Fixture', infos: [{ name: 'Fixture', axes: [
+    { tag: 'wght', min: 700, max: 300, default: 400 },
+    { tag: 'wdth', min: 75, max: 125, default: 150 },
+    { tag: 'opsz', min: 6, max: Infinity, default: 12 },
+    null
+  ] }] }] })
+  expect(family.variants[0].axes).toEqual([])
 })

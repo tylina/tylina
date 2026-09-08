@@ -14,6 +14,7 @@ import type { SourceToolState } from '../editor-tools/use-source-tool-transactio
 import {
   createTypstFontStyleSetting,
   filterFontFamilies,
+  fontWeightLabel,
   normalizeFontResource,
   type FontFamily
 } from './model'
@@ -237,7 +238,9 @@ export function FontBrowserModal({
                   {selectedFamily.variants.map((variant, index) => (
                     <div key={`${variant.name}-${variant.style}-${index}`}>
                       <strong>{variant.style}</strong>
-                      <span>{variant.weight ? `Weight ${variant.weight}` : variant.name}</span>
+                      <span title={variant.axes.map((axis) => `${axis.tag}: ${axis.min}–${axis.max}`).join('; ')}>
+                        {fontWeightLabel(variant)}
+                      </span>
                     </div>
                   ))}
                 </div>
