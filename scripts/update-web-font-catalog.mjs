@@ -1,40 +1,22 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile, rm } from 'node:fs/promises'
-import { basename, dirname, extname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// Review the pinned source revision and its license before changing either entry.
-const sources = [
-  { repository: 'notofonts/noto-cjk', revision: 'f8d157532fbfaeda587e826d4cd5b21a49186f7c',
-    directories: ['Sans/OTC', 'Serif/OTC'], extensions: ['.ttc'],
-    licenses: { 'Sans/LICENSE': 'NotoSansCJK-LICENSE', 'Serif/LICENSE': 'NotoSerifCJK-LICENSE' } },
-  { repository: 'IBM/plex', revision: 'bf260093582f04622aacc1e9f9ca604d7ccd0c42',
-    directories: ['math', 'mono', 'sans', 'sans-condensed', 'sans-arabic', 'sans-devanagari', 'sans-hebrew',
-      'sans-kr', 'sans-thai', 'sans-thai-looped', 'serif'].map((name) => `packages/plex-${name}/fonts/complete/otf`),
-    extensions: ['.otf'], licenses: { 'LICENSE.txt': 'IBMPlex-LICENSE.txt' } }
-]
+import { webFontSources, loadFontSourceEntries } from './web-font-sources.mjs'
+
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const cache = join(root, 'target/web-fonts')
 await mkdir(cache, { recursive: true })
 const entries = []
-for (const source of sources) {
-  const response = await fetch(`https://api.github.com/repos/${source.repository}/git/trees/${source.revision}?recursive=1`,
-    { headers: { Accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(60_000) })
-  if (!response.ok) throw new Error(`Could not inspect ${source.repository}: HTTP ${response.status}`)
-  const tree = await response.json()
-  if (tree.truncated) throw new Error(`Incomplete font tree: ${source.repository}`)
-  const selected = tree.tree.filter((entry) => entry.type === 'blob' &&
-    (Object.hasOwn(source.licenses, entry.path) ||
-      source.directories.includes(dirname(entry.path)) && source.extensions.includes(extname(entry.path))))
-  for (const directory of source.directories) {
-    if (!selected.some((entry) => dirname(entry.path) === directory)) throw new Error(`No fonts in ${directory}`)
-  }
+for (const source of webFontSources) {
+  const selected = await loadFontSourceEntries(source)
   let next = 0
   const collected = new Array(selected.length)
   await Promise.all(Array.from({ length: 4 }, async () => {
     while (next < selected.length) {
       const index = next++, entry = selected[index]
-      const file = source.licenses[entry.path] ?? basename(entry.path)
+      const file = source.files?.[entry.path] ?? source.licenses?.[entry.path] ?? basename(entry.path)
       const url = `https://raw.githubusercontent.com/${source.repository}/${source.revision}/` +
         entry.path.split('/').map(encodeURIComponent).join('/')
       const cached = join(cache, file)

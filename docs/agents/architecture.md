@@ -959,6 +959,8 @@ Web FontBook 先注册由真实字体生成的 family、variant 与 Unicode cove
 内置目录包含锁定的 Typst assets、Noto CJK 五种地区的 Sans、Serif、Mono 和常用 IBM Plex 系列。
 Noto 集合文件共享地区字形，按真实选中的字重下载；目录元数据与字体 bytes 分离。
 构建固定 upstream revision、长度与 SHA-256，并保留每个来源的许可证与 Typst NOTICE。
+字体目录更新必须覆盖已锁定的字体与许可证；缺少许可证时失败，不发布不完整目录。
+Google Fonts 中的 Noto Sans SC 可变字体与许可证按指定路径读取，不枚举整个仓库。
 Typst 选择尚未下载的 font slot 时登记该 asset，Worker 验证并加载 bytes 后重试查询；
 有待加载字体的临时编译结果不交给 renderer。字体替换必须验证 bytes 与 metadata 一致。
 工作区中的字体 resources 变化会重建该 Worker 的字体环境，删除的字体不能残留在下一次编译中。
