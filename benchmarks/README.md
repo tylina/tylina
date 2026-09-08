@@ -61,6 +61,28 @@ These are recovery checks, not evidence of faster individual compiler queries.
 `fonts.pw.ts` holds real font downloads to verify bounded overlap and actual slow-task loading feedback.
 Worker timing observers count only final query receipts, excluding progress and dependency-file messages.
 
+## Web deployment acceptance
+
+Verify the exact compiled archive installed into the website, not just the Web development server.
+The website's `npm test` checks its manifest, archive integrity, retained assets and public routes.
+With that combined site's preview running on port 4190, replace `FULL_SOURCE_REVISION` with the
+archive manifest's revision and run:
+
+```sh
+TYLINA_DEPLOYMENT_URL=http://127.0.0.1:4190/app/ TYLINA_WEB_EXPECTED_REVISION=FULL_SOURCE_REVISION pnpm --dir apps/web exec playwright test --config playwright.deployment.config.ts
+pnpm --dir apps/web exec playwright test --config playwright.upgrade.config.ts
+```
+
+Run the suites serially. The deployment suite checks actual WASM editing, complex Slides, embedded SDK
+save receipts and Undo, Agent conversations, remote projects, exports, recovery and website navigation.
+Its controlled model responses verify Agent integration, not real-provider compatibility.
+The upgrade suite keeps editors from both retained releases open while changing the serving directory
+to the new site, then loads a previously unused language, edits, saves and exports without a reload.
+
+After publishing the verified archive and deploying the website manifest, repeat the deployment suite
+with `TYLINA_DEPLOYMENT_URL=https://tylina.github.io/app/` and the same expected source revision.
+Static website deployment does not require a cross-platform Native runtime build.
+
 ## Package footprint
 
 `node apps/desktop/tests/integrations/electron-external-connection.mjs` verifies the desktop Agent
