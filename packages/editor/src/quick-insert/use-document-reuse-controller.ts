@@ -288,7 +288,7 @@ function assertCurrentSession(
   const snapshot = repository.getSnapshot()
   if (
     snapshot.rootPath !== session.rootPath ||
-    snapshot.revision !== session.sourceRevision
+    snapshot.sourceRevision !== session.sourceRevision
   ) {
     throw new Error('stale')
   }

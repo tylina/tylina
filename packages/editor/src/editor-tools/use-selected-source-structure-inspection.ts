@@ -55,7 +55,7 @@ export function useSelectedSourceStructureInspection({
     const snapshot = repository.getSnapshot()
     if (
       editorState.workspace.rootPath !== snapshot.rootPath ||
-      editorState.workspace.sourceRevision !== snapshot.revision ||
+      editorState.workspace.sourceRevision !== snapshot.sourceRevision ||
       !snapshot.files.has(range.filePath) ||
       !range.filePath.endsWith('.typ')
     ) return

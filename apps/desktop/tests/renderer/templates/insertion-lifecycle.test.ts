@@ -7,7 +7,7 @@ for (const stage of ['download', 'validation']) {
   test.each(['edit', 'selection', 'cancel', 'workspace'])(`rejects %s during template ${stage}`, async (change) => {
     let state = createInitialEditorState('Old')
     let snapshot = { id: 'current', rootPath: state.workspace.rootPath, mainFilePath: state.workspace.mainFilePath,
-      revision: 0, resources: new Map(), files: new Map([[state.workspace.mainFilePath, {
+      revision: 0, sourceRevision: 0, folders: [], resources: new Map(), files: new Map([[state.workspace.mainFilePath, {
         path: state.workspace.mainFilePath, version: 1, modelVersion: 1, text: { getText: () => 'Old' }
       }]]) }
     let release!: () => void
@@ -29,7 +29,7 @@ for (const stage of ['download', 'validation']) {
     // Attach before releasing the gate so cancellation cannot produce an unhandled rejection.
     const rejection = expect(pending).rejects.toThrow()
     await vi.waitFor(() => expect(stage === 'download' ? prepareForInsertion : validateWorkspace).toHaveBeenCalledOnce())
-    if (change === 'edit') snapshot = { ...snapshot, revision: 1 }
+    if (change === 'edit') snapshot = { ...snapshot, revision: 1, sourceRevision: 1 }
     if (change === 'selection') state = { ...state, selectedSourceRange: createSourceRangeForSelection({ source: 'Old',
       mainFilePath: state.workspace.mainFilePath, selection: { start: 1, end: 1 } }) }
     if (change === 'cancel') controller.abort()

@@ -41,10 +41,19 @@ test('a later permission change prevents Undo from overwriting that metadata', a
 test('permission readback never inserts an extra Undo step ahead of human text', async () => {
   const { runtime, workspace, file } = setup(), model = runtime.repository.getModel(file)
   model.pushEditOperations(null, [{ range: new monaco.Range(1, 1, 1, 1), text: 'x' }], () => null)
+  const before = runtime.repository.getSnapshot()
   runtime.syncWorkspace({ ...workspace, files: { ...workspace.files, [file]: { path: file, contents: model.getValue() } },
     entryModes: { ...workspace.entryModes, [file]: 0o640 } }, { history: 'external' })
+  const admitted = runtime.repository.getSnapshot()
+  expect(admitted.revision).toBeGreaterThan(before.revision)
+  expect(admitted.sourceRevision).toBe(before.revision)
+  expect(runtime.repository.applyWorkspaceTextEdit({ workspaceId: before.id, workspaceRevision: before.revision,
+    label: 'Stale transaction', code: 'test.stale', files: [{ filePath: file,
+      fileVersion: before.files.get(file)!.version, edits: [{ start: 0, end: 1, insert: 'z' }] }]
+  }).status).toBe('stale')
   expect((await runtime.repository.undo(file)).status).toBe('applied')
   expect(model.getValue()).toBe(workspace.files[file].contents)
+  expect(runtime.repository.getSnapshot().sourceRevision).toBeGreaterThan(admitted.sourceRevision)
   expect(runtime.repository.getSnapshot().entryModes?.[file]).toBe(0o640)
 })
 test.each([-1, 0o4755, 1.5, NaN])('invalid native permission %s cannot enter canonical state or history', mode => {

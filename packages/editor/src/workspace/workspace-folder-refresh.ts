@@ -48,9 +48,13 @@ export function applyWorkspaceFolderRefreshToEditorState(
     folderPaths: record.folders ?? [],
     changedPaths
   })
+  const hasFoldersChanged = !areWorkspacePathListsEqual(state.workspace.folders ?? [], record.folders ?? [])
+  const changesCompileInput = hasFilesChanged || hasResourcesChanged || hasFilePathsChanged || hasFoldersChanged ||
+    (hasDiskRevisionChanged && !confirmsCurrentLoadedText) || hasRootAccessChanged ||
+    state.workspace.mainFilePath !== mainFilePath
   if (
     equalWorkspaceEntryModes(state.workspace.entryModes, record.entryModes) &&
-    areWorkspacePathListsEqual(state.workspace.folders ?? [], record.folders ?? []) &&
+    !hasFoldersChanged &&
     !hasFilesChanged &&
     !hasResourcesChanged &&
     !hasFilePathsChanged &&
@@ -77,7 +81,7 @@ export function applyWorkspaceFolderRefreshToEditorState(
       filePaths, folders: record.folders, entryModes: record.entryModes,
       files,
       resources,
-      sourceRevision: state.workspace.sourceRevision + 1
+      sourceRevision: state.workspace.sourceRevision + (changesCompileInput ? 1 : 0)
     }
   }
 }

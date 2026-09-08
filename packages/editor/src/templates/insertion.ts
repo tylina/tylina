@@ -60,7 +60,7 @@ export function captureTemplateInsertion(options: {
     const source = normalizeSourceLineEndings(`\n#include ${JSON.stringify(`/${path}`)}\n`, lineEnding)
     const edit = await prepareDocumentPasteSource({ provider: options.provider, source, target: {
       workspace, filePath: target.filePath, start: target.startOffset, end: target.endOffset,
-      expectedSource: target.expectedSource, expectedRevision: snapshot.revision
+      expectedSource: target.expectedSource, expectedRevision: snapshot.sourceRevision
     } })
     requireCurrent()
     const text = normalizeSourceLineEndings(edit.source, lineEnding)

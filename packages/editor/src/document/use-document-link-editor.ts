@@ -62,7 +62,7 @@ export function useDocumentLinkEditor({
     const file = snapshot.files.get(range.filePath)
     if (
       snapshot.rootPath !== state.workspace.rootPath ||
-      snapshot.revision !== state.workspace.sourceRevision ||
+      snapshot.sourceRevision !== state.workspace.sourceRevision ||
       !file
     ) return
     const expectedSource = file.text.getText()
@@ -102,7 +102,7 @@ export function useDocumentLinkEditor({
         boxes,
         workspace,
         expectedSource,
-        expectedRevision: snapshot.revision,
+        expectedRevision: snapshot.sourceRevision,
         inspectionKey
       })
     }).catch(() => undefined)
@@ -173,7 +173,7 @@ function isTargetCurrent(
   const snapshot = repository.getSnapshot()
   return (
     snapshot.rootPath === target.workspace.rootPath &&
-    snapshot.revision === target.expectedRevision &&
+    snapshot.sourceRevision === target.expectedRevision &&
     snapshot.files.get(target.inspection.range.filePath)?.text.getText() === target.expectedSource
   )
 }

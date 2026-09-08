@@ -58,7 +58,7 @@ export function useDocumentNodeArgumentEditor({
     const source = file?.text.getText()
     if (
       snapshot.rootPath !== state.workspace.rootPath ||
-      snapshot.revision !== node.sourceRevision ||
+      snapshot.sourceRevision !== node.sourceRevision ||
       source === undefined ||
       state.workspace.files[node.range.filePath]?.contents !== source ||
       !isExactNodeArgumentSource(node, source)

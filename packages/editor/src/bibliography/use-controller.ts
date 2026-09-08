@@ -268,7 +268,7 @@ function captureInsertionSession({
   const snapshot = repository.getSnapshot()
   const projectedState =
     state.workspace.rootPath === snapshot.rootPath &&
-    state.workspace.sourceRevision === snapshot.revision
+    state.workspace.sourceRevision === snapshot.sourceRevision
       ? state
       : projectWorkspaceSourceSnapshot(state, snapshot)
   const pane = createSourcePaneState(projectedState)
@@ -298,7 +298,7 @@ function captureInsertionSession({
   return {
     activeSurface: projectedState.activeEditingSurface,
     rootPath: snapshot.rootPath,
-    sourceRevision: snapshot.revision,
+    sourceRevision: snapshot.sourceRevision,
     fileVersion: file.version,
     expectedSource,
     target

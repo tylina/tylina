@@ -259,7 +259,7 @@ function captureBlockTarget({
   const snapshot = sourceRepository().getSnapshot()
   const filePath = target.context.range.filePath
   const source = snapshot.files.get(filePath)?.text.getText()
-  if (snapshot.revision !== target.sourceRevision || source === undefined) return null
+  if (snapshot.sourceRevision !== target.sourceRevision || source === undefined) return null
   const selection = createSourceSelectionForRange({
     source,
     mainFilePath: filePath,
@@ -319,7 +319,7 @@ async function applyBlockCommand({
   if (result?.status !== 'applied') return
   if (!pendingQuickInsertRef) return
   pendingQuickInsertRef.current = {
-    sourceRevision: result.snapshot.revision,
+    sourceRevision: result.snapshot.sourceRevision,
     filePath: captured.filePath,
     offset: plan.selectionStartOffset
   }

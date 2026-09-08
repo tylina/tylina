@@ -12,7 +12,7 @@ test('mainless Source context uses the live model, rejects stale bytes and never
   state.mode = 'split'
   const path = '/notes/notes.txt', text = 'Notes 中文\r\n'
   const canonical: WorkspaceSourceSnapshot = { id: 'notes', rootPath: '/notes', mainFilePath: null,
-    revision: 2, folders: [], resources: new Map(), files: new Map([[path,
+    revision: 2, sourceRevision: 2, folders: [], resources: new Map(), files: new Map([[path,
       { path, version: 1, modelVersion: 1, text: { getText: () => text } }]]) }
   const monaco = { surface: 'source' as const, filePath: path, value: text, start: 6, end: 8 }
   expect(await readTylinaEditorContext(state, monaco, null, hash, canonical)).toMatchObject({
@@ -27,7 +27,7 @@ test('mainless Source context uses the live model, rejects stale bytes and never
 test('a mainless workspace never exposes the retained Document view or selection from another workspace', async () => {
   const state = createInitialEditorState('Private previous document')
   const canonical: WorkspaceSourceSnapshot = { id: 'empty', rootPath: '/new-project', mainFilePath: null,
-    revision: 7, files: new Map(), resources: new Map(), folders: [] }
+    revision: 7, sourceRevision: 7, files: new Map(), resources: new Map(), folders: [] }
   const context = await readTylinaEditorContext(state, null, null, hash, canonical)
   expect(context).toMatchObject({ mainFile: null, activeFile: null, revision: 7, selectionStatus: 'none', selection: null })
   expect(normalizeEditorContext(context)).toEqual(context)
@@ -69,7 +69,7 @@ test('pending canonical revisions invalidate Document selection without reading 
   const source = state.workspace.files[filePath]!.contents
   state.selectedSourceRange = createSourceRangeForSelection({ source, mainFilePath: filePath, selection: { start: 1, end: 5 } })
   const snapshot: WorkspaceSourceSnapshot = { id: 'context', rootPath: state.workspace.rootPath,
-    mainFilePath: filePath, revision: state.workspace.sourceRevision + 1, folders: [], resources: new Map(),
+    mainFilePath: filePath, revision: state.workspace.sourceRevision + 1, sourceRevision: state.workspace.sourceRevision + 1, folders: [], resources: new Map(),
     files: new Map([[filePath, { path: filePath, version: 2, modelVersion: 2, text: { getText: () => source + ' changed' } }],
       ['/unrelated.typ', { path: '/unrelated.typ', version: 1, modelVersion: 1,
         text: { getText() { throw new Error('Unrelated source must remain lazy') } } }]]) }

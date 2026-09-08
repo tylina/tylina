@@ -2012,6 +2012,13 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
   atomic policy；其它模块不能 import private API；
 - canonical model content event 同步推进 workspace revision，undo/redo event 不能再登记成一笔新 history。
 
+源码仓库区分事务 `revision` 与编译输入 `sourceRevision`。
+权限元信息更新只推进事务版本，仍受保存、工作区编辑和 Undo 的并发保护；
+正文、资源、文件／目录集合或 main 变化才推进编译输入版本。
+Document 的目标查询、删除验证、选区映射、IME 与编辑面会话使用编译输入版本；
+提交仓库事务仍携带最新事务版本，不能把旧事务当作有效变更直接应用。
+权限回读不能取消已接收的 Document 输入，或将 preview-only anchor 当作正文变化。
+
 二进制资源的真实 URI 参与同一个 Monaco undo service；纯资源工作区也可撤销，不创建占位文本 model。
 资源与正文联合操作必须仍位于所有参与路径的历史顶部，且内容匹配，才能整体 Undo/Redo。
 资源创建不能覆盖文本路径；销毁工作区时清理资源历史及其关联事务，释放仅供撤销持有的字节。

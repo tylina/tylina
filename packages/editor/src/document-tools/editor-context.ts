@@ -57,7 +57,7 @@ export async function readTylinaEditorContext(state: EditorState, monaco: Active
     filePath = state.selectedSourceRange.filePath
     source = text(filePath)
     result.selectionStatus = 'unavailable'
-    if (source !== undefined && (!canonical || canonical.revision === workspace.sourceRevision)) range = createSourceSelectionForRange({ source, mainFilePath: filePath,
+    if (source !== undefined && (!canonical || canonical.sourceRevision === workspace.sourceRevision)) range = createSourceSelectionForRange({ source, mainFilePath: filePath,
       selectedSourceRange: state.selectedSourceRange })
   }
   const file = filePath ? relative(filePath) : null

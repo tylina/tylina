@@ -327,7 +327,7 @@ function captureImagePasteSession({
     activeSurface,
     workspaceId: snapshot.id,
     rootPath: snapshot.rootPath,
-    sourceRevision: snapshot.revision,
+    sourceRevision: snapshot.sourceRevision,
     filePath,
     fileVersion: file.version,
     startOffset,
@@ -348,7 +348,7 @@ function assertCurrentImagePasteSession({
   if (
     snapshot.id !== session.workspaceId ||
     snapshot.rootPath !== session.rootPath ||
-    snapshot.revision !== session.sourceRevision ||
+    snapshot.sourceRevision !== session.sourceRevision ||
     snapshot.files.get(session.filePath)?.version !== session.fileVersion ||
     state.activeEditingSurface !== session.activeSurface
   ) throw new Error('stale')

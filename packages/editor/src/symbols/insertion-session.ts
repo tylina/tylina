@@ -27,12 +27,12 @@ export function isTransientSymbolInsertionSession(
 
 export function isCurrentSymbolInsertionSession(
   session: SymbolInsertionSession | null,
-  workspace: { rootPath: string; revision: number }
+  workspace: { rootPath: string; sourceRevision: number }
 ): session is SymbolInsertionSession {
   return Boolean(
     session &&
       session.rootPath === workspace.rootPath &&
-      session.sourceRevision === workspace.revision
+      session.sourceRevision === workspace.sourceRevision
   )
 }
 

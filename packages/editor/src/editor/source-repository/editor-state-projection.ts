@@ -32,7 +32,7 @@ export function projectWorkspaceSourceSnapshot(
 ): EditorState {
   const invalidatesTransientEditing =
     snapshot.rootPath !== state.workspace.rootPath ||
-    snapshot.revision !== state.workspace.sourceRevision
+    snapshot.sourceRevision !== state.workspace.sourceRevision
   const hadTransientEditing = Boolean(
     state.sourceLensPreview ||
     state.preamblePreview ||
@@ -69,7 +69,7 @@ export function projectWorkspaceSourceSnapshot(
       folders: [...snapshot.folders], entryModes: { ...snapshot.entryModes },
       resources,
       filePaths: projectWorkspaceFilePaths(state.workspace, snapshot),
-      sourceRevision: snapshot.revision
+      sourceRevision: snapshot.sourceRevision
     },
     sourceLensPreview: invalidatesTransientEditing ? null : state.sourceLensPreview,
     preamblePreview: invalidatesTransientEditing ? null : state.preamblePreview,
@@ -177,7 +177,7 @@ export function projectWorkspaceSourceChange(
         })
       : state.selectedSourceRange
   const invalidatesTransientEditing =
-    change.workspaceRevision !== state.workspace.sourceRevision
+    change.snapshot.sourceRevision !== state.workspace.sourceRevision
   const documentInlineMarkupProjection =
     invalidatesTransientEditing
       ? rebaseInlineMarkupProjectionForSourceChange(state, change, files)
@@ -208,7 +208,7 @@ export function projectWorkspaceSourceChange(
         : state.workspace.resources,
       filePaths: change.resourcesChanged
         ? projectWorkspaceFilePaths(state.workspace, change.snapshot) : state.workspace.filePaths,
-      sourceRevision: change.workspaceRevision
+      sourceRevision: change.snapshot.sourceRevision
     },
     sourceLensPreview: invalidatesTransientEditing ? null : state.sourceLensPreview,
     preamblePreview: invalidatesTransientEditing ? null : state.preamblePreview,
@@ -248,7 +248,7 @@ function projectWorkspaceSourceCompositionPreview(
   if (
     preview.rootPath !== state.workspace.rootPath ||
     preview.mainFilePath !== state.workspace.mainFilePath ||
-    preview.workspaceRevision !== state.workspace.sourceRevision
+    preview.sourceRevision !== state.workspace.sourceRevision
   ) {
     return state
   }
@@ -331,7 +331,7 @@ function rebaseInlineMarkupProjectionForSourceChange(
     projection,
     previousSource,
     nextSource,
-    nextSourceRevision: change.workspaceRevision,
+    nextSourceRevision: change.snapshot.sourceRevision,
     changes: fileChange.changes
   })
 }

@@ -169,7 +169,7 @@ function createTrackedDocumentPasteTarget({
   const snapshot = repository.getSnapshot()
   const file = snapshot.files.get(range.filePath)
   if (
-    snapshot.revision !== state.workspace.sourceRevision ||
+    snapshot.sourceRevision !== state.workspace.sourceRevision ||
     file?.text.getText() !== state.workspace.files[range.filePath]?.contents
   ) return null
   const model = repository.getModel(range.filePath)
@@ -237,7 +237,7 @@ function createTrackedDocumentPasteTarget({
         currentSnapshot.id !== workspaceId ||
         currentState.workspace.rootPath !== rootPath ||
         currentState.workspace.mainFilePath !== mainFilePath ||
-        currentState.workspace.sourceRevision !== currentSnapshot.revision ||
+        currentState.workspace.sourceRevision !== currentSnapshot.sourceRevision ||
         currentState.activeEditingSurface !== 'document' ||
         currentState.sourceLensPreview ||
         currentState.preamblePreview ||
@@ -256,7 +256,7 @@ function createTrackedDocumentPasteTarget({
         start: model.getOffsetAt(currentRange.getStartPosition()),
         end: model.getOffsetAt(currentRange.getEndPosition()),
         expectedSource,
-        expectedRevision: currentSnapshot.revision
+        expectedRevision: currentSnapshot.sourceRevision
       }
     },
     dispose() {

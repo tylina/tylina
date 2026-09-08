@@ -36,18 +36,18 @@ describe('symbol insertion session', () => {
     })
     expect(isCurrentSymbolInsertionSession(next, {
       rootPath: '/project',
-      revision: 5
+      sourceRevision: 5
     })).toBe(true)
   })
 
   test('rejects sessions after unrelated source or workspace changes', () => {
     expect(isCurrentSymbolInsertionSession(session, {
       rootPath: '/project',
-      revision: 5
+      sourceRevision: 5
     })).toBe(false)
     expect(isCurrentSymbolInsertionSession(session, {
       rootPath: '/other',
-      revision: 4
+      sourceRevision: 4
     })).toBe(false)
   })
 })

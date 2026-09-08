@@ -82,6 +82,8 @@ export interface WorkspaceSourceSnapshot {
   readonly folders: readonly string[]
   readonly resources: ReadonlyMap<string, WorkspaceSourceResource>
   readonly revision: number
+  /** Compile-input revision; permission-only admission does not advance it. */
+  readonly sourceRevision: number
 }
 
 export interface WorkspaceSourceFileChange {
@@ -113,6 +115,7 @@ export interface WorkspaceSourceCompositionSnapshot {
 
 export interface WorkspaceSourceCompositionPreview {
   readonly origin: 'composition-preview'
+  readonly sourceRevision: number
   readonly workspaceId: string
   readonly rootPath: string
   readonly mainFilePath: string | null

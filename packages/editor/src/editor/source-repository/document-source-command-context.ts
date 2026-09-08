@@ -72,7 +72,7 @@ export function resolveDocumentSourceCommandContext({
     acceptedSelection.workspaceRevision === snapshot.revision &&
     acceptedSelection.filePath === filePath
   const stateHasProjectedAcceptedRevision =
-    state.workspace.sourceRevision === snapshot.revision
+    state.workspace.sourceRevision === snapshot.sourceRevision
   const acceptedSelectionIsStale =
     hasCurrentAcceptedSelection &&
     stateHasProjectedAcceptedRevision &&

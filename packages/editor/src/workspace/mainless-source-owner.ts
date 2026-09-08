@@ -33,7 +33,7 @@ export function createMainlessSourceOwner(options: {
     const state = createInitialLoadingEditorStateFromWorkspace({
       rootPath: next.rootPath, mainFilePath: snapshot.mainFilePath, rootAccess: next.rootAccess,
       diskRevision: next.diskRevision, filePaths: next.filePaths, files: next.files,
-      resources: next.resources, folders: next.folders, entryModes: next.entryModes, sourceRevision: snapshot.revision, renderGeneration: 0
+      resources: next.resources, folders: next.folders, entryModes: next.entryModes, sourceRevision: snapshot.sourceRevision, renderGeneration: 0
     })
     state.mode = options.editorState.current.mode
     state.activeSourceFilePath = next.activeSourceFilePath ?? snapshot.mainFilePath
@@ -84,7 +84,7 @@ export function createMainlessSourceOwner(options: {
       options.record.current = next
       try {
         const repository = options.runtime.current.syncWorkspace({ ...next,
-          sourceRevision: before.revision, renderGeneration: 0 }, refresh)
+          sourceRevision: before.sourceRevision, renderGeneration: 0 }, refresh)
         project(repository.getSnapshot())
       } catch (error) {
         options.record.current = previous

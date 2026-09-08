@@ -841,7 +841,7 @@ async function prepareAndApplyMarkdownPaste({
       const snapshot = repository.getSnapshot()
       const file = snapshot.files.get(target.filePath)
       if (
-        snapshot.revision !== target.expectedRevision ||
+        snapshot.sourceRevision !== target.expectedRevision ||
         file?.text.getText() !== target.expectedValue
       ) return false
       const result = repository.applyWorkspaceTextEdit({

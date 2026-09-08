@@ -24,7 +24,7 @@ for (const stage of ['format', 'validation'] as const) {
   test.each(['edit', 'selection', 'cancel', 'workspace'] as const)(`rejects %s during ${stage}`, async (change) => {
     let state = createInitialEditorState('Old')
     let snapshot = { id: 'current', rootPath: state.workspace.rootPath, mainFilePath: state.workspace.mainFilePath,
-      revision: 0, resources: new Map(), files: new Map([[state.workspace.mainFilePath, {
+      revision: 0, sourceRevision: 0, folders: [], resources: new Map(), files: new Map([[state.workspace.mainFilePath, {
         path: state.workspace.mainFilePath, version: 1, modelVersion: 1, text: { getText: () => 'Old' }
       }]]) }
     let current = true

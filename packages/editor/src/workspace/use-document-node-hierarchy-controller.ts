@@ -58,7 +58,7 @@ export function useDocumentNodeHierarchyController({
     }
     const snapshot = repository.getSnapshot()
     const file = snapshot.files.get(request.filePath)
-    if (snapshot.revision !== request.sourceRevision || !file) return { status: 'stale' }
+    if (snapshot.sourceRevision !== request.sourceRevision || !file) return { status: 'stale' }
     const source = file.text.getText()
     const beforeSelection = createSourceSelectionForRange({
       source,

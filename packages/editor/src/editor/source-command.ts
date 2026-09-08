@@ -104,7 +104,7 @@ export async function executeSourceCommandAtRange({
   ) return false
   const snapshot = repository.getSnapshot()
   const source = snapshot.files.get(range.filePath)?.text.getText()
-  if (source === undefined || state.workspace.sourceRevision !== snapshot.revision) return false
+  if (source === undefined || state.workspace.sourceRevision !== snapshot.sourceRevision) return false
   const selection = createSourceSelectionForRange({
     source,
     mainFilePath: range.filePath,
@@ -143,7 +143,7 @@ export async function executeSourceCommandAtRange({
   return documentCommands.applySourceCommandPlanAtCapturedRange({
     filePath: range.filePath,
     expectedSource: source,
-    expectedRevision: snapshot.revision,
+    expectedRevision: snapshot.sourceRevision,
     plan
   })?.status === 'applied'
 }

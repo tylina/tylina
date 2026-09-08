@@ -311,7 +311,7 @@ export function WorkspaceHistoryRuntime({
     const current = () => restoreGenerationRef.current === generation &&
       currentWorkspaceRootRef.current === rootPath && isOpenRef.current
     void api.record({ rootPath, mainFilePath: snapshot.mainFilePath,
-      sourceRevision: snapshot.revision, mode: 'checkpoint',
+      sourceRevision: snapshot.sourceRevision, mode: 'checkpoint',
       files: Object.fromEntries([...snapshot.files].map(([path, file]) => [path, file.text.getText()]))
     }).then((checkpoint) => {
       if (!current()) return

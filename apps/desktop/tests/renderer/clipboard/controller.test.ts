@@ -715,6 +715,7 @@ describe('editor clipboard controller', () => {
       rootPath: state.workspace.rootPath,
       mainFilePath: state.workspace.mainFilePath,
       revision: state.workspace.sourceRevision,
+      sourceRevision: state.workspace.sourceRevision,
       files: new Map([[
         state.workspace.mainFilePath,
         {
@@ -734,7 +735,8 @@ describe('editor clipboard controller', () => {
       target.dispose()
       return {
         status: 'applied' as const,
-        snapshot: { ...repositorySnapshot, revision: repositorySnapshot.revision + 1 }
+        snapshot: { ...repositorySnapshot, revision: repositorySnapshot.revision + 1,
+          sourceRevision: repositorySnapshot.sourceRevision + 1 }
       }
     })
     const controller = createEditorClipboardController({

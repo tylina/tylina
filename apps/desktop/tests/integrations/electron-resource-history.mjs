@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { stopChildProcess } from '../../../../benchmarks/electron/process-lifecycle.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const require = createRequire(join(root, 'apps/desktop/package.json'))
@@ -18,6 +19,7 @@ let app
 try {
   app = await _electron.launch({ executablePath: require('electron'), args: [join(root, 'apps/desktop'), path], env, timeout: 60_000 })
   const page = await app.firstWindow(), errors = []
+  page.setDefaultTimeout(15_000)
   page.on('pageerror', (error) => errors.push(error.message))
   const ready = () => expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
   await ready()
@@ -76,6 +78,9 @@ try {
   assert.deepEqual(errors, [])
   console.log('PASS: real Electron paste, external resource removal, atomic source/resource Undo and Redo, exact disk bytes and real compilation')
 } finally {
-  await app?.close()
+  if (app) {
+    void app.close().catch(() => undefined)
+    await stopChildProcess(app.process())
+  }
   await rm(directory, { recursive: true, force: true })
 }

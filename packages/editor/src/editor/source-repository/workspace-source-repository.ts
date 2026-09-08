@@ -1,3 +1,4 @@
+import { requireNonEmpty, copySelections } from './source-repository-values'
 import { copyWorkspaceEntryModes, equalWorkspaceEntryModes } from '@tylina/editor-host/workspace-entry-modes'
 import { SourceEventQueue } from './source-event-queue'
 import { assertWorkspaceFolders, equalWorkspaceFolders } from './workspace-folders'
@@ -110,6 +111,7 @@ export class WorkspaceSourceRepository {
     new Set<WorkspaceSourceCompositionPreviewSubscriber>()
 
   #revision = 0
+  #sourceRevision = 0
   #snapshot: WorkspaceSourceSnapshot
   #mutation: WorkspaceMutation | null = null
   #composition: SourceComposition | null = null
@@ -344,6 +346,7 @@ export class WorkspaceSourceRepository {
     }
     this.#folders = Object.freeze([...folders])
     this.#entryModes = entryModes
+    const mainChanged = this.#mainFilePath !== baseline.mainFilePath
     this.#mainFilePath = baseline.mainFilePath
 
     const pendingChanges = [...(mutation?.changes.values() ?? [])]
@@ -352,6 +355,7 @@ export class WorkspaceSourceRepository {
       pending.file.text = createReaderSourceTextSnapshot(pending.file.model.createSnapshot())
     }
     this.#revision += 1
+    if (changedPaths.size || resourcesChanged || foldersChanged || mainChanged) this.#sourceRevision += 1
     if (resourcesChanged) {
       this.#resourceSnapshot = new Map(this.#resources)
     }
@@ -391,6 +395,7 @@ export class WorkspaceSourceRepository {
 
     this.#mainFilePath = filePath
     this.#revision += 1
+    this.#sourceRevision += 1
     this.#snapshot = this.#createSnapshot()
     this.#events.pending.push({
       workspaceId: this.#id,
@@ -520,7 +525,6 @@ export class WorkspaceSourceRepository {
     if (equalWorkspaceEntryModes(this.#entryModes, next)) return
     mutation.entryModesBefore ??= this.#entryModes
     this.#entryModes = next
-    mutation.fileSetChanged = true
   }
 
   stageFolders(folders: readonly string[]): void {
@@ -810,6 +814,7 @@ export class WorkspaceSourceRepository {
 
     const preview: WorkspaceSourceCompositionPreview = Object.freeze({
       origin: 'composition-preview',
+      sourceRevision: this.#sourceRevision,
       workspaceId: this.#id,
       rootPath: this.#rootPath,
       mainFilePath: this.#mainFilePath,
@@ -830,9 +835,10 @@ export class WorkspaceSourceRepository {
     origin: WorkspaceSourceChange['origin'],
     pendingChanges: readonly PendingModelChange[],
     resourcesChanged = false,
-    fileSetChanged = false
+    fileSetChanged = false,
+    metadataChanged = false
   ): void {
-    if (pendingChanges.length === 0 && !resourcesChanged && !fileSetChanged) {
+    if (pendingChanges.length === 0 && !resourcesChanged && !fileSetChanged && !metadataChanged) {
       return
     }
 
@@ -841,6 +847,7 @@ export class WorkspaceSourceRepository {
       pending.file.text = createReaderSourceTextSnapshot(pending.file.model.createSnapshot())
     }
     this.#revision += 1
+    if (pendingChanges.length || resourcesChanged || fileSetChanged) this.#sourceRevision += 1
     if (resourcesChanged) {
       this.#resourceSnapshot = new Map(this.#resources)
     }
@@ -859,7 +866,7 @@ export class WorkspaceSourceRepository {
         resultingSelections: pending.resultingSelections
       })),
       origin,
-      fileSetChanged,
+      fileSetChanged: fileSetChanged || metadataChanged,
       resourcesChanged,
       snapshot: this.#snapshot
     })
@@ -892,7 +899,8 @@ export class WorkspaceSourceRepository {
       mutation.origin,
       [...mutation.changes.values()],
       mutation.resourceRestores.size > 0,
-      mutation.fileSetChanged
+      mutation.fileSetChanged,
+      mutation.entryModesBefore !== undefined
     )
   }
 
@@ -916,7 +924,7 @@ export class WorkspaceSourceRepository {
       ),
       resources: this.#resourceSnapshot,
       folders: this.#folders, entryModes: this.#entryModes,
-      revision: this.#revision
+      revision: this.#revision, sourceRevision: this.#sourceRevision
     })
   }
 
@@ -974,17 +982,4 @@ export class WorkspaceSourceRepository {
       throw new Error('Workspace source repository has been disposed')
     }
   }
-}
-
-function requireNonEmpty(value: string, label: string): string {
-  if (value.length === 0) {
-    throw new Error(`Expected a non-empty ${label}`)
-  }
-  return value
-}
-
-function copySelections(
-  selections: readonly WorkspaceTextSelection[] | null | undefined
-): WorkspaceTextSelection[] | null {
-  return selections ? selections.map((selection) => ({ ...selection })) : null
 }

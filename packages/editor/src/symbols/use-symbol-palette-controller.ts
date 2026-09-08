@@ -254,7 +254,7 @@ export function useSymbolPaletteController({
 
     const insertionState =
       state.workspace.rootPath === snapshot.rootPath &&
-      state.workspace.sourceRevision === snapshot.revision
+      state.workspace.sourceRevision === snapshot.sourceRevision
         ? state
         : projectWorkspaceSourceSnapshot(state, snapshot)
 
@@ -348,7 +348,7 @@ export function useSymbolPaletteController({
     }
     const nextInsertionSession = advanceSymbolInsertionSession({
       session: canonicalSession,
-      sourceRevision: result.snapshot.revision,
+      sourceRevision: result.snapshot.sourceRevision,
       insertionText
     })
     insertionSessionRef.current = nextInsertionSession
@@ -404,23 +404,23 @@ export function useSymbolPaletteController({
         ? {
             activeSurface: 'lens',
             rootPath: snapshot.rootPath,
-            sourceRevision: snapshot.revision,
+            sourceRevision: snapshot.sourceRevision,
             transientSessionId: transientContext.sessionId
           }
         : state.activeEditingSurface === 'preamble' && transientContext
           ? {
               activeSurface: 'preamble',
               rootPath: snapshot.rootPath,
-              sourceRevision: snapshot.revision,
+              sourceRevision: snapshot.sourceRevision,
               transientSessionId: transientContext.sessionId
             }
         : {
             activeSurface: canonicalSurface,
             rootPath: snapshot.rootPath,
-            sourceRevision: snapshot.revision,
+            sourceRevision: snapshot.sourceRevision,
             target:
               state.activeEditingSurface === 'document' &&
-              state.workspace.sourceRevision !== snapshot.revision
+              state.workspace.sourceRevision !== snapshot.sourceRevision
                 ? null
                 : createSymbolInsertionTarget({
                     activeSurface: canonicalSurface,
@@ -462,7 +462,7 @@ export function useSymbolPaletteController({
     ) {
       const insertionState =
         state.workspace.rootPath === snapshot.rootPath &&
-        state.workspace.sourceRevision === snapshot.revision
+        state.workspace.sourceRevision === snapshot.sourceRevision
           ? state
           : projectWorkspaceSourceSnapshot(state, snapshot)
       prefetchSyntaxMode({
@@ -530,12 +530,12 @@ export function useSymbolPaletteController({
         : undefined
       const wasApplied =
         snapshot.rootPath === pending.session.rootPath &&
-        snapshot.revision === pending.session.sourceRevision + 1 &&
+        snapshot.sourceRevision === pending.session.sourceRevision + 1 &&
         fileSource === pending.expectedSource
       if (wasApplied && insertionSessionRef.current === pending.session) {
         const nextInsertionSession = advanceSymbolInsertionSession({
           session: pending.session,
-          sourceRevision: snapshot.revision,
+          sourceRevision: snapshot.sourceRevision,
           insertionText: pending.insertionText
         })
         insertionSessionRef.current = nextInsertionSession
@@ -600,7 +600,7 @@ function createSymbolInsertionWorkspace({
   if (
     state.workspace.rootPath === snapshot.rootPath &&
     state.workspace.mainFilePath === snapshot.mainFilePath &&
-    state.workspace.sourceRevision === snapshot.revision &&
+    state.workspace.sourceRevision === snapshot.sourceRevision &&
     state.workspace.files[filePath]?.contents === source
   ) {
     return createWorkspaceProviderInput(state.workspace)
@@ -614,6 +614,6 @@ function createSymbolInsertionWorkspace({
       ...providerWorkspace.files,
       [filePath]: { path: filePath, contents: source }
     },
-    sourceRevision: snapshot.revision
+    sourceRevision: snapshot.sourceRevision
   }
 }

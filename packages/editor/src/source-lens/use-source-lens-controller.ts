@@ -685,7 +685,7 @@ export function useSourceLensController({
     const snapshot = repository.getSnapshot()
     const file = snapshot.files.get(draft.range.filePath)
     const originalSource = file?.text.getText()
-    if (!file || originalSource === undefined || snapshot.revision !== draft.sourceRevision) {
+    if (!file || originalSource === undefined || snapshot.sourceRevision !== draft.sourceRevision) {
       return
     }
 
@@ -756,7 +756,7 @@ export function useSourceLensController({
           draft,
           editRange,
           replacement,
-          sourceRevision: result.snapshot.revision,
+          sourceRevision: result.snapshot.sourceRevision,
           exitDirection: exitDirection ?? 'right'
         })
     setEditorState((state) => ({

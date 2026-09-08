@@ -355,7 +355,7 @@ export function useSlidesWorkspace({
           currentPageIndex
         })
         const resultRevision = 'snapshot' in result
-          ? result.snapshot.revision
+          ? result.snapshot.sourceRevision
           : sourceRevision + 1
         if (focus) {
           setStructuralPageFocus({

@@ -228,6 +228,7 @@ describe('incremental SVG DOM renderer empty documents', () => {
         rootPath: anchoredState.workspace.rootPath,
         mainFilePath: filePath,
         workspaceRevision: anchoredState.workspace.sourceRevision,
+        sourceRevision: anchoredState.workspace.sourceRevision,
         filePath,
         startModelVersion: 1,
         currentModelVersion: 2,

@@ -20,7 +20,7 @@ export function captureActivePreambleEditSession({
   if (
     state.activeEditingSurface !== 'preamble' ||
     state.workspace.rootPath !== snapshot.rootPath ||
-    state.workspace.sourceRevision !== snapshot.revision
+    state.workspace.sourceRevision !== snapshot.sourceRevision
   ) return null
 
   const active = readActiveMonacoCommandSelection()

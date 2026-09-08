@@ -355,7 +355,7 @@ describe('Slides workspace orchestration', () => {
     })
     const applySourceCommandPlanAtCapturedRange = vi.fn(() => ({
       status: 'applied',
-      snapshot: { revision: nextRevision }
+      snapshot: { revision: nextRevision, sourceRevision: nextRevision }
     }))
     const harness = createHarness({
       applySourceCommandPlanAtCapturedRange,
@@ -417,7 +417,7 @@ describe('Slides workspace orchestration', () => {
     })
     const applySourceCommandPlanAtCapturedRange = vi.fn(() => ({
       status: 'applied',
-      snapshot: { revision: nextRevision }
+      snapshot: { revision: nextRevision, sourceRevision: nextRevision }
     }))
     const harness = createHarness({
       applySourceCommandPlanAtCapturedRange,

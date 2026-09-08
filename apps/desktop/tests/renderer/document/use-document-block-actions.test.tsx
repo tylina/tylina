@@ -127,7 +127,7 @@ describe('useDocumentBlockActions', () => {
     })
     harness.applyCaptured.mockReturnValue({
       status: 'applied',
-      snapshot: { revision: 2 }
+      snapshot: { revision: 2, sourceRevision: 2 }
     })
 
     await act(async () => {
@@ -192,7 +192,7 @@ async function renderActions({ sourceRevision = 1 } = {}) {
   const snapshot = { revision: sourceRevision, source: 'Paragraph' }
   const repository = {
     getSnapshot: () => ({
-      revision: snapshot.revision,
+      revision: snapshot.revision, sourceRevision: snapshot.revision,
       files: new Map([['/workspace/main.typ', {
         text: { getText: () => snapshot.source }
       }]])

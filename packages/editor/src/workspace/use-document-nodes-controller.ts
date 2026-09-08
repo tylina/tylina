@@ -279,7 +279,7 @@ export function useDocumentNodesController({
       allowedPreviewSessionId
     )) return { status: 'blocked' }
     const snapshot = repository.getSnapshot()
-    if (snapshot.revision !== request.sourceRevision) return { status: 'stale' }
+    if (snapshot.sourceRevision !== request.sourceRevision) return { status: 'stale' }
     const file = snapshot.files.get(request.filePath)
     if (!file) return { status: 'stale' }
     const source = file.text.getText()
@@ -579,7 +579,7 @@ export function useDocumentNodesController({
     }
     const snapshot = repository.getSnapshot()
     const file = snapshot.files.get(request.filePath)
-    if (snapshot.revision !== request.sourceRevision || !file) return { status: 'stale' }
+    if (snapshot.sourceRevision !== request.sourceRevision || !file) return { status: 'stale' }
     const source = file.text.getText()
     const selection = createSourceSelectionForRange({
       source,
@@ -680,7 +680,7 @@ export function useDocumentNodesController({
       return { status: 'blocked' }
     }
     const snapshot = repository.getSnapshot()
-    if (snapshot.revision !== request.sourceRevision) return { status: 'stale' }
+    if (snapshot.sourceRevision !== request.sourceRevision) return { status: 'stale' }
     const file = snapshot.files.get(request.filePath)
     if (!file) return { status: 'stale' }
     const source = file.text.getText()
@@ -769,7 +769,7 @@ export function useDocumentNodesController({
       if (returnToDocument) {
         pendingQuickInsertRef.current = {
           rootPath: current.workspace.rootPath,
-          sourceRevision: result.snapshot.revision,
+          sourceRevision: result.snapshot.sourceRevision,
           filePath: request.filePath,
           offset: plan.selectionStartOffset
         }
@@ -821,7 +821,7 @@ export function useDocumentNodesController({
       return { status: 'blocked' }
     }
     const snapshot = repository.getSnapshot()
-    if (snapshot.revision !== request.sourceRevision) return { status: 'stale' }
+    if (snapshot.sourceRevision !== request.sourceRevision) return { status: 'stale' }
     const file = snapshot.files.get(request.filePath)
     if (!file) return { status: 'stale' }
     const source = file.text.getText()

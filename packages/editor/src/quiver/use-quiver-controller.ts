@@ -118,7 +118,7 @@ export function useQuiverController({
     const snapshot = sourceRepositoryRef.current().getSnapshot()
     const projectedState =
       state.workspace.rootPath === snapshot.rootPath &&
-      state.workspace.sourceRevision === snapshot.revision
+      state.workspace.sourceRevision === snapshot.sourceRevision
         ? state
         : projectWorkspaceSourceSnapshot(state, snapshot)
     const pane = createSourcePaneState(projectedState)
@@ -153,7 +153,7 @@ export function useQuiverController({
       ? {
           activeSurface: state.activeEditingSurface,
           rootPath: snapshot.rootPath,
-          sourceRevision: snapshot.revision,
+          sourceRevision: snapshot.sourceRevision,
           fileVersion: file.version,
           expectedSource,
           target
@@ -435,7 +435,7 @@ export function useQuiverController({
     const actual = snapshot.files.get(pending.session.target.filePath)?.text.getText()
     if (
       snapshot.rootPath !== pending.session.rootPath ||
-      snapshot.revision !== pending.session.sourceRevision + 1 ||
+      snapshot.sourceRevision !== pending.session.sourceRevision + 1 ||
       actual !== pending.expectedSource
     ) {
       setToolState((current) => ({
@@ -478,7 +478,7 @@ function assertCurrentSession(
   if (!isCurrentQuiverInsertionSession({
     session,
     rootPath: snapshot.rootPath,
-    sourceRevision: snapshot.revision,
+    sourceRevision: snapshot.sourceRevision,
     fileVersion: file?.version ?? null
   })) {
     throw new Error('stale')

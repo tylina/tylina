@@ -18,7 +18,7 @@ export function MainlessSourceSurface({ workspace, repository, showSource, docum
     !snapshot.files.has(path)) return documentPane
   const model = repository.getModel(path)
   const document = bindSourceEditorDocumentToModel(createSourceEditorDocument({
-    workspace: { ...workspace, sourceRevision: snapshot.revision }, filePath: path
+    workspace: { ...workspace, sourceRevision: snapshot.sourceRevision }, filePath: path
   }), model)
   const history = (direction: 'undo' | 'redo') => {
     if (!repository.hasActiveComposition()) void repository[direction](path)

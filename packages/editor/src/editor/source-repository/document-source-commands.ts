@@ -230,7 +230,7 @@ export class DocumentSourceCommands {
     const snapshot = repository.getSnapshot()
     const file = snapshot.files.get(filePath)
     if (
-      snapshot.revision !== expectedRevision ||
+      snapshot.sourceRevision !== expectedRevision ||
       !file ||
       file.text.getText() !== expectedSource
     ) {
@@ -421,7 +421,7 @@ export class DocumentSourceCommands {
     const snapshot = repository.getSnapshot()
     const file = snapshot.files.get(filePath)
     if (
-      snapshot.revision !== expectedRevision ||
+      snapshot.sourceRevision !== expectedRevision ||
       !file ||
       file.text.getText() !== expectedSource
     ) return null
@@ -861,7 +861,7 @@ export class DocumentSourceCommands {
             projection: originalInlineMarkupProjection,
             previousSource: context.source,
             nextSource,
-            nextSourceRevision: result.snapshot.revision,
+            nextSourceRevision: result.snapshot.sourceRevision,
             changes: edits.map((edit) => ({
               rangeOffset: edit.start,
               rangeLength: edit.end - edit.start,

@@ -184,7 +184,7 @@ export function useDocumentPreambleArea({
         prefix.filePath !== current.workspace.mainFilePath ||
         prefix.start.offset !== 0 ||
         prefix.end.offset > originalSource.length ||
-        current.workspace.sourceRevision !== repository.getSnapshot().revision) {
+        current.workspace.sourceRevision !== repository.getSnapshot().sourceRevision) {
       return false
     }
 
@@ -268,7 +268,7 @@ export function useDocumentPreambleArea({
         : active.lastSuccessful
     const snapshot = repository.getSnapshot()
     const file = snapshot.files.get(active.filePath)
-    if (!file || snapshot.revision !== active.sourceRevision ||
+    if (!file || snapshot.sourceRevision !== active.sourceRevision ||
         file.text.getText() !== active.originalSource) {
       discardSession(active)
       return

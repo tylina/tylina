@@ -109,7 +109,7 @@ describe('desktop editor compile and rendered event state', () => {
   })
 
   test('rendered event detail exposes stable test-mode state without source text', () => {
-    const detail = createRenderedEventDetail(createInitialEditorState())
+    const detail = createRenderedEventDetail(createInitialEditorState('x'))
 
     expect(detail).toEqual({
       activeMode: 'document',
@@ -130,6 +130,7 @@ describe('desktop editor compile and rendered event state', () => {
       documentAnchorPageCountRecovery: null,
       documentStructureSelectionReturnTarget: null,
       mainFilePath: '/untitled/main.typ',
+      mainSourceLength: 1,
       pageMetadata: [
         {
           pageIndex: 0,

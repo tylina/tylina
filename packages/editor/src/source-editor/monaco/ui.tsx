@@ -106,7 +106,9 @@ export function MonacoSourceEditor({
     configureMonaco()
 
     const container = containerRef.current
-    if (!container) {
+    // A workspace can retire this render's model before passive effects run.
+    // The replacement model reruns this effect; never attach the retired model.
+    if (!container || model.isDisposed()) {
       return
     }
 

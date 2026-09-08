@@ -269,7 +269,7 @@ async function renderHarness({
   const repository = {
     getSnapshot: () => ({
       rootPath: state.workspace.rootPath,
-      revision: snapshot.revision,
+      revision: snapshot.revision, sourceRevision: snapshot.revision,
       files: new Map([[state.workspace.mainFilePath, {
         text: { getText: () => snapshot.source }
       }]])

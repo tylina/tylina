@@ -22,7 +22,7 @@ function createSnapshot(revision: number, main = 'Main', chapter = 'Chapter') {
     id: 'workspace-1', folders: [],
     rootPath: '/workspace',
     mainFilePath: '/workspace/main.typ',
-    revision,
+    revision, sourceRevision: revision,
     files: new Map([
       [
         '/workspace/main.typ',
@@ -273,7 +273,7 @@ describe('editor state source projection', () => {
       workspaceId: 'workspace-1',
       rootPath: '/workspace',
       mainFilePath: '/workspace/main.typ',
-      workspaceRevision: 1,
+      workspaceRevision: 1, sourceRevision: 1,
       filePath: '/workspace/main.typ',
       startModelVersion: 2,
       currentModelVersion: 3,
@@ -294,7 +294,7 @@ describe('editor state source projection', () => {
       workspaceId: 'workspace-1',
       rootPath: '/workspace',
       mainFilePath: '/workspace/main.typ',
-      workspaceRevision: 1,
+      workspaceRevision: 1, sourceRevision: 1,
       filePath: '/workspace/main.typ',
       startModelVersion: 2,
       currentModelVersion: 4,
