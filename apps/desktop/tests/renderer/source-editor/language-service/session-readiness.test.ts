@@ -8,6 +8,7 @@ function fixture() {
   let initialize!: (value: unknown) => void
   const initialization = new Promise((resolve) => { initialize = resolve })
   const api: SourceEditorLanguageServiceApi = {
+    cancelRequest: vi.fn(async () => undefined),
     request: vi.fn(async ({ method }) => method === 'initialize' ? initialization : {}),
     notify: vi.fn(async () => {}),
     onNotification: () => () => {}

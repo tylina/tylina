@@ -1,3 +1,4 @@
+import { createEngineRequestCancellation } from '../engine-request-cancellation'
 import { captureEngineCancellation } from '@tylina/editor-host/engine-cancellation-ipc'
 import type { ObserveEngineOperation } from '@tylina/document-intelligence/protocol'
 import { existsSync } from 'node:fs'
@@ -107,7 +108,7 @@ const SIDECAR_PERFORMANCE_PREFIX = 'TYLINA_SIDECAR_PERFORMANCE '
 
 export interface DocumentIntelligenceService {
   validateWorkspace(request: ValidateWorkspaceRequest, signal?: AbortSignal): Promise<WorkspaceValidation>
-  compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
+  compileToSvgPages(request: CompileToSvgPagesRequest, signal?: AbortSignal): Promise<RenderedSvgPage[]>
   renderPageSummary(request: { workspace: WorkspaceState }, signal?: AbortSignal): Promise<RenderedPageSummary>
   renderPngPage(request: {
     workspace: WorkspaceState
@@ -263,8 +264,8 @@ export function createDocumentIntelligenceService(
       return client.validateWorkspace({ workspace: request.workspace }, signal)
     },
 
-    async compileToSvgPages(request) {
-      return client.compileToSvgPages({ workspace: request.workspace })
+    async compileToSvgPages(request, signal) {
+      return client.compileToSvgPages({ workspace: request.workspace }, signal)
     },
 
     async renderPageSummary(request, signal) {
@@ -543,9 +544,12 @@ export function registerDocumentIntelligenceIpc(
   handle(DOCUMENT_INTELLIGENCE_CHANNELS.validateWorkspace, (_event, request) =>
     service.validateWorkspace(request as ValidateWorkspaceRequest)
   )
-  handle(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, (_event, request) =>
-    service.compileToSvgPages(request as CompileToSvgPagesRequest)
-  )
+  const requests = createEngineRequestCancellation()
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.cancelRequest, (event, requestId) => requests.cancel(event, requestId as string))
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, (event, request) => {
+    const message = request as CompileToSvgPagesRequest
+    return requests.run(event, message.requestId, (signal) => service.compileToSvgPages(message, signal))
+  })
   handle(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries, (_event, request) =>
     service.bibliographyEntries(request as BibliographyEntriesRequest)
   )

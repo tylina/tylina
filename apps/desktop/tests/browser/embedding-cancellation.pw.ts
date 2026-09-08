@@ -7,6 +7,7 @@ import { createRuntimeSocket } from '../../../../integrations/dsh-tylina/plugin/
 
 const fixture = `/@fs/${fileURLToPath(new URL('./fixtures/embedding-cancellation.html', import.meta.url))}`
 const sdk = `/@fs/${fileURLToPath(new URL('../../../../packages/embed/src/index.ts', import.meta.url))}`
+const remoteRuntime = `/@fs/${fileURLToPath(new URL('../../../../packages/browser-host/src/remote-runtime.ts', import.meta.url))}`
 const socketSdk = `/@fs/${fileURLToPath(new URL('../../../../packages/embed/src/websocket-runtime.ts', import.meta.url))}`
 
 for (const mode of ['WASM', 'Native'] as const) test(`${mode} embedding cancels host reads and compilation through its real carriers, then continues editing`, async ({ page }, info) => {
@@ -113,16 +114,17 @@ for (const mode of ['WASM', 'Native'] as const) test(`${mode} embedding cancels 
       const mainPath = await page.evaluate(() => (window as any).cancelState.language.find((request: any) =>
         request.payload.params?.command === 'tinymist.pinMain').payload.params.arguments[0])
       initializations = await page.evaluate(() => (window as any).cancelState.language.filter((request: any) => request.payload.method === 'initialize').length)
-      const outcome = await page.evaluate(async (file) => {
-        const controller = new AbortController()
-        const request = (window as any).nativeRuntime.request({ channel: 'language', type: 'request', payload: {
+      const outcome = await page.evaluate(async ({ file, remoteRuntime }) => {
+        const { createRemoteBrowserRuntime } = await import(/* @vite-ignore */ remoteRuntime)
+        const language = createRemoteBrowserRuntime((window as any).nativeRuntime).languageService
+        const request = language.request({ requestId: 'remote-export',
           method: 'workspace/executeCommand', params: { command: 'tinymist.exportPdf', arguments: [file, {}, { write: false, open: false }] }
-        } }, controller.signal)
-        const timer = setTimeout(() => controller.abort(), 100)
+        })
+        const timer = setTimeout(() => { void language.cancelRequest('remote-export') }, 100)
         try { await request; return 'unexpected success' }
         catch (error) { return (error as Error).name }
         finally { clearTimeout(timer) }
-      }, posix.join(posix.dirname(mainPath), 'slow.typ'))
+      }, { file: posix.join(posix.dirname(mainPath), 'slow.typ'), remoteRuntime })
       expect(outcome).toBe('AbortError')
       await expect.poll(() => page.evaluate(() => (window as any).cancelState.resets)).toBe(1)
     }

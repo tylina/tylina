@@ -1,3 +1,4 @@
+import { createRequestCancellationScope } from './request-cancellation'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 import type { TinymistClient } from '@tylina/document-intelligence/protocol'
 import type { TylinaApi } from './document-intelligence'
@@ -13,8 +14,11 @@ export function createDocumentIntelligenceHost(
   client: TinymistClient,
   sourceCommands: TinymistClient = client
 ): TylinaApi['documentIntelligence'] {
+  const requests = createRequestCancellationScope()
   return {
     ...client,
+    cancelRequest: requests.cancel,
+    compileToSvgPages: ({ requestId, ...request }) => requests.run(requestId, (signal) => client.compileToSvgPages(request, signal)),
     prepareSourceEdit: (request) => sourceCommands.prepareSourceEdit(request),
     prepareSourceCommand: (request) => sourceCommands.prepareSourceCommand({
       ...request, workspace: sourceCommandWorkspace

@@ -557,6 +557,7 @@ function createLanguageServiceApi(): TestLanguageServiceApi {
   > = []
 
   return {
+    cancelRequest: vi.fn(async () => undefined),
     request: vi.fn<SourceEditorLanguageServiceApi['request']>(),
     notify: vi.fn<SourceEditorLanguageServiceApi['notify']>(async () => undefined),
     onNotification: vi.fn<SourceEditorLanguageServiceApi['onNotification']>((handler) => {

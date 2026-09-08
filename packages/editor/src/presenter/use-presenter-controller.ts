@@ -1,3 +1,4 @@
+import { invokeCancellableHostRequest } from '@tylina/editor-host/request-cancellation'
 import type { PresenterControl, PresenterControlState } from '@tylina/editor-host/presenter-control'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
@@ -73,6 +74,7 @@ export function usePresenterController({
   }, [])
   const requestRef = useRef(0)
   const preparingRef = useRef(false)
+  const preparationAbortRef = useRef<AbortController | null>(null)
   const preparationRef = useRef<{ cancel(): void } | null>(null)
   const presenterStateRef = useRef<PresenterState | null>(null)
 
@@ -80,6 +82,9 @@ export function usePresenterController({
     const requestId = ++requestRef.current
     const session = startedSession ?? presenterStateRef.current
     const preparation = preparationRef.current
+    const controller = preparationAbortRef.current
+    preparationAbortRef.current = null
+    controller?.abort()
     preparingRef.current = false
     presenterStateRef.current = null
     preparationRef.current = null
@@ -132,17 +137,26 @@ export function usePresenterController({
       stage: 'preparing', deck: null, presenterState: null, error: null
     })
     preparingRef.current = true
+    const controller = new AbortController()
+    preparationAbortRef.current = controller
+    const { signal } = controller
     let preparation: { cancel(): void } | undefined
     let startedSession: PresenterState | undefined
     try {
       preparation = api.prepare?.()
       preparationRef.current = preparation ?? null
-      const pagesPromise = documentIntelligence.compileToSvgPages({ workspace })
+      const pagesPromise = invokeCancellableHostRequest(signal,
+        (requestId) => documentIntelligence.compileToSvgPages({ workspace, requestId }),
+        (requestId) => documentIntelligence.cancelRequest(requestId))
       const notesPromise = loadPresenterNotes({
         exportApi,
         languageServiceSession,
-        workspace
-      }).catch(() => new Map<number, string>())
+        workspace, signal
+      }).catch(() => {
+        signal.throwIfAborted()
+        // A document without optional PDFPC metadata can still be presented.
+        return new Map<number, string>()
+      })
       const [compiledPages, notes] = await Promise.all([pagesPromise, notesPromise])
       if (requestRef.current !== requestId) return
       const pages = [...compiledPages]
@@ -185,6 +199,8 @@ export function usePresenterController({
       if (requestRef.current !== requestId) return
       await endSession(error instanceof Error ? error.message : 'Presenter could not start.', startedSession)
     } finally {
+      controller.abort()
+      if (preparationAbortRef.current === controller) preparationAbortRef.current = null
       if (requestRef.current === requestId) preparingRef.current = false
       if (preparationRef.current === preparation) preparationRef.current = null
       preparation?.cancel()
@@ -210,6 +226,10 @@ export function usePresenterController({
     return api.onState((presenterState) => {
       if (!presenterState) {
         requestRef.current += 1
+        preparationAbortRef.current?.abort()
+        preparationAbortRef.current = null
+        preparationRef.current?.cancel()
+        preparationRef.current = null
         preparingRef.current = false
         presenterStateRef.current = null
         setControllerState((current) => current.stage === 'active' || current.stage === 'preparing'
@@ -281,18 +301,22 @@ export function usePresenterController({
 async function loadPresenterNotes({
   exportApi,
   languageServiceSession,
-  workspace
+  workspace,
+  signal
 }: {
   exportApi: ExportApi | undefined
   languageServiceSession: SourceEditorLanguageServiceSession
   workspace: EditorState['workspace']
+  signal: AbortSignal
 }): Promise<Map<number, string>> {
+  signal.throwIfAborted()
   const exportWorkspace = exportApi
     ? await exportApi.resolveWorkspace({ workspace })
     : workspace
+  signal.throwIfAborted()
   const response = normalizeTinymistExportResponse(
     await languageServiceSession.exportDocument({
-      workspace: exportWorkspace,
+      workspace: exportWorkspace, signal,
       command: 'tinymist.exportQuery',
       options: {
         format: 'json',

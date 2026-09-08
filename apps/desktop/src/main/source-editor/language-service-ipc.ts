@@ -1,3 +1,4 @@
+import { createEngineRequestCancellation } from '../engine-request-cancellation'
 import { captureEngineCancellation } from '@tylina/editor-host/engine-cancellation-ipc'
 import { SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS, type SourceEditorLanguageServiceRequest, type SourceEditorLanguageServiceNotification } from '@tylina/editor-host/source-editor-language-service'
 import type { SourceEditorLanguageService } from '@tylina/node-runtime/language-service'
@@ -17,9 +18,11 @@ export function registerSourceEditorLanguageServiceIpc(
   ipcMain: SourceEditorLanguageServiceIpcMainLike,
   service: SourceEditorLanguageService
 ): void {
-  ipcMain.handle(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.request, (_event, request) => {
+  const requests = createEngineRequestCancellation()
+  ipcMain.handle(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.cancelRequest, (event, id) => requests.cancel(event, id as string))
+  ipcMain.handle(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.request, (event, request) => {
     const message = request as SourceEditorLanguageServiceRequest
-    return captureEngineCancellation(() => service.request(message.method, message.params))
+    return captureEngineCancellation(() => requests.run(event, message.requestId, (signal) => service.request(message.method, message.params, signal)))
   })
   ipcMain.handle(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.notify, (_event, request) => {
     const message = request as SourceEditorLanguageServiceNotification

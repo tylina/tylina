@@ -306,7 +306,7 @@ describe('source editor language service IPC', () => {
     expect(service.request).toHaveBeenCalledWith('textDocument/hover', {
       textDocument: { uri: 'untitled:///main.typ' },
       position: { line: 0, character: 2 }
-    })
+    }, undefined)
 
     await expect(
       handlers.get(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.notify)?.({}, {

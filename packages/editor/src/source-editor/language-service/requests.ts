@@ -33,12 +33,14 @@ export async function requestSourceEditorLanguageServiceExecuteCommand<TResponse
   transport,
   method,
   command,
-  args
+  args,
+  signal
 }: {
   transport: SourceEditorLanguageServiceTransport
   method: 'workspace/executeCommand'
   command: string
   args?: unknown[]
+  signal?: AbortSignal
 }): Promise<TResponse> {
   if (!transport.request) {
     throw new Error(
@@ -48,7 +50,8 @@ export async function requestSourceEditorLanguageServiceExecuteCommand<TResponse
 
   const response = await transport.request(
     method,
-    createSourceEditorWorkspaceExecuteCommandParams({ command, args })
+    createSourceEditorWorkspaceExecuteCommandParams({ command, args }),
+    signal
   )
   return response as TResponse
 }
@@ -56,11 +59,13 @@ export async function requestSourceEditorLanguageServiceExecuteCommand<TResponse
 export async function requestSourceEditorLanguageServiceFileSystemChange<TResponse>({
   transport,
   method,
-  params
+  params,
+  signal
 }: {
   transport: SourceEditorLanguageServiceTransport
   method: 'tinymist/fsChange'
   params: SourceEditorFileSystemChangeParams
+  signal?: AbortSignal
 }): Promise<TResponse> {
   if (!transport.request) {
     throw new Error(
@@ -68,7 +73,7 @@ export async function requestSourceEditorLanguageServiceFileSystemChange<TRespon
     )
   }
 
-  const response = await transport.request(method, params)
+  const response = await transport.request(method, params, signal)
   return response as TResponse
 }
 

@@ -67,6 +67,7 @@ export const SLIDE_CONSTRUCTOR_DISCOVERY_TIMEOUT_MS = 5_000
 
 export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   validateWorkspace: 'tylina:document-intelligence:validate-workspace',
+  cancelRequest: 'tylina:document-intelligence:cancel-request',
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
   bibliographyEntries: 'tylina:document-intelligence:bibliography-entries',
   documentNodes: 'tylina:document-intelligence:document-nodes',
@@ -160,10 +161,13 @@ export interface RenderedSelectionBox {
 }
 
 export interface CompileToSvgPagesRequest {
+  requestId?: string
   workspace: WorkspaceState
 }
 
-export type ValidateWorkspaceRequest = CompileToSvgPagesRequest
+export interface ValidateWorkspaceRequest {
+  workspace: WorkspaceState
+}
 
 export interface BibliographyEntriesRequest {
   workspace: WorkspaceState
@@ -427,6 +431,7 @@ export interface TylinaApi {
   documentIntelligence: {
     activateWorkspace?(workspace: Pick<WorkspaceState, 'rootPath' | 'mainFilePath'>): void
     validateWorkspace(request: ValidateWorkspaceRequest): Promise<WorkspaceValidation>
+    cancelRequest(requestId: string): Promise<void>
     compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
     bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
     documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>

@@ -103,10 +103,11 @@ export function createTinymistClient(
       return expectWorkspaceValidation(workspace, response, options.ownsDiskPath)
     },
 
-    async compileToSvgPages({ workspace }) {
+    async compileToSvgPages({ workspace }, signal) {
       const response = await runQuery(workspace, {
         kind: 'compileToSvgPages'
-      })
+      }, signal)
+      signal?.throwIfAborted()
 
       return expectRenderedSvgPages(response)
     },

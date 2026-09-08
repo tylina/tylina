@@ -1,3 +1,5 @@
+import { createRequestCancellationScope } from '@tylina/editor-host/request-cancellation'
+import { createOwnedLspRequest } from '@tylina/editor-host/owned-lsp-request'
 import { EngineOperationCancelled, isEngineProgress, type EngineOperationHandle, type ObserveEngineOperation } from '@tylina/document-intelligence/protocol'
 import type {
   SourceEditorLanguageServiceApi, SourceEditorLanguageServiceServerNotification, SourceEditorLanguageServiceReset
@@ -6,11 +8,12 @@ import type { LanguageServiceMessage, LanguageServiceResponse } from './language
 
 /** One lazily started language worker per host, shared by Source and Lens clients. */
 export function createBrowserLanguageService(options: { observeOperation?: ObserveEngineOperation } = {}): SourceEditorLanguageServiceApi & { dispose(): void } {
+  const requests = createRequestCancellationScope()
   let worker: Worker | undefined
   let nextId = 1
   let disposed = false
   let initializeKey: string | undefined
-  let initializePromise: Promise<unknown> | undefined
+  let initializePromise: ReturnType<typeof createOwnedLspRequest> | undefined
   let initialized = false
   const resetHandlers = new Set<(event: SourceEditorLanguageServiceReset) => void>()
   let generation = 0
@@ -54,15 +57,17 @@ export function createBrowserLanguageService(options: { observeOperation?: Obser
     return current
   }
 
-  function send(type: LanguageServiceMessage['type'], method: string, params: unknown): Promise<unknown> {
+  function send(type: LanguageServiceMessage['type'], method: string, params: unknown, signal?: AbortSignal): Promise<unknown> {
+    signal?.throwIfAborted()
     if (disposed) return Promise.reject(new Error('Language service is disposed'))
     const current = start()
     const id = nextId++
-    return new Promise((resolve, reject) => {
+    const cancel = () => { if (worker === current && pending.has(id)) stop(new EngineOperationCancelled()) }
+    const result = new Promise((resolve, reject) => {
       const timeout = setTimeout(() => stop(new Error(`Language service timed out: ${method}`)), 180_000)
       pending.set(id, { resolve, reject, timeout, finish: () => {} })
       const finish = options.observeOperation?.({ kind: method,
-        cancel: () => { if (worker === current && pending.has(id)) stop(new EngineOperationCancelled()) }
+        cancel
       })
       const entry = pending.get(id)
       if (entry) entry.finish = finish ?? (() => {})
@@ -70,24 +75,28 @@ export function createBrowserLanguageService(options: { observeOperation?: Obser
       try { current.postMessage({ id, type, method, params } satisfies LanguageServiceMessage) }
       catch (error) { stop(error instanceof Error ? error : new Error(String(error))) }
     })
+    return createOwnedLspRequest(result, cancel).wait(signal)
   }
 
   return {
-    request({ method, params }) {
-      if (method !== 'initialize') return send('request', method, params)
-      const input = params as { rootUri?: string; workspaceFolders?: unknown } | null
-      const key = JSON.stringify([input?.rootUri ?? '', input?.workspaceFolders ?? []])
-      if (initializePromise && initializeKey !== key) stop(new Error('Language workspace changed'), { initializingRootUri: input?.rootUri ?? '' })
-      if (!initializePromise) {
-        initializeKey = key
-        const attemptGeneration = generation
-        const attempt = send('request', method, params)
-        initializePromise = attempt.catch((error: unknown) => {
-          if (initializeKey === key && generation === attemptGeneration) stop(error instanceof Error ? error : new Error(String(error)))
-          throw error
-        })
-      }
-      return initializePromise
+    cancelRequest: requests.cancel,
+    request({ method, params, requestId }) {
+      return requests.run(requestId, (signal) => {
+        if (method !== 'initialize') return send('request', method, params, signal)
+        const input = params as { rootUri?: string; workspaceFolders?: unknown } | null
+        const key = JSON.stringify([input?.rootUri ?? '', input?.workspaceFolders ?? []])
+        if (initializePromise && initializeKey !== key) stop(new Error('Language workspace changed'), { initializingRootUri: input?.rootUri ?? '' })
+        if (!initializePromise) {
+          initializeKey = key
+          const attemptGeneration = generation
+          const attempt = send('request', method, params)
+          initializePromise = createOwnedLspRequest(attempt.catch((error: unknown) => {
+            if (initializeKey === key && generation === attemptGeneration) stop(error instanceof Error ? error : new Error(String(error)))
+            throw error
+          }), () => { if (generation === attemptGeneration) stop(new EngineOperationCancelled()) })
+        }
+        return initializePromise.wait(signal)
+      })
     },
     async notify({ method, params }) {
       if (method === 'initialized') {
@@ -98,6 +107,6 @@ export function createBrowserLanguageService(options: { observeOperation?: Obser
     },
     onReset(handler) { resetHandlers.add(handler); return () => { resetHandlers.delete(handler) } },
     onNotification(handler) { handlers.add(handler); return () => { handlers.delete(handler) } },
-    dispose() { disposed = true; stop(new Error('Language service is disposed')); handlers.clear(); resetHandlers.clear() }
+    dispose() { disposed = true; requests.dispose(); stop(new Error('Language service is disposed')); handlers.clear(); resetHandlers.clear() }
   }
 }

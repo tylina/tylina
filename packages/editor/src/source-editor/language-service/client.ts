@@ -117,7 +117,8 @@ export interface SourceEditorLanguageServiceTransport {
       | SourceEditorTextDocumentSemanticTokensParams
       | SourceEditorFileSystemChangeParams
       | SourceEditorWorkspaceExecuteCommandParams
-      | unknown
+      | unknown,
+    signal?: AbortSignal
   ): Promise<unknown>
 }
 
@@ -304,6 +305,7 @@ export interface SourceEditorLanguageServiceClient {
     params
   }: {
     params: SourceEditorFileSystemChangeParams
+    signal?: AbortSignal
   }): Promise<TResponse>
   executeCommand<TResponse = unknown>({
     command,
@@ -311,6 +313,7 @@ export interface SourceEditorLanguageServiceClient {
   }: {
     command: string
     args?: unknown[]
+    signal?: AbortSignal
   }): Promise<TResponse>
   publishDiagnostics({
     uri,
@@ -598,18 +601,19 @@ export function createSourceEditorLanguageServiceClient({
       })
     },
 
-    requestFileSystemChange({ params }) {
+    requestFileSystemChange({ params, signal }) {
       return requestSourceEditorLanguageServiceFileSystemChange({
         transport,
         method: 'tinymist/fsChange',
-        params
+        params, signal
       })
     },
 
-    executeCommand({ command, args }) {
+    executeCommand({ command, args, signal }) {
       return requestSourceEditorLanguageServiceExecuteCommand({
         transport,
         method: 'workspace/executeCommand',
+        signal,
         command,
         args
       })

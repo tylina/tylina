@@ -1,3 +1,4 @@
+import { createOwnedLspRequest } from '@tylina/editor-host/owned-lsp-request'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
 import type { SourceEditorLanguageServiceApi } from '@tylina/editor-host/source-editor-language-service'
@@ -55,6 +56,7 @@ export interface SourceEditorLanguageServiceSession {
     workspace: WorkspaceState
     command: string
     options: Record<string, unknown>
+    signal?: AbortSignal
   }): Promise<unknown>
   executeSyncedCommand<TResponse = unknown>({
     workspace,
@@ -107,7 +109,7 @@ export function createSourceEditorLanguageServiceSession({
     onDiagnosticMarkers,
     onCompileStatus
   })
-  let initializePromise: Promise<unknown> | null = null
+  let initializePromise: ReturnType<typeof createOwnedLspRequest> | null = null
   let initializedWorkspaceRootUri: string | null = null
   let workspaceSessionGeneration = 0
   const syncedResourceContentsByUri: SyncedResourceContentsByUri = new Map()
@@ -119,29 +121,35 @@ export function createSourceEditorLanguageServiceSession({
   async function syncCurrentDocument({
     workspace,
     document,
-    contentChanges
+    contentChanges,
+    signal
   }: {
     workspace: WorkspaceState
     document: SourceEditorDocument
     contentChanges?: SourceEditorTextDocumentContentChange[]
+    signal?: AbortSignal
   }): Promise<boolean> {
-    const sessionToken = await ensureInitialized(workspace)
+    signal?.throwIfAborted()
+    const sessionToken = await ensureInitialized(workspace, signal)
+    signal?.throwIfAborted()
     if (!sessionToken) {
       return false
     }
     await syncWorkspaceResources({
       client,
       workspace,
-      syncedResourceContentsByUri
+      syncedResourceContentsByUri, signal
     })
+    signal?.throwIfAborted()
     if (!isCurrentWorkspaceSession(sessionToken)) {
       return false
     }
     await closeStaleWorkspaceDocuments({
       client,
       documents: createWorkspaceSyncDocuments({ workspace, activeDocument: document }),
-      protectedUris: protectedEphemeralUris
+      protectedUris: protectedEphemeralUris, signal
     })
+    signal?.throwIfAborted()
     if (!isCurrentWorkspaceSession(sessionToken)) {
       return false
     }
@@ -149,14 +157,16 @@ export function createSourceEditorLanguageServiceSession({
       client,
       workspace,
       activeDocument: document,
-      activeContentChanges: contentChanges
+      activeContentChanges: contentChanges, signal
     })
+    signal?.throwIfAborted()
     if (!isCurrentWorkspaceSession(sessionToken)) {
       return false
     }
     await pinWorkspaceMainFile({
       client,
       workspace,
+      signal,
       pinnedMainFilePathRef: {
         get: () => pinnedMainFilePath,
         set: (filePath) => {
@@ -167,12 +177,12 @@ export function createSourceEditorLanguageServiceSession({
     return isCurrentWorkspaceSession(sessionToken)
   }
 
-  async function ensureInitialized(workspace: WorkspaceState): Promise<WorkspaceSessionToken | null> {
+  async function ensureInitialized(workspace: WorkspaceState, signal?: AbortSignal): Promise<WorkspaceSessionToken | null> {
     if (disposed) return null
     const languageServiceWorkspace = createSourceEditorLanguageServiceWorkspace(workspace)
     if (
       initializePromise &&
-      initializedWorkspaceRootUri !== languageServiceWorkspace.rootUri
+      (initializePromise.cancelled || initializedWorkspaceRootUri !== languageServiceWorkspace.rootUri)
     ) {
       resetLanguageServiceWorkspaceState()
     }
@@ -181,9 +191,10 @@ export function createSourceEditorLanguageServiceSession({
       workspaceSessionGeneration += 1
       const initializingGeneration = workspaceSessionGeneration
       initializedWorkspaceRootUri = languageServiceWorkspace.rootUri
-      initializePromise = initializeSourceEditorLanguageService({
+      const controller = new AbortController()
+      const initialization = initializeSourceEditorLanguageService({
         transport,
-        workspace: languageServiceWorkspace
+        workspace: languageServiceWorkspace, signal: controller.signal
       })
         .then((result: unknown) => {
           if (
@@ -206,13 +217,14 @@ export function createSourceEditorLanguageServiceSession({
           }
           throw error
         })
+      initializePromise = createOwnedLspRequest(initialization, () => controller.abort())
     }
 
     const sessionToken = {
       generation: workspaceSessionGeneration,
       rootUri: languageServiceWorkspace.rootUri
     }
-    await initializePromise
+    await initializePromise.wait(signal)
     if (!isCurrentWorkspaceSession(sessionToken)) {
       return null
     }
@@ -302,17 +314,19 @@ export function createSourceEditorLanguageServiceSession({
       return completion
     },
 
-    async exportDocument({ workspace, command, options }) {
+    async exportDocument({ workspace, command, options, signal }) {
+      signal?.throwIfAborted()
       const document = createSourceEditorDocument({
         workspace,
         filePath: workspace.mainFilePath
       })
-      const isReady = await syncCurrentDocument({ workspace, document })
+      const isReady = await syncCurrentDocument({ workspace, document, signal })
+      signal?.throwIfAborted()
       if (!isReady) {
         throw new Error('Tinymist workspace changed while preparing the export')
       }
       return client.executeCommand({
-        command,
+        command, signal,
         args: [createTinymistSourcePath({ workspace, filePath: document.filePath }), options, { write: false, open: false }]
       })
     },
@@ -427,10 +441,12 @@ interface WorkspaceSessionToken {
 async function pinWorkspaceMainFile({
   client,
   workspace,
-  pinnedMainFilePathRef
+  pinnedMainFilePathRef,
+  signal
 }: {
   client: SourceEditorLanguageServiceClient
   workspace: WorkspaceState
+  signal?: AbortSignal
   pinnedMainFilePathRef: {
     get(): string | null
     set(filePath: string): void
@@ -441,7 +457,7 @@ async function pinWorkspaceMainFile({
   }
 
   await client.executeCommand({
-    command: 'tinymist.pinMain',
+    command: 'tinymist.pinMain', signal,
     args: [createTinymistSourcePath({
       workspace,
       filePath: workspace.mainFilePath
@@ -458,11 +474,13 @@ const RESOURCE_CONTENT_UNAVAILABLE_ERROR = 'resource content unavailable'
 async function syncWorkspaceResources({
   client,
   workspace,
-  syncedResourceContentsByUri
+  syncedResourceContentsByUri,
+  signal
 }: {
   client: SourceEditorLanguageServiceClient
   workspace: WorkspaceState
   syncedResourceContentsByUri: SyncedResourceContentsByUri
+  signal?: AbortSignal
 }): Promise<void> {
   const resources = createSourceEditorLanguageServiceWorkspace(workspace).resources
   const nextResourceContentsByUri = createResourceContentsByUri(resources)
@@ -484,6 +502,7 @@ async function syncWorkspaceResources({
   }
 
   await client.requestFileSystemChange({
+    signal,
     params: {
       inserts,
       removes,
@@ -587,16 +606,19 @@ async function syncWorkspaceDocuments({
   client,
   workspace,
   activeDocument,
-  activeContentChanges
+  activeContentChanges,
+  signal
 }: {
   client: SourceEditorLanguageServiceClient
   workspace: WorkspaceState
   activeDocument: SourceEditorDocument
   activeContentChanges?: SourceEditorTextDocumentContentChange[]
+  signal?: AbortSignal
 }): Promise<void> {
   const documents = createWorkspaceSyncDocuments({ workspace, activeDocument })
 
   for (const document of documents) {
+    signal?.throwIfAborted()
     await client.syncDocument({
       document,
       contentChanges: document.uri === activeDocument.uri ? activeContentChanges : undefined
@@ -607,15 +629,18 @@ async function syncWorkspaceDocuments({
 async function closeStaleWorkspaceDocuments({
   client,
   documents,
-  protectedUris = new Set()
+  protectedUris = new Set(),
+  signal
 }: {
   client: SourceEditorLanguageServiceClient
   documents: SourceEditorDocument[]
   protectedUris?: ReadonlySet<string>
+  signal?: AbortSignal
 }): Promise<void> {
   const nextUris = new Set(documents.map((document) => document.uri))
 
   for (const uri of Object.keys(client.getState().openDocuments)) {
+    signal?.throwIfAborted()
     if (!nextUris.has(uri) && !protectedUris.has(uri)) {
       await client.closeDocument({ document: { uri } })
     }

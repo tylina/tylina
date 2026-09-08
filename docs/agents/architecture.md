@@ -260,6 +260,10 @@ MessagePort 以请求 ID 传递取消，接收端创建自己的 AbortSignal；�
 停止对应 sidecar 时，同一引擎的等待请求一并取消，独立 preview/commands 引擎继续可用。
 取消类型使用显式协议字段传递，不将它降级成普通编译诊断。
 原生 LSP 请求也传递 signal；停止语言服务进程后通过 `tylina/languageServiceReset` 通知编辑器重建镜像。
+编译和语言请求在 renderer 内持有 signal，跨 contextBridge 只发送有界 request id 和取消调用；
+Electron 按 WebContents 隔离所有者，窗口销毁取消其请求，已结束的 id 不能中断后续任务。
+浏览器和远程 runtime 使用同一请求边界；共享初始化只在最后一个调用取消时停止引擎。
+初始化取消后，立即重试使用新的所有者；旧回执不能清除新一轮初始化或重新同步旧 workspace。
 宿主未启用时拒绝工具调用，不能由普通 URL 参数扩大权限。
 文档工具的 renderer control 独立于 Agent 会话 API；
 宿主接管聊天界面不能中断 main file transaction 或真实导出。
@@ -1091,6 +1095,9 @@ Web Presenter 先在启动手势内保留窗口，再等待不可变 workspace �
 观众入口以同源窗口、随机 nonce 与转移的 MessagePort 完成握手；
 后续只暴露 deck、翻页、全屏与关闭 API，不能访问编辑器的 workspace 或 LSP。
 任一窗口关闭、启动取消、连接超时与 embedding 销毁都释放本次会话及其监听器。
+Presenter 准备拥有 SVG 编译和 PDFPC 查询的取消信号，切换 workspace 或 main 同样取消它们。
+信号传至初始化、资源同步、main 绑定和查询请求；已接纳的源码通知保留原同步顺序，
+取消后不继续发送余下同步和导出查询。其它调用仍需要的共享初始化不被单个 Presenter 取消。
 
 ## 编译与输入调度
 

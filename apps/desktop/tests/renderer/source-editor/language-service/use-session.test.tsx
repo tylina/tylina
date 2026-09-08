@@ -26,6 +26,7 @@ afterEach(() => {
 describe('Source editor language service session lifecycle', () => {
   test('does not create or sync a session for the temporary startup workspace', async () => {
     const api: SourceEditorLanguageServiceApi = {
+      cancelRequest: vi.fn(async () => undefined),
       request: vi.fn(async () => ({ capabilities: {} })),
       notify: vi.fn(async () => undefined),
       onNotification: vi.fn(() => () => undefined)

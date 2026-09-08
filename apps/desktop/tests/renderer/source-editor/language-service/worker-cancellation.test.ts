@@ -12,6 +12,40 @@ class WorkerStub {
 }
 afterEach(() => { vi.unstubAllGlobals(); WorkerStub.instances = [] })
 
+test('request IDs cancel worker ownership, and a completed ID cannot stop its replacement', async () => {
+  vi.stubGlobal('Worker', WorkerStub)
+  const api = createBrowserLanguageService()
+  const rejected = expect(api.request({ requestId: 'notes', method: 'workspace/executeCommand', params: {} }))
+    .rejects.toMatchObject({ name: 'AbortError' })
+  await api.cancelRequest('foreign')
+  expect(WorkerStub.instances[0].terminate).not.toHaveBeenCalled()
+  await api.cancelRequest('notes')
+  await rejected
+  expect(WorkerStub.instances[0].terminate).toHaveBeenCalledOnce()
+  const next = api.request({ requestId: 'next', method: 'initialize', params: {} })
+  await api.cancelRequest('notes')
+  expect(WorkerStub.instances[1].terminate).not.toHaveBeenCalled()
+  WorkerStub.instances[1].respond({ capabilities: {} })
+  await next
+  await api.cancelRequest('next')
+  expect(WorkerStub.instances[1].terminate).not.toHaveBeenCalled()
+  api.dispose()
+})
+
+test('cancelling one initialization consumer preserves another consumer of the same worker', async () => {
+  vi.stubGlobal('Worker', WorkerStub)
+  const api = createBrowserLanguageService()
+  const first = expect(api.request({ requestId: 'first', method: 'initialize', params: {} }))
+    .rejects.toMatchObject({ name: 'AbortError' })
+  const second = api.request({ requestId: 'second', method: 'initialize', params: {} })
+  await api.cancelRequest('first')
+  expect(WorkerStub.instances[0].terminate).not.toHaveBeenCalled()
+  WorkerStub.instances[0].respond({ capabilities: {} })
+  await first
+  await expect(second).resolves.toEqual({ capabilities: {} })
+  api.dispose()
+})
+
 test('cancellation releases all LSP waiters and stale initialize rejection cannot kill its replacement', async () => {
   vi.stubGlobal('Worker', WorkerStub)
   const operations: Array<{ cancel(): void }> = []

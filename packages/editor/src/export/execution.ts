@@ -56,6 +56,7 @@ export async function executeExport({
   signal?.throwIfAborted()
   const response = normalizeTinymistExportResponse(
     await session.exportDocument({
+      signal,
       workspace: exportWorkspace,
       command: request.command,
       options: request.options

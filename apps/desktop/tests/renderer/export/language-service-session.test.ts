@@ -11,6 +11,7 @@ describe('export language service session', () => {
     { rootPath: '/drafts/test', fileName: '中文 #%.typ', providerPath: '/untitled/drafts/test/中文 #%.typ' }
   ])('syncs memory source and exports the provider path $providerPath without writing', async ({ rootPath, fileName, providerPath }) => {
     const api: SourceEditorLanguageServiceApi = {
+      cancelRequest: vi.fn(async () => undefined),
       request: vi.fn(async (request) => {
         if (request.method === 'workspace/executeCommand') {
           const command = (request.params as { command?: string }).command

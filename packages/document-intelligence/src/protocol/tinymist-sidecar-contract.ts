@@ -153,7 +153,7 @@ export interface TinymistSidecarProvider
 export interface TinymistSidecarClient {
   activateWorkspace?(workspace: Pick<WorkspaceState, 'rootPath' | 'mainFilePath'>): void
   validateWorkspace(request: { workspace: WorkspaceState }, signal?: AbortSignal): Promise<WorkspaceValidation>
-  compileToSvgPages(request: { workspace: WorkspaceState }): Promise<RenderedSvgPage[]>
+  compileToSvgPages(request: { workspace: WorkspaceState }, signal?: AbortSignal): Promise<RenderedSvgPage[]>
   renderPageSummary(request: { workspace: WorkspaceState }, signal?: AbortSignal): Promise<RenderedPageSummary>
   renderPngPage(request: {
     workspace: WorkspaceState

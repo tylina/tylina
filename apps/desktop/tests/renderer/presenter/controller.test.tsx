@@ -20,7 +20,9 @@ async function harness(browser = false) {
     files: new Map([[filePath, { path: filePath, version: 0, modelVersion: 1, text: { getText: () => 'Original presentation.' } }]]),
     resources: new Map() }
   let finishCompile!: (pages: unknown[]) => void
-  const compileToSvgPages = vi.fn(() => new Promise((resolve) => { finishCompile = resolve }))
+  let rejectCompile!: (error: unknown) => void
+  const compileToSvgPages = vi.fn((_request: unknown) => new Promise((resolve, reject) => { finishCompile = resolve; rejectCompile = reject }))
+  const cancelRequest = vi.fn(async (_requestId: string) => { rejectCompile(new Error('Compilation cancelled')) })
   const cancel = vi.fn()
   const prepare = vi.fn(() => ({ cancel }))
   const presenterState: PresenterState = { sessionId: 'session', currentPage: 0, pageCount: 1, startedAt: 0, audienceFullscreen: false }
@@ -35,13 +37,13 @@ async function harness(browser = false) {
   const languageServiceSession = { exportDocument: vi.fn(async () => ({ data: btoa('{"pages":[]}') })) } as unknown as SourceEditorLanguageServiceSession
   const sourceRepository = () => ({ getSnapshot: () => snapshot }) as unknown as MonacoWorkspaceSourceRepository
   function Harness() {
-    controller = usePresenterController({ api, documentIntelligence: { compileToSvgPages } as unknown as TylinaApi['documentIntelligence'],
+    controller = usePresenterController({ api, documentIntelligence: { compileToSvgPages, cancelRequest } as unknown as TylinaApi['documentIntelligence'],
       exportApi: undefined, languageServiceSession, editorStateRef: { current: state }, sourceRepository,
       hasTransientEditor: () => false, locale: 'en' })
     return null
   }
   await act(async () => root.render(<Harness />))
-  return { controller: () => controller, start, prepare, cancel, stop, command, compileToSvgPages,
+  return { controller: () => controller, start, prepare, cancel, stop, command, compileToSvgPages, cancelRequest, languageServiceSession,
     receiveState(value: PresenterState | null) { receiveState(value) },
     changeWorkspace() { state.workspace = { ...state.workspace, rootPath: '/other-workspace' }; root.render(<Harness />) },
     changeMain() { state.workspace = { ...state.workspace, mainFilePath: '/other-main.typ' }; root.render(<Harness />) },
@@ -253,3 +255,30 @@ test('a failed host stop retains the session so another stop can actually retry 
   expect(editor.stop).toHaveBeenCalledTimes(2)
   expect(editor.stop).toHaveBeenLastCalledWith('session')
 })
+
+
+test.each(['cancel', 'unmount', 'changeWorkspace', 'changeMain', 'host-close'] as const)(
+  '%s cancels owned compilation and notes instead of only discarding their results', async (action) => {
+    const editor = await harness()
+    let notesSignal: AbortSignal | undefined
+    vi.mocked(editor.languageServiceSession.exportDocument).mockImplementationOnce(({ signal }) => {
+      notesSignal = signal
+      return new Promise((_, reject) => signal?.addEventListener('abort', () => reject(signal.reason), { once: true }))
+    })
+    let pending!: Promise<void>
+    await act(async () => { pending = editor.controller().start() })
+    const request = editor.compileToSvgPages.mock.calls[0][0] as { requestId?: string }
+    expect(request.requestId).toEqual(expect.any(String))
+    expect(notesSignal).toBeDefined()
+    await act(async () => {
+      if (action === 'cancel') editor.controller().stop()
+      else if (action === 'host-close') editor.receiveState(null)
+      else if (action === 'unmount') editor.unmount()
+      else editor[action]()
+    })
+    expect(editor.cancelRequest).toHaveBeenCalledExactlyOnceWith(request.requestId)
+    expect(notesSignal?.aborted).toBe(true)
+    await pending
+    expect(editor.start).not.toHaveBeenCalled()
+  }
+)

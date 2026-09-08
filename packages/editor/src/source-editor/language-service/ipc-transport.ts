@@ -1,4 +1,4 @@
-import { unwrapEngineCancellation } from '@tylina/editor-host/engine-cancellation-ipc'
+import { invokeCancellableHostRequest } from '@tylina/editor-host/request-cancellation'
 import type {
   SourceEditorLanguageServiceApi,
   SourceEditorLanguageServiceServerNotification
@@ -143,18 +143,22 @@ export function createSourceEditorLanguageServiceIpcTransport(
     notify(method, params) {
       return api.notify({ method, params })
     },
-    request(method, params) {
-      return api.request({ method, params }).then(unwrapEngineCancellation)
+    request(method, params, signal) {
+      return invokeCancellableHostRequest(signal,
+        (requestId) => api.request({ method, params, ...(requestId ? { requestId } : {}) }),
+        (requestId) => api.cancelRequest(requestId))
     }
   }
 }
 
 export async function initializeSourceEditorLanguageService({
   transport,
-  workspace
+  workspace,
+  signal
 }: {
   transport: SourceEditorLanguageServiceTransport
   workspace: SourceEditorLanguageServiceWorkspace
+  signal?: AbortSignal
 }): Promise<unknown> {
   if (!transport.request) {
     throw new Error('Source editor language service transport does not support initialize')
@@ -162,9 +166,12 @@ export async function initializeSourceEditorLanguageService({
 
   const result = await transport.request(
     'initialize',
-    createSourceEditorLanguageServiceInitializeParams(workspace)
+    createSourceEditorLanguageServiceInitializeParams(workspace),
+    signal
   )
+  signal?.throwIfAborted()
   await transport.notify('initialized', {})
+  signal?.throwIfAborted()
   return result
 }
 

@@ -1,5 +1,5 @@
 import { EngineOperationCancelled, type ObserveEngineOperation } from '@tylina/document-intelligence/protocol'
-import { createOwnedLspRequest } from './owned-lsp-request'
+import { createOwnedLspRequest } from '@tylina/editor-host/owned-lsp-request'
 import type { SourceEditorLanguageServiceReset, SourceEditorLanguageServiceServerNotification } from '@tylina/editor-host/source-editor-language-service'
 import { createTinymistWorkspaceConfigurationResponse } from '@tylina/editor-host/tinymist-client-config'
 import { createTinymistLspTransport, type LspJsonRpcMessage, type LspProcessOptions, type TinymistLspTransport } from './lsp-transport'

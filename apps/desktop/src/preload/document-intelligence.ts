@@ -9,6 +9,7 @@ export function createDocumentIntelligencePreloadApi(
   ipcRenderer: Pick<IpcRenderer, 'invoke'>
 ): TylinaApi['documentIntelligence'] {
   return {
+    cancelRequest: (requestId) => ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.cancelRequest, requestId),
     validateWorkspace(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.validateWorkspace, request)
     },

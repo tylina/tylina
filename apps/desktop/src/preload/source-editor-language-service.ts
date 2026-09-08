@@ -8,6 +8,7 @@ export function createLanguageServicePreload(ipc: Pick<IpcRenderer, 'invoke' | '
     return () => { ipc.removeListener(channel, listener) }
   }
   return {
+    cancelRequest: (requestId) => ipc.invoke(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.cancelRequest, requestId),
     request: (request) => ipc.invoke(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.request, request),
     notify: (notification) => ipc.invoke(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.notify, notification),
     onNotification: (handler) => subscribe(SOURCE_EDITOR_LANGUAGE_SERVICE_CHANNELS.serverNotification, handler),

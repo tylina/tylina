@@ -22,6 +22,70 @@ async function openDeck(page: Page) {
   await expect(page.locator('.typst-doc').first()).toBeVisible()
 }
 
+for (const lane of ['pages', 'notes'] as const) test(`cancelling preparation releases a silent ${lane} worker and permits real presentation and editing again`, async ({ page }) => {
+  test.setTimeout(120_000)
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.addInitScript(() => {
+    const Base = Worker
+    Object.assign(window, { stopPresenterLane: null, stoppedPresenterLane: null, cancelledPresenterWorkers: 0 })
+    window.Worker = class extends Base {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options)
+        const send = this.postMessage.bind(this)
+        this.postMessage = (message: any) => {
+          const state = window as any
+          const lane = message.query?.kind === 'compileToSvgPages' ? 'pages'
+            : message.method === 'workspace/executeCommand' && message.params?.command === 'tinymist.exportQuery' ? 'notes' : null
+          if (lane && lane === state.stopPresenterLane) {
+            state.stopPresenterLane = null
+            state.stoppedPresenterLane = lane
+            // Silent real Worker failure leaves its owner awaiting a response, without manufacturing a tool result.
+            Base.prototype.terminate.call(this)
+          } else send(message)
+        }
+      }
+      terminate() { (window as any).cancelledPresenterWorkers++; super.terminate() }
+    }
+  })
+  await openDeck(page)
+  let popup = page.waitForEvent('popup')
+  await page.keyboard.press('F5')
+  const originalAudience = await popup
+  await expect(page.getByTestId('presenter-speaker')).toBeVisible({ timeout: 60_000 })
+  await page.bringToFront()
+  await page.keyboard.press('Escape')
+  await expect.poll(() => originalAudience.isClosed()).toBe(true)
+  await page.evaluate((lane) => { Object.assign(window, { stopPresenterLane: lane, cancelledPresenterWorkers: 0 }) }, lane)
+  popup = page.waitForEvent('popup')
+  await page.keyboard.press('F5')
+  const failedAudience = await popup
+  await expect.poll(() => page.evaluate(() => (window as any).stoppedPresenterLane)).toBe(lane)
+  await expect(page.getByTestId('engine-operation')).toBeVisible({ timeout: 10_000 })
+  await page.bringToFront()
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(page.getByTestId('engine-operation')).toHaveCount(0)
+  await expect.poll(() => failedAudience.isClosed()).toBe(true)
+  expect(await page.evaluate(() => (window as any).cancelledPresenterWorkers)).toBeGreaterThan(0)
+  popup = page.waitForEvent('popup')
+  await page.keyboard.press('F5')
+  const recoveredAudience = await popup
+  await expect(page.getByTestId('presenter-speaker')).toBeVisible({ timeout: 60_000 })
+  await expect(page.locator('.presenterNotes')).toContainText('Introduce the first idea.')
+  await page.bringToFront()
+  await page.keyboard.press('Escape')
+  await expect.poll(() => recoveredAudience.isClosed()).toBe(true)
+  await page.locator('#web-toolbar').getByRole('button', { name: 'Split', exact: true }).click()
+  await page.getByTestId('monaco-source-editor').click({ position: { x: 120, y: 15 } })
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+  await page.keyboard.insertText('\nHuman editing after cancellation.')
+  await expect.poll(() => savedMain(page)).toBe(source + '\nHuman editing after cancellation.')
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+  await expect(page.locator('.typst-doc').first()).toBeVisible()
+  await page.screenshot({ path: `../../.benchmarks/web-presenter-${lane}-cancel-recovered.png` })
+  expect(errors).toEqual([])
+})
+
 test('real presenter shares physical pages and notes across two windows with fullscreen, focus and clean shutdown', async ({ page }) => {
   await openDeck(page)
   const popup = page.waitForEvent('popup')
