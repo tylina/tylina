@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 
 const appUrl = process.env.TYLINA_DEPLOYMENT_URL ?? 'https://tylina.github.io/app/'
 const routes = ['/', '/demo/', '/download/', '/docs/acp/']
-const destinations = ['/#wysiwyg', '/#ai', '/#slides', '/#scenes', '/demo/', '/download/#harness', '/download/']
+const destinations = ['/', '/demo/', 'https://github.com/tylina/tylina-skill', '/download/#harness', '/download/']
 
 for (const language of ['en', 'zh']) {
   test(`the ${language} public pages share navigation, editor access and desktop layout`, async ({ page }) => {
@@ -17,7 +17,7 @@ for (const language of ['en', 'zh']) {
       await expect(header.getByRole('link', { name: language === 'en' ? 'Open editor' : '开始使用', exact: true })).toHaveAttribute('href', '/app/')
       expect(await navigation.getByRole('link').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('href')))).toEqual(destinations)
       const current = navigation.locator('[aria-current="page"]')
-      if (route === '/demo/' || route === '/download/') await expect(current).toHaveAttribute('href', route)
+      if (route === '/' || route === '/demo/' || route === '/download/') await expect(current).toHaveAttribute('href', route)
       else await expect(current).toHaveCount(0)
       for (const width of [1081, 1440]) {
         await page.setViewportSize({ width, height: 900 })
