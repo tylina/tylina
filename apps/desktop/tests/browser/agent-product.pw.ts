@@ -171,7 +171,7 @@ test('browser Agent failures, explicit retry and forgotten credentials preserve 
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect.poll(() => api.requests.length).toBe(5)
     await prompt.fill('A draft survives reconnecting.')
-    await page.getByRole('button', { name: 'Settings', exact: true }).click()
+    await webMenuAction(page, 'File', 'Settings')
     await settings.locator('[data-settings-category="agent"]').click()
     await settings.getByRole('button', { name: 'Forget key: Browser model', exact: true }).click()
     await expect(settings.getByText('API key required', { exact: true })).toBeVisible()

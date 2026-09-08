@@ -100,7 +100,7 @@ test('mobile Agent connections and session settings stay usable through editing 
     await expect.poll(() => savedMain(page)).toBe('= Browser Agent\n\nEdited through the real workspace. 中文。\n')
     await page.reload()
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
-    if (!await prompt.isVisible()) await webMenuAction(page, 'Tools', 'Agent')
+    if (!await prompt.isVisible()) await page.locator('#web-toolbar .agentButton').tap()
     await expect(page.getByText('The workspace was updated and compiled successfully.', { exact: true })).toBeVisible()
     await page.locator('.workspaceAgentSessionConfigSummary').tap()
     await expect(page.getByRole('combobox', { name: 'Reasoning effort', exact: true })).toHaveValue('max')
@@ -123,5 +123,6 @@ test('mobile Agent connections and session settings stay usable through editing 
     await expect(page.locator('.workspaceAgentSessionConfigPopover')).toHaveCount(0)
     await expect(page.locator('.workspaceAgentSessionConfigBackdrop')).toHaveCount(0)
     await expect(page.locator('.workspaceAgentDockFrame')).toBeHidden()
+    await expect(page.locator('#web-toolbar .agentButton')).toBeFocused()
   } finally { await api.close() }
 })
