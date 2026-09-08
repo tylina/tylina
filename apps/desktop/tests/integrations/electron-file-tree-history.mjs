@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { verifyFileTreeImport } from './file-tree-import-check.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const require = createRequire(join(root, 'apps/desktop/package.json'))
@@ -121,6 +122,7 @@ try {
   await history(true)
   await expect.poll(() => readFile(movedMain, 'utf8').catch(() => null)).toBe('= Original\nx')
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
+  await verifyFileTreeImport({ page, project, temporary: directory, history, expect })
   if (draftMode) {
     await page.locator('[data-workspace-action="new-folder"]').click()
     await page.locator('[data-workspace-tree-inline-editor] input').fill('empty')
@@ -144,7 +146,7 @@ try {
   }
   await (await app.firstWindow()).screenshot({ path: join(root, `.benchmarks/electron-${draftMode ? 'draft-' : ''}file-tree-history.png`) })
   assert.deepEqual(errors, [])
-  console.log('PASS: real file-tree main rename, binary rename/deletion, atomic Undo/Redo, earlier human history and exact disk bytes')
+  console.log('PASS: real file-tree main rename, binary rename/deletion, external imports, atomic Undo/Redo, earlier human history and exact disk bytes')
 } catch (error) {
   if (app) await (await app.firstWindow()).screenshot({ path: join(root, '.benchmarks/electron-file-tree-history-failure.png') }).catch(() => {})
   throw error

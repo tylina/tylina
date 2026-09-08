@@ -9,7 +9,11 @@ import { checkWorkspacePath, excludedWorkspaceDirectories, isFileError, nativeWo
 export const fileSizeLimit = 64 * 1024 * 1024
 export const workspaceSizeLimit = 128 * 1024 * 1024
 export const workspaceFileLimit = 4096
-export interface WorkspaceFile { bytes: Buffer; hash: string; version: string; mode: number }
+export interface WorkspaceFile {
+  bytes: Buffer; hash: string; version: string; mode: number
+  /** Explicitly preserved import permissions; ordinary new files retain the process umask. */
+  creationMode?: number
+}
 export interface DiskSnapshot { files: Map<string, WorkspaceFile>; folders: Set<string>; revision: string }
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 export const fileVersion = (info: BigIntStats) => [info.dev, info.ino, info.size, info.ctimeNs, info.mtimeNs, info.mode].join(':')

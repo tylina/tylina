@@ -794,7 +794,7 @@ describe('workspace persistence service', () => {
         currentMainFilePath: movedMainFilePath,
         sourcePaths: [externalNotesPath],
         targetParentPath: assetsDir
-      })).resolves.toBeNull()
+      })).rejects.toThrow('already exists')
       await expect(readFile(importedNotesPath, 'utf8')).resolves.toBe('keep me\n')
     } finally {
       await rm(dir, { recursive: true, force: true })

@@ -52,6 +52,8 @@ node apps/desktop/tests/integrations/electron-agent-draft.mjs
 Run GUI suites serially, after builds finish. File-tree checks exercise actual rename, delete and drag/move
 controls, preserve earlier human Undo, compare binary bytes, and recompile after restoring main paths.
 The Draft variant also restarts Electron and checks its single recent identity, user title, moved main and empty folders.
+Both native variants drop actual file-picker File objects, confirm the import, and Undo/Redo text, binary and zero-byte
+resources together while comparing destination bytes and preserving external originals. These do not prove folder Undo.
 The Web fixture rejects reads of an unrelated file. These single-file checks do not prove directory-wide Undo.
 
 The compiler recovery suite also cancels a stopped engine through the actual 1000ms notice,

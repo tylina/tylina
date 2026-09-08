@@ -48,7 +48,7 @@ async function publishSnapshot(root: string, before: DiskSnapshot, desired: Disk
       const nativePath = nativeWorkspacePath(root, path)
       if (!next) await unlink(nativePath)
       else if (previous) await writeAtomicBufferFile(nativePath, next.bytes)
-      else if (await writeNewAtomicBufferFile(nativePath, next.bytes) !== 'written') throw new WorkspaceVersionConflict()
+      else if (await writeNewAtomicBufferFile(nativePath, next.bytes, next.creationMode) !== 'written') throw new WorkspaceVersionConflict()
       const actual = await readProjectFile(root, path)
       if (!sameFile(actual, next)) throw new Error(`The project changed immediately after writing ${path}; inspect the disk before retrying`)
       applied.push({ path, before: previous, after: actual })

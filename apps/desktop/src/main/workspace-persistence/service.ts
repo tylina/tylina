@@ -58,10 +58,8 @@ import {
   type WorkspaceFolderWatcher
 } from './watcher'
 import { createWorkspaceWatchController } from './watch-controller'
-import {
-  importWorkspaceEntriesOnDisk,
-  moveWorkspaceEntryOnDisk
-} from './entry-transfers'
+import { moveWorkspaceEntryOnDisk } from './entry-transfers'
+import { importWorkspaceEntries } from './entry-imports'
 import { isPathInsideWorkspace, isSafeWorkspaceEntryName } from './path-boundary'
 import { discardPastedWorkspaceImage, writePastedWorkspaceImage } from './pasted-image'
 import { importRichPasteImages } from './rich-paste-images'
@@ -484,16 +482,8 @@ export function createWorkspacePersistenceService({
       return workspace && pathMove ? { workspace, pathMove } : null
     },
     async importWorkspaceEntries(request) {
-      return mutateWorkspaceFolder(request, async ({ rootPath, currentMainFilePath }) => {
-        const imported = await importWorkspaceEntriesOnDisk({
-          rootPath,
-          sourcePaths: request.sourcePaths,
-          targetParentPath: request.targetParentPath
-        })
-        return imported
-          ? { rootPath, preferredMainFilePath: currentMainFilePath }
-          : null
-      })
+      return importWorkspaceEntries({ request, draftsDirPath,
+        onDraftSaved: workspace => serviceDraftBaselines.set(workspace.rootPath, workspace) })
     },
     async writePastedWorkspaceImage(request) {
       return writePastedWorkspaceImage({ request, draftsDirPath })

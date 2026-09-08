@@ -24,7 +24,8 @@ export async function writeNewAtomicTextFile(
 
 export async function writeNewAtomicBufferFile(
   path: string,
-  contents: Uint8Array
+  contents: Uint8Array,
+  mode?: number
 ): Promise<'written' | 'exists' | 'parent-missing'> {
   const parent = await stat(dirname(path)).catch(() => null)
   if (!parent?.isDirectory()) return 'parent-missing'
@@ -34,6 +35,7 @@ export async function writeNewAtomicBufferFile(
   let prepared = false
   try {
     await handle.writeFile(contents)
+    if (mode !== undefined) await handle.chmod(mode)
     await handle.sync()
     prepared = true
   } finally {
