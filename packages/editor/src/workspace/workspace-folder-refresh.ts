@@ -1,3 +1,4 @@
+import { equalWorkspaceFileModes } from '@tylina/editor-host/workspace-file-modes'
 import {
   normalizeDocumentFileNavigationPolicy,
   type EditorState
@@ -48,6 +49,7 @@ export function applyWorkspaceFolderRefreshToEditorState(
     changedPaths
   })
   if (
+    equalWorkspaceFileModes(state.workspace.fileModes, record.fileModes) &&
     areWorkspacePathListsEqual(state.workspace.folders ?? [], record.folders ?? []) &&
     !hasFilesChanged &&
     !hasResourcesChanged &&
@@ -72,7 +74,7 @@ export function applyWorkspaceFolderRefreshToEditorState(
       mainFilePath,
       rootAccess: record.rootAccess,
       diskRevision: record.diskRevision,
-      filePaths, folders: record.folders,
+      filePaths, folders: record.folders, fileModes: record.fileModes,
       files,
       resources,
       sourceRevision: state.workspace.sourceRevision + 1

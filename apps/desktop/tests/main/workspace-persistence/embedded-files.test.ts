@@ -17,23 +17,25 @@ const setup = () => {
 describe('host-backed files', () => {
   it('materializes bytes once without saving and retains unmaterialized directory entries when editing', async () => {
     const { initial, database, onSave } = setup()
-    let finish!: (value: { bytes: Uint8Array; version: string }) => void
-    const reader = { readFile: vi.fn(() => new Promise<{ bytes: Uint8Array; version: string }>((resolve) => { finish = resolve })) }
+    let finish!: (value: { bytes: Uint8Array; version: string; mode?: number }) => void
+    const reader = { readFile: vi.fn(() => new Promise<{ bytes: Uint8Array; version: string; mode?: number }>((resolve) => { finish = resolve })) }
     const notify = vi.fn()
     const files = createEmbeddedWorkspaceFiles(database, reader, notify)
     const a = files.read(initial.workspace.rootPath, ['/workspaces/test/part.typ'])
     const b = files.read(initial.workspace.rootPath, ['/workspaces/test/part.typ'])
     await vi.waitFor(() => expect(reader.readFile).toHaveBeenCalledOnce())
-    finish({ bytes: new TextEncoder().encode('\uFEFFIncluded\r\n'), version: 'v1' })
+    finish({ bytes: new TextEncoder().encode('\uFEFFIncluded\r\n'), version: 'v1', mode: 0o750 })
     await Promise.all([a, b])
     const current = (await database.readWorkspace(initial.workspace.rootPath))!
     expect(current.files['/workspaces/test/part.typ'].contents).toBe('\uFEFFIncluded\r\n')
+    expect(current.fileModes?.['/workspaces/test/part.typ']).toBe(0o750)
     expect(current.filePaths).toContain('/workspaces/test/big.bin')
     expect(onSave).not.toHaveBeenCalled()
     expect(notify).toHaveBeenCalledOnce()
     const desired = structuredClone(initial.workspace)
     desired.files['/workspaces/test/main.typ'].contents = 'Edited'
     const merged = mergeWorkspaceChanges(current, initial.workspace, desired)
+    expect(merged.workspace.fileModes?.['/workspaces/test/part.typ']).toBe(0o750)
     expect(merged.conflicts).toEqual([])
     expect(merged.workspace.files['/workspaces/test/part.typ']).toBeDefined()
     expect(merged.workspace.filePaths).toContain('/workspaces/test/big.bin')

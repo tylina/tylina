@@ -1,3 +1,4 @@
+import { requireWorkspaceFileMode } from '@tylina/editor-host/workspace-file-modes'
 import { createHash } from 'node:crypto'
 import { constants, type BigIntStats } from 'node:fs'
 import { lstat, open, readdir } from 'node:fs/promises'
@@ -90,7 +91,7 @@ export function workspaceFromSnapshot(root: string, snapshot: DiskSnapshot, sele
   }
   const mainFile = selection?.mainFile && Object.hasOwn(files, selection.mainFile) ? selection.mainFile : null
   const activeFile = selection?.activeFile && Object.hasOwn(files, selection.activeFile) ? selection.activeFile : mainFile
-  return { name: basename(root), files, resources, folders: [...snapshot.folders].sort(), mainFile, activeFile }
+  return { name: basename(root), files, resources, fileModes: Object.fromEntries([...snapshot.files].map(([path, file]) => [path, file.mode & 0o777])), folders: [...snapshot.folders].sort(), mainFile, activeFile }
 }
 
 export function snapshotFromWorkspace(workspace: EmbeddedWorkspace): DiskSnapshot {
@@ -104,7 +105,9 @@ export function snapshotFromWorkspace(workspace: EmbeddedWorkspace): DiskSnapsho
     if (files.has(path)) throw new Error(`Duplicate project file: ${path}`)
     total += bytes.length
     if (bytes.length > fileSizeLimit || total > workspaceSizeLimit || files.size >= workspaceFileLimit) throw new Error('The project exceeds its file or byte limit')
-    files.set(path, { bytes, hash: hash(bytes), version: '', mode: 0o666 })
+    const creationMode = workspace.fileModes && Object.hasOwn(workspace.fileModes, path)
+      ? requireWorkspaceFileMode(workspace.fileModes[path]) : undefined
+    files.set(path, { bytes, hash: hash(bytes), version: '', mode: 0o666, creationMode })
   }
   for (const [path, text] of Object.entries(workspace.files)) {
     if (typeof text !== 'string' || Buffer.byteLength(text) > fileSizeLimit) throw new Error('Invalid project text')

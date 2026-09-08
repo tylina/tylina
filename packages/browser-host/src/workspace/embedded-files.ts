@@ -42,7 +42,7 @@ export function createEmbeddedWorkspaceFiles(database: CallbackWorkspaceDatabase
         const file = await reader.readFile(relative, readSignal)
         readSignal.throwIfAborted()
         if (!file) return
-        const added = await database.materialize([{ path: relative, bytes: file.bytes }], readSignal, epoch)
+        const added = await database.materialize([{ path: relative, bytes: file.bytes, mode: file.mode }], readSignal, epoch)
         readSignal.throwIfAborted()
         if (added.length) notify(rootPath, added)
       })

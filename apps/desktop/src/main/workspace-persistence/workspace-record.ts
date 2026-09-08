@@ -71,6 +71,7 @@ export async function createWorkspaceRecordFromFolder(
       ...(entry.contentsBase64 !== undefined ? { contentsBase64: entry.contentsBase64 } : {})
     }
   }
+  const fileModes = Object.fromEntries(entries.flatMap(entry => entry.kind !== 'folder' && entry.mode !== undefined ? [[entry.path, entry.mode]] : []))
   const folders = entries
     .filter((entry) => entry.kind === 'folder')
     .map((entry) => entry.path)
@@ -83,6 +84,7 @@ export async function createWorkspaceRecordFromFolder(
     activeSourceFilePath: mainFilePath,
     filePaths,
     ...(folders.length > 0 ? { folders } : {}),
+    ...(Object.keys(fileModes).length ? { fileModes } : {}),
     files,
     resources
   }
@@ -90,8 +92,8 @@ export async function createWorkspaceRecordFromFolder(
 
 type ScannedWorkspaceEntry =
   | { path: string; kind: 'folder' }
-  | { path: string; kind: 'text'; contents?: string }
-  | { path: string; kind: 'resource'; contentsBase64?: string }
+  | { path: string; kind: 'text'; contents?: string; mode?: number }
+  | { path: string; kind: 'resource'; contentsBase64?: string; mode?: number }
 
 async function scanWorkspaceFolder(
   rootPath: string,

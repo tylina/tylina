@@ -6,7 +6,7 @@ import { decodeWorkspaceFileContents, type WorkspaceFileChange } from './file-ch
 
 /** Translate admitted desktop bytes and directory metadata to the same guarded transaction used by standalone clients. */
 export async function commitWorkspaceFileChanges(rootPath: string, changes: WorkspaceFileChange[],
-  beforeFolders: readonly string[] = [], folders: readonly string[] = beforeFolders): Promise<void> {
+  beforeFolders: readonly string[] = [], folders: readonly string[] = beforeFolders, fileModes: Readonly<Record<string, number>> = {}): Promise<void> {
   const relative = (path: string) => {
     const value = createWorkspacePathRelative({ rootPath, path })
     if (!value) throw new Error('A workspace transaction path escapes its root')
@@ -21,6 +21,7 @@ export async function commitWorkspaceFileChanges(rootPath: string, changes: Work
     await commands.apply(changes.map(change => {
       if (change.expected === undefined) throw new Error('Load the original bytes before replacing this file')
       return { file: relative(change.path), bytes: change.next ? decodeWorkspaceFileContents(change.next) : null,
+        creationMode: fileModes[change.path],
         expectedSha256: change.expected ? createHash('sha256').update(decodeWorkspaceFileContents(change.expected)).digest('hex') : null }
     }), undefined, directories)
   } finally { await commands.close() }

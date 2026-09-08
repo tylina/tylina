@@ -13,7 +13,7 @@ export function createNodeWorkspaceFileSystem(root: string): WorkspaceFileSystem
       signal?.throwIfAborted(); await checkWorkspacePath(root, path || undefined)
       const info = await lstat(native(path), { bigint: true }).catch((error) => { if (isFileError(error, 'ENOENT')) return null; throw error })
       if (!info) return null
-      return { kind: info.isDirectory() ? 'directory' : 'file', version: fileVersion(info), size: Number(info.size) }
+      return { kind: info.isDirectory() ? 'directory' : 'file', version: fileVersion(info), size: Number(info.size), mode: Number(info.mode) & 0o777 }
     },
     async readDirectory(path, signal) {
       await checkWorkspacePath(root, path || undefined)
@@ -34,7 +34,7 @@ export function createNodeWorkspaceFileSystem(root: string): WorkspaceFileSystem
       signal?.throwIfAborted()
       const file = await readProjectFile(root, path)
       signal?.throwIfAborted()
-      return file ? { bytes: Uint8Array.from(file.bytes), version: file.version } : null
+      return file ? { bytes: Uint8Array.from(file.bytes), version: file.version, mode: file.mode & 0o777 } : null
     }
   }
 }

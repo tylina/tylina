@@ -17,12 +17,12 @@ export async function writeDraftContents(draft: PersistedDraftFile): Promise<voi
   for (const path of draft.directories ?? []) await mkdir(path, { recursive: true })
   for (const file of draft.files) {
     if (!await hasBytes(file.storagePath, Buffer.from(file.contents, 'utf8'))) {
-      await writeAtomicTextFile(file.storagePath, file.contents)
+      await writeAtomicTextFile(file.storagePath, file.contents, file.mode)
     }
   }
   for (const resource of draft.resources) {
     const bytes = Buffer.from(resource.contentsBase64, 'base64')
-    if (!await hasBytes(resource.storagePath, bytes)) await writeAtomicBufferFile(resource.storagePath, bytes)
+    if (!await hasBytes(resource.storagePath, bytes)) await writeAtomicBufferFile(resource.storagePath, bytes, resource.mode)
   }
   // A failed content write must not announce a new main or delete files from the previous snapshot.
   await writeAtomicTextFile(draft.metadataPath, `${JSON.stringify(draft.metadata, null, 2)}\n`)

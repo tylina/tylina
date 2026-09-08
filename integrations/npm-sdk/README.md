@@ -81,10 +81,10 @@ provider keys or file URIs. An empty path identifies the root for metadata queri
 
 | Operation | Result | Contract |
 | --- | --- | --- |
-| `stat(path, signal?)` | `{ kind, version, size? }` or `null` | Metadata only; versions are opaque |
-| `readDirectory(path, signal?)` | `{ name, kind, version, size? }[]` | Direct children, no content reads; at most 4096 entries |
+| `stat(path, signal?)` | `{ kind, version, size?, mode? }` or `null` | Metadata only; versions are opaque |
+| `readDirectory(path, signal?)` | `{ name, kind, version, size?, mode? }[]` | Direct children, no content reads; at most 4096 entries |
 | `readDirectoryPage?(path, { cursor?, limit }, signal?)` | `{ entries, nextCursor, version }` | Optional provider pagination; opaque continuations, metadata only |
-| `readFile(path, signal?)` | `{ bytes, version }` or `null` | Exact bytes from one observed version |
+| `readFile(path, signal?)` | `{ bytes, version, mode? }` or `null` | Exact bytes from one observed version |
 
 A host may supply only the `readFile` capability to the embedding when it already owns directory
 navigation. `WorkspaceFileSystem` extends that capability with metadata operations for adapters.
@@ -93,6 +93,15 @@ tree expands. `workspace.filePaths` and `folders` may contain only previously di
 Listings are coalesced and briefly cached; unchanged metadata does not trigger a document refresh.
 The Agent can explore the same directories with `file.list` with `{ directory: 'paper' }`.
 Enumeration must skip internal repository/dependency directories and must not read file content.
+
+Native providers can report ordinary file permission bits as `mode` (`0o000`–`0o777`).
+The Node adapter reports these with the file bytes and directory metadata. The editor keeps known
+permissions in `workspace.fileModes`, keyed by workspace-relative path in embedding/save callbacks.
+Directory moves and Undo/Redo carry this metadata together with the files, so native saves can recreate
+executable and private files with their original permissions. Preserve `fileModes` in your save adapter;
+omit unavailable permissions instead of guessing them. This does not transfer ownership or ACLs,
+and it is not a chmod interface: writing an existing native file preserves its current permissions.
+Permission discovery alone does not create an Undo step.
 
 The standalone Node command owner uses provider pages: `file.list` returns at most 256 entries,
 `total: null`, and `nextCursor`. Pass that cursor with the same directory to continue; do not use

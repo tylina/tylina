@@ -6,6 +6,7 @@ export interface WorkspaceFileStat {
   kind: 'file' | 'directory'
   version: string
   size?: number
+  mode?: number
 }
 export interface WorkspaceDirectoryEntry extends WorkspaceFileStat { name: string }
 export interface WorkspaceDirectoryPageRequest { cursor?: string; limit: number }
@@ -15,7 +16,7 @@ export interface WorkspaceDirectoryPage {
   /** Opaque directory identity/version. A changed directory invalidates a continuation. */
   version: string
 }
-export interface WorkspaceFileContent { bytes: Uint8Array; version: string }
+export interface WorkspaceFileContent { bytes: Uint8Array; version: string; mode?: number }
 export interface WorkspaceFileSystem {
   stat(path: string, signal?: AbortSignal): Promise<WorkspaceFileStat | null>
   /** Direct children and metadata only; never read file contents to list a directory. */

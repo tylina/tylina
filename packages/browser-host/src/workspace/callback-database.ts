@@ -12,7 +12,7 @@ import { discoverWorkspaceDirectory } from './directory-discovery'
 export interface CallbackWorkspaceDatabase extends BrowserWorkspaceDatabase {
   /** Discover already persisted bytes without saving them back or advancing the host version. */
   materializationEpoch(): number
-  materialize(files: { path: string; bytes: Uint8Array }[], signal?: AbortSignal, epoch?: number): Promise<string[]>
+  materialize(files: { path: string; bytes: Uint8Array; mode?: number }[], signal?: AbortSignal, epoch?: number): Promise<string[]>
   discoverDirectory(path: string, entries: WorkspaceDirectoryEntry[], signal?: AbortSignal, epoch?: number): Promise<boolean>
   /** Admit an already persisted host snapshot; the caller then notifies the shared external-edit coordinator. */
   refresh(workspace: PersistedWorkspaceRecord, revision: EmbeddedWorkspaceRevision): Promise<{

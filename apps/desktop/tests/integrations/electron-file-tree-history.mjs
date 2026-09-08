@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -22,6 +22,9 @@ await mkdir(join(project, 'undo-tree/empty'))
 await writeFile(join(project, 'undo-tree/nested/notes.txt'), 'Exact notes\r\n中文')
 await writeFile(join(project, 'undo-tree/nested/data.bin'), Buffer.from([0, 255, 128, 13, 10]))
 await writeFile(join(project, 'undo-tree/empty.bin'), Buffer.alloc(0))
+await chmod(join(project, 'undo-tree/nested/notes.txt'), 0o750)
+await chmod(join(project, 'undo-tree/nested/data.bin'), 0o700)
+await chmod(join(project, 'undo-tree/empty.bin'), 0o600)
 const image = join(project, 'image.png'), renamedImage = join(project, 'renamed.png'), imageBytes = Buffer.from([0, 255, 128, 13, 10])
 await writeFile(image, imageBytes)
 if (draftMode) {
@@ -175,6 +178,8 @@ try {
   console.log('PASS: real file-tree main rename, binary rename/deletion, external imports, atomic Undo/Redo, earlier human history and exact disk bytes')
 } catch (error) {
   if (app) console.error('File-tree drag trace:', await (await app.firstWindow()).evaluate(() => window.fileTreeDragTrace).catch(() => []))
-  if (app) await (await app.firstWindow()).screenshot({ path: join(root, '.benchmarks/electron-file-tree-history-failure.png') }).catch(() => {})
+  if (app) await (await app.firstWindow()).screenshot({ path: join(root, '.benchmarks/electron-file-tree-history-failure.png'), timeout: 3000 }).catch(() => {})
+  app?.process().kill('SIGKILL')
+  app = undefined
   throw error
 } finally { await app?.close(); await rm(directory, { recursive: true, force: true }) }

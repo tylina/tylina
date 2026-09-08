@@ -1,18 +1,20 @@
+import { requireWorkspaceFileMode } from '@tylina/editor-host/workspace-file-modes'
 import { randomUUID } from 'node:crypto'
 import { chmod, link, mkdir, open, rename, rm, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
 
 const ATOMIC_TEMPORARY_FILE_MARKER = `.tylina-${process.pid}-`
 
-export async function writeAtomicTextFile(path: string, contents: string): Promise<void> {
-  await writeAtomicFile(path, contents, 'utf8')
+export async function writeAtomicTextFile(path: string, contents: string, creationMode?: number): Promise<void> {
+  await writeAtomicFile(path, contents, 'utf8', creationMode)
 }
 
 export async function writeAtomicBufferFile(
   path: string,
-  contents: Uint8Array
+  contents: Uint8Array,
+  creationMode?: number
 ): Promise<void> {
-  await writeAtomicFile(path, contents)
+  await writeAtomicFile(path, contents, undefined, creationMode)
 }
 
 export async function writeNewAtomicTextFile(
@@ -60,10 +62,12 @@ export async function writeNewAtomicBufferFile(
 async function writeAtomicFile(
   path: string,
   contents: string | Uint8Array,
-  encoding?: BufferEncoding
+  encoding?: BufferEncoding,
+  creationMode?: number
 ): Promise<void> {
+  if (creationMode !== undefined) requireWorkspaceFileMode(creationMode)
   await mkdir(dirname(path), { recursive: true })
-  const existingMode = await stat(path).then((value) => value.mode).catch(() => undefined)
+  const existingMode = await stat(path).then((value) => value.mode).catch(() => creationMode)
   const temporaryPath = `${path}${ATOMIC_TEMPORARY_FILE_MARKER}${randomUUID()}.tmp`
   const handle = await open(temporaryPath, 'wx', existingMode)
   let prepared = false

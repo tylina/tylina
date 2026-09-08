@@ -4,8 +4,8 @@ import { createNodeWorkspaceFileSystem } from '@tylina/node-runtime/workspace'
 import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
 import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
 
-export type WorkspaceFileEntry = { path: string; kind: 'text'; contents?: string } |
-  { path: string; kind: 'resource'; contentsBase64?: string }
+export type WorkspaceFileEntry = { path: string; kind: 'text'; contents?: string; mode?: number } |
+  { path: string; kind: 'resource'; contentsBase64?: string; mode?: number }
 
 /** Reuse the bounded, version-checked Node filesystem reader. Unloaded entries remain metadata only. */
 export function createWorkspaceEntryReader(rootPath: string) {
@@ -19,8 +19,8 @@ export function createWorkspaceEntryReader(rootPath: string) {
     const file = await fs.readFile(relative)
     if (!file) return null
     const contents = binary ? null : decodeEditableUtf8Text(file.bytes, path)
-    return contents === null ? { path, kind: 'resource', contentsBase64: Buffer.from(file.bytes.buffer, file.bytes.byteOffset, file.bytes.byteLength).toString('base64') }
-      : { path, kind: 'text', contents }
+    return contents === null ? { path, mode: file.mode, kind: 'resource', contentsBase64: Buffer.from(file.bytes.buffer, file.bytes.byteOffset, file.bytes.byteLength).toString('base64') }
+      : { path, kind: 'text', contents, mode: file.mode }
   }
 }
 

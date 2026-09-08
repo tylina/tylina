@@ -61,7 +61,7 @@ export function mergeMovedWorkspaceBaseline(previous: PersistedWorkspaceRecord, 
   }
   for (const path of Object.keys(next.files)) delete resources[path]
   for (const path of Object.keys(next.resources)) delete files[path]
-  return { ...next, files, resources,
+  return { ...next, files, resources, fileModes: { ...moved.fileModes, ...next.fileModes },
     filePaths: [...new Set([...(next.filePaths ?? []), ...(moved.filePaths ?? []), ...Object.keys(files), ...Object.keys(resources)])] }
 }
 

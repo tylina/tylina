@@ -1,3 +1,4 @@
+import { requireWorkspaceFileMode } from '@tylina/editor-host/workspace-file-modes'
 import type { EmbeddedWorkspace } from '@tylina/editor-host/embedded-workspace'
 import type { PersistedWorkspaceRecord, WorkspaceSessionSaveRequest } from '@tylina/editor-host/workspace-persistence'
 import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
@@ -11,6 +12,7 @@ export function readEmbeddedWorkspace(input: EmbeddedWorkspace, rootPath = `/wor
   const path = (relative: string | null) => relative === null ? null : createWorkspacePathChild({ rootPath, relativePath: relative })
   const workspace: PersistedWorkspaceRecord = { rootPath, rootAccess: 'memory', mainFilePath: path(input.mainFile),
     activeSourceFilePath: path(input.activeFile === undefined ? input.mainFile : input.activeFile),
+    fileModes: Object.fromEntries(Object.entries(input.fileModes ?? {}).map(([file, mode]) => [path(file)!, requireWorkspaceFileMode(mode)])),
     files: {}, resources: {}, folders: input.folders?.map((folder) => path(folder)!) }
   let size = 0
   const check = (bytes: number) => {
@@ -43,7 +45,7 @@ export function readEmbeddedWorkspace(input: EmbeddedWorkspace, rootPath = `/wor
 
 export function writeEmbeddedWorkspace(workspace: PersistedWorkspaceRecord, name: string): EmbeddedWorkspace {
   const path = (path: string | null) => path === null ? null : requireWorkspacePath(workspace, path)
-  return { name, mainFile: path(workspace.mainFilePath), activeFile: path(workspace.activeSourceFilePath),
+  return { name, fileModes: Object.fromEntries(Object.entries(workspace.fileModes ?? {}).map(([file, mode]) => [path(file)!, mode])), mainFile: path(workspace.mainFilePath), activeFile: path(workspace.activeSourceFilePath),
     files: Object.fromEntries(Object.values(workspace.files).map((file) => [path(file.path)!, file.contents])),
     resources: Object.fromEntries(Object.values(workspace.resources).map((resource) => [path(resource.path)!, decodeBase64(resource.contentsBase64!)])),
     folders: workspace.folders?.map((folder) => path(folder)!), filePaths: workspace.filePaths?.map((file) => path(file)!) }

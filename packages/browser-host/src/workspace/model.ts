@@ -1,3 +1,4 @@
+import { copyWorkspaceFileModes } from '@tylina/editor-host/workspace-file-modes'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import {
   createWorkspacePathChild, createWorkspacePathRelative, createWorkspacePathParent
@@ -48,6 +49,7 @@ export function moveEntry(workspace: PersistedWorkspaceRecord, from: string, to:
   const next = structuredClone(workspace)
   next.files = Object.fromEntries(Object.entries(next.files).map(([path, file]) => [remap(path)!, { ...file, path: remap(path)! }]))
   next.resources = Object.fromEntries(Object.entries(next.resources).map(([path, file]) => [remap(path)!, { ...file, path: remap(path)! }]))
+  next.fileModes = Object.fromEntries(Object.entries(next.fileModes ?? {}).map(([path, mode]) => [remap(path)!, mode]))
   next.folders = (next.folders ?? []).map((path) => remap(path)!)
   next.mainFilePath = remap(next.mainFilePath)
   next.activeSourceFilePath = remap(next.activeSourceFilePath)
@@ -68,6 +70,7 @@ export function removeEntry(workspace: PersistedWorkspaceRecord, path: string): 
   const next = structuredClone(workspace)
   next.files = Object.fromEntries(Object.entries(next.files).filter(([candidate]) => !containsPath(path, candidate)))
   next.resources = Object.fromEntries(Object.entries(next.resources).filter(([candidate]) => !containsPath(path, candidate)))
+  next.fileModes = Object.fromEntries(Object.entries(next.fileModes ?? {}).filter(([candidate]) => !containsPath(path, candidate)))
   next.folders = next.folders?.filter((candidate) => !containsPath(path, candidate))
   if (next.mainFilePath && containsPath(path, next.mainFilePath)) next.mainFilePath = null
   if (next.activeSourceFilePath && containsPath(path, next.activeSourceFilePath)) next.activeSourceFilePath = null
@@ -90,6 +93,7 @@ export function conflictingPaths(current: PersistedWorkspaceRecord, baseline: Pe
 
 export function validateWorkspace(workspace: PersistedWorkspaceRecord) {
   if (!workspace.rootPath || !workspace.files || !workspace.resources) throw new Error('Invalid workspace record')
+  if (workspace.fileModes) workspace.fileModes = { ...copyWorkspaceFileModes(workspace.rootPath, workspace.fileModes) }
   for (const [path, file] of Object.entries(workspace.files)) {
     if (!requireWorkspacePath(workspace, path) || path !== file.path || typeof file.contents !== 'string') throw new Error('Invalid source file')
     if (workspace.resources[path]) throw new Error('Source file conflicts with a binary resource')
@@ -118,6 +122,14 @@ export function mergeWorkspaceChanges(
   const notApplied = new Set(conflictingPaths(current, desired))
   const conflicts = changed.filter((path) => external.has(path) && notApplied.has(path))
   const next = structuredClone(current)
+  const modes = { ...current.fileModes }
+  for (const path of new Set([...Object.keys(baseline.fileModes ?? {}), ...Object.keys(desired.fileModes ?? {})])) {
+    const before = baseline.fileModes?.[path], after = desired.fileModes?.[path], actual = current.fileModes?.[path]
+    if (before === after) continue
+    if (actual !== before && actual !== after) { conflicts.push(path); continue }
+    if (after === undefined) delete modes[path]; else modes[path] = after
+  }
+  next.fileModes = modes
   for (const path of changed) {
     delete next.files[path]
     delete next.resources[path]

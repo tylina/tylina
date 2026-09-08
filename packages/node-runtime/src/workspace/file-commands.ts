@@ -1,3 +1,4 @@
+import { requireWorkspaceFileMode } from '@tylina/editor-host/workspace-file-modes'
 import { createHash } from 'node:crypto'
 import { posix } from 'node:path'
 import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
@@ -7,7 +8,7 @@ import { commitProjectSnapshot, WorkspaceVersionConflict } from './commit'
 import { readProjectFile, workspaceSizeLimit, fileSizeLimit, type DiskSnapshot } from './snapshot'
 
 export interface NodeWorkspaceDirectoryChange { directory: string; expected: boolean; next: boolean }
-export interface NodeWorkspaceFileChange { file: string; expectedSha256: string | null; bytes: Uint8Array<ArrayBuffer> | null }
+export interface NodeWorkspaceFileChange { file: string; expectedSha256: string | null; bytes: Uint8Array<ArrayBuffer> | null; creationMode?: number }
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
 /** A disk-backed command owner. Only requested files and their parent metadata enter a transaction. */
@@ -40,7 +41,7 @@ export function createNodeWorkspaceFileCommands(root: string) {
       if (previous) before.files.set(file, previous)
       if (change.bytes) {
         const contents = Buffer.from(change.bytes)
-        desired.files.set(file, { bytes: contents, hash: hash(contents), mode: previous?.mode ?? 0o666, version: '' })
+        desired.files.set(file, { bytes: contents, hash: hash(contents), mode: previous?.mode ?? 0o666, creationMode: change.creationMode === undefined ? undefined : requireWorkspaceFileMode(change.creationMode), version: '' })
         for (let directory = posix.dirname(file); directory !== '.'; directory = posix.dirname(directory)) {
           desired.folders.add(directory)
           const entry = await fs.stat(directory, signal)

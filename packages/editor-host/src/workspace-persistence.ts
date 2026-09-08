@@ -49,6 +49,7 @@ export type WorkspaceItemSelection =
   | { kind: 'workspace'; path: string }
 
 export interface PersistedWorkspaceRecord {
+  fileModes?: Record<string, number>
   rootPath: string
   mainFilePath: string | null
   rootAccess?: 'memory' | 'filesystem'

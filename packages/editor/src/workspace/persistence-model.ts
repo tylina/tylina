@@ -212,6 +212,9 @@ export function reconcileWorkspaceFolderSnapshot({
       filePaths
     }),
     folders: reconcileWorkspaceFolders(current.folders, previousDisk.folders, nextDisk.folders),
+    ...((current.fileModes || nextDisk.fileModes) ? { fileModes: Object.fromEntries(
+      Object.entries({ ...current.fileModes, ...nextDisk.fileModes })
+        .filter(([path]) => filePaths.includes(path) || files[path] || resources[path])) } : {}),
     files,
     resources
   }
@@ -255,6 +258,7 @@ export function removeDeletedWorkspacePathFromRecord({
     }),
     ...(current.filePaths ? { filePaths } : {}),
     files,
+    ...(current.fileModes ? { fileModes: Object.fromEntries(Object.entries(current.fileModes).filter(([path]) => !isPathAtOrInside(path, deletedPath))) } : {}),
     resources: Object.fromEntries(Object.entries(current.resources).filter(([path]) => !isPathAtOrInside(path, deletedPath)))
   }
 }
@@ -521,7 +525,7 @@ export function createPersistedWorkspaceRecord({
     ...(workspace.filePaths ? { filePaths: workspace.filePaths } : {}),
     ...((folders ?? workspace.folders) ? { folders: folders ?? workspace.folders } : {}),
     files: workspace.files,
-    resources: workspace.resources
+    resources: workspace.resources, fileModes: workspace.fileModes
   }
 }
 
@@ -561,7 +565,7 @@ function createWorkspaceFromPersistedRecord(
     files: Object.fromEntries(
       Object.entries(record.files).map(([path, file]) => [path, file.contents])
     ),
-    resources: record.resources, folders: record.folders
+    resources: record.resources, folders: record.folders, fileModes: record.fileModes
   })
 }
 

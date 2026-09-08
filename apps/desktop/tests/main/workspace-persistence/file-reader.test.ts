@@ -34,7 +34,7 @@ test('maps virtual drafts and selected root aliases without exposing physical pa
   await writeFile(join(drafts, '20260802-120000', 'main.typ'), 'Draft')
   const result = await readWorkspaceFileContent({ rootPath: draftRoot, path: `${draftRoot}/main.typ` }, drafts)
   expect(new TextDecoder().decode(result!.bytes)).toBe('Draft')
-  expect(Object.keys(result!).sort()).toEqual(['bytes', 'version'])
+  expect(Object.keys(result!).sort()).toEqual(['bytes', 'mode', 'version'])
   const alias = join(root, 'alias'); await symlink(join(drafts, '20260802-120000'), alias)
   expect(new TextDecoder().decode((await readWorkspaceFileContent({ rootPath: alias, path: join(alias, 'main.typ') }, drafts))!.bytes)).toBe('Draft')
 })

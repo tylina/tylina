@@ -66,7 +66,7 @@ export function projectWorkspaceSourceSnapshot(
       rootPath: snapshot.rootPath,
       mainFilePath: snapshot.mainFilePath,
       files,
-      folders: [...snapshot.folders],
+      folders: [...snapshot.folders], fileModes: { ...snapshot.fileModes },
       resources,
       filePaths: projectWorkspaceFilePaths(state.workspace, snapshot),
       sourceRevision: snapshot.revision

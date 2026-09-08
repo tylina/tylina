@@ -1,4 +1,6 @@
-import { lstat, mkdir, readFile, readdir } from 'node:fs/promises'
+import { createNodeWorkspaceFileSystem } from '@tylina/node-runtime/workspace'
+import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
+import { lstat, mkdir, readFile, readdir, realpath } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import type {
@@ -41,10 +43,12 @@ export interface PersistedDraftFile {
   directories?: string[]
   files: Array<{
     storagePath: string
+    mode?: number
     contents: string
   }>
   resources: Array<{
     storagePath: string
+    mode?: number
     contentsBase64: string
   }>
   metadata: PersistedDraftMetadata
@@ -452,9 +456,15 @@ async function readPersistedDraftWorkspaceSnapshot({
       folders
     })
     const files: PersistedWorkspaceRecord['files'] = {}
-    const resources: PersistedWorkspaceRecord['resources'] = {}
+    const resources: PersistedWorkspaceRecord['resources'] = {}, fileModes: Record<string, number> = {}
+    const filesystem = createNodeWorkspaceFileSystem(await realpath(dirPath))
     for (const entry of entries) {
-      const bytes = await readFile(entry.storagePath)
+      const relative = createWorkspacePathRelative({ rootPath: metadata.rootPath, path: entry.virtualPath })
+      if (!relative) throw new Error('Draft file escapes its workspace')
+      const file = await filesystem.readFile(relative)
+      if (!file) throw new Error('Draft file disappeared while being read')
+      const bytes = Buffer.from(file.bytes)
+      if (file.mode !== undefined) fileModes[entry.virtualPath] = file.mode
       const text = decodeEditableUtf8Text(bytes, entry.virtualPath)
       if (text !== null) {
         files[entry.virtualPath] = {
@@ -476,7 +486,7 @@ async function readPersistedDraftWorkspaceSnapshot({
     }
 
     return {
-      rootPath: metadata.rootPath,
+      rootPath: metadata.rootPath, fileModes,
       ...(folders.length ? { folders } : {}),
       mainFilePath: metadata.mainFilePath,
       activeSourceFilePath: metadata.activeSourceFilePath && files[metadata.activeSourceFilePath]
@@ -515,7 +525,7 @@ export function createPersistedDraftFile({
       rootPath: workspace.rootPath,
       virtualPath: file.path
     })
-    return storagePath ? [{ storagePath, contents: file.contents }] : []
+    return storagePath ? [{ storagePath, contents: file.contents, mode: workspace.fileModes?.[file.path] }] : []
   })
   const resources = Object.values(workspace.resources).flatMap((resource) => {
     const storagePath = createDraftStoragePath({
@@ -524,7 +534,7 @@ export function createPersistedDraftFile({
       virtualPath: resource.path
     })
     return storagePath && resource.contentsBase64 !== undefined
-      ? [{ storagePath, contentsBase64: resource.contentsBase64 }]
+      ? [{ storagePath, contentsBase64: resource.contentsBase64, mode: workspace.fileModes?.[resource.path] }]
       : []
   })
 

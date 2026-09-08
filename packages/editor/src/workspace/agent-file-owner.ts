@@ -1,3 +1,4 @@
+import { requireWorkspaceFileMode } from '@tylina/editor-host/workspace-file-modes'
 import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
 import type { MutableRefObject } from 'react'
 import type { WorkspaceEntryOwner } from './directory-entry-actions'
@@ -72,6 +73,7 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Workspac
       if (text !== null) { files[path] = { path, contents: text }; delete resources[path] }
       else resources[path] = { path, kind: current.resources[path]?.kind ?? 'other', contentsBase64: encodeBase64(file.bytes) }
       const next = { ...current, files, resources,
+        fileModes: { ...current.fileModes, ...(file.mode === undefined ? {} : { [path]: requireWorkspaceFileMode(file.mode) }) },
         filePaths: [...new Set([...(current.filePaths ?? []), path])] }
       if (browsingWorkspaceRef.current) {
         options.setBrowsingWorkspace(next, { history: 'admission' })
@@ -88,6 +90,7 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Workspac
         else { baselineFiles[path] = files[path]; delete baselineResources[path] }
         diskWorkspaceRef.current = { ...disk,
           files: baselineFiles, resources: baselineResources,
+          fileModes: { ...disk.fileModes, ...(next.fileModes[path] === undefined ? {} : { [path]: next.fileModes[path] }) },
           filePaths: [...new Set([...(disk.filePaths ?? []), path])] }
       }
     },
@@ -99,7 +102,7 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Workspac
       const current = snapshot(), baseline = diskWorkspaceRef.current
       if (options.identity() !== identity || current.rootPath !== before.rootPath) throw new Error('The Agent workspace is no longer open')
       const filePaths = new Set(current.filePaths ?? Object.keys(current.files)), folders = new Set(current.folders ?? [])
-      const discoveredFolders: string[] = []
+      const discoveredFolders: string[] = [], fileModes = { ...current.fileModes }
       for (const entry of entries) {
         const child = createWorkspacePathChild({ rootPath: path, relativePath: entry.name })
         if (!hasEntry(current, child) && baseline?.rootPath === current.rootPath && hasEntry(baseline, child)) continue
@@ -107,17 +110,20 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Workspac
           if (!folders.has(child)) discoveredFolders.push(child)
           folders.add(child)
         }
-        else filePaths.add(child)
+        else {
+          filePaths.add(child)
+          if (entry.mode !== undefined) fileModes[child] = requireWorkspaceFileMode(entry.mode)
+        }
       }
-      const next = { ...current, filePaths: [...filePaths], folders: [...folders] }
+      const next = { ...current, fileModes, filePaths: [...filePaths], folders: [...folders] }
       if (browsingWorkspaceRef.current) {
         options.setBrowsingWorkspace(next, { history: 'admission' })
       } else {
         if (!canEdit()) throw new Error('Finish the current composition or source draft before loading a directory')
         options.replaceEditorState(applyWorkspaceFolderRefreshToEditorState(editorStateRef.current, next), { history: 'admission' })
       }
-      if (baseline?.rootPath === current.rootPath && discoveredFolders.length) {
-        diskWorkspaceRef.current = { ...baseline, folders: [...new Set([...(baseline.folders ?? []), ...discoveredFolders])] }
+      if (baseline?.rootPath === current.rootPath) {
+        diskWorkspaceRef.current = { ...baseline, fileModes: { ...baseline.fileModes, ...fileModes }, folders: [...new Set([...(baseline.folders ?? []), ...discoveredFolders])] }
       }
       folderPathsRef.current = next.folders; options.setFolderPaths(next.folders)
     } : undefined,

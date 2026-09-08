@@ -25,6 +25,7 @@ const sessionFixture: PersistedWorkspaceSession = {
       rootPath: draftRootPath,
       mainFilePath: draftMainFilePath,
       activeSourceFilePath: draftMainFilePath,
+      fileModes: { [draftMainFilePath]: 0o640 },
       files: {
         [draftMainFilePath]: { path: draftMainFilePath, contents: '= Main\n' }
       },
@@ -894,6 +895,7 @@ describe('workspace persistence service', () => {
           rootPath: draftRootPath,
           mainFilePath: draftMainFilePath,
           activeSourceFilePath: draftMainFilePath,
+          fileModes: { [draftMainFilePath]: 0o666 & ~process.umask() },
           files: {
             [draftMainFilePath]: { path: draftMainFilePath, contents: '= Draft\n' }
           },

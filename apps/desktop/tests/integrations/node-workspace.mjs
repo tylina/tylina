@@ -21,6 +21,28 @@ async function setup(t) {
   return { directory, pool, store: await pool.get(directory) }
 }
 
+test('standalone workspace snapshots preserve native permissions across directory moves and restoration', async t => {
+  const { directory, store } = await setup(t)
+  await mkdir(join(directory, 'old'))
+  await writeFile(join(directory, 'old/run.sh'), '#!/bin/sh\ntrue\n')
+  await chmod(join(directory, 'old/run.sh'), 0o750)
+  await writeFile(join(directory, 'old/data.bin'), Buffer.from([0, 255]))
+  await chmod(join(directory, 'old/data.bin'), 0o600)
+  const before = await store.read()
+  assert.deepEqual(before.workspace.fileModes, { 'old/run.sh': 0o750, 'old/data.bin': 0o600 })
+  const moved = { ...before.workspace, folders: ['new'], files: { 'new/run.sh': before.workspace.files['old/run.sh'] },
+    resources: { 'new/data.bin': before.workspace.resources['old/data.bin'] },
+    fileModes: { 'new/run.sh': 0o750, 'new/data.bin': 0o600 } }
+  await store.save(moved, before.revision)
+  assert.equal((await stat(join(directory, 'new/run.sh'))).mode & 0o777, 0o750)
+  assert.equal((await stat(join(directory, 'new/data.bin'))).mode & 0o777, 0o600)
+  const after = await store.read()
+  await store.save(before.workspace, after.revision)
+  assert.equal((await stat(join(directory, 'old/run.sh'))).mode & 0o777, 0o750)
+  assert.equal((await stat(join(directory, 'old/data.bin'))).mode & 0o777, 0o600)
+  assert.equal(await readFile(join(directory, 'old/run.sh'), 'utf8'), '#!/bin/sh\ntrue\n')
+})
+
 test('native project snapshots preserve exact source/resources and keep main selection explicit', async (t) => {
   const { directory, store } = await setup(t)
   for (const folder of ['.git', 'node_modules', 'empty', 'images']) await mkdir(join(directory, folder))

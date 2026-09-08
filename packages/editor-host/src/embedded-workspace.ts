@@ -1,5 +1,7 @@
 /** Only source and resource bytes. Paths are canonical, workspace-relative paths. */
 export interface EmbeddedWorkspace {
+  /** Optional ordinary native file permissions, keyed by workspace-relative path. */
+  fileModes?: Record<string, number>
   name: string
   mainFile: string | null
   activeFile?: string | null
