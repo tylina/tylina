@@ -182,3 +182,89 @@ test('file-tree rename preserves human history and admits only the chosen binary
   expect(errors).toEqual([])
   await page.evaluate(() => (window as any).editor.dispose())
 })
+test('directory rename and delete preserve a lazy subtree and empty folders through Undo and Redo', async ({ page }) => {
+  test.setTimeout(120_000)
+  await page.route('**/directory-history-host', route => route.fulfill({ contentType: 'text/html', body:
+    '<!doctype html><html><body style="margin:0"><div id="editor" style="height:100vh"></div></body></html>' }))
+  await page.goto('/directory-history-host')
+  await page.evaluate(async () => {
+    const url = '/tylina-embed.js'
+    const { createTylinaEditor } = await import(/* @vite-ignore */ url)
+    const bytes = new Map<string, Uint8Array>([
+      ['main.typ', new TextEncoder().encode('= Directory history\n')],
+      ['chapters/nested/notes.txt', new TextEncoder().encode('Exact notes\r\n中文')],
+      ['chapters/nested/image.bin', new Uint8Array([0, 255, 128, 13, 10])],
+      ['chapters/empty.bin', new Uint8Array()]
+    ])
+    let folders = ['chapters', 'chapters/nested', 'chapters/empty', 'unrelated']
+    const reads: string[] = [], lists: string[] = [], saves: any[] = []
+    const editor = await createTylinaEditor(document.getElementById('editor'), {
+      editorUrl: '/embed.html', tools: true, locale: 'en', theme: 'light',
+      workspace: { name: 'Directory history', mainFile: 'main.typ', files: { 'main.typ': '= Directory history\n' },
+        filePaths: ['main.typ'], folders: ['chapters', 'unrelated'] },
+      fileSystem: {
+        async readFile(path: string) {
+          reads.push(path)
+          if (path.startsWith('unrelated')) throw new Error('Unrelated data must stay lazy')
+          const content = bytes.get(path)
+          return content ? { bytes: content, version: 'fixture' } : null
+        },
+        async readDirectory(path: string) {
+          lists.push(path)
+          if (path.startsWith('unrelated')) throw new Error('Unrelated directories must stay lazy')
+          const prefix = path ? `${path}/` : ''
+          return [...folders.map(name => ({ name, kind: 'directory' })), ...[...bytes.keys()].map(name => ({ name, kind: 'file' }))]
+            .filter(entry => entry.name.startsWith(prefix) && !entry.name.slice(prefix.length).includes('/'))
+            .map(entry => ({ ...entry, name: entry.name.slice(prefix.length), version: 'fixture' }))
+        }
+      },
+      async onSave(workspace: any, context: any) {
+        saves.push({ workspace, removals: context.removals })
+        for (const path of context.removals.removedFiles) bytes.delete(path)
+        for (const [path, text] of Object.entries(workspace.files)) bytes.set(path, new TextEncoder().encode(text as string))
+        for (const [path, data] of Object.entries(workspace.resources ?? {})) bytes.set(path, data as Uint8Array)
+        folders = workspace.folders ?? []
+      }
+    })
+    Object.assign(window, { directoryEditor: editor, directoryReads: reads, directoryLists: lists, directorySaves: saves })
+  })
+  const frame = page.frameLocator('#editor iframe')
+  await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+  const call = (command: string, args = {}) => page.evaluate(({ command, args }) =>
+    (window as any).directoryEditor.callTool('tylina', { command, args }), { command, args })
+  await call('view.set', { target: 'workspace', value: true })
+  await call('view.set', { target: 'workspaceView', value: 'files' })
+  await call('view.set', { target: 'mode', value: 'split' })
+  const source = frame.getByTestId('monaco-source-editor')
+  const saved = () => page.evaluate(() => {
+    const latest = (window as any).directorySaves.at(-1)?.workspace
+    return latest && { files: latest.files, folders: latest.folders,
+      resources: Object.fromEntries(Object.entries(latest.resources ?? {}).map(([path, bytes]) => [path, Array.from(bytes as Uint8Array)])) }
+  })
+  const history = async (redo = false) => {
+    await source.click({ position: { x: 140, y: 12 } })
+    await page.keyboard.press(redo ? 'ControlOrMeta+Shift+Z' : 'ControlOrMeta+Z')
+  }
+  const assertTree = async (name: string) => {
+    await expect.poll(saved).toMatchObject({ files: { [`${name}/nested/notes.txt`]: 'Exact notes\r\n中文', [`${name}/empty.bin`]: '' },
+      resources: { [`${name}/nested/image.bin`]: [0, 255, 128, 13, 10] } })
+    expect((await saved()).folders).toContain(`${name}/empty`)
+  }
+  await frame.locator('.workspaceFolderItem').filter({ hasText: 'chapters' }).click({ button: 'right' })
+  await frame.getByRole('menuitem', { name: 'Rename', exact: true }).click()
+  await frame.getByRole('textbox', { name: 'Rename', exact: true }).fill('renamed')
+  await frame.getByRole('textbox', { name: 'Rename', exact: true }).press('Enter')
+  await assertTree('renamed')
+  await history(); await assertTree('chapters')
+  await history(true); await assertTree('renamed')
+  await frame.locator('.workspaceFolderItem').filter({ hasText: 'renamed' }).click({ button: 'right' })
+  await frame.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+  await frame.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect.poll(async () => (await saved()).folders).not.toContain('renamed')
+  await history(); await assertTree('renamed')
+  await history(true)
+  await expect.poll(async () => (await saved()).folders).not.toContain('renamed')
+  expect(await page.evaluate(() => (window as any).directoryReads.some((path: string) => path.startsWith('unrelated')))).toBe(false)
+  expect(await page.evaluate(() => (window as any).directoryLists.some((path: string) => path.startsWith('unrelated')))).toBe(false)
+  await page.screenshot({ path: '../../.benchmarks/web-directory-history.png' })
+})

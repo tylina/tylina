@@ -94,3 +94,22 @@ test('a disk refresh classifying an unloaded resource does not add a spurious Un
   expect(runtime.repository.getSnapshot().files.get('/workspace/chapter.typ')?.text.getText()).toBe('A loaded chapter')
   expect(runtime.repository.getSnapshot().resources.has('/workspace/resource.bin')).toBe(true)
 })
+test('reading text from an unloaded resource placeholder preserves earlier human Undo', async () => {
+  const { runtime, model, next } = setup()
+  const path = '/workspace/notes.txt'
+  runtime.syncWorkspace({ ...next, resources: { [path]: { path, kind: 'other' } } }, { history: 'admission' })
+  runtime.syncWorkspace({ ...next, files: { ...next.files, [path]: { path, contents: '' } }, resources: {} }, { history: 'admission' })
+  expect(runtime.repository.getSnapshot().files.get(path)?.text.getText()).toBe('')
+  expect(runtime.repository.getSnapshot().resources.has(path)).toBe(false)
+  expect((await runtime.repository.undo(next.mainFilePath)).status).toBe('applied')
+  expect(model.getValue()).toBe('Main')
+  expect(runtime.repository.getSnapshot().files.has(path)).toBe(true)
+})
+
+test('loaded zero-byte resource contents cannot be reclassified as text through admission', () => {
+  const { runtime, next } = setup()
+  const path = '/workspace/empty.bin'
+  runtime.syncWorkspace({ ...next, resources: { [path]: { path, kind: 'other', contentsBase64: '' } } }, { history: 'admission' })
+  expect(() => runtime.syncWorkspace({ ...next, files: { ...next.files, [path]: { path, contents: '' } }, resources: {} },
+    { history: 'admission' })).toThrow('cannot replace an existing resource')
+})

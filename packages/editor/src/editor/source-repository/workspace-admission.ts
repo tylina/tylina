@@ -10,6 +10,9 @@ export function assertWorkspaceAdmission(current: WorkspaceSourceSnapshot, next:
   }
   for (const [path, resource] of current.resources) {
     const incoming = next.resources?.[path]
+    // An unmaterialized index entry has no authored byte kind yet. The host's
+    // actual read may establish text, including an empty UTF-8 file.
+    if (resource.contentsBase64 === undefined && next.files[path] !== undefined && !incoming) continue
     if (!incoming || incoming.kind !== resource.kind || (resource.contentsBase64 !== undefined &&
       incoming.contentsBase64 !== resource.contentsBase64)) throw new Error('Workspace admission cannot replace an existing resource')
   }

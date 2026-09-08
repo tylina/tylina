@@ -37,3 +37,13 @@ test('missing move and delete receipts cannot alter canonical paths', async () =
   expect(actions.applyRecord).not.toHaveBeenCalled()
   expect(actions.applyRename).not.toHaveBeenCalled()
 })
+test('canonical directory persistence joins the write queue only after its entry mutation releases it', async () => {
+  const queue = createWorkspaceWriteQueue(), events: string[] = []
+  const api = { deleteWorkspaceEntry: vi.fn() } as unknown as WorkspacePersistenceApi
+  const actions = createWorkspaceEntryActions({ api, prepare: async () => true, queue,
+    directoryAction: async () => { events.push('canonical'); return () => queue.run(async () => { events.push('saved'); return true }) },
+    applyRecord: vi.fn(), applyRename: vi.fn() })
+  expect(await actions.handleDeleteWorkspaceEntry({ rootPath: '/project', path: '/project/folder', currentMainFilePath: null })).toBe(true)
+  expect(events).toEqual(['canonical', 'saved'])
+  expect(api.deleteWorkspaceEntry).not.toHaveBeenCalled()
+})

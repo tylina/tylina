@@ -1,6 +1,7 @@
 import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
 import type { MutableRefObject } from 'react'
-import type { CanonicalFileOwner } from '@tylina/agent-tools/canonical-files'
+import type { WorkspaceEntryOwner } from './directory-entry-actions'
+import { remapEditorWorkspacePaths } from './path-move'
 import type { PersistedWorkspaceRecord, WorkspacePersistenceApi } from '@tylina/editor-host/workspace-persistence'
 import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
 import { encodeBase64 } from '@tylina/editor-host/base64'
@@ -25,7 +26,7 @@ export interface EditorFileOwnerOptions {
 }
 
 /** The workspace session owns canonical state, disk baselines and History; Agent commands only invoke it. */
-export function createEditorFileOwner(options: EditorFileOwnerOptions): CanonicalFileOwner {
+export function createEditorFileOwner(options: EditorFileOwnerOptions): WorkspaceEntryOwner {
   const { api, editorStateRef, browsingWorkspaceRef, diskWorkspaceRef, folderPathsRef } = options
   const snapshot = () => {
     const state = editorStateRef.current
@@ -42,6 +43,17 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Canonica
   const hasEntry = (record: PersistedWorkspaceRecord, path: string) => Boolean(record.files[path] || record.resources[path] || record.filePaths?.includes(path))
   return {
     identity: options.identity, snapshot, canEdit, persist: options.persist,
+    applyEntrySnapshot(next, move) {
+      if (!canEdit() || next.rootPath !== snapshot().rootPath) throw new Error('The workspace cannot accept this folder change')
+      if (browsingWorkspaceRef.current || next.mainFilePath === null) {
+        options.setBrowsingWorkspace(next, { history: 'external' })
+      } else {
+        const state = editorStateRef.current
+        options.replaceEditorState(move ? remapEditorWorkspacePaths(state, move)
+          : applyWorkspaceFolderRefreshToEditorState(state, next), { history: 'external' })
+      }
+      folderPathsRef.current = next.folders ?? []; options.setFolderPaths(folderPathsRef.current)
+    },
     async materialize(path, signal) {
       signal?.throwIfAborted()
       const before = snapshot(), identity = options.identity()
@@ -71,17 +83,18 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Canonica
       // Only admitted original bytes become a comparison baseline. A rejection must not advance it.
       const disk = diskWorkspaceRef.current
       if (disk?.rootPath === current.rootPath) {
+        const baselineFiles = { ...disk.files }, baselineResources = { ...disk.resources }
+        if (text === null) { baselineResources[path] = resources[path]; delete baselineFiles[path] }
+        else { baselineFiles[path] = files[path]; delete baselineResources[path] }
         diskWorkspaceRef.current = { ...disk,
-          files: text === null ? disk.files : { ...disk.files, [path]: files[path] },
-          resources: text === null ? { ...disk.resources, [path]: resources[path] } : disk.resources,
+          files: baselineFiles, resources: baselineResources,
           filePaths: [...new Set([...(disk.filePaths ?? []), path])] }
       }
     },
-    async discoverDirectory(path, signal) {
-      if (!api.readWorkspaceDirectoryEntries) return
+    discoverDirectory: api.readWorkspaceDirectoryEntries ? async (path, signal) => {
       signal?.throwIfAborted()
       const before = snapshot(), identity = options.identity()
-      const entries = await api.readWorkspaceDirectoryEntries({ rootPath: before.rootPath, path }, signal)
+      const entries = await api.readWorkspaceDirectoryEntries!({ rootPath: before.rootPath, path }, signal)
       signal?.throwIfAborted()
       const current = snapshot(), baseline = diskWorkspaceRef.current
       if (options.identity() !== identity || current.rootPath !== before.rootPath) throw new Error('The Agent workspace is no longer open')
@@ -107,7 +120,7 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Canonica
         diskWorkspaceRef.current = { ...baseline, folders: [...new Set([...(baseline.folders ?? []), ...discoveredFolders])] }
       }
       folderPathsRef.current = next.folders; options.setFolderPaths(next.folders)
-    },
+    } : undefined,
     commit(changes) {
       if (!canEdit()) throw new Error('Finish the current composition or source draft before changing files')
       const current = snapshot(), state = editorStateRef.current

@@ -75,6 +75,7 @@ import { acceptExternalWorkspaceConflictVersion } from './conflict-resolution'
 import { createWorkspacePathActions } from './workspace-path-actions'
 import { createWorkspaceEntryActions } from './workspace-entry-actions'
 import { isLoadedWorkspaceFile, mergeMovedWorkspaceBaseline, prepareWorkspaceEntryHistory } from './workspace-entry-history'
+import { createDirectoryEntryAction } from './directory-entry-actions'
 import { useEditorHost } from '../app/editor-host'
 import type { WorkspaceSessionController } from './workspace-session-controller'
 export type { WorkspaceSessionController } from './workspace-session-controller'
@@ -820,6 +821,7 @@ export function useWorkspaceSession({
     prepare: () => workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow),
     queue: workspaceWriteQueue,
     preparePath: agentFileOwner ? (request) => prepareWorkspaceEntryHistory(agentFileOwner, request) : undefined,
+    directoryAction: agentFileOwner ? createDirectoryEntryAction(agentFileOwner) : undefined,
     applyRecord: applyWorkspaceMutationRecord,
     applyRename: applyWorkspaceRenameMutationResult
   })

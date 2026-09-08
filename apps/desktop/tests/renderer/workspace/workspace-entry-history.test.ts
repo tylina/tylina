@@ -18,13 +18,31 @@ function setup() {
     canEdit: () => true, commit() {}, persist: async () => true }
   return { owner, materialize, switchWorkspace: () => { identity = 'second' } }
 }
-test('file-tree operations admit only the selected file and never recurse through directories', async () => {
+test('file-tree operations admit only the selected file and reject unenumerable directories', async () => {
   const f = setup()
   await prepareWorkspaceEntryHistory(f.owner, { rootPath: '/project', path })
   expect(f.materialize).toHaveBeenCalledExactlyOnceWith(path)
   await prepareWorkspaceEntryHistory(f.owner, { rootPath: '/project', path })
-  await prepareWorkspaceEntryHistory(f.owner, { rootPath: '/project', path: '/project/large' })
+  await expect(prepareWorkspaceEntryHistory(f.owner, { rootPath: '/project', path: '/project/large' })).rejects.toThrow('cannot enumerate')
   expect(f.materialize).toHaveBeenCalledTimes(1)
+})
+
+test('directory preparation discovers nested entries but never reads unrelated siblings', async () => {
+  const f = setup(), root = '/project/large', nested = `${root}/nested`
+  f.owner.snapshot().folders!.push(nested)
+  f.owner.snapshot().filePaths!.push(`${nested}/data.bin`)
+  const discover = vi.fn(async () => {})
+  f.owner.discoverDirectory = discover
+  await prepareWorkspaceEntryHistory(f.owner, { rootPath: '/project', path: root })
+  expect(discover.mock.calls.map(([path]) => path)).toEqual([root, nested])
+  expect(f.materialize).toHaveBeenCalledExactlyOnceWith(`${nested}/data.bin`)
+})
+
+test('a failed directory read prevents content admission and any path mutation', async () => {
+  const f = setup()
+  f.owner.discoverDirectory = async () => { throw new Error('Directory unavailable') }
+  await expect(prepareWorkspaceEntryHistory(f.owner, { rootPath: '/project', path: '/project/large' })).rejects.toThrow('Directory unavailable')
+  expect(f.materialize).not.toHaveBeenCalled()
 })
 test('a workspace switch during admission prevents the pending file-tree operation', async () => {
   const f = setup()

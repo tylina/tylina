@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { verifyFileTreeImport } from './file-tree-import-check.mjs'
+import { verifyDirectoryHistory } from './directory-history-check.mjs'
 
 const root = fileURLToPath(new URL('../../../../', import.meta.url))
 const require = createRequire(join(root, 'apps/desktop/package.json'))
@@ -16,6 +17,11 @@ const workspaceIdentity = draftMode ? '/drafts/file-tree' : project
 const main = join(project, 'main.typ'), renamed = join(project, 'renamed.typ')
 await mkdir(project, { recursive: true }); await writeFile(main, '= Original\n')
 await mkdir(join(project, 'chapters'))
+await mkdir(join(project, 'undo-tree/nested'), { recursive: true })
+await mkdir(join(project, 'undo-tree/empty'))
+await writeFile(join(project, 'undo-tree/nested/notes.txt'), 'Exact notes\r\n中文')
+await writeFile(join(project, 'undo-tree/nested/data.bin'), Buffer.from([0, 255, 128, 13, 10]))
+await writeFile(join(project, 'undo-tree/empty.bin'), Buffer.alloc(0))
 const image = join(project, 'image.png'), renamedImage = join(project, 'renamed.png'), imageBytes = Buffer.from([0, 255, 128, 13, 10])
 await writeFile(image, imageBytes)
 if (draftMode) {
@@ -57,6 +63,16 @@ try {
   const page = await app.firstWindow(), errors = []
   page.on('pageerror', error => errors.push(error.message))
   await expect(page.getByTestId('tylina-root')).toBeVisible({ timeout: 30_000 })
+  await page.evaluate(() => {
+    const trace = []; window.fileTreeDragTrace = trace
+    for (const type of ['dragstart', 'dragenter', 'dragover', 'drop', 'dragend']) {
+      document.addEventListener(type, event => {
+        trace.push({ type, at: performance.now(), target: event.target?.className,
+          x: event.clientX, y: event.clientY, types: [...event.dataTransfer.types] })
+        if (trace.length > 128) trace.shift()
+      }, true)
+    }
+  })
   await page.evaluate(() => window.tylina.editorSettings.updateLocale('en'))
   if (!draftMode) {
     await app.evaluate(({ dialog, BrowserWindow }, project) => {
@@ -123,6 +139,7 @@ try {
   await expect.poll(() => readFile(movedMain, 'utf8').catch(() => null)).toBe('= Original\nx')
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
   await verifyFileTreeImport({ page, project, temporary: directory, history, expect })
+  await verifyDirectoryHistory({ page, project, history, expect })
   {
     await page.locator('[data-workspace-action="new-folder"]').click()
     await page.locator('[data-workspace-tree-inline-editor] input').fill('empty')
@@ -157,6 +174,7 @@ try {
   assert.deepEqual(errors, [])
   console.log('PASS: real file-tree main rename, binary rename/deletion, external imports, atomic Undo/Redo, earlier human history and exact disk bytes')
 } catch (error) {
+  if (app) console.error('File-tree drag trace:', await (await app.firstWindow()).evaluate(() => window.fileTreeDragTrace).catch(() => []))
   if (app) await (await app.firstWindow()).screenshot({ path: join(root, '.benchmarks/electron-file-tree-history-failure.png') }).catch(() => {})
   throw error
 } finally { await app?.close(); await rm(directory, { recursive: true, force: true }) }

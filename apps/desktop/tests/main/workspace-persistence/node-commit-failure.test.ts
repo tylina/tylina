@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -9,6 +9,21 @@ const directories: string[] = []
 afterEach(async () => {
   vi.restoreAllMocks()
   await Promise.all(directories.splice(0).map(path => rm(path, { recursive: true, force: true })))
+})
+
+test('a concurrent child prevents directory removal and guarded rollback restores only owned files', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'tylina-directory-recovery-')))
+  directories.push(root)
+  await mkdir(join(root, 'tree'))
+  await writeFile(join(root, 'main.typ'), '= Main')
+  await writeFile(join(root, 'tree/notes.typ'), '= Original notes')
+  const before = await snapshot.readProjectSnapshot(root)
+  const desired = snapshot.snapshotFromWorkspace({ name: 'Directory recovery', mainFile: 'main.typ',
+    files: { 'main.typ': '= Main' }, folders: [] })
+  await writeFile(join(root, 'tree/external.typ'), '= Concurrent file')
+  await expect(commitProjectSnapshot(root, before, desired)).rejects.toMatchObject({ code: 'ENOTEMPTY' })
+  expect(await readFile(join(root, 'tree/notes.typ'), 'utf8')).toBe('= Original notes')
+  expect(await readFile(join(root, 'tree/external.typ'), 'utf8')).toBe('= Concurrent file')
 })
 
 test.each(['replace', 'create', 'delete', 'external-change'] as const)(
