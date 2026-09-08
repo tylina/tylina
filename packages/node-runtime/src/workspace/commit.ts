@@ -1,4 +1,4 @@
-import { chmod, mkdir, rmdir, unlink } from 'node:fs/promises'
+import { chmod, lstat, mkdir, rmdir, unlink } from 'node:fs/promises'
 import { writeAtomicBufferFile, writeNewAtomicBufferFile } from '../atomic-file'
 import { checkWorkspacePath, isFileError, nativeWorkspacePath } from './paths'
 import { readProjectFile, type DiskSnapshot, type WorkspaceFile } from './snapshot'
@@ -8,6 +8,7 @@ export class WorkspaceVersionConflict extends Error {
 }
 
 interface AppliedChange { path: string; before: WorkspaceFile | null; after?: WorkspaceFile | null }
+interface RemovedDirectory { path: string; mode: number }
 const sameFile = (a: WorkspaceFile | null | undefined, b: WorkspaceFile | null | undefined) => a?.hash === b?.hash
 const publications = new Map<string, Promise<void>>()
 
@@ -34,7 +35,7 @@ async function publishSnapshot(root: string, before: DiskSnapshot, desired: Disk
     // Filesystem readers need not expose native permission bits; rollback uses the actual host metadata.
     if (current) before.files.set(path, current)
   }
-  const applied: AppliedChange[] = [], created: string[] = [], removed: string[] = []
+  const applied: AppliedChange[] = [], created: string[] = [], removed: RemovedDirectory[] = []
   try {
     for (const path of addedFolders) {
       signal?.throwIfAborted(); await checkWorkspacePath(root, path)
@@ -59,12 +60,20 @@ async function publishSnapshot(root: string, before: DiskSnapshot, desired: Disk
     }
     for (const path of removedFolders) {
       signal?.throwIfAborted(); await checkWorkspacePath(root, path)
-      await rmdir(nativeWorkspacePath(root, path)); removed.push(path)
+      const nativePath = nativeWorkspacePath(root, path)
+      const info = await lstat(nativePath)
+      await rmdir(nativePath); removed.push({ path, mode: info.mode & 0o777 })
     }
   } catch (error) {
     const incomplete: string[] = []
-    for (const path of removed.reverse()) {
-      try { await checkWorkspacePath(root, path); await mkdir(nativeWorkspacePath(root, path)) }
+    for (const { path, mode } of removed.reverse()) {
+      try {
+        await checkWorkspacePath(root, path)
+        const nativePath = nativeWorkspacePath(root, path)
+        await mkdir(nativePath, { mode })
+        // mkdir applies the process umask; restore the observed ordinary bits exactly.
+        await chmod(nativePath, mode)
+      }
       catch { incomplete.push(path) }
     }
     for (const change of applied.reverse()) {
