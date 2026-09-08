@@ -434,7 +434,7 @@ export function createInteractionObservationMetrics({
           ),
           documentCopyFocusReturned: createValueSummary(
             documentCopy.map(
-              (interaction) => interaction.returnedFocus === 'document-preview' ? 1 : 0
+              (interaction) => interaction.returnedFocus === 'document-input-bridge' ? 1 : 0
             ),
             'boolean'
           )

@@ -52,7 +52,7 @@ function copyInteraction(overrides) {
     sourceRevisionDelta: 0,
     clipboardChoicesVerified: 4,
     reverseSelectionVerified: true,
-    returnedFocus: 'document-preview',
+    returnedFocus: 'document-input-bridge',
     ...overrides
   }
 }

@@ -76,13 +76,17 @@ export async function verifyDocumentCopyInteraction(
     return {
       activeTag: active?.tagName ?? null,
       activeTestId: active?.getAttribute?.('data-testid') ?? null,
+      inputEnabled: active?.getAttribute?.('data-input-enabled') === 'true',
+      readOnly: active?.readOnly ?? true,
+      disabled: active?.disabled ?? true,
       sourceRevision: detail?.sourceRevision ?? null,
       selectionStart: range?.start.offset ?? null,
       selectionEnd: range?.end.offset ?? null
     }
   })()`)
   if (
-    dismissedState.activeTestId !== 'document-preview' ||
+    dismissedState.activeTestId !== 'document-input-bridge' ||
+    !dismissedState.inputEnabled || dismissedState.readOnly || dismissedState.disabled ||
     dismissedState.sourceRevision !== baseRevision ||
     dismissedState.selectionStart !== startOffset ||
     dismissedState.selectionEnd !== endOffset
