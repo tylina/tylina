@@ -103,7 +103,7 @@ function projectWorkspaceFilePaths(workspace: WorkspaceState, snapshot: Workspac
     ...(workspace.rootPath === snapshot.rootPath ? workspace.filePaths ?? [] : [])
       .filter((path) => (!workspace.files[path] && !workspace.resources[path]) ||
         snapshot.files.has(path) || snapshot.resources.has(path)),
-    ...snapshot.files.keys()
+    ...snapshot.files.keys(), ...snapshot.resources.keys()
   ])]
 }
 

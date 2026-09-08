@@ -1,0 +1,89 @@
+import { expect, test } from '@playwright/test'
+
+test('file-tree rename preserves human history and admits only the chosen binary file for Undo', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => { if (message.type() === 'error') console.log('Browser error:', message.text()) })
+  await page.route('**/file-tree-history-host', route => route.fulfill({ contentType: 'text/html', body:
+    '<!doctype html><html><body style="margin:0"><div id="editor" style="height:100vh"></div></body></html>' }))
+  await page.goto('/file-tree-history-host')
+  await page.evaluate(async () => {
+    const url = '/tylina-embed.js'
+    const { createTylinaEditor } = await import(/* @vite-ignore */ url)
+    const reads: string[] = [], saves: any[] = []
+    const editor = await createTylinaEditor(document.getElementById('editor'), {
+      editorUrl: '/embed.html', tools: true, locale: 'en', theme: 'light',
+      workspace: { name: 'File history', mainFile: 'main.typ', files: { 'main.typ': '= Original\n' },
+        filePaths: ['main.typ', 'image.png', 'unrelated.bin'], folders: ['chapters'] },
+      fileSystem: { async readFile(path: string) {
+        reads.push(path)
+        if (path === 'unrelated.bin') throw new Error('Unrelated data must never load')
+        return path === 'image.png' ? { bytes: new Uint8Array([0, 255, 128, 13, 10]), version: 'original' } : null
+      } },
+      async onSave(workspace: any, context: any) { saves.push({ workspace, removals: context.removals }) }
+    })
+    Object.assign(window, { editor, reads, saves })
+  })
+  const frame = page.frameLocator('#editor iframe')
+  await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
+  const call = (command: string, args = {}) => page.evaluate(({ command, args }) =>
+    (window as any).editor.callTool('tylina', { command, args }), { command, args })
+  const read = async (file: string) => (await call('file.read', { file })).structuredContent
+  await call('view.set', { target: 'workspace', value: true })
+  await call('view.set', { target: 'workspaceView', value: 'files' })
+  await call('view.set', { target: 'mode', value: 'split' })
+  const source = frame.getByTestId('monaco-source-editor')
+  await expect(source).toBeVisible()
+  await source.click({ position: { x: 150, y: 12 } })
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+  await page.keyboard.type('x')
+  await expect.poll(async () => (await read('main.typ')).text).toBe('= Original\nx')
+  const rename = async (before: string, after: string) => {
+    await frame.locator('.workspaceFileButton').filter({ hasText: before }).click({ button: 'right' })
+    await frame.getByRole('menuitem', { name: 'Rename', exact: true }).click()
+    await frame.getByRole('textbox', { name: 'Rename', exact: true }).fill(after)
+    await frame.getByRole('textbox', { name: 'Rename', exact: true }).press('Enter')
+    await expect(frame.locator('.workspaceFileButton').filter({ hasText: after })).toBeVisible()
+  }
+  const history = async (redo = false) => {
+    await source.click({ position: { x: 150, y: 12 } })
+    await page.keyboard.press(redo ? 'ControlOrMeta+Shift+Z' : 'ControlOrMeta+Z')
+  }
+  await rename('main.typ', 'renamed.typ')
+  await history()
+  await expect.poll(async () => (await read('main.typ')).text).toBe('= Original\nx')
+  await history()
+  await expect.poll(async () => (await read('main.typ')).text).toBe('= Original\n')
+  await history(true); await history(true)
+  await expect.poll(async () => (await read('renamed.typ')).text).toBe('= Original\nx')
+  await rename('image.png', 'renamed.png')
+  const bytes = (await read('renamed.png')).sha256
+  await history()
+  expect((await read('image.png')).sha256).toBe(bytes)
+  await history(true)
+  expect((await read('renamed.png')).sha256).toBe(bytes)
+  await frame.locator('.workspaceFileButton').filter({ hasText: 'renamed.png' }).click({ button: 'right' })
+  await frame.getByRole('menuitem', { name: 'Delete', exact: true }).click()
+  await frame.getByRole('alertdialog').getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(frame.locator('.workspaceFileButton').filter({ hasText: 'renamed.png' })).toHaveCount(0)
+  await history()
+  expect((await read('renamed.png')).sha256).toBe(bytes)
+  await frame.locator('.workspaceFileButton').filter({ hasText: 'renamed.typ' })
+    .dragTo(frame.locator('.workspaceFolderItem').filter({ hasText: 'chapters' }))
+  await frame.getByRole('alertdialog').getByRole('button', { name: 'Move', exact: true }).click()
+  await expect.poll(async () => (await call('editor.state')).structuredContent.mainFile).toBe('chapters/renamed.typ')
+  await expect.poll(async () => (await read('chapters/renamed.typ')).text).toBe('= Original\nx')
+  await history()
+  await expect.poll(async () => (await call('editor.state')).structuredContent.mainFile).toBe('renamed.typ')
+  await expect.poll(async () => (await read('renamed.typ')).text).toBe('= Original\nx')
+  await history(true)
+  await expect.poll(async () => (await call('editor.state')).structuredContent.mainFile).toBe('chapters/renamed.typ')
+  await expect.poll(async () => (await read('chapters/renamed.typ')).text).toBe('= Original\nx')
+  expect((await call('workspace.save')).structuredContent.saved).toBe(true)
+  expect(await page.evaluate(() => [...new Set((window as any).reads)])).toEqual(['image.png'])
+  await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
+  await expect(frame.locator('.typst-doc').first()).toBeVisible()
+  await page.screenshot({ path: '../../.benchmarks/web-file-tree-history.png' })
+  expect(errors).toEqual([])
+  await page.evaluate(() => (window as any).editor.dispose())
+})

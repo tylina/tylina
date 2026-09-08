@@ -73,6 +73,7 @@ import { createWorkspaceWriteQueue } from './workspace-write-queue'
 import { acceptExternalWorkspaceConflictVersion } from './conflict-resolution'
 import { createWorkspacePathActions } from './workspace-path-actions'
 import { createWorkspaceEntryActions } from './workspace-entry-actions'
+import { isLoadedWorkspaceFile, mergeMovedWorkspaceBaseline, prepareWorkspaceEntryHistory } from './workspace-entry-history'
 import { useEditorHost } from '../app/editor-host'
 import type { WorkspaceSessionController } from './workspace-session-controller'
 export type { WorkspaceSessionController } from './workspace-session-controller'
@@ -321,7 +322,7 @@ export function useWorkspaceSession({
       if (applyExternalEditorRefresh) {
         applyExternalEditorRefresh(currentState, refreshedState, changedPaths)
       } else {
-        replaceEditorState(refreshedState)
+        replaceEditorState(refreshedState, { history: 'external' })
       }
     }
   }, [
@@ -788,6 +789,14 @@ export function useWorkspaceSession({
     setWorkspaceRecentEntries(nextRecentEntries)
   }
 
+  const agentFileOwner = workspacePersistence && hasLoadedWorkspaceSession && applyExternalEditorRefresh
+      ? createEditorFileOwner({ api: workspacePersistence, editorStateRef, browsingWorkspaceRef: browsingWorkspaceRecordRef,
+        diskWorkspaceRef: diskWorkspaceRecordRef, folderPathsRef: workspaceFolderPathsRef,
+        identity: () => `${workspaceIdentity?.()}\u0000${workspaceAgentEpochRef.current}`,
+        setBrowsingWorkspace: setBrowsingWorkspaceRecord, setFolderPaths: setWorkspaceFolderPaths, replaceEditorState,
+        canEditBrowsingWorkspace: () => !editorSourceRuntimeRef.current.repository.hasActiveComposition(),
+        applyExternalRefresh: applyExternalEditorRefresh, persist: workspaceDurability.persistCurrent }) : undefined
+
   const {
     handleCreateWorkspaceEntry, handleRenameWorkspaceEntry, handleMoveWorkspaceEntry,
     handleImportWorkspaceEntries, handleImportWorkspaceFiles, handleDeleteWorkspaceEntry, handleCopyWorkspaceText
@@ -795,6 +804,7 @@ export function useWorkspaceSession({
     api: workspacePersistence,
     prepare: () => workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow),
     queue: workspaceWriteQueue,
+    preparePath: agentFileOwner ? (request) => prepareWorkspaceEntryHistory(agentFileOwner, request) : undefined,
     applyRecord: applyWorkspaceMutationRecord,
     applyRename: applyWorkspaceRenameMutationResult
   })
@@ -841,13 +851,15 @@ export function useWorkspaceSession({
     workspaceRefreshGenerationRef.current += 1
     diskWorkspaceRecordRef.current = record
     setWorkspaceFolderPaths(record.folders ?? [])
+    const history: WorkspaceRefreshOptions = deletedPath && currentRecord.folders?.includes(deletedPath)
+      ? {} : { history: 'external' }
 
     if (currentBrowsingWorkspace?.rootPath === record.rootPath || !reconciledRecord.mainFilePath) {
-      setBrowsingWorkspaceRecord(reconciledRecord)
+      setBrowsingWorkspaceRecord(reconciledRecord, history)
     } else {
       const refreshedState = applyWorkspaceFolderRefreshToEditorState(currentState, reconciledRecord)
       if (refreshedState !== currentState) {
-        replaceEditorState(refreshedState)
+        replaceEditorState(refreshedState, history)
       }
     }
     updateRecentEntryAfterWorkspaceMutation(record)
@@ -862,14 +874,17 @@ export function useWorkspaceSession({
     workspaceRefreshGenerationRef.current += 1
     const currentBrowsingWorkspace = browsingWorkspaceRecordRef.current
     if (currentBrowsingWorkspace?.rootPath === workspace.rootPath) {
-      setBrowsingWorkspaceRecord(remapPersistedWorkspaceRecordPaths(currentBrowsingWorkspace, pathMove))
+      setBrowsingWorkspaceRecord(remapPersistedWorkspaceRecordPaths(currentBrowsingWorkspace, pathMove),
+        isLoadedWorkspaceFile(currentBrowsingWorkspace, pathMove.fromPath) ? { history: 'external' } : {})
     } else if (editorStateRef.current.workspace.rootPath === workspace.rootPath) {
-      replaceEditorState(remapEditorWorkspacePaths(editorStateRef.current, pathMove))
+      const current = editorStateRef.current
+      const loadedFile = isLoadedWorkspaceFile(current.workspace, pathMove.fromPath)
+      replaceEditorState(remapEditorWorkspacePaths(current, pathMove), loadedFile ? { history: 'external' } : {})
     }
 
     const previousDisk = diskWorkspaceRecordRef.current
     if (previousDisk?.rootPath === workspace.rootPath) {
-      diskWorkspaceRecordRef.current = workspace
+      diskWorkspaceRecordRef.current = mergeMovedWorkspaceBaseline(previousDisk, workspace, pathMove)
     }
     setWorkspaceFolderPaths(workspace.folders ?? [])
 
@@ -901,13 +916,7 @@ export function useWorkspaceSession({
 
   return {
     getMainlessHistoryTarget: mainlessSourceRef.current.historyTarget,
-    agentFileOwner: workspacePersistence && hasLoadedWorkspaceSession && applyExternalEditorRefresh
-      ? createEditorFileOwner({ api: workspacePersistence, editorStateRef, browsingWorkspaceRef: browsingWorkspaceRecordRef,
-        diskWorkspaceRef: diskWorkspaceRecordRef, folderPathsRef: workspaceFolderPathsRef,
-        identity: () => `${workspaceIdentity?.()}\u0000${workspaceAgentEpochRef.current}`,
-        setBrowsingWorkspace: setBrowsingWorkspaceRecord, setFolderPaths: setWorkspaceFolderPaths, replaceEditorState,
-        canEditBrowsingWorkspace: () => !editorSourceRuntimeRef.current.repository.hasActiveComposition(),
-        applyExternalRefresh: applyExternalEditorRefresh, persist: workspaceDurability.persistCurrent }) : undefined,
+    agentFileOwner,
     workspaceRecentEntries,
     browsingWorkspaceRecord,
     activeRecentEntryKind,

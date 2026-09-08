@@ -33,7 +33,9 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       Web 继续验收真实模型请求、凭据隔离、工具活动与失败恢复；
       DSH 的 WASM/native bundle 使用同一工具和 Skills，在实际宿主验收加载、编辑、保存、
       会话隔离和销毁，不把已存在的基础接入重新列为未实现。
-- [ ] 补齐 Draft 二进制资源和文件移动／重命名的统一 Undo；
+- [ ] 补齐 Draft 二进制资源、目录和文件生命周期的统一 Undo 与 durability；
+      普通工作区的单文件移动、重命名和删除沿用同一源码 Undo，按需加载原始字节；
+      目录事务及 Draft 文件树的宿主路径操作仍待完成，不能只恢复目录中已经加载的一部分文件。
       纯资源工作区及图片粘贴已加入同一 Monaco Undo，资源与正文共同恢复；
       真实 Web 已验证资源删除、保存失败重试及恢复后编译，Electron 已验证原始磁盘字节与联合 Undo/Redo。
       Web 与 Electron 已将无 main 界面投影、Agent 文件命令、保存及全局 Undo 接入同一源码仓库。
@@ -99,8 +101,8 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
 
 - [ ] 完成 text、text selection、structure selection、empty structure 与 invisible segment 的 Delete/Backspace 矩阵。
 - [ ] 完成 Enter、Shift+Enter、Cmd+Enter 在 text caret、text selection、structure selection 与 lens 中的跨平台矩阵。
-- [ ] 把已支持 binary resource element 的 `MonacoUndoAdapter` 扩展到 rename，
-      并接入文件树的 revisioned durability queue。
+- [ ] 单文件 rename 与 binary resource element 已接入文件树和原写队列；
+      继续完成目录事务，以及保存期间并发输入、切换工作区和失败恢复的完整验收。
 
 ### IME 与慢编译
 
@@ -132,6 +134,7 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       嵌入文件树与 DSH 的超大单层目录策略按实际需求决定，不预设必须分页，不阻塞本次部署。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
 - [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步与可撤销 durability transaction。
+      单文件 rename/move/delete 已接入共享 Undo；目录和 Draft 路径操作、创建及导入的完整事务仍需补齐。
 - [ ] 把 binary resource 生命周期纳入统一可撤销 durability transaction；Version History 仍只记录 canonical text，不复制资源 bytes。
 - [ ] 处理 source rename cache invalidation 与 imported/include dependency 更新。
 - [ ] 补 fonts、bib、data、images 与 package cache 的用户可见管理和错误体验。

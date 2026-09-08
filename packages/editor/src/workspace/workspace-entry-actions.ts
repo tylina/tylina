@@ -5,9 +5,10 @@ import type {
 } from '@tylina/editor-host/workspace-persistence'
 import type { WorkspaceWriteQueue } from './workspace-write-queue'
 
-export function createWorkspaceEntryActions({ api, prepare, queue, applyRecord, applyRename }: {
+export function createWorkspaceEntryActions({ api, prepare, preparePath, queue, applyRecord, applyRename }: {
   api: WorkspacePersistenceApi | undefined
   prepare(): Promise<boolean>
+  preparePath?(request: { rootPath: string; path: string }): Promise<void>
   queue: WorkspaceWriteQueue
   applyRecord(record: PersistedWorkspaceRecord | null, deletedPath?: string): void
   applyRename(result: WorkspaceRenameEntryResult | null): void
@@ -21,9 +22,9 @@ export function createWorkspaceEntryActions({ api, prepare, queue, applyRecord, 
     handleCreateWorkspaceEntry: (request: WorkspaceCreateEntryRequest) =>
       run(async () => applyRecord(await api!.createWorkspaceEntry(request))),
     handleRenameWorkspaceEntry: (request: WorkspaceRenameEntryRequest) =>
-      run(async () => applyRename(await api!.renameWorkspaceEntry(request))),
+      run(async () => { await preparePath?.(request); applyRename(await api!.renameWorkspaceEntry(request)) }),
     handleMoveWorkspaceEntry: (request: WorkspaceMoveEntryRequest) =>
-      run(async () => applyRename(await api!.moveWorkspaceEntry(request))),
+      run(async () => { await preparePath?.(request); applyRename(await api!.moveWorkspaceEntry(request)) }),
     handleImportWorkspaceEntries: (request: WorkspaceImportEntriesRequest) =>
       run(async () => applyRecord(await api!.importWorkspaceEntries(request))),
     handleImportWorkspaceFiles: (request: WorkspaceImportFilesRequest) =>
@@ -33,7 +34,7 @@ export function createWorkspaceEntryActions({ api, prepare, queue, applyRecord, 
         applyRecord(record)
       }) : Promise.resolve(false),
     handleDeleteWorkspaceEntry: (request: WorkspaceDeleteEntryRequest) =>
-      run(async () => applyRecord(await api!.deleteWorkspaceEntry(request), request.path)),
+      run(async () => { await preparePath?.(request); applyRecord(await api!.deleteWorkspaceEntry(request), request.path) }),
     handleCopyWorkspaceText: (text: string) => {
       void api?.copyWorkspaceText(text).catch((error) => console.error('Copy workspace text failed', error))
     }

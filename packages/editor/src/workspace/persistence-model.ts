@@ -253,7 +253,8 @@ export function removeDeletedWorkspacePathFromRecord({
       filePaths
     }),
     ...(current.filePaths ? { filePaths } : {}),
-    files
+    files,
+    resources: Object.fromEntries(Object.entries(current.resources).filter(([path]) => !isPathAtOrInside(path, deletedPath)))
   }
 }
 

@@ -61,6 +61,12 @@ function createState() {
 }
 
 describe('editor state source projection', () => {
+  test('restoring a binary resource adds its path back to the file index', () => {
+    const state = createState(), base = createSnapshot(4), path = '/workspace/image.png'
+    state.workspace.filePaths = [state.workspace.mainFilePath, '/workspace/unloaded.png']
+    const snapshot = { ...base, resources: new Map([[path, { path, kind: 'image' as const, contentsBase64: 'AP+A' }]]) }
+    expect(projectWorkspaceSourceSnapshot(state, snapshot).workspace.filePaths).toContain(path)
+  })
   test('resource lifecycle removes deleted owned paths while keeping unloaded metadata', () => {
     const state = createState(), snapshot = createSnapshot(4)
     const removed = '/workspace/image.png', retained = '/workspace/unloaded.png'
