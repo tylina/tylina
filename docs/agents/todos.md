@@ -208,6 +208,9 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       单文件 rename/move/delete 已接入共享 Undo，包含 Draft；目录 Undo、创建及导入的完整事务仍需补齐。
 - [ ] 把 binary resource 生命周期纳入统一可撤销 durability transaction；Version History 仍只记录 canonical text，不复制资源 bytes。
 - [ ] 处理 source rename cache invalidation 与 imported/include dependency 更新。
+      真实 Web/WASM 已验证包含 main 与相对 include 的整个目录改名、移动后继续编辑依赖，
+      实际编译从一页更新为两页，保存路径与正文一致；撤销编辑、移动和改名后恢复原路径与一页预览。
+      单独迁移依赖文件时的引用更新、跨子树引用和其它宿主仍需验证。
 - [ ] 补 fonts、bib、data、images 与 package cache 的用户可见管理和错误体验。
 - [ ] 重启验收 settings/recent/templates/drafts、sidebar、split ratio、active/main file 与 first render；
       不持久化 SVG 或 transient draft。

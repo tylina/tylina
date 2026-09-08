@@ -297,3 +297,79 @@ test(`directory rename and delete preserve a lazy subtree through Undo and Redo 
   await page.screenshot({ path: `../../.benchmarks/web-directory-history${mainless ? '-mainless' : ''}.png` })
 })
 }
+
+test('renaming and moving a main-file directory keeps relative includes live through editing and Undo', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.route('**/include-history-host', route => route.fulfill({ contentType: 'text/html', body:
+    '<!doctype html><html><body style="margin:0"><div id="editor" style="height:100vh"></div></body></html>' }))
+  await page.goto('/include-history-host')
+  await page.evaluate(async () => {
+    const url = '/tylina-embed.js'
+    const { createTylinaEditor } = await import(/* @vite-ignore */ url)
+    const saves: any[] = []
+    const editor = await createTylinaEditor(document.getElementById('editor'), {
+      editorUrl: '/embed.html', tools: true, locale: 'en', theme: 'light',
+      workspace: { name: 'Relative includes', mainFile: 'chapters/main.typ',
+        files: { 'chapters/main.typ': '#include "part.typ"\n', 'chapters/part.typ': '= Original dependency\n' },
+        folders: ['chapters', 'archive'] },
+      async onSave(workspace: any) { saves.push(workspace) }
+    })
+    Object.assign(window, { editor, saves })
+  })
+  const frame = page.frameLocator('#editor iframe')
+  const call = (command: string, args = {}) => page.evaluate(({ command, args }) =>
+    (window as any).editor.callTool('tylina', { command, args }), { command, args })
+  const read = async (file: string) => (await call('file.read', { file })).structuredContent.text
+  const ready = async (main: string) => {
+    await expect.poll(async () => (await call('editor.state')).structuredContent.mainFile).toBe(main)
+    expect((await call('document.validate')).structuredContent.valid).toBe(true)
+    await expect(frame.locator('.typst-doc').first()).toBeVisible()
+  }
+  await ready('chapters/main.typ')
+  await call('view.set', { target: 'workspace', value: true })
+  await call('view.set', { target: 'workspaceView', value: 'files' })
+  await call('view.set', { target: 'mode', value: 'split' })
+  await frame.locator('.workspaceFolderItem').filter({ hasText: 'chapters' }).click({ button: 'right' })
+  await frame.getByRole('menuitem', { name: 'Rename', exact: true }).click()
+  const name = frame.getByRole('textbox', { name: 'Rename', exact: true })
+  await name.fill('renamed'); await name.press('Enter')
+  await ready('renamed/main.typ')
+  expect(await read('renamed/main.typ')).toBe('#include "part.typ"\n')
+  await frame.locator('.workspaceFolderItem').filter({ hasText: 'renamed' })
+    .dragTo(frame.locator('.workspaceFolderItem').filter({ hasText: 'archive' }))
+  await frame.getByRole('alertdialog').getByRole('button', { name: 'Move', exact: true }).click()
+  await ready('archive/renamed/main.typ')
+  const part = frame.locator('.workspaceFileButton').filter({ hasText: 'part.typ' })
+  if (!await part.isVisible()) await frame.locator('.workspaceFolderItem').filter({ hasText: 'renamed' }).click()
+  await part.click()
+  const source = frame.getByTestId('monaco-source-editor')
+  await source.click({ position: { x: 140, y: 12 } })
+  await page.keyboard.press('ControlOrMeta+A')
+  await source.evaluate(() => {
+    const transfer = new DataTransfer()
+    transfer.setData('text/plain', '= Updated dependency\n#pagebreak()\nSecond page.\n')
+    document.activeElement!.dispatchEvent(new ClipboardEvent('paste', {
+      clipboardData: transfer, bubbles: true, cancelable: true
+    }))
+  })
+  await expect.poll(() => read('archive/renamed/part.typ')).toBe('= Updated dependency\n#pagebreak()\nSecond page.\n')
+  await ready('archive/renamed/main.typ')
+  expect((await call('render.summary')).structuredContent.pageCount).toBe(2)
+  expect((await call('workspace.save')).structuredContent.saved).toBe(true)
+  const saved = await page.evaluate(() => (window as any).saves.at(-1))
+  expect(saved.mainFile).toBe('archive/renamed/main.typ')
+  expect(saved.files).toEqual({ 'archive/renamed/main.typ': '#include "part.typ"\n', 'archive/renamed/part.typ': '= Updated dependency\n#pagebreak()\nSecond page.\n' })
+  await source.click({ position: { x: 140, y: 12 } })
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect.poll(() => read('archive/renamed/part.typ')).toBe('= Original dependency\n')
+  await page.keyboard.press('ControlOrMeta+Z')
+  await ready('renamed/main.typ')
+  await page.keyboard.press('ControlOrMeta+Z')
+  await ready('chapters/main.typ')
+  expect((await call('render.summary')).structuredContent.pageCount).toBe(1)
+  expect(await read('chapters/part.typ')).toBe('= Original dependency\n')
+  await page.screenshot({ path: '../../.benchmarks/web-relative-include-rename.png' })
+  expect(errors).toEqual([])
+  await page.evaluate(() => (window as any).editor.dispose())
+})
