@@ -1719,7 +1719,12 @@ UI grace 不参与持久化状态。
 Restore 结果回读为新的 disk baseline；
 目标抢先重现时返回 conflict，并等待普通 watcher refresh 合并。
 Draft session 重写时保留被 watcher 与 terminal 持有的根目录 inode，
-只原子替换其文件内容。
+仅对变化的文件作原子替换，未变化的资源与父目录保留原有身份。
+不能先清空 Draft；全部内容写入成功后才更新 metadata 和清理已删除的文件，
+清理目录只允许移除空目录，不递归删除保存期间新出现的文件。
+写入失败不提前删除旧 main、资源或发布新的 main metadata；
+已成功替换的其它文件可能仍是新内容，多文件保存不宣称整体原子提交。
+写入路径必须位于 Draft 内，已有父目录和目标不能通过符号链接指向其它位置。
 Draft source 写入也必须携带 renderer 上次接受的物理 disk baseline。
 main 在写入前重新读取整个 Draft；
 连续本地保存还可接受 main 本进程上一笔成功写入的 exact snapshot，

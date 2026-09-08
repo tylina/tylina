@@ -1,4 +1,4 @@
-import { lstat, mkdir, readFile, readdir, rm } from 'node:fs/promises'
+import { lstat, mkdir, readFile, readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import type {
@@ -29,8 +29,8 @@ import {
   createWorkspaceRecordFromTypstFile
 } from './workspace-record'
 import { mergeRecoveredWorkspace } from './recovery-workspace'
+import { writeDraftContents } from './draft-writer'
 import {
-  writeAtomicBufferFile,
   writeAtomicTextFile,
   writeNewAtomicTextFile
 } from './atomic-file'
@@ -59,20 +59,7 @@ export type PersistedDraftWriteResult =
   | { status: 'conflict' }
 
 export async function writePersistedDraftFile(draft: PersistedDraftFile): Promise<void> {
-  await mkdir(draft.dirPath, { recursive: true })
-  for (const entry of await readdir(draft.dirPath).catch(() => [])) {
-    await rm(join(draft.dirPath, entry), { recursive: true, force: true })
-  }
-  await writePersistedDraftMetadata(draft)
-  for (const file of draft.files) {
-    await writeAtomicTextFile(file.storagePath, file.contents)
-  }
-  for (const resource of draft.resources) {
-    await writeAtomicBufferFile(
-      resource.storagePath,
-      Buffer.from(resource.contentsBase64, 'base64')
-    )
-  }
+  await writeDraftContents(draft)
 }
 
 export async function writePersistedDraftFileIfCurrent({
