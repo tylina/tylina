@@ -219,3 +219,25 @@ index 9687c56e44f9dac9525009b8639f45d02fdb2e93..eb61edd9b7b015696a4bb0f7a4590a6b
      }
      stop() {
          if (this.occurrencesHighlightEnablement === 'off') {
+diff --git a/esm/vs/platform/contextview/browser/contextViewService.js b/esm/vs/platform/contextview/browser/contextViewService.js
+--- a/esm/vs/platform/contextview/browser/contextViewService.js
++++ b/esm/vs/platform/contextview/browser/contextViewService.js
+@@ -20,7 +20,7 @@
+     constructor(layoutService) {
+         super();
+         this.layoutService = layoutService;
+-        this.contextView = this._register(new ContextView(this.layoutService.mainContainer, 1 /* ContextViewDOMPosition.ABSOLUTE */));
++        this.contextView = this._register(new ContextView(this.layoutService.mainContainer.ownerDocument.body, 1 /* ContextViewDOMPosition.ABSOLUTE */));
+         this.layout();
+         this._register(layoutService.onDidLayoutContainer(() => this.layout()));
+     }
+@@ -59,6 +59,9 @@
+     hideContextView(data) {
+         this.contextView.hide(data);
+         this.openContextView = undefined;
++        // Hidden views belong to the document, not a disposable editor container.
++        // showContextView restores the requested positioning container before showing.
++        this.contextView.setContainer(this.contextView.getViewElement().ownerDocument.body, 1 /* ContextViewDOMPosition.ABSOLUTE */);
+     }
+ };
+ ContextViewHandler = __decorate([

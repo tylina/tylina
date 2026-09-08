@@ -93,6 +93,8 @@ end/cancel 与 undo/redo 分组完全遵循 pinned Monaco characterization，不
 ### Renderer
 
 `packages/editor` 拥有共享 React renderer、Monaco 与静态编辑资源。
+Monaco 常驻 context-view 服务的隐藏容器挂在所属 document body，不能保留已卸载的编辑器 DOM。
+显示菜单时使用当前请求的定位容器，关闭后释放该容器引用；Source、Lens 与 Preamble 共用此生命周期。
 `packages/editor-host` 拥有 typed host capabilities 与跨宿主数据契约；
 Electron 的 main/preload 和 Web adapter 都从该包引用契约。
 宿主通过 React context 注入已实现的能力，共享组件不读取 `window.tylina`。

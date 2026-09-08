@@ -8,7 +8,7 @@ overrides:
   '@types/hast': 3.0.4
 
 patchedDependencies:
-  monaco-editor@0.55.1: df8516c4ef85f23bad97a242e27b14235fc3d071fb7b0c7f52503f5ceaced058
+  monaco-editor@0.55.1: edd5c83be744dd417086c3425d825fd485fd4b2bbc3b4f05cbbc157e66281a9f
 
 importers:
 
@@ -170,7 +170,7 @@ importers:
         version: 3.0.0
       monaco-editor:
         specifier: 0.55.1
-        version: 0.55.1(patch_hash=df8516c4ef85f23bad97a242e27b14235fc3d071fb7b0c7f52503f5ceaced058)
+        version: 0.55.1(patch_hash=edd5c83be744dd417086c3425d825fd485fd4b2bbc3b4f05cbbc157e66281a9f)
       onnxruntime-web:
         specifier: 1.17.1
         version: 1.17.1
@@ -464,7 +464,7 @@ importers:
         version: 3.0.0
       monaco-editor:
         specifier: 0.55.1
-        version: 0.55.1(patch_hash=df8516c4ef85f23bad97a242e27b14235fc3d071fb7b0c7f52503f5ceaced058)
+        version: 0.55.1(patch_hash=edd5c83be744dd417086c3425d825fd485fd4b2bbc3b4f05cbbc157e66281a9f)
       onnxruntime-web:
         specifier: 1.17.1
         version: 1.17.1
@@ -6636,7 +6636,7 @@ snapshots:
     dependencies:
       minimist: 1.2.8
 
-  monaco-editor@0.55.1(patch_hash=df8516c4ef85f23bad97a242e27b14235fc3d071fb7b0c7f52503f5ceaced058):
+  monaco-editor@0.55.1(patch_hash=edd5c83be744dd417086c3425d825fd485fd4b2bbc3b4f05cbbc157e66281a9f):
     dependencies:
       dompurify: 3.2.7
       marked: 14.0.0
