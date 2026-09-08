@@ -6,6 +6,9 @@ import type { MenuItem } from './menu'
 import { createPreferenceMenus } from './preference-menus'
 import { createElement } from 'react'
 import IconSparkles from '@tabler/icons-react/dist/esm/icons/IconSparkles.mjs'
+import IconColumns2 from '@tabler/icons-react/dist/esm/icons/IconColumns2.mjs'
+import IconPresentation from '@tabler/icons-react/dist/esm/icons/IconPresentation.mjs'
+import IconPlayerPlay from '@tabler/icons-react/dist/esm/icons/IconPlayerPlay.mjs'
 
 type Browser = Awaited<ReturnType<typeof createBrowserHost>>
 
@@ -58,19 +61,26 @@ export function createEditorMenus(browser: Browser, onError: (error: unknown) =>
       action('menu.mermaidDiagram', tools.commands.mermaid.emit)]
   ]
   const { displayState } = menus.getState()
+  const icon = { size: 16, stroke: 1.65, 'aria-hidden': true as const }
+  const split: MenuItem = { ...action('menu.splitView', () => menus.commands.setSplitView.emit(!displayState.splitView)),
+    checked: displayState.splitView, icon: createElement(IconColumns2, icon) }
+  const slides: MenuItem = { ...action('menu.slidesMode', () => menus.commands.setSlidesMode.emit(!displayState.slidesMode)),
+    checked: displayState.slidesMode, icon: createElement(IconPresentation, icon) }
+  const presenter: MenuItem = { ...action('menu.presenterMode', browser.presenter.show, 'F5'), focus: undefined,
+    icon: createElement(IconPlayerPlay, icon) }
   const view: MenuItem[][] = [
-    [{ ...action('menu.splitView', () => menus.commands.setSplitView.emit(!displayState.splitView)), checked: displayState.splitView },
+    [split,
       { ...action('menu.sidebar', () => menus.commands.setSidebarVisible.emit(!displayState.sidebarVisible)), checked: displayState.sidebarVisible },
       action('menu.nodes', menus.commands.showNodes.emit)],
     [{ ...action('menu.agent', browser.showAgent, `⇧${mod}A`), focus: undefined,
-      icon: createElement(IconSparkles, { size: 16, stroke: 1.65, 'aria-hidden': true }) }],
+      icon: createElement(IconSparkles, icon) }],
     [action('menu.preambleArea', editor.commands.togglePreambleArea.emit, `${mod}P`)],
-    [{ ...action('menu.slidesMode', () => menus.commands.setSlidesMode.emit(!displayState.slidesMode)), checked: displayState.slidesMode },
-      { ...action('menu.presenterMode', browser.presenter.show, 'F5'), focus: undefined }],
+    [slides, presenter],
     preferences.view,
     [{ label: locale === 'en' ? 'Full Screen' : '全屏', checked: Boolean(document.fullscreenElement), action: () => {
       void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(onError)
     } }]
   ]
-  return { edit, format, insertion, view, editLabel: t('menu.edit'), formatLabel: t('menu.format'), viewLabel: t('menu.display') }
+  return { edit, format, insertion, view, quickView: [split, slides, presenter],
+    editLabel: t('menu.edit'), formatLabel: t('menu.format'), viewLabel: t('menu.display') }
 }

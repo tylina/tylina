@@ -20,6 +20,9 @@ import type {
   WorkspaceAgentSessionConfigSelectItem
 } from '@tylina/editor-host/workspace-agent'
 import { useI18n } from '../app/locale'
+import { createPortal } from 'react-dom'
+import { useCompactViewport } from '../app/compact-viewport'
+import { useDialogFocus } from '../app/use-dialog-focus'
 
 export function WorkspaceAgentSessionConfig({
   agentName,
@@ -41,23 +44,26 @@ export function WorkspaceAgentSessionConfig({
   onOpen?(): void
 }): JSX.Element | null {
   const { t } = useI18n()
+  const compact = useCompactViewport()
   const [internalOpen, setInternalOpen] = useState(false)
   const isOpen = open ?? internalOpen
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const popoverRef = useRef<HTMLElement>(null)
   const summary = useMemo(() => createConfigSummary(options), [options])
   const setIsOpen = (nextOpen: boolean): void => {
     if (open === undefined) setInternalOpen(nextOpen)
     onOpenChange?.(nextOpen)
   }
+  useDialogFocus(compact && isOpen, popoverRef, () => setIsOpen(false), triggerRef.current)
 
   useEffect(() => {
     if (!isOpen) return
     const handlePointerDown = (event: PointerEvent): void => {
-      if (!rootRef.current?.contains(event.target as Node)) setIsOpen(false)
+      if (!rootRef.current?.contains(event.target as Node) && !popoverRef.current?.contains(event.target as Node)) setIsOpen(false)
     }
     const handleKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return
+      if (compact || event.key !== 'Escape' || event.isComposing || event.defaultPrevented) return
       event.preventDefault()
       setIsOpen(false)
       triggerRef.current?.focus()
@@ -68,10 +74,48 @@ export function WorkspaceAgentSessionConfig({
       document.removeEventListener('pointerdown', handlePointerDown, true)
       document.removeEventListener('keydown', handleKeyDown, true)
     }
-  }, [isOpen])
+  }, [isOpen, compact])
 
   if (options.length === 0) return null
   const isUpdating = pendingOptionId !== null
+  const popover = isOpen ? (
+    <section
+      ref={popoverRef}
+      className="workspaceAgentSessionConfigPopover"
+      data-compact={compact ? 'true' : undefined}
+      role="dialog"
+      aria-modal={compact || undefined}
+      aria-label={t('agent.sessionConfigTitle')}
+    >
+      <header>
+        <span>
+          <strong>{t('agent.sessionConfigTitle')}</strong>
+          <small>{t('agent.sessionConfigProvidedBy', { agent: agentName })}</small>
+        </span>
+        <button
+          type="button"
+          aria-label={t('common.close')}
+          onClick={() => {
+            setIsOpen(false)
+            triggerRef.current?.focus()
+          }}
+        >
+          <IconX size={14} stroke={1.7} aria-hidden="true" />
+        </button>
+      </header>
+      <div className="workspaceAgentSessionConfigList">
+        {options.map((option) => (
+          <SessionConfigControl
+            key={option.id}
+            option={option}
+            disabled={disabled || isUpdating}
+            pending={pendingOptionId === option.id}
+            onChange={(value) => onChange(option.id, value)}
+          />
+        ))}
+      </div>
+    </section>
+  ) : null
   return (
     <div
       ref={rootRef}
@@ -112,41 +156,10 @@ export function WorkspaceAgentSessionConfig({
           aria-hidden="true"
         />
       </button>
-      {isOpen ? (
-        <section
-          className="workspaceAgentSessionConfigPopover"
-          role="dialog"
-          aria-label={t('agent.sessionConfigTitle')}
-        >
-          <header>
-            <span>
-              <strong>{t('agent.sessionConfigTitle')}</strong>
-              <small>{t('agent.sessionConfigProvidedBy', { agent: agentName })}</small>
-            </span>
-            <button
-              type="button"
-              aria-label={t('common.close')}
-              onClick={() => {
-                setIsOpen(false)
-                triggerRef.current?.focus()
-              }}
-            >
-              <IconX size={14} stroke={1.7} aria-hidden="true" />
-            </button>
-          </header>
-          <div className="workspaceAgentSessionConfigList">
-            {options.map((option) => (
-              <SessionConfigControl
-                key={option.id}
-                option={option}
-                disabled={disabled || isUpdating}
-                pending={pendingOptionId === option.id}
-                onChange={(value) => onChange(option.id, value)}
-              />
-            ))}
-          </div>
-        </section>
-      ) : null}
+      {compact && popover ? createPortal(<>
+        <div className="workspaceAgentSessionConfigBackdrop" aria-hidden="true" />
+        {popover}
+      </>, document.body) : popover}
     </div>
   )
 }

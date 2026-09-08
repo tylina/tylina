@@ -8,6 +8,8 @@ import { ExportToolModal } from "../export/tool-ui";
 import { QuickExportNotice } from "../export/quick-notice";
 import { SymbolPalettePopover } from "../symbols/ui";
 import { WorkspaceSidebar } from "../workspace/sidebar-ui";
+import { WorkspaceSidebarDrawer } from '../workspace/sidebar-drawer'
+import { useCompactViewport, useVisibleViewport } from './compact-viewport'
 import { WorkspaceSessionRestoringSurface } from "../workspace/session-surface";
 import { WorkspaceNoMainDocumentSurface } from "../document/preview-pane";
 import { EditorAvailabilityNotices } from "../app/editor-availability-notices";
@@ -75,6 +77,12 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
       workspaceHistoryRequests.requestOpen(undefined, { view: 'git', gitCommit: oid ?? null })
     }
   }, [activeWorkspaceRootPath, workspaceHistoryRequests.requestOpen])
+  const compact = useCompactViewport()
+  useVisibleViewport()
+  const handleAgentOpenChange = useCallback((open: boolean) => {
+    setIsWorkspaceAgentOpen(open)
+    if (open && compact) setWorkspaceSidebarCollapsed(true)
+  }, [compact, setIsWorkspaceAgentOpen, setWorkspaceSidebarCollapsed])
   return (
     <ViewControlContext value={view.viewControl}>
     <HistoryNavigationContext value={openGitHistory}>
@@ -92,18 +100,21 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
       data-locale-preference={localePreference}
       data-smooth-caret-animation={smoothCaretAnimationEnabled ? 'true' : 'false'}
     >
+      <WorkspaceSidebarDrawer open={!isWorkspaceSidebarCollapsed} onClose={() => setWorkspaceSidebarCollapsed(true)}>
       <WorkspaceSidebar
         entryIssue={workspaceEntryIssue} onDismissEntryIssue={dismissWorkspaceEntryIssue}
         model={workspaceSidebarModel} nodesOpenRequestId={nodesOpenRequestId}
         isSourceVisible={workspaceSessionSurfaceKind !== 'restoring' && shouldShowSplitSurface}
-        onRequestOpenItem={handleRequestOpenItem} onCreateDraft={handleCreateDraftWorkspace}
+        onRequestOpenItem={handleRequestOpenItem} onCreateDraft={() => {
+          handleCreateDraftWorkspace(); if (compact) setWorkspaceSidebarCollapsed(true)
+        }}
         onOpenTemplateGallery={() => {
           setTemplateGalleryInitialSelectedSpec(null)
           setIsTemplateGalleryOpen(true)
         }}
-        onOpenRecentEntry={handleOpenRecentEntry} onDeleteRecentEntry={handleDeleteRecentEntry}
+        onOpenRecentEntry={(entry) => { handleOpenRecentEntry(entry); if (compact) setWorkspaceSidebarCollapsed(true) }} onDeleteRecentEntry={handleDeleteRecentEntry}
         onRenameRecentEntry={handleRenameRecentEntry}
-        onOpenSourceFile={handleOpenWorkspaceSourceFile} onSwitchMainFile={handleSwitchWorkspaceMainFile}
+        onOpenSourceFile={(path) => { handleOpenWorkspaceSourceFile(path); if (compact) setWorkspaceSidebarCollapsed(true) }} onSwitchMainFile={handleSwitchWorkspaceMainFile}
         onToggleMainFile={handleToggleWorkspaceMainFile} onToggleDocumentFileInvisible={handleToggleDocumentFileInvisible}
         onToggleDocumentFileFocus={handleToggleDocumentFileFocus}
         onCreateWorkspaceEntry={handleCreateWorkspaceEntry} onRenameWorkspaceEntry={handleRenameWorkspaceEntry}
@@ -122,6 +133,7 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
         outlineView={outlineSidebarView.view}
         onOutlineViewChange={outlineSidebarView.setView}
       />
+      </WorkspaceSidebarDrawer>
       <EditorInteractionShell
         terminalApi={workspaceTerminal} agentApi={workspaceAgent}
         agentSelectionContext={workspaceAgentSelection.context}
@@ -140,7 +152,8 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
         onManageAgentConnections={editorSettings
           ? () => void editorSettings.showSettings('agent')
           : undefined}
-        onAgentOpenChange={setIsWorkspaceAgentOpen} onTerminalOpenChange={setIsWorkspaceTerminalOpen} onTerminalMaximizedChange={setIsWorkspaceTerminalMaximized}
+        onAgentOpenChange={handleAgentOpenChange}
+        onTerminalOpenChange={setIsWorkspaceTerminalOpen} onTerminalMaximizedChange={setIsWorkspaceTerminalMaximized}
         externalEditTransition={editorState.externalEditTransition} onCopy={clipboardController.handleCopyCapture}
         onCut={clipboardController.handleCutCapture}
         onPaste={(event) => {

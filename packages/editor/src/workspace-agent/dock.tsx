@@ -1,6 +1,8 @@
 import IconPlugConnected from '@tabler/icons-react/dist/esm/icons/IconPlugConnected.mjs'
 import { useOwnedViewAction } from '../document-tools/use-view-control'
 import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
+import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
+import { useCompactViewport } from '../app/compact-viewport'
 import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
 import {
   lazy,
@@ -97,6 +99,7 @@ export function WorkspaceAgentDock({
   onOpenChange(isOpen: boolean): void
 }): JSX.Element {
   const { t, locale } = useI18n()
+  const compact = useCompactViewport()
   const [width, setWidth] = useState(readInitialAgentDockWidth)
   const [status, setStatus] = useState<WorkspaceAgentSessionStatus | null>(null)
   const [newConversationRequest, setNewConversationRequest] = useState(0)
@@ -173,7 +176,7 @@ export function WorkspaceAgentDock({
   }, [openRequest, revealWithAttachment, isOpen, hide])
 
   useEffect(() => {
-    if (!isOpen || isSuppressed) return
+    if (!isOpen || isSuppressed || compact) return
     const layout = frameRef.current?.parentElement
     if (!layout) return
     const fitWidth = (): void => {
@@ -186,7 +189,7 @@ export function WorkspaceAgentDock({
     const resizeObserver = new ResizeObserver(fitWidth)
     resizeObserver.observe(layout)
     return () => resizeObserver.disconnect()
-  }, [isOpen, isSuppressed, occupiedRightWidth])
+  }, [isOpen, isSuppressed, occupiedRightWidth, compact])
 
   useEffect(() => {
     if (isOpen) setHasLoadedSurface(true)
@@ -217,6 +220,13 @@ export function WorkspaceAgentDock({
         className="workspaceAgentDock"
         aria-label={t('agent.title')}
         aria-hidden={!visible}
+        onKeyDown={(event) => {
+          if (compact && event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing &&
+            !(event.target as Element).closest('[aria-modal="true"]')) {
+            event.preventDefault()
+            hide()
+          }
+        }}
       >
         {isOpen || hasLoadedSurface ? (
           <Suspense
@@ -258,7 +268,7 @@ export function WorkspaceAgentDock({
                     <IconPlus size={15} stroke={1.8} />
                   </AgentDockAction>
                   <AgentDockAction label={t('agent.hide')} onClick={hide}>
-                    <IconChevronRight size={16} stroke={1.8} />
+                    {compact ? <IconChevronDown size={16} stroke={1.8} /> : <IconChevronRight size={16} stroke={1.8} />}
                   </AgentDockAction>
                 </div>
               )}

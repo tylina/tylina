@@ -5,7 +5,7 @@ export default defineConfig({
   metadata: { publicDeployment: true },
   testDir: '../desktop/tests/browser', testMatch: ['startup-recovery.pw.ts', 'history-recovery.pw.ts',
     'deployment.pw.ts', 'site-navigation.pw.ts', 'agent-pi.pw.ts', 'agent-product.pw.ts',
-    'gitlab-public.pw.ts', 'slides-stability.pw.ts'], workers: 1,
+    'gitlab-public.pw.ts', 'slides-stability.pw.ts', 'mobile-panels.pw.ts'], workers: 1,
   timeout: 180_000, expect: { timeout: 30_000 }, outputDir: '../../.benchmarks/web-deployment',
   use: { baseURL, actionTimeout: 30_000, headless: Boolean(process.env.CI), viewport: { width: 1440, height: 1000 },
     screenshot: 'only-on-failure', trace: 'retain-on-failure' }

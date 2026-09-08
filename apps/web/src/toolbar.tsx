@@ -2,7 +2,7 @@ import { useEffect, useReducer, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { IconSettings, IconFilePlus,
   IconFolderOpen, IconDownload, IconDeviceFloppy, IconCopy, IconTypography, IconChartBar,
-  IconHistory, IconSparkles } from '@tabler/icons-react'
+  IconHistory, IconSparkles, IconDots, IconMenu2 } from '@tabler/icons-react'
 import { translateBrowser as t, type createBrowserHost } from '@tylina/browser-host'
 import { createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
 import { HELP_GUIDE_DOCUMENTS, HELP_PRODUCT_DOCUMENTS, HELP_EXTERNAL_URLS } from '@tylina/editor-host/help-documents'
@@ -41,7 +41,9 @@ function Toolbar({ browser, onError, restoreEditor, documentControls }: Props & 
   const mod = navigator.platform.toLowerCase().includes('mac') ? '⌘' : 'Ctrl+'
   const exports = [action(t('exportPdf'), browser.exports.quickPdf, <IconDownload {...icon} />),
     action(t('downloadZip'), () => { void browser.downloadWorkspace().catch(onError) }, <IconFolderOpen {...icon} />),
-    action(t('exportTool'), browser.exports.show)]
+    action(t('exportTool'), browser.exports.show, <IconDownload {...icon} />)]
+  const settings: MenuItem = { ...action(t('settings'), () => { void host.editorSettings?.showSettings() }, <IconSettings {...icon} />, `${mod},`), disabled: false }
+  const history: MenuItem = { ...action(t('history'), browser.history.show, <IconHistory {...icon} />), disabled: !fileState.canShowHistory }
   const file = [
     host.workspaceNavigation === false ? [] : [action(t('new'), () => menus.commands.newDraft.emit(), <IconFilePlus {...icon} />),
       action(t('open'), () => menus.commands.openWorkspaceItem.emit('file'), <IconFolderOpen {...icon} />, `${mod}O`),
@@ -55,10 +57,10 @@ function Toolbar({ browser, onError, restoreEditor, documentControls }: Props & 
       action(t('downloadZip'), () => { void browser.downloadWorkspace().catch(onError) }, <IconDownload {...icon} />)],
     ...(browser.git ? [[action('Git', () => { menus.commands.setSidebarVisible.emit(true); browser.git!.show() })]] : []),
     ...(browser.links ? [[action(t('workspaceLinks'), () => browser.links!.show('share'))]] : []),
-    [{ ...action(t('history'), browser.history.show, <IconHistory {...icon} />), disabled: !fileState.canShowHistory }],
+    [history],
     [{ ...action(t('importContent'), browser.editor.commands.importContent.emit), focus: 'editor' as const }],
     [exports[0], exports[2]],
-    [{ ...action(t('settings'), () => { void host.editorSettings?.showSettings() }, <IconSettings {...icon} />, `${mod},`), disabled: false }]
+    [settings]
   ]
   const editing = createEditorMenus(browser, onError)
   const toolGroups = [
@@ -94,7 +96,7 @@ function Toolbar({ browser, onError, restoreEditor, documentControls }: Props & 
         {mainGroups.map((group, index) => <Menu key={group.label} {...group} triggerId={index === 0 ? 'web-file-menu' : undefined} restoreEditor={restoreEditor} />)}
       </nav>
       <nav aria-label={t('mainMenu')} className="web-compact-menu" data-focus-return-target="web-file-menu">
-        <Menu label={t('mainMenu')} triggerId="web-compact-menu" groups={[mainGroups]} restoreEditor={restoreEditor} />
+        <Menu label={t('mainMenu')} icon={<IconMenu2 {...icon} />} triggerId="web-compact-menu" groups={[mainGroups]} restoreEditor={restoreEditor} />
       </nav>
     </div>
     <div className="web-document-identity">
@@ -102,9 +104,11 @@ function Toolbar({ browser, onError, restoreEditor, documentControls }: Props & 
     </div>
     <div className="web-view-controls" ref={layout.controls}>
       <div ref={(element) => { if (element && documentControls.parentElement !== element) element.append(documentControls) }} />
-      <Menu label={t('download')} icon={<IconDownload {...icon} />} triggerId="web-download-menu" groups={[[exports[0], exports[1]], [exports[2]]]} restoreEditor={restoreEditor} />
-      <button type="button" className="web-icon-button" aria-label={t('settings')} title={t('settings')}
+      <div className="web-desktop-action"><Menu label={t('download')} icon={<IconDownload {...icon} />} triggerId="web-download-menu" groups={[[exports[0], exports[1]], [exports[2]]]} restoreEditor={restoreEditor} /></div>
+      <button type="button" className="web-icon-button web-desktop-action" aria-label={t('settings')} title={t('settings')}
         onClick={() => { void host.editorSettings?.showSettings() }}><IconSettings {...icon} /></button>
+      <div className="web-compact-actions"><Menu label={locale === 'en' ? 'More' : '更多'} icon={<IconDots {...icon} />}
+        triggerId="web-more-menu" groups={[editing.quickView, [history], exports, [settings]]} restoreEditor={restoreEditor} /></div>
     </div>
   </>
 }

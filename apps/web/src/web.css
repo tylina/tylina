@@ -18,6 +18,7 @@ body { display: flex; flex-direction: column; overflow: hidden; }
   right: min(50%, var(--web-title-inset, 50%)); min-width: 0; display: grid; justify-items: center; pointer-events: none; }
 .web-document-title { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
 .web-view-controls { justify-content: flex-end; gap: 4px; }
+.web-compact-actions { display: none; }
 #web-toolbar .appTitlebar { position: static; height: auto; padding: 0; z-index: auto; }
 #web-toolbar .appTitlebarControls button { display: grid; place-items: center; width: 28px; height: 28px;
   padding: 0; opacity: 1; pointer-events: auto; box-shadow: none; border: 0; color: var(--tylina-text-muted); }
@@ -64,8 +65,14 @@ body { display: flex; flex-direction: column; overflow: hidden; }
   #web-toolbar .web-menu > button { padding-inline: 7px; }
   .web-view-controls, #web-toolbar .appTitlebarControls { gap: 0; }
 }
-@media (max-width: 600px) {
-  #web-toolbar .appTitlebarControls .slidesModeButton, #web-toolbar .appTitlebarControls .historyButton { display: none; }
+@media (max-width: 600px), (max-width: 960px) and (pointer: coarse) {
+  #web-toolbar .web-desktop-action,
+  #web-toolbar .appTitlebarControls .slidesModeButton,
+  #web-toolbar .appTitlebarControls .historyButton,
+  #web-toolbar .appTitlebarControls .modeButton { display: none; }
+  .web-compact-actions { display: flex; }
+  #web-toolbar { flex-basis: 44px; }
+  #web-toolbar .appTitlebarControls button, #web-toolbar .web-icon-button { width: 36px; height: 36px; }
 }
 .web-menu-back { border-bottom: 1px solid var(--tylina-border-subtle) !important; margin-bottom: 4px; font-weight: 600 !important; }
 .web-navigation .web-compact-menu { display: none; }

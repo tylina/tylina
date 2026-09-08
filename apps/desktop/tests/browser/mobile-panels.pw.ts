@@ -1,0 +1,127 @@
+import { expect, test } from '@playwright/test'
+import { savedMain, webMenuAction } from './helpers'
+import { startAgentApi } from './fixtures/agent-api'
+import { configureAgent } from './fixtures/agent-product-ui'
+
+test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('tylina.locale', 'en')
+    localStorage.setItem('tylina.getting-started.acknowledged', 'true')
+  })
+  await page.goto('./')
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+})
+
+test('mobile panels preserve the document width and expose every toolbar action without clipping', async ({ page }) => {
+  const bridge = page.getByTestId('document-input-bridge')
+  await bridge.focus()
+  await page.keyboard.insertText('Phone notes.')
+  await expect.poll(() => savedMain(page)).toBe('Phone notes.')
+  const toolbar = page.locator('#web-toolbar')
+  const agent = toolbar.getByRole('button', { name: 'Agent', exact: true })
+  await agent.tap()
+  const dock = page.locator('.workspaceAgentDockFrame')
+  await expect(dock).toBeVisible()
+  await expect.poll(async () => (await dock.boundingBox())!.width).toBeGreaterThan(386)
+  const before = (await page.locator('.editorShell').boundingBox())!
+  for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(viewport)
+    const panel = (await dock.boundingBox())!
+    expect(panel.width).toBeCloseTo(viewport.width, 0)
+    expect(panel.y).toBeGreaterThanOrEqual(44)
+    expect(panel.y + panel.height).toBeLessThanOrEqual(viewport.height + 1)
+    for (const name of ['Agent', 'Sidebar', 'More']) {
+      const button = toolbar.getByRole('button', { name, exact: true })
+      await expect(button).toBeVisible()
+      const bounds = (await button.boundingBox())!
+      expect(bounds.x).toBeGreaterThanOrEqual(0)
+      expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width)
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.screenshot({ path: '../../.benchmarks/mobile-agent-sheet.png' })
+  await agent.tap()
+  await expect(dock).toBeHidden()
+  await expect(agent).toBeFocused()
+  await toolbar.getByRole('button', { name: 'Sidebar', exact: true }).tap()
+  const sidebar = page.getByTestId('workspace-sidebar')
+  await expect(sidebar).toBeVisible()
+  expect((await sidebar.boundingBox())!.width).toBeGreaterThan(280)
+  expect((await page.locator('.editorShell').boundingBox())!.width).toBeCloseTo(before.width, 0)
+  await page.screenshot({ path: '../../.benchmarks/mobile-workspace-drawer.png' })
+  await page.touchscreen.tap(382, 200)
+  await expect(sidebar).toBeHidden()
+  await toolbar.getByRole('button', { name: 'Sidebar', exact: true }).tap()
+  await page.keyboard.press('Escape')
+  await expect(sidebar).toBeHidden()
+  await expect(toolbar.getByRole('button', { name: 'Sidebar', exact: true })).toBeFocused()
+  await toolbar.getByRole('button', { name: 'More', exact: true }).tap()
+  for (const name of ['Split View', 'Slides Mode']) {
+    await expect(page.getByRole('menuitemcheckbox', { name, exact: true })).toBeVisible()
+  }
+  for (const name of ['Presenter Mode', 'Version History', 'Settings']) {
+    await expect(page.getByRole('menuitem', { name, exact: true })).toBeVisible()
+  }
+  await page.screenshot({ path: '../../.benchmarks/mobile-more-menu.png' })
+  await page.getByRole('menuitem', { name: 'Settings', exact: true }).tap()
+  await expect(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(toolbar.getByRole('button', { name: 'More', exact: true })).toBeFocused()
+  expect(await savedMain(page)).toBe('Phone notes.')
+})
+
+test('mobile Agent connections and session settings stay usable through editing and reload', async ({ page }) => {
+  test.setTimeout(120_000)
+  const api = await startAgentApi()
+  api.setModels(['deepseek-v4-flash', 'deepseek-v4-pro'])
+  try {
+    await page.route('https://api.deepseek.com/**', async (route) => {
+      const url = new URL(route.request().url())
+      const response = await route.fetch({ url: new URL(`workspace${url.pathname}`, api.baseUrl).href })
+      await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': new URL(page.url()).origin } })
+    })
+    const settings = await configureAgent(page, 'https://api.deepseek.com', { model: 'deepseek-v4-flash' })
+    expect(await settings.evaluate((element) => element.scrollWidth <= innerWidth)).toBe(true)
+    await page.screenshot({ path: '../../.benchmarks/mobile-agent-connections.png' })
+    await settings.locator('.appSettingsClose').tap()
+    await page.locator('#web-toolbar').getByRole('button', { name: 'Agent', exact: true }).tap()
+    const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
+    await page.locator('.workspaceAgentSessionConfigSummary').tap()
+    await expect(page.getByRole('combobox', { name: 'Agent harness', exact: true })).toHaveValue('pi')
+    await page.getByRole('combobox', { name: 'Reasoning effort', exact: true }).selectOption('max')
+    await page.screenshot({ path: '../../.benchmarks/mobile-agent-session-settings.png', animations: 'disabled' })
+    await page.keyboard.press('Escape')
+    await expect(prompt).toBeVisible()
+    await prompt.fill('Edit this document from my phone.')
+    await page.getByRole('button', { name: 'Send', exact: true }).tap()
+    await expect(page.getByText('The workspace was updated and compiled successfully.', { exact: true })).toBeVisible({ timeout: 60_000 })
+    await expect.poll(() => savedMain(page)).toBe('= Browser Agent\n\nEdited through the real workspace. 中文。\n')
+    await page.reload()
+    await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+    if (!await prompt.isVisible()) await webMenuAction(page, 'Tools', 'Agent')
+    await expect(page.getByText('The workspace was updated and compiled successfully.', { exact: true })).toBeVisible()
+    await page.locator('.workspaceAgentSessionConfigSummary').tap()
+    await expect(page.getByRole('combobox', { name: 'Reasoning effort', exact: true })).toHaveValue('max')
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 390, height: 420 })
+    await prompt.focus()
+    const bounds = (await prompt.boundingBox())!
+    expect(bounds.y).toBeGreaterThanOrEqual(44)
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(420)
+    await page.screenshot({ path: '../../.benchmarks/mobile-agent-short-viewport.png' })
+    await page.locator('.workspaceAgentSessionConfigSummary').tap()
+    await expect(page.locator('.workspaceAgentSessionConfigPopover')).toBeInViewport({ ratio: 1 })
+    await page.getByRole('combobox', { name: 'Reasoning effort', exact: true }).selectOption('none')
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await page.screenshot({ path: '../../.benchmarks/mobile-agent-settings-short-dark.png', animations: 'disabled' })
+    await page.keyboard.press('Escape')
+    await expect(prompt).toBeVisible()
+    await page.locator('.workspaceAgentSessionConfigSummary').tap()
+    await page.locator('#web-toolbar .agentButton').evaluate((button) => (button as HTMLButtonElement).click())
+    await expect(page.locator('.workspaceAgentSessionConfigPopover')).toHaveCount(0)
+    await expect(page.locator('.workspaceAgentSessionConfigBackdrop')).toHaveCount(0)
+    await expect(page.locator('.workspaceAgentDockFrame')).toBeHidden()
+  } finally { await api.close() }
+})

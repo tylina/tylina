@@ -1,7 +1,10 @@
 import { expect, type Page } from '@playwright/test'
+import { webMenuAction } from '../helpers'
 
 export async function configureAgent(page: Page, baseUrl: string, { images = false, model = 'fixture-model' }: { images?: boolean; model?: string } = {}) {
-  await page.getByRole('button', { name: 'Settings', exact: true }).click()
+  const trigger = page.getByRole('button', { name: 'Settings', exact: true })
+  if (await trigger.isVisible()) await trigger.click()
+  else await webMenuAction(page, 'File', 'Settings')
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
   await settings.locator('[data-settings-category="agent"]').click()
   await settings.getByRole('button', { name: 'Add connection', exact: true }).click()

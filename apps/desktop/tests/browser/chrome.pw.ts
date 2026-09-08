@@ -112,7 +112,7 @@ for (const theme of ['light', 'dark'] as const) {
     }
 
     await page.setViewportSize({ width: 390, height: 844 })
-    await expect.poll(() => page.locator('#web-toolbar').evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(34)
+    await expect.poll(() => page.locator('#web-toolbar').evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(44)
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
     await page.screenshot({ path: `../../.benchmarks/web-${theme}-narrow.png` })
     await webMenuAction(page, 'File', 'Settings')

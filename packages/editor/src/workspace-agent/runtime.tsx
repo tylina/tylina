@@ -185,6 +185,7 @@ export function WorkspaceAgentSurface({
   const [isSkillPickerOpen, setIsSkillPickerOpen] = useState(false)
   const [activeFooterPopover, setActiveFooterPopover] =
     useState<WorkspaceAgentFooterPopover>(null)
+  useEffect(() => { setActiveFooterPopover(null) }, [isActive, isVisible, activeSessionId])
   const previousNewConversationRequestRef = useRef(newConversationRequest)
   const transcriptRef = useRef<HTMLDivElement>(null)
   const transcriptSessionIdRef = useRef<string | null>(null)
@@ -964,7 +965,7 @@ export function WorkspaceAgentSurface({
             canCompose={canCompose}
             canPrompt={canPrompt}
             hasPrompt={prompt.trim().length > 0}
-            activePopover={activeFooterPopover}
+            activePopover={isActive && isVisible ? activeFooterPopover : null}
             onActivePopoverChange={setActiveFooterPopover}
             onOpenPopover={() => {
               composerAttachment.closePicker()
