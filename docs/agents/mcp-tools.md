@@ -9,7 +9,11 @@
 不再逐个注册到模型上下文。新增能力增加子命令，不增加对外 MCP 工具。
 聚合入口不能声明为只读；单个操作的只读、写入及外部资源属性在 help 中独立说明。
 
-SDK CLI 的 `tylina mcp` 使用官方 MCP stdio transport 连接显式授权的 HTTP 编辑器端点。
+SDK CLI 的 `tylina mcp` 使用官方 MCP transport 连接显式授权的 HTTP 或 stdio 编辑器端点。
+`--connection` 只读取用户明确指定的 JSON 文件中的 `mcpServers.tylina`，不自动发现项目配置，
+不启动其它服务器；stdio 执行明确配置的 executable 与参数，不拼接 shell 命令。
+配置文件、独立工作区和 HTTP 环境变量三种入口互斥，拒绝禁用或歧义配置。
+相对 `cwd` 基于配置文件目录，环境值保持字面量；`env_vars` 只转发明确列出的现有进程变量。
 只转发该端点的单一 `tylina` 定义、session instructions、图像与结构化结果，不生成第二份能力目录。
 请求取消传递到编辑器；stdin EOF 或进程停止关闭连接，不能重试修改或自动绑定别的工作区。
 关闭时先终止该客户端的 legacy HTTP session，释放服务端未结束操作和会话名额，再关闭 transport；

@@ -384,12 +384,14 @@ TYLINA_REAL_EXTERNAL_AGENT=1 node apps/desktop/tests/integrations/external-codex
 ```
 
 This starts an isolated Electron profile and a temporary document with the current release sidecar.
-A controlled ACP handshake obtains the app-generated, session-scoped MCP launch grant; the external
-Codex process then discovers and executes actual document commands, without a mock document service.
+A controlled ACP handshake obtains the app-generated, session-scoped MCP launch grant. The test
+independently installs the staged SDK tarball and writes the grant as a private MCP JSON configuration;
+external Codex connects through `tylina mcp --connection` and executes actual document commands,
+without a mock document service.
 The test types and selects through Document, explicitly focuses the enabled chat composer, and checks
 the model's selection receipt, exact edit offsets, real rendered image, disk save and user Undo/Redo.
-Only environment variable names enter the Codex configuration; launch credentials are not retained
-with the evidence. The model log, before/after screenshots and independent assertions are retained
+Only the private file's path enters the Codex configuration; the credential file is removed after
+cleanup. The model log, before/after screenshots and independent assertions are retained
 at the printed temporary path. This proves the live protocol flow on the current host, not a complete
 user-facing connection/setup workflow or another Agent client's compatibility.
 

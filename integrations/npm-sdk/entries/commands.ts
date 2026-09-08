@@ -1,6 +1,8 @@
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import { StdioClientTransport, getDefaultEnvironment } from '@modelcontextprotocol/client/stdio'
 import { createTylinaCommandClient } from '@tylina/agent-tools/commands'
 import type { ToolAnnotations, ToolResult } from '@tylina/agent-tools/registry'
+import { readTylinaConnectionFile } from '../connection-file'
 
 export { createTylinaCommandClient } from '@tylina/agent-tools/commands'
 
@@ -13,19 +15,40 @@ export interface TylinaCommandConnection extends ReturnType<typeof createTylinaC
   close(): Promise<void>
 }
 
-/** Connect to an explicitly granted live-editor endpoint; never discover or retarget another window silently. */
-export async function connectTylinaCommands(options: {
+export type TylinaCommandConnectionOptions = ({
   url: string | URL
   headers?: Record<string, string>
-  signal?: AbortSignal
-}): Promise<TylinaCommandConnection> {
+} | {
+  command: string
+  args?: string[]
+  cwd?: string
+  env?: Record<string, string>
+}) & { signal?: AbortSignal }
+
+/** Read only the explicitly selected file's Tylina server; no automatic project discovery or other server launches. */
+export async function connectTylinaFromConfigFile(path: string, options: { signal?: AbortSignal } = {}): Promise<TylinaCommandConnection> {
+  return connectTylinaCommands({ ...await readTylinaConnectionFile(path, options.signal), signal: options.signal })
+}
+
+/** Connect to an explicitly granted live-editor endpoint; never discover or retarget another window silently. */
+export async function connectTylinaCommands(options: TylinaCommandConnectionOptions): Promise<TylinaCommandConnection> {
   options.signal?.throwIfAborted()
-  const url = new URL(options.url)
-  if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash) {
-    throw new Error('Use an HTTP(S) MCP endpoint without URL credentials or a fragment')
+  if ('url' in options && 'command' in options) throw new Error('Choose an HTTP endpoint or a stdio command')
+  let transport: StreamableHTTPClientTransport | StdioClientTransport
+  let terminateSession: (() => Promise<void>) | undefined
+  if ('url' in options) {
+    const url = new URL(options.url)
+    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.hash) {
+      throw new Error('Use an HTTP(S) MCP endpoint without URL credentials or a fragment')
+    }
+    const http = new StreamableHTTPClientTransport(url, { requestInit: { headers: options.headers } })
+    transport = http; terminateSession = () => http.terminateSession()
+  } else {
+    if (typeof options.command !== 'string' || !options.command.trim()) throw new Error('An explicit stdio executable is required')
+    transport = new StdioClientTransport({ command: options.command, args: options.args, cwd: options.cwd,
+      env: { ...getDefaultEnvironment(), ...options.env }, stderr: 'ignore' })
   }
   const client = new Client({ name: 'tylina-sdk', version: '1' })
-  const transport = new StreamableHTTPClientTransport(url, { requestInit: { headers: options.headers } })
   let closing: Promise<void> | undefined
   const close = () => {
     if (closing) return closing
@@ -35,7 +58,7 @@ export async function connectTylinaCommands(options: {
     // Modern, sessionless transports implement terminateSession as a no-op.
     closing = (async () => {
       const deadline = setTimeout(() => { void client.close().catch(() => undefined) }, 2000)
-      try { await transport.terminateSession() }
+      try { await terminateSession?.() }
       catch { /* A dead endpoint cannot acknowledge shutdown; never retry its work. */ }
       finally { clearTimeout(deadline); await client.close() }
     })()

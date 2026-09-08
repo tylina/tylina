@@ -375,6 +375,22 @@ tylina document.validate
 CLI stdout is a JSON tool receipt; errors use a nonzero exit status. `--stdin` is explicit so an
 Agent-spawned process cannot accidentally wait forever on an unused input pipe.
 
+You can also use a copied standard MCP JSON configuration directly:
+
+```sh
+tylina editor.state --connection /path/to/private/mcp.json
+tylina mcp --connection /path/to/private/mcp.json
+```
+
+The file must contain `mcpServers.tylina`. HTTP entries accept `url` and `headers`; stdio entries
+accept `command`, `args`, `env` and optional `cwd`. A stdio connection executes that configured program.
+Only the Tylina entry is selected; other MCP servers in the file are not started. Relative `cwd`
+is resolved against the config file's directory. Values remain literal; `env_vars` may explicitly
+name process environment variables to forward. Disabled or ambiguous entries are rejected.
+Keep connection files containing credentials outside the project and source control.
+Choose one of `--connection`, `TYLINA_MCP_URL` or `--workspace`; a live connection does not accept
+`--main`. Select its main document through the discovered `document.setMain` command instead.
+
 ### Standalone disk workspaces
 
 The candidate SDK can also compile, edit and export without opening an editor or connecting to HTTP.
@@ -498,8 +514,9 @@ Skill script; Windows process-tree termination still requires the final cross-pl
 ### MCP transport
 
 For an Agent that launches MCP servers over stdio, configure `tylina` with arguments `["mcp"]` and
-the live-editor environment variables, or `["mcp", "--workspace", "/path/to/project", "--main", "main.typ"]`
-for a standalone owner. Both expose only the chosen owner's `tylina` gateway, instructions, images
+the live-editor environment variables, `["mcp", "--connection", "/path/to/private/mcp.json"]` for a
+copied HTTP/stdio connection, or `["mcp", "--workspace", "/path/to/project", "--main", "main.typ"]`
+for a standalone owner. These expose only the chosen owner's `tylina` gateway, instructions, images
 and structured results. The live bridge does not expose unrelated tools from the endpoint.
 Stdout carries only MCP protocol messages; diagnostics go to stderr without reflecting credentials.
 MCP request cancellation reaches the editor. EOF, SIGINT and SIGTERM close the upstream connection;
@@ -527,6 +544,11 @@ try {
   console.log({ state, validation })
 } finally { await tylina.close() }
 ```
+
+For a copied configuration, use `await connectTylinaFromConfigFile('/path/to/private/mcp.json')`
+from the same `tylina-sdk/commands` entry. It returns the same `query`, `execute`, `describe` and
+`close` methods. An explicitly granted stdio definition can also be passed directly to
+`connectTylinaCommands({ command, args, env, cwd })`; it never runs through an implicit shell.
 
 A host may expose fewer commands. Always discover capabilities, and do not treat browser user-gesture
 requirements as success. DSH demonstrates session following, pinning, docked/popout editors and a

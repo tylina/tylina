@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util'
-import { connectTylinaCommands } from './entries/commands'
+import { connectTylinaCommands, connectTylinaFromConfigFile } from './entries/commands'
 import { serveTylinaStdio } from './stdio'
 import { openTylinaWorkspace } from './entries/local'
 
@@ -10,6 +10,8 @@ Usage: tylina <command> [--args '{"key":"value"}']
        tylina mcp                  Start an MCP stdio bridge to that same editor
        tylina <command> --workspace /path/to/project --main main.typ
        tylina mcp --workspace /path/to/project --main main.typ
+       tylina <command> --connection /path/to/mcp.json
+       tylina mcp --connection /path/to/mcp.json
 
 Commands: help, editor.state, workspace.info, file.read, file.edit,
           document.validate, document.export, template.list, skill.read, ...
@@ -17,6 +19,8 @@ Use tylina help --args '{"command":"file.edit"}' for an exact schema.
 
 Set TYLINA_MCP_URL to the live editor's MCP URL and TYLINA_MCP_TOKEN to its
 access token. Credentials are never accepted as positional arguments.
+Alternatively, --connection reads only mcpServers.tylina from an explicitly chosen JSON file.
+It supports HTTP and stdio, including a copied editor connection. A stdio entry runs its executable.
 Output is a JSON tool receipt, preserving structured data and image content.
 Exit codes: 0 success, 1 failed command, 2 invalid input, 130 cancelled.
 Without --workspace, the endpoint owns the workspace and rendering.
@@ -27,7 +31,7 @@ Use --main for document commands. Main selection in MCP lasts for that process o
 async function run() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     help: { type: 'boolean', short: 'h' }, args: { type: 'string' }, stdin: { type: 'boolean' },
-    workspace: { type: 'string' }, main: { type: 'string' }
+    workspace: { type: 'string' }, main: { type: 'string' }, connection: { type: 'string' }
   } })
   if (values.help || positionals.length === 0) { process.stdout.write(help); return }
   if (positionals.length !== 1) throw new Error('Supply one command; use --help for usage')
@@ -49,8 +53,9 @@ async function run() {
   const args: unknown = json.trim() ? JSON.parse(json) : {}
   if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('Command args must be a JSON object')
   const url = process.env.TYLINA_MCP_URL
-  if (!values.workspace && !url) throw new Error('Choose --workspace or set TYLINA_MCP_URL')
-  if (values.workspace && url) throw new Error('Choose a standalone workspace or an editor endpoint, not both')
+  if ([values.workspace, url, values.connection].filter((value) => value !== undefined).length !== 1) {
+    throw new Error('Choose one of --workspace, --connection or TYLINA_MCP_URL')
+  }
   if (values.main !== undefined && !values.workspace) throw new Error('--main requires --workspace')
   const token = process.env.TYLINA_MCP_TOKEN
   const abort = new AbortController()
@@ -59,6 +64,7 @@ async function run() {
   try {
     const commands = values.workspace
       ? await openTylinaWorkspace({ workspace: values.workspace, mainFile: values.main, signal: abort.signal })
+      : values.connection ? await connectTylinaFromConfigFile(values.connection, { signal: abort.signal })
       : await connectTylinaCommands({ url: url!, headers: token ? { Authorization: `Bearer ${token}` } : undefined, signal: abort.signal })
     try {
       if (mcp) { await serveTylinaStdio(commands, abort); return }

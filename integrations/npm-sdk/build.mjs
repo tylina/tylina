@@ -25,7 +25,9 @@ for (const [index, name] of entries.entries()) {
 await mkdir(join(sdk, 'licenses'), { recursive: true })
 const result = await build({ entryPoints: { ...Object.fromEntries(entries.map((name) => [name, join(base, `entries/${name}.ts`)])), cli: join(base, 'cli.ts') },
   outdir: join(sdk, 'dist'), bundle: true, splitting: true, format: 'esm', platform: 'node', target: 'es2022',
-  minify: true, sourcemap: false, legalComments: 'none', metafile: true })
+  // MCP stdio uses cross-spawn's CommonJS platform helpers; Node must load them as CommonJS.
+  // A global require banner would also contaminate the browser-consumable client entry.
+  external: ['cross-spawn'], minify: true, sourcemap: false, legalComments: 'none', metafile: true })
 await writeFile(join(sdk, 'dist/cli.js'), '#!/usr/bin/env node\n' + await readFile(join(sdk, 'dist/cli.js'), 'utf8'))
 await chmod(join(sdk, 'dist/cli.js'), 0o755)
 await copyBundledLicenses(result.metafile, join(sdk, 'licenses'))
@@ -35,7 +37,7 @@ await writeFile(join(sdk, 'package.json'), JSON.stringify({ ...metadata, name: '
   bin: { tylina: './dist/cli.js' },
   exports: { './package.json': './package.json', './tool-names.json': './tool-names.json',
     ...Object.fromEntries(entries.map((name) => [`./${name}`, { types: `./dist/${name}.d.ts`, import: `./dist/${name}.js` }])) },
-  files: ['dist', 'tool-names.json', 'licenses'], dependencies: { zod: '4.4.3' }
+  files: ['dist', 'tool-names.json', 'licenses'], dependencies: { zod: '4.4.3', 'cross-spawn': '7.0.6' }
 }, null, 2) + '\n')
 await cp(join(base, 'README.md'), join(sdk, 'README.md'))
 if (process.argv.includes('--sdk-only')) process.exit(0)

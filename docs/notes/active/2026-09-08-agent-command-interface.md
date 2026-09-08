@@ -135,8 +135,11 @@ SDK tarball 独立安装与类型检查、Skill 的 Skills CLI 安装均已本�
 完成真实编译、页面图像检查与落盘；用户 Undo/Redo 保留此前输入。
 `apps/desktop/tests/integrations/external-codex-live.mjs` 使用界面创建会话，
 受控 ACP 握手只负责取得应用生成的 MCP 授权，文档服务和外部模型均使用真实实现。
-这证明已授权连接上的协作协议，不代表面向用户的独立可视化连接／配置流程已完成。
-该连接流程、其它宿主和客户端、跨平台与发布继续保留在任务清单中。
+独立安装的 SDK tarball 通过 `tylina mcp --connection` 读取标准 MCP JSON，
+HTTP 配置复用 DSH 授权，stdio 配置复用 Electron 授权；其它配置项中的服务器不会启动。
+SDK 的 `connectTylinaFromConfigFile` 与直接连接共用协议和关闭机制，不产生第二个文档 owner。
+这证明已授权连接上的协作与配置读取，不代表 Electron 的直接授予／撤销连接界面已完成。
+该界面、其它宿主和客户端、跨平台与发布继续保留在任务清单中。
 
 ## 验收
 

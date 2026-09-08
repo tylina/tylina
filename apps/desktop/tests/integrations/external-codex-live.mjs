@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict'
 import { cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
+import { execFile } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 import { runExternalCodex } from './run-external-codex.mjs'
 
 if (process.env.TYLINA_REAL_EXTERNAL_AGENT !== '1') throw new Error('Set TYLINA_REAL_EXTERNAL_AGENT=1 to run the real Codex acceptance')
@@ -15,6 +17,13 @@ const { StdioClientTransport, getDefaultEnvironment } = require('@modelcontextpr
 const directory = await realpath(await mkdtemp(join(tmpdir(), 'tylina-live-codex-')))
 console.log(`Live Agent evidence: ${directory}`)
 const project = join(directory, 'project'), capture = join(directory, 'acp-setup.ndjson')
+const connectionFile = join(directory, 'mcp.json')
+const run = promisify(execFile)
+await writeFile(join(directory, 'package.json'), JSON.stringify({ name: 'live-agent-acceptance', private: true, type: 'module' }))
+const { stdout: pack } = await run('npm', ['pack', join(root, 'release/npm/sdk'), '--pack-destination', directory, '--json', '--ignore-scripts'],
+  { cwd: directory, timeout: 120_000 })
+await run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', join(directory, JSON.parse(pack)[0].filename)],
+  { cwd: directory, timeout: 120_000 })
 await mkdir(join(project, '.agents/skills'), { recursive: true })
 await cp(join(root, 'integrations/tylina-skill/skills/tylina'), join(project, '.agents/skills/tylina'), { recursive: true })
 const main = join(project, 'main.typ'), original = 'Human preface. Our results are useful.'
@@ -68,9 +77,13 @@ try {
   const selected = (await call('editor.state')).selection
   assert.equal(selected.kind, 'source'); assert.equal(selected.text, 'useful')
   await page.screenshot({ path: join(directory, 'selected-before.png') })
-  // Only environment VARIABLE NAMES enter the Codex configuration. Credentials stay in process env.
-  await runExternalCodex({ directory, project, env: { ...process.env, ...grantedEnv },
-    mcp: { command: definition.command, args: definition.args, env_vars: Object.keys(grantedEnv),
+  // Use the independently installed SDK with a private standard MCP connection file.
+  // The model's launch configuration contains only its path, never the editor's credential values.
+  await writeFile(connectionFile, JSON.stringify({ mcpServers: { tylina: { type: 'stdio',
+    command: definition.command, args: definition.args, env: grantedEnv, cwd: project } } }), { mode: 0o600 })
+  const agentEnv = { ...process.env }; delete agentEnv.TYLINA_MCP_URL; delete agentEnv.TYLINA_MCP_TOKEN
+  await runExternalCodex({ directory, project, env: agentEnv,
+    mcp: { command: process.execPath, args: [join(directory, 'node_modules/tylina-sdk/dist/cli.js'), 'mcp', '--connection', connectionFile],
       required: true, startup_timeout_sec: 30, tool_timeout_sec: 120, default_tools_approval_mode: 'approve' },
     prompt: `Use $tylina with the connected live editor. Replace only the word I currently selected with "valuable".
 Do not infer my selection from disk contents or ask me to paste it. Discover and read the editor's actual selection.
@@ -117,4 +130,5 @@ Finish by stating what you selected, changed and verified. Do not switch documen
   await client?.close()
   await application?.close()
   await rm(capture, { force: true })
+  await rm(connectionFile, { force: true })
 }
