@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import { useWorkspaceAutosave } from './use-workspace-autosave'
 
@@ -80,6 +80,12 @@ export function useWorkspaceDurability({
 }): WorkspaceDurabilityController {
   const getCurrentWorkspaceRef = useRef(getCurrentWorkspace)
   getCurrentWorkspaceRef.current = getCurrentWorkspace
+  const workspaceGeneration = useRef(0)
+  useEffect(() => () => { workspaceGeneration.current += 1 }, [])
+  const captureWorkspaceLifetime = useCallback((rootPath: string) => {
+    const generation = workspaceGeneration.current
+    return () => generation === workspaceGeneration.current && getCurrentWorkspaceRef.current().rootPath === rootPath
+  }, [])
   const recentEntryRef = useRef(recentEntry)
   recentEntryRef.current = recentEntry
   const activeRecentEntryKindRef = useRef(activeRecentEntryKind)
@@ -110,6 +116,7 @@ export function useWorkspaceDurability({
   }, [diskWorkspaceRef])
 
   const acceptOpenedWorkspace = useCallback((result: PersistedWorkspaceOpenResult): void => {
+    workspaceGeneration.current += 1
     setIssue(null)
     issueRef.current = null
     updateBaseline(result.recentEntry.kind === 'untitled' ? null : result.workspace)
@@ -141,7 +148,9 @@ export function useWorkspaceDurability({
 
   const saveExternal = useCallback((snapshot: PersistedWorkspaceRecord): Promise<boolean> => {
     if (!api) return Promise.resolve(false)
+    const isCurrent = captureWorkspaceLifetime(snapshot.rootPath)
     return writeQueue.run(async () => {
+      if (!isCurrent()) return false
       if (
         issueRef.current?.kind === 'missing' ||
         issueRef.current?.kind === 'parent-missing'
@@ -160,6 +169,7 @@ export function useWorkspaceDurability({
           baseline: baselineToSave,
           scope: activeRecentEntryKindRef.current === 'file' ? 'file' : 'workspace'
         })
+        if (!isCurrent()) return false
         if (
           result.status !== 'saved' &&
           isMissingWorkspaceSaveIssue(issueRef.current)
@@ -189,6 +199,7 @@ export function useWorkspaceDurability({
         setIssue(null)
         return true
       } catch (error) {
+        if (!isCurrent()) return false
         if (
           issueRef.current?.kind === 'missing' ||
           issueRef.current?.kind === 'parent-missing'
@@ -205,7 +216,7 @@ export function useWorkspaceDurability({
         return false
       }
     })
-  }, [api, diskWorkspaceRef, updateBaseline, writeQueue])
+  }, [api, captureWorkspaceLifetime, diskWorkspaceRef, updateBaseline, writeQueue])
 
   const resolveConflictWithExternal = useCallback((): boolean => {
     const currentIssue = issueRef.current
@@ -242,9 +253,11 @@ export function useWorkspaceDurability({
 
     const persist = persistDraftWorkspaceRef.current
     if (!persist) return false
+    const isCurrent = captureWorkspaceLifetime(current.rootPath)
     onDraftConflictStateChangeRef.current?.(current.rootPath, false)
     try {
       const result = await persist()
+      if (!isCurrent()) return false
       if (result.status === 'saved') {
         updateBaseline(result.workspace)
         issueRef.current = null
@@ -254,15 +267,18 @@ export function useWorkspaceDurability({
     } catch {
       // Keep both conflict versions available for another explicit choice.
     }
+    if (!isCurrent()) return false
     onDraftConflictStateChangeRef.current?.(current.rootPath, true)
     return false
-  }, [saveExternal, updateBaseline])
+  }, [captureWorkspaceLifetime, saveExternal, updateBaseline])
 
   const restoreMissingMainFile = useCallback((
     snapshot: PersistedWorkspaceRecord
   ): Promise<boolean> => {
     if (!api) return Promise.resolve(false)
+    const isCurrent = captureWorkspaceLifetime(snapshot.rootPath)
     return writeQueue.run(async () => {
+      if (!isCurrent()) return false
       const baseline = diskWorkspaceRef.current
       if (!baseline || baseline.rootPath !== snapshot.rootPath) {
         return false
@@ -275,6 +291,7 @@ export function useWorkspaceDurability({
           baseline: baselineToRestore,
           scope: activeRecentEntryKindRef.current === 'file' ? 'file' : 'workspace'
         })
+        if (!isCurrent()) return false
         if (result.status !== 'restored') {
           const nextIssue: WorkspaceSaveIssue = {
             kind: result.status,
@@ -290,6 +307,7 @@ export function useWorkspaceDurability({
         onMainFileRestoredRef.current(snapshot.rootPath)
         return true
       } catch (error) {
+        if (!isCurrent()) return false
         const nextIssue: WorkspaceSaveIssue = {
           kind: 'error',
           paths: [],
@@ -300,11 +318,13 @@ export function useWorkspaceDurability({
         return false
       }
     })
-  }, [api, diskWorkspaceRef, updateBaseline, writeQueue])
+  }, [api, captureWorkspaceLifetime, diskWorkspaceRef, updateBaseline, writeQueue])
 
   const saveAs = useCallback((): Promise<boolean> => {
     if (!api) return Promise.resolve(false)
+    const isCurrent = captureWorkspaceLifetime(getCurrentWorkspaceRef.current().rootPath)
     return writeQueue.run(async () => {
+      if (!isCurrent()) return false
       const currentWorkspace = getCurrentWorkspaceRef.current()
       const currentEntry = recentEntryRef.current
       const mainFilePath = currentWorkspace.mainFilePath
@@ -318,6 +338,7 @@ export function useWorkspaceDurability({
           workspace: currentWorkspace,
           suggestedName
         })
+        if (!isCurrent()) return false
         if (result.status === 'cancelled') return false
         if (result.status === 'conflict') {
           const nextIssue: WorkspaceSaveIssue = { kind: 'conflict', paths: result.paths }
@@ -329,6 +350,7 @@ export function useWorkspaceDurability({
         onSaveAsSuccessRef.current(result.result, currentEntry)
         return true
       } catch (error) {
+        if (!isCurrent()) return false
         const nextIssue: WorkspaceSaveIssue = {
           kind: 'error',
           paths: [],
@@ -339,7 +361,7 @@ export function useWorkspaceDurability({
         return false
       }
     })
-  }, [api, acceptOpenedWorkspace, writeQueue])
+  }, [api, acceptOpenedWorkspace, captureWorkspaceLifetime, writeQueue])
 
   const reportError = useCallback((error: unknown): void => {
     const nextIssue: WorkspaceSaveIssue = {
@@ -380,8 +402,14 @@ export function useWorkspaceDurability({
 
   const persistSessionChecked = useCallback(async (persistSession: () => Promise<unknown>): Promise<boolean> => {
     const rootPathAtStart = getCurrentWorkspaceRef.current().rootPath
+    const isCurrent = captureWorkspaceLifetime(rootPathAtStart)
     const issueAtStart = issueRef.current
-    const result = await persistSession()
+    let result: unknown
+    try { result = await persistSession() } catch (error) {
+      if (!isCurrent()) return false
+      throw error
+    }
+    if (!isCurrent()) return false
     if (typeof result === 'object' && result !== null && 'status' in result && result.status === 'conflict') {
       const rootPath = 'rootPath' in result && typeof result.rootPath === 'string'
         ? result.rootPath : getCurrentWorkspaceRef.current().rootPath
@@ -400,7 +428,7 @@ export function useWorkspaceDurability({
     }
     // Session metadata alone cannot confirm recovery of a failed source write.
     return issueRef.current?.kind !== 'error'
-  }, [])
+  }, [captureWorkspaceLifetime])
 
   const prepareWorkspaceSwitch = useCallback(async (
     persistSession: () => Promise<unknown>
