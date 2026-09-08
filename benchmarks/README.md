@@ -598,6 +598,23 @@ real disk and WASM, not DSH transport memory or Browser Draft persistence. The s
 size is not allocated memory. Opening order is fixed; inspect raw cold/warm samples separately.
 Do not interpret uncollected heap growth or backing-storage totals as retained leaks or total WASM memory.
 
+## Local browser workspace memory
+
+Run `node benchmarks/web/local-workspace-memory.mjs` against the production preview.
+It imports four local ZIP workspaces through the application, each with an unreferenced 2 MiB
+binary resource. Five rounds switch via the recent-workspace sidebar, append exact Source text,
+wait for IndexedDB persistence and actual WASM compilation, and sample host and Worker isolates.
+The final round checks resource SHA-256 values, then reloads the app and checks the last saved
+source and resource again. All browser storage belongs to a fresh isolated test context.
+
+`TYLINA_WEB_BENCHMARK_ROUNDS=10` extends the run. URL and output overrides match the preceding
+benchmarks; the default report is `.benchmarks/web-local-workspace-memory.json`.
+The report separates natural host heap, host heap after requested GC, backing storage and Worker
+isolates. GC occurs only at measurement boundaries. These timings are not interaction latency
+baselines, and neither isolate measurements nor a flat resource-storage curve prove a total-process
+memory budget or absence of leaks. Local archive workspaces exercise browser persistence; they do
+not replace fresh Draft creation, imported image editing, DSH or Electron acceptance.
+
 ## Reports and baselines
 
 An ordinary run writes `.benchmarks/current.json`. This directory is ignored because

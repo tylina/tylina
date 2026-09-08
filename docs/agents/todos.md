@@ -190,6 +190,10 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       一侧额外含 1 GiB 稀疏文件和一万个 `.git` 条目，十次打开仅读取实际 include 与 SVG，共 1490 字节。
       每次销毁后 Worker 归零，宿主 GC 后堆约 24.13–24.28 MiB；
       该结果不替代 Browser Draft 资源持久化、DSH 传输或总进程内存验收。
+      生产 Web 的四个本地 ZIP 工作区各含 2 MiB 资源，已通过十轮切换、40 次 Source 编辑、
+      IndexedDB 保存、资源摘要与刷新恢复校验；资源外部存储约 9.88 MiB，Worker 数量保持为 3。
+      宿主 GC 后堆从约 29.34 MiB 增至 39.99 MiB，刷新后约 29.43 MiB；
+      后半程增长减缓，但仍需解释长期保留量，不能据此判定无泄漏。
       嵌入文件树与 DSH 的超大单层目录策略按实际需求决定，不预设必须分页，不阻塞本次部署。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
 - [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步与可撤销 durability transaction。
