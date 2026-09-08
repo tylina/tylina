@@ -1,3 +1,4 @@
+import { decodedBase64ByteLength } from '@tylina/editor-host/base64'
 import { preparePastedWorkspaceImage, MAX_PASTED_IMAGE_BYTES, MAX_RICH_PASTE_IMAGES, MAX_RICH_PASTE_IMAGE_BYTES } from '@tylina/editor-host/pasted-image'
 import type {
   WorkspacePersistenceApi, PersistedWorkspaceRecord, PersistedWorkspaceOpenResult,
@@ -181,7 +182,7 @@ export function createBrowserWorkspacePersistence(
       const relative = requireWorkspacePath(workspace, path)
       const file = workspace.files[path]
       const resource = workspace.resources[path]
-      const bytes = file ? new TextEncoder().encode(file.contents).length : resource?.contentsBase64 ? decodeBase64(resource.contentsBase64).length : null
+      const bytes = file ? new TextEncoder().encode(file.contents).length : resource?.contentsBase64 ? decodedBase64ByteLength(resource.contentsBase64) : null
       await surface.showInfo(createWorkspacePathBasename(path), `${relative || '/'}\n${bytes === null ? translateBrowser('folder') : `${bytes.toLocaleString()} ${translateBrowser('bytes')}`}\n${translateBrowser('saved')}`)
     },
     async openWorkspacePath({ rootPath, path }) {

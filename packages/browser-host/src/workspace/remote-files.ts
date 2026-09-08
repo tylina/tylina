@@ -1,8 +1,9 @@
+import { decodedBase64ByteLength } from '@tylina/editor-host/base64'
 import type { RepositoryReader } from '@tylina/repository'
 import type { BrowserWorkspaceStore } from './store'
 import type { RepositoryCheckout } from '@tylina/editor-host/workspace-address'
 import { createWorkspacePathChild, createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
-import { addFiles, decodeBase64, encodeBase64, WORKSPACE_FILE_LIMIT, WORKSPACE_SIZE_LIMIT } from './bytes'
+import { addFiles, encodeBase64, WORKSPACE_FILE_LIMIT, WORKSPACE_SIZE_LIMIT } from './bytes'
 
 export function isLightweightCheckout(remote?: RepositoryCheckout | null) {
   return Boolean(remote?.directory || remote?.dependenciesOnly)
@@ -36,7 +37,7 @@ export function createRemoteWorkspaceFiles(store: BrowserWorkspaceStore, reader:
         return !known.has(file.path) && !current.files[absolute] && !current.resources[absolute]
       })
       let size = Object.values(current.files).reduce((sum, file) => sum + new TextEncoder().encode(file.contents).length, 0)
-        + Object.values(current.resources).reduce((sum, file) => sum + decodeBase64(file.contentsBase64!).length, 0)
+        + Object.values(current.resources).reduce((sum, file) => sum + decodedBase64ByteLength(file.contentsBase64!), 0)
       for (const file of added) size += file.bytes.length
       if (size > WORKSPACE_SIZE_LIMIT || Object.keys(current.files).length + Object.keys(current.resources).length + added.length > WORKSPACE_FILE_LIMIT) {
         throw new Error('The document dependencies exceed the workspace size limit')

@@ -1,10 +1,11 @@
+import { decodedBase64ByteLength } from '@tylina/editor-host/base64'
 import type { GitObject, GitRepositoryState } from '@tylina/repository'
 import type { WorkspaceAddressRecord } from '@tylina/editor-host/workspace-address'
 import type { PersistedWorkspaceRecord, WorkspaceSessionSaveRequest } from '@tylina/editor-host/workspace-persistence'
 import type { BrowserWorkspaceDatabase } from './database'
 import { requireWorkspacePath, validateWorkspace } from './model'
 import type { EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult, EmbeddedWorkspaceRemovals } from '@tylina/editor-host/embedded-workspace'
-import { addFiles, WORKSPACE_SIZE_LIMIT, WORKSPACE_FILE_LIMIT, decodeBase64 } from './bytes'
+import { addFiles, WORKSPACE_SIZE_LIMIT, WORKSPACE_FILE_LIMIT } from './bytes'
 import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
 import type { WorkspaceDirectoryEntry } from '@tylina/editor-host/workspace-file-system'
 import { discoverWorkspaceDirectory } from './directory-discovery'
@@ -81,7 +82,7 @@ export function createCallbackWorkspaceDatabase(initial: {
       }
       next.filePaths = [...new Set([...index ?? [], ...next.filePaths ?? []])].sort()
       const total = Object.values(next.files).reduce((sum, file) => sum + new TextEncoder().encode(file.contents).length, 0)
-        + Object.values(next.resources).reduce((sum, file) => sum + decodeBase64(file.contentsBase64!).length, 0)
+        + Object.values(next.resources).reduce((sum, file) => sum + decodedBase64ByteLength(file.contentsBase64!), 0)
       if (total > WORKSPACE_SIZE_LIMIT || Object.keys(next.files).length + Object.keys(next.resources).length > WORKSPACE_FILE_LIMIT) {
         throw new Error('The loaded document dependencies exceed the memory limit')
       }

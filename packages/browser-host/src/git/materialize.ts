@@ -1,3 +1,4 @@
+import { decodedBase64ByteLength } from '@tylina/editor-host/base64'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
 import { gitBlobId, type GitFile } from '@tylina/repository'
@@ -18,7 +19,7 @@ export async function materializeGitFiles(current: PersistedWorkspaceRecord, pre
   next.folders = next.folders?.filter((folder) => !ownedFolders.has(folder)) ?? []
   if (files.length > WORKSPACE_FILE_LIMIT) throw new Error('The merged workspace exceeds the file limit')
   let size = Object.values(next.files).reduce((total, file) => total + new TextEncoder().encode(file.contents).length, 0)
-    + Object.values(next.resources).reduce((total, resource) => total + decodeBase64(resource.contentsBase64!).length, 0)
+    + Object.values(next.resources).reduce((total, resource) => total + decodedBase64ByteLength(resource.contentsBase64!), 0)
   const additions: ImportedFile[] = []
   for (const file of files) {
     signal.throwIfAborted()
