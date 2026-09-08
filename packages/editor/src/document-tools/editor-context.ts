@@ -10,9 +10,21 @@ import type { WorkspaceSourceSnapshot } from '../editor/source-repository/types'
 export async function readTylinaEditorContext(state: EditorState, monaco: ActiveMonacoCommandSelection | null,
   lens: SourceLensDraft | null, hash: (source: string) => Promise<string> = hashSource,
   canonical?: WorkspaceSourceSnapshot): Promise<TylinaEditorContext> {
-  if (canonical?.mainFilePath === null) return {
-    mainFile: null, activeFile: null, mode: state.mode, surface: 'document', revision: canonical.revision,
-    selectionStatus: 'none', selection: null
+  if (canonical?.mainFilePath === null) {
+    const result: TylinaEditorContext = { mainFile: null, activeFile: null, mode: state.mode,
+      surface: 'document', revision: canonical.revision, selectionStatus: 'none', selection: null }
+    if (state.mode === 'document' || monaco?.surface !== 'source' || !monaco.filePath) return result
+    const source = canonical.files.get(monaco.filePath)?.text.getText()
+    const file = createWorkspacePathRelative({ rootPath: canonical.rootPath, path: monaco.filePath })
+    if (!file || source === undefined) return result
+    result.activeFile = file; result.surface = 'source'; result.selectionStatus = 'unavailable'
+    const { start, end } = monaco
+    if (source !== monaco.value || !Number.isSafeInteger(start) || !Number.isSafeInteger(end) ||
+      start < 0 || end < start || end > source.length) return result
+    result.selectionStatus = 'available'
+    result.selection = { file, kind: 'source', start, end, text: source.slice(start, Math.min(end, start + 32768)),
+      truncated: end - start > 32768, sourceSha256: await hash(source) }
+    return result
   }
   const { workspace } = state
   if (canonical && canonical.rootPath !== workspace.rootPath) throw new Error('The editor workspace is changing; query its state again')

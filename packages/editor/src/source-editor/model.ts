@@ -97,7 +97,7 @@ export function createSourceEditorDocument({
   workspace,
   filePath
 }: {
-  workspace: WorkspaceState
+  workspace: Pick<WorkspaceState, 'rootPath' | 'files' | 'sourceRevision'>
   filePath: string
 }): SourceEditorDocument {
   const file = workspace.files[filePath]

@@ -12,6 +12,23 @@ import {
 import { openWorkspaceSourceFile } from '../../../../../packages/editor/src/workspace/workspace-source-file-opening'
 
 describe('workspace source file opening', () => {
+  test('a rejected mainless file admission does not advance the disk baseline', async () => {
+    const rootPath = '/workspace', filePath = '/workspace/notes.txt'
+    const record: PersistedWorkspaceRecord = { rootPath, mainFilePath: null, activeSourceFilePath: null,
+      files: {}, resources: {}, filePaths: [filePath] }
+    const diskWorkspaceRef = { current: record }
+    const setBrowsingWorkspace = vi.fn(() => { throw new Error('Composition prevents admission') })
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      expect(await openWorkspaceSourceFile({ filePath,
+        workspacePersistence: { readWorkspaceTextFile: async () => ({ path: filePath, contents: 'Notes' }) } as WorkspacePersistenceApi,
+        browsingWorkspaceRef: { current: record }, setBrowsingWorkspace, editorStateRef: { current: createInitialEditorState() },
+        setEditorState: vi.fn(), replaceEditorState: vi.fn(), diskWorkspaceRef, requestGenerationRef: { current: 0 }
+      })).toBe(false)
+      expect(setBrowsingWorkspace).toHaveBeenCalledWith(expect.objectContaining({ activeSourceFilePath: filePath }), { history: 'admission' })
+      expect(diskWorkspaceRef.current).toBe(record)
+    } finally { error.mockRestore() }
+  })
   test('a cancelled main-file read does not change the editor or its disk baseline', async () => {
     const rootPath = '/workspace', filePath = '/workspace/slides.typ'
     const state = createInitialEditorStateFromWorkspace(createWorkspaceState({ rootPath,

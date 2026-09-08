@@ -126,7 +126,12 @@ Agent 文件命令、保存与全局 Undo 继续使用该 owner；保存失败�
 删除 main 会进入无 main 界面，Undo 恢复文件及入口后重新编译，Redo 可再次清除；不重建原有 Monaco History。
 全局 Undo 只接管尚未处理的快捷键，不抢走输入框、对话框、Source 和 IME 自己的编辑。
 Document 投影仍要求真实 main，无 main 不能退回旧文档或猜测编译入口。
-无 main 的人类 Source 编辑界面及纯二进制事务的统一 Undo 仍待完成。
+无 main 时打开文本沿用 Source/Split 与同一 Monaco model，支持输入、保存、每文件 Undo 和 Agent 源码选区。
+重启恢复已保存的 Split 模式与 active Source 文件，不要求先选择 main。
+Source 文件按需加载仅作 admission，不产生撤销项；尚未指定 main 时不启动文档排版或 Typst 语言服务。
+保存回执只更新磁盘版本且编译输入未变时，仍接收已在途的有效帧，不丢弃首屏也不重复排版；
+外部刷新同时改变编译输入时，旧磁盘版本的帧仍须拒绝。
+纯二进制事务的统一 Undo 仍待完成。
 
 主要职责边界:
 

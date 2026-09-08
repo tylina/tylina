@@ -38,6 +38,11 @@ try {
   let page = await application.firstWindow()
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => { if (message.type() === 'error') console.error(message.text()) })
+  await page.evaluate(() => {
+    window.compileObservations = []
+    window.__tylinaEditorCompileRequestObserver = (event) => window.compileObservations.push(event)
+  })
   await expect(page.getByTestId('tylina-root')).toBeVisible({ timeout: 30_000 })
   await application.evaluate(({ dialog, BrowserWindow }, project) => {
     dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [project] })
@@ -46,6 +51,27 @@ try {
   await expect.poll(async () => { try { return (await control({ kind: 'get-current-main-file' })).mainFile } catch (error) { return error.message } }, { timeout: 20_000 }).toBe(null)
   const context = (await control({ kind: 'get-editor-context' })).context
   assert.equal(context.mainFile, null); assert.equal(context.selection, null)
+  await control({ kind: 'set-view', change: { target: 'workspace', value: true } })
+  await control({ kind: 'set-view', change: { target: 'workspaceView', value: 'files' } })
+  await page.locator('.workspaceFileButton').filter({ hasText: 'notes.txt' }).click()
+  const source = page.getByTestId('monaco-source-editor')
+  await expect(source).toBeVisible()
+  await source.click({ position: { x: 100, y: 12 } })
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+  await page.keyboard.insertText(' Human')
+  await expect.poll(() => readFile(notes, 'utf8')).toBe('Original notes Human')
+  await page.keyboard.press('ControlOrMeta+A')
+  assert.equal((await control({ kind: 'get-editor-context' })).context.selection.text, 'Original notes Human')
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect.poll(() => readFile(notes, 'utf8')).toBe('Original notes')
+  assert.equal((await control({ kind: 'get-current-main-file' })).mainFile, null)
+  await command('tylina_save_workspace', {})
+  await application.close()
+  application = await launch(); page = await application.firstWindow()
+  page.on('pageerror', (error) => errors.push(error.message))
+  await expect(page.getByTestId('monaco-source-editor')).toBeVisible({ timeout: 15_000 })
+  await expect(page.getByTestId('monaco-source-editor')).toContainText('Original notes')
+  assert.equal((await control({ kind: 'get-current-main-file' })).mainFile, null)
   const read = await command('tylina_read_file', { file: 'notes.txt' })
   assert.equal(read.text, 'Original notes')
   assert.equal((await command('tylina_edit_file', { file: 'notes.txt', expectedSha256: read.sha256,
@@ -82,6 +108,7 @@ try {
   assert.deepEqual(errors, [])
   console.log(`PASS: mainless Agent editing, persistence, main selection, deletion, user Undo/Redo and restart; ${directory}`)
 } catch (error) {
+  if (application) console.error('Compile observations', await (await application.firstWindow()).evaluate(() => window.compileObservations))
   if (application) await (await application.firstWindow()).screenshot({ path: join(directory, 'failure.png') }).catch(() => undefined)
   console.error(`Evidence: ${directory}`)
   throw error

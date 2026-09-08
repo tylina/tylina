@@ -1,4 +1,5 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+import type { WorkspaceRefreshOptions } from '../editor/source-repository/editor-source-runtime'
 
 import {
   openEditorSourceFile,
@@ -16,7 +17,7 @@ interface OpenWorkspaceSourceFileOptions {
   signal?: AbortSignal
   workspacePersistence: WorkspacePersistenceApi | undefined
   browsingWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
-  setBrowsingWorkspace: Dispatch<SetStateAction<PersistedWorkspaceRecord | null>>
+  setBrowsingWorkspace(update: SetStateAction<PersistedWorkspaceRecord | null>, options?: WorkspaceRefreshOptions): void
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   replaceEditorState(state: EditorState, options?: { history: 'admission' }): void
@@ -48,7 +49,7 @@ export function openWorkspaceSourceFile({
       if (onBrowsingWorkspaceFileOpened) {
         onBrowsingWorkspaceFileOpened(nextWorkspace)
       } else {
-        setBrowsingWorkspace(nextWorkspace)
+        setBrowsingWorkspace(nextWorkspace, { history: 'admission' })
       }
       return Promise.resolve(true)
     }
@@ -113,7 +114,7 @@ async function readAndOpenBrowsingWorkspaceFile({
 > & {
   rootPath: string
   browsingWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
-  setBrowsingWorkspace: Dispatch<SetStateAction<PersistedWorkspaceRecord | null>>
+  setBrowsingWorkspace: OpenWorkspaceSourceFileOptions['setBrowsingWorkspace']
   requestGeneration: number
 }): Promise<boolean> {
   try {
@@ -130,12 +131,12 @@ async function readAndOpenBrowsingWorkspaceFile({
       activeSourceFilePath: filePath,
       files: { ...current.files, [filePath]: file }
     }
-    addMaterializedFileToDiskBaseline(diskWorkspaceRef, nextRecord.rootPath, file)
     if (onBrowsingWorkspaceFileOpened) {
       onBrowsingWorkspaceFileOpened(nextRecord)
     } else {
-      setBrowsingWorkspace(nextRecord)
+      setBrowsingWorkspace(nextRecord, { history: 'admission' })
     }
+    addMaterializedFileToDiskBaseline(diskWorkspaceRef, nextRecord.rootPath, file)
     return true
   } catch (error) {
     if (signal?.aborted) return false

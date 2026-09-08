@@ -368,6 +368,7 @@ export function useWorkspaceSession({
           setWorkspaceRecentEntries(session.recentEntries)
           if (browsingWorkspace) {
             setBrowsingWorkspaceRecord(browsingWorkspace)
+            setEditorState((state) => ({ ...state, mode: session.mode }))
           } else {
             setBrowsingWorkspaceRecord(null)
             replaceEditorState(
@@ -697,6 +698,10 @@ export function useWorkspaceSession({
       replaceEditorState,
       diskWorkspaceRef: diskWorkspaceRecordRef,
       requestGenerationRef: workspaceSourceFileOpenGenerationRef
+    }).then((opened) => {
+      if (opened && browsingWorkspaceRecordRef.current?.activeSourceFilePath === filePath) {
+        setEditorState((state) => ({ ...state, mode: 'split' }))
+      }
     })
   }
 

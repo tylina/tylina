@@ -7,6 +7,23 @@ import { normalizeEditorContext } from '@tylina/editor-host/editor-context'
 import type { WorkspaceSourceSnapshot } from '../../../../../packages/editor/src/editor/source-repository/types'
 
 const hash = async (text: string) => createHash('sha256').update(text).digest('hex')
+test('mainless Source context uses the live model, rejects stale bytes and never leaks the retained Document', async () => {
+  const state = createInitialEditorState('Previous workspace')
+  state.mode = 'split'
+  const path = '/notes/notes.txt', text = 'Notes 中文\r\n'
+  const canonical: WorkspaceSourceSnapshot = { id: 'notes', rootPath: '/notes', mainFilePath: null,
+    revision: 2, resources: new Map(), files: new Map([[path,
+      { path, version: 1, modelVersion: 1, text: { getText: () => text } }]]) }
+  const monaco = { surface: 'source' as const, filePath: path, value: text, start: 6, end: 8 }
+  expect(await readTylinaEditorContext(state, monaco, null, hash, canonical)).toMatchObject({
+    mainFile: null, activeFile: 'notes.txt', surface: 'source', revision: 2, selectionStatus: 'available',
+    selection: { file: 'notes.txt', text: '中文', sourceSha256: await hash(text) }
+  })
+  expect((await readTylinaEditorContext(state, { ...monaco, value: 'Old' }, null, hash, canonical)).selection).toBeNull()
+  expect((await readTylinaEditorContext(state, { ...monaco, filePath: '/other/notes.txt' }, null, hash, canonical)).activeFile).toBeNull()
+  state.mode = 'document'
+  expect((await readTylinaEditorContext(state, monaco, null, hash, canonical)).selection).toBeNull()
+})
 test('a mainless workspace never exposes the retained Document view or selection from another workspace', async () => {
   const state = createInitialEditorState('Private previous document')
   const canonical: WorkspaceSourceSnapshot = { id: 'empty', rootPath: '/new-project', mainFilePath: null,

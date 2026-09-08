@@ -28,6 +28,7 @@ import type { useAppViewModel } from '../App'
 import { useEditorHost } from './editor-host'
 import { GettingStarted } from './getting-started'
 import { SuggestionNotices } from './suggestion-notice'
+import { MainlessSourceSurface } from '../workspace/mainless-source-surface'
 
 export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Element {
   const host = useEditorHost()
@@ -92,7 +93,7 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
     >
       <WorkspaceSidebar
         model={workspaceSidebarModel} nodesOpenRequestId={nodesOpenRequestId}
-        isSourceVisible={workspaceSessionSurfaceKind === 'editor' && shouldShowSplitSurface}
+        isSourceVisible={workspaceSessionSurfaceKind !== 'restoring' && shouldShowSplitSurface}
         onRequestOpenItem={handleRequestOpenItem} onCreateDraft={handleCreateDraftWorkspace}
         onOpenTemplateGallery={() => {
           setTemplateGalleryInitialSelectedSpec(null)
@@ -152,9 +153,10 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
         {workspaceSessionSurfaceKind === 'restoring' ? (
           renderDocumentChromeSurface(<WorkspaceSessionRestoringSurface />)
         ) : workspaceSessionSurfaceKind === 'workspace-empty' ? (
-          renderDocumentChromeSurface(
-            <WorkspaceNoMainDocumentSurface title={activeWorkspaceTitle} />
-          )
+          <MainlessSourceSurface workspace={browsingWorkspaceRecord} repository={sourceRepository}
+            showSource={shouldShowSplitSurface} documentPane={renderDocumentChromeSurface(
+              <WorkspaceNoMainDocumentSurface title={activeWorkspaceTitle} />
+            )} />
         ) : shouldShowSplitSurface && sourcePaneModel ? (
           <SplitSurface
             sourcePane={

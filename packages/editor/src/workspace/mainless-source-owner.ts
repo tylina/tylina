@@ -39,7 +39,12 @@ export function createMainlessSourceOwner(options: {
     options.setEditorState(projectWorkspaceSourceSnapshot(state, snapshot))
   }
   return {
-    historyTarget: () => options.record.current ? historyPath : null,
+    historyTarget: () => {
+      const record = options.record.current
+      if (!record) return null
+      const active = record.activeSourceFilePath
+      return options.editorState.current.mode !== 'document' && active && record.files[active] ? active : historyPath
+    },
     project(event: WorkspaceSourceEvent): boolean {
       const rootPath = 'snapshot' in event ? event.snapshot.rootPath : event.rootPath
       if (!options.record.current && 'snapshot' in event && event.snapshot.mainFilePath === null &&

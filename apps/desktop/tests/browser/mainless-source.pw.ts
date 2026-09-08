@@ -1,0 +1,59 @@
+import { expect, test } from '@playwright/test'
+
+test('a workspace without main supports human Source edits, per-file Undo and live Agent selection', async ({ page }) => {
+  await page.route('**/mainless-source-host', (route) => route.fulfill({ contentType: 'text/html', body:
+    '<!doctype html><html><body style="margin:0"><div id="editor" style="height:100vh"></div></body></html>' }))
+  await page.goto('/mainless-source-host')
+  await page.evaluate(async () => {
+    const url = '/tylina-embed.js'
+    const { createTylinaEditor } = await import(/* @vite-ignore */ url)
+    const errors: string[] = []
+    const editor = await createTylinaEditor(document.getElementById('editor'), {
+      editorUrl: '/embed.html', tools: true, locale: 'en', theme: 'light',
+      workspace: { id: 'mainless-source', name: 'Notes', mainFile: null,
+        files: { 'notes.txt': 'Notes 中文\r\nSecond line.', 'other.txt': 'Other notes.' } },
+      async onSave() {}, onError(error: Error) { errors.push(error.message) }
+    })
+    Object.assign(window, { editor, errors })
+  })
+  const frame = page.frameLocator('#editor iframe')
+  await expect(frame.getByTestId('workspace-empty-document')).toBeVisible({ timeout: 30_000 })
+  await frame.locator('.workspaceFileButton').filter({ hasText: 'notes.txt' }).click()
+  const source = frame.getByTestId('monaco-source-editor')
+  await expect(source).toBeVisible()
+  await expect(source).toContainText('Notes')
+  const call = (command: string, args = {}) => page.evaluate(({ command, args }) =>
+    (window as any).editor.callTool('tylina', { command, args }), { command, args })
+  const read = async (file: string) => (await call('file.read', { file })).structuredContent.text
+  await source.click({ position: { x: 100, y: 12 } })
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+  await page.keyboard.insertText(' Added')
+  await expect.poll(() => read('notes.txt')).toBe('Notes 中文\r\nSecond line. Added')
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect.poll(() => read('notes.txt')).toBe('Notes 中文\r\nSecond line.')
+  await page.keyboard.press('ControlOrMeta+Shift+Z')
+  await expect.poll(() => read('notes.txt')).toBe('Notes 中文\r\nSecond line. Added')
+  await page.keyboard.press('ControlOrMeta+A')
+  expect((await call('editor.state')).structuredContent).toMatchObject({ mainFile: null, activeFile: 'notes.txt',
+    surface: 'source', selectionStatus: 'available', selection: { text: 'Notes 中文\r\nSecond line. Added' } })
+  await frame.locator('.workspaceFileButton').filter({ hasText: 'other.txt' }).click()
+  await expect(source).toContainText('Other notes.')
+  await source.click({ position: { x: 100, y: 12 } })
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+  await page.keyboard.insertText(' Two')
+  await expect.poll(() => read('other.txt')).toBe('Other notes. Two')
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect.poll(() => read('other.txt')).toBe('Other notes.')
+  expect(await read('notes.txt')).toBe('Notes 中文\r\nSecond line. Added')
+  expect((await call('workspace.save')).structuredContent.saved).toBe(true)
+  const saved = await page.evaluate(() => (window as any).editor.getWorkspace())
+  expect(saved.mainFile).toBeNull()
+  expect(saved.files).toEqual({ 'notes.txt': 'Notes 中文\r\nSecond line. Added', 'other.txt': 'Other notes.' })
+  await page.screenshot({ path: '../../.benchmarks/web-mainless-source.png' })
+  expect((await call('file.write', { file: 'main.typ', contents: 'A real document.', expectedSha256: null })).isError).not.toBe(true)
+  expect((await call('document.setMain', { file: 'main.typ' })).isError).not.toBe(true)
+  await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
+  await expect(frame.locator('.typst-doc')).toBeVisible()
+  expect(await page.evaluate(() => (window as any).errors)).toEqual([])
+  await page.evaluate(() => (window as any).editor.dispose())
+})
