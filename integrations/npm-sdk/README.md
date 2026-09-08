@@ -6,8 +6,11 @@ Typst rendering, templates, editing tools and Agent capabilities as [Tylina](htt
 [Try the editor](https://tylina.github.io/app/) · [DSH integration](https://github.com/tylina/dsh-tylina)
 
 ```sh
-npm install tylina-sdk tylina-web-assets
+npm install tylina-sdk@0.4.3 tylina-web-assets@0.4.5
 ```
+
+SDK 0.4.3 is published under the `next` tag; `latest` remains 0.4.2. Pin 0.4.3 for the
+command client, CLI and MCP bridge documented here.
 
 The SDK contains compiled JavaScript and TypeScript declarations. `tylina-web-assets` supplies the
 editor page, workers, WASM, fonts, templates and Skills. Serve its Web asset roots at one URL prefix;
@@ -542,8 +545,8 @@ server work and its session slot. An unreachable endpoint has a bounded shutdown
 The adapter accepts at most 16 concurrent calls and 512 KiB of arguments per call. It never retries
 mutations automatically or retargets a client when the original editor connection expires.
 
-`tylina mcp` and the command interface above are currently local development capabilities awaiting
-the next SDK release; published SDK 0.4.2 does not include them.
+`tylina mcp` and the command interface above are available in published SDK 0.4.3 (`next`).
+SDK 0.4.2 (`latest`) does not include them. Install the explicit version shown above.
 The editor must likewise expose the new gateway. The external
 [Tylina Skill](https://github.com/tylina/tylina-skill) provides progressive workflows for compatible builds.
 
