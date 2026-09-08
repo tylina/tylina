@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { measureWorkerIsolates } from './isolate-memory.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
@@ -42,13 +43,14 @@ try {
       if (!rss.has(process.id)) continue // A retired renderer can exit between CDP and ps.
       rssBytesByRole[process.type] = (rssBytesByRole[process.type] ?? 0) + rss.get(process.id) * 1024
     }
-    const { targetInfos } = await browserCdp.send('Target.getTargets')
-    const workers = targetInfos.filter(target => target.type === 'worker').length
+    const workerIsolates = await measureWorkerIsolates(browserCdp)
+    const workers = workerIsolates.length
     const heap = await pageCdp.send('Runtime.getHeapUsage')
     samples.push({ round, fixture, stage, elapsedMs, workers, rssBytesByRole,
       totalRssBytes: Object.values(rssBytesByRole).reduce((sum, value) => sum + value, 0),
       // This target's heap excludes dedicated Worker heaps and is not total WASM memory.
-      hostTargetHeapUsedBytes: heap.usedSize })
+      hostTargetHeapUsedBytes: heap.usedSize, hostBackingStorageBytes: heap.backingStorageSize,
+      workerIsolates })
     return workers
   }
   await page.route('**/font-lifecycle-host', route => route.fulfill({ contentType: 'text/html', body:
@@ -106,6 +108,7 @@ try {
       fixtures: fixtures.map(f => ({ id: f.id, sha256: createHash('sha256').update(f.source).digest('hex') })),
       caveats: ['RSS is resident process memory, not retained JavaScript heap or an allocation-leak proof.',
         'Summed RSS can count shared pages more than once; compare process roles and the empty-host baseline.',
+        'Worker isolate heap and ArrayBuffer/external-string backing storage are measured separately; neither is total WASM memory.',
         'Font request events are logical requests, not measured wire bytes.',
         'Opened timings combine initialization and preview; cold and warm samples remain separate in raw data.',
         'No forced GC while editing; host-target GC is requested only after iframe disposal.'] } })

@@ -537,8 +537,12 @@ The default report is `.benchmarks/web-font-lifecycle.json`, with a final editor
 RSS sampling currently supports macOS and Linux. Chromium reports its own process IDs; `ps` measures
 only those processes. Reports retain per-role RSS, Worker counts and p50/p95 summaries plus individual
 cold/warm opening times and logical font requests. Summed RSS can double-count shared memory and is
-not a JavaScript leak measurement. The host-target heap excludes dedicated Worker heaps; it must not
-be described as total WASM memory. Host GC runs only after iframe disposal, not during editing.
+not a JavaScript leak measurement. Reports measure dedicated Worker isolates separately from the host
+heap, retaining isolate IDs, used/total heap and ArrayBuffer/external-string backing storage. These
+figures are not total WASM memory; backing storage also includes non-WASM buffers and strings.
+Host GC runs only after iframe disposal, not during editing. The instrumentation regression
+(`node --test benchmarks/web/isolate-memory.test.mjs`) checks a real Worker with an 8 MiB buffer
+and confirms terminated Workers disappear from the measurements.
 These lifecycle diagnostics do not replace the real Electron interaction or long-document suites.
 
 ## Reports and baselines
