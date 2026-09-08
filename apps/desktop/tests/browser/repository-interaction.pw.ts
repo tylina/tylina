@@ -39,9 +39,29 @@ test('undergradmath responds after rapid clicks and double-clicks', async ({ pag
       return { x: b.x + 10, y: b.y + b.height / 2 }
     })
     await page.mouse.click(point.x, point.y)
+    const beforeInput = await savedMain(page)
     const start = Date.now()
     await page.keyboard.insertText('ResponsivenessMarker')
-    await expect.poll(() => savedMain(page), { timeout: 10_000 }).toContain('ResponsivenessMarker')
+    const lens = page.getByTestId('source-lens-monaco-editor')
+    await expect.poll(async () => (await savedMain(page))?.includes('ResponsivenessMarker') ||
+      (await lens.allTextContents()).some((text) => text.includes('ResponsivenessMarker')),
+    { timeout: 10_000 }).toBe(true)
+    // A rapid click may select a code structure. An invalid replacement belongs
+    // in a visible, editable Lens, while the original canonical source is retained.
+    if (await lens.isVisible()) {
+      await expect(lens).toContainText('ResponsivenessMarker')
+      expect(await savedMain(page)).toBe(beforeInput)
+      await page.keyboard.press('ArrowLeft')
+      await page.keyboard.press('ArrowRight')
+      await page.keyboard.press('Backspace')
+      await expect(lens).toContainText('ResponsivenessMarke')
+      await expect(lens).not.toContainText('ResponsivenessMarker')
+      await page.keyboard.press('Escape')
+      await expect(lens).toHaveCount(0)
+      expect(await savedMain(page)).toBe(beforeInput)
+      expect(errors).toEqual([])
+      return
+    }
     console.log('input persisted', Date.now() - start)
     const edited = (await savedMain(page))!
     await page.keyboard.press('ArrowLeft')

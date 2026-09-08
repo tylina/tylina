@@ -1,4 +1,5 @@
 import { SourceLensInputHandoff } from './input-handoff'
+import { usePendingSourceLensAnchor } from './use-pending-anchor'
 import { createTriggeredSourceSurfaceRequest } from './triggered-source-surface'
 import {
   useEffect,
@@ -156,6 +157,7 @@ export function useSourceLensController({
   const sourceLensSessionSequenceRef = useRef(0)
   const sourceLensDraftRef = useRef<SourceLensDraft | null>(null)
   sourceLensDraftRef.current = sourceLensDraft
+  usePendingSourceLensAnchor(editorState, sourceLensDraft, setSourceLensDraft)
   const [sourceLensFocusReturnRequest, setSourceLensFocusReturnRequest] = useState(0)
   const [sourceLensPendingFinish, setSourceLensPendingFinish] = useState(false)
   const [sourceLensHistoryRequest, setSourceLensHistoryRequest] =

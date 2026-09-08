@@ -19,7 +19,9 @@ export async function observeDocumentNavigation(page: Page, delayMs: number,
           const kind = this.requests.get(event.data.id)
           if (!kind) return
           this.requests.delete(event.data.id)
-          record({ type: 'provider-result', at: performance.now(), kind, id: event.data.id })
+          record({ type: 'provider-result', at: performance.now(), kind, id: event.data.id,
+            ...(['documentTargetForHit', 'validateWorkspace'].includes(kind)
+              ? { receipt: event.data } : {}) })
           if (!receiptKinds.includes(kind) || delayMs === 0) return
           state.delayed++
           event.stopImmediatePropagation()

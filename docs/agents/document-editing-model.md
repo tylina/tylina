@@ -969,6 +969,8 @@ Selection Lens activation 在得到 exact boxes 或 provider target 前继续独
 Escape 取消尚未执行的队列 intent 或 pending Lens activation。
 非折叠 source selection 即使 rendered geometry 仍在映射，也必须保留 Enter 的 selection activation；
 等当前 exact boxes 或 provider target 就绪后打开 Lens，不能退化为替换选区。
+结构替换验证失败而回退到 Lens 时，同样保留输入并等待真实定位框；
+只接收同一源码版本、同一选区的迟到 mapping，不遗留没有位置、无法编辑的隐藏 Lens。
 
 连续 Enter 必须产生连续可达编辑位。Typst 折叠空白时，UI 可以用 placeholder 与空白提示表达，但不能把未确认语法偷偷写进 source。
 
