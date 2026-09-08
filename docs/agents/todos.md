@@ -24,7 +24,8 @@
 - [ ] 在已接入模板与 Skill 运行时的独立磁盘 SDK/CLI/stdio 上补齐可视化窗口连接，发布匹配 SDK；
       外部 Codex 已通过独立磁盘报告任务验收发现、编辑、编译、渲染与 PDF/PNG/SVG 导出。
       继续验证真实 Agent 的 live 选区协作、其它客户端和跨平台；本机 Claude Code 尚未登录。
-- [ ] 将超大单目录的发现改为 provider 分页，避免 `file.list` 仍受一次 4096 项枚举上限影响；
+- [ ] 将嵌入文件树、DSH 与通用目录索引接入 provider 分页；
+      独立 Node SDK/CLI 的 `file.list` 已接通，真实 4200 文件目录和跨 CLI 进程续页已验证。
       已知文件的独立 inspection 不再依赖目录枚举，分页不能重新阻塞编译或预载文件内容。
 - [ ] 梳理全部 Skills 的渐进发现、核心约束、领域资源和脚本；用实际 Agent 验证任务闭环。
 - [ ] 对照 Typst Web Playground、typst-assets、Noto CJK 与 IBM Plex 审核字体覆盖、许可和懒加载。
@@ -101,7 +102,7 @@
 
 - [ ] 构建并发布匹配的跨平台 Native runtime、SDK 与 Web assets，再为 Native DSH 启用按需工作区。
 - [ ] Native bundle 更新等待配套跨平台运行时；本机 macOS arm64 已通过实际安装验收。
-- [ ] 为单层超大目录增加分页；继续量化浏览器、编译器和临时编码缓冲的内存占用。
+- [ ] 完成嵌入文件树与 DSH 的单层超大目录分页；继续量化浏览器、编译器和临时编码缓冲的内存占用。
 - [ ] 把 active Source、main file、open models、Tinymist pin 与 preview compile lifecycle 做成独立状态测试。
 - [ ] 完成 workspace 内文件/resource 创建、移动、复制、重命名、删除后的 Monaco/LSP/sidecar 同步与可撤销 durability transaction。
 - [ ] 把 binary resource 生命周期纳入统一可撤销 durability transaction；Version History 仍只记录 canonical text，不复制资源 bytes。

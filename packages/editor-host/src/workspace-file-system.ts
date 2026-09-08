@@ -8,11 +8,20 @@ export interface WorkspaceFileStat {
   size?: number
 }
 export interface WorkspaceDirectoryEntry extends WorkspaceFileStat { name: string }
+export interface WorkspaceDirectoryPageRequest { cursor?: string; limit: number }
+export interface WorkspaceDirectoryPage {
+  entries: WorkspaceDirectoryEntry[]
+  nextCursor: string | null
+  /** Opaque directory identity/version. A changed directory invalidates a continuation. */
+  version: string
+}
 export interface WorkspaceFileContent { bytes: Uint8Array; version: string }
 export interface WorkspaceFileSystem {
   stat(path: string, signal?: AbortSignal): Promise<WorkspaceFileStat | null>
   /** Direct children and metadata only; never read file contents to list a directory. */
   readDirectory(path: string, signal?: AbortSignal): Promise<WorkspaceDirectoryEntry[]>
+  /** Optional bounded metadata discovery. Cursors belong to this directory and provider. */
+  readDirectoryPage?(path: string, request: WorkspaceDirectoryPageRequest, signal?: AbortSignal): Promise<WorkspaceDirectoryPage>
   /** Null means absent, not forbidden or failed. Reads preserve every byte, including BOM/CRLF. */
   readFile(path: string, signal?: AbortSignal): Promise<WorkspaceFileContent | null>
 }

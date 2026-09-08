@@ -44,6 +44,17 @@ try {
   }
   const help = await invoke('help')
   assert.ok(help.structuredContent.commands.some(({ command }) => command === 'document.export'))
+  await mkdir(join(project, 'many'))
+  for (let offset = 0; offset < 4200; offset += 100) {
+    await Promise.all(Array.from({ length: 100 }, (_, index) => writeFile(join(project, 'many', `${offset + index}.txt`), '')))
+  }
+  const firstPage = (await invoke('file.list', { directory: 'many', limit: 8 })).structuredContent
+  assert.equal(firstPage.files.length, 8)
+  assert.equal(firstPage.total, null)
+  assert.equal(typeof firstPage.nextCursor, 'string')
+  // A new CLI process can continue the directory without a retained server or directory handle.
+  const secondPage = (await invoke('file.list', { directory: 'many', limit: 8, cursor: firstPage.nextCursor })).structuredContent
+  assert.equal(new Set([...firstPage.files, ...secondPage.files].map(({ file }) => file)).size, 16)
   const runtime = (await invoke('runtime.prepare')).structuredContent
   assert.equal(runtime.status, 'ready', JSON.stringify(runtime))
   await run(runtime.uvExecutable, ['--version'], { cwd: project, env: { ...env, ...runtime.environment }, timeout: 10_000 })

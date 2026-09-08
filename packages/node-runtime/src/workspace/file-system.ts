@@ -3,6 +3,7 @@ import { posix } from 'node:path'
 import type { WorkspaceFileSystem } from '@tylina/editor-host/workspace-file-system'
 import { checkWorkspacePath, excludedWorkspaceDirectories, isFileError, nativeWorkspacePath } from './paths'
 import { fileVersion, readProjectFile } from './snapshot'
+import { readNodeDirectoryPage } from './directory-page'
 
 /** Native adapter: path containment stays here; consumers never see host paths. */
 export function createNodeWorkspaceFileSystem(root: string): WorkspaceFileSystem {
@@ -25,6 +26,9 @@ export function createNodeWorkspaceFileSystem(root: string): WorkspaceFileSystem
         if (info) entries.push({ ...info, name: entry.name })
       }
       return entries
+    },
+    readDirectoryPage(path, request, signal) {
+      return readNodeDirectoryPage(root, path, request, (child, signal) => this.stat(child, signal), signal)
     },
     async readFile(path, signal) {
       signal?.throwIfAborted()

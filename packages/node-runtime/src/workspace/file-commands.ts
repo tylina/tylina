@@ -55,6 +55,12 @@ export function createNodeWorkspaceFileCommands(root: string) {
       files: changes.map(({ file }) => ({ file, sha256: desired.files.get(file)?.hash ?? null })) }
   })
   return {
+    listPage: (directory = '', page: { cursor?: string; limit: number }, signal?: AbortSignal) => serialize(async () => {
+      const result = await fs.readDirectoryPage!(directory, page, signal)
+      return { files: result.entries.map(({ name, kind }) => ({
+        file: posix.join(directory, name), kind: kind === 'directory' ? 'directory' as const : 'unloaded' as const
+      })), nextCursor: result.nextCursor }
+    }),
     list: (directory = '', signal?: AbortSignal) => serialize(async () =>
       (await fs.readDirectory(directory, signal)).map(({ name, kind }) => ({
         file: posix.join(directory, name), kind: kind === 'directory' ? 'directory' as const : 'unloaded' as const

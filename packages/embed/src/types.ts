@@ -2,7 +2,7 @@ import type { SidecarRequest } from '@tylina/document-intelligence/protocol'
 import type { SourceEditorLanguageServiceServerNotification } from '@tylina/editor-host/source-editor-language-service'
 import type { ToolRegistry, ToolResult } from '@tylina/agent-tools/registry'
 import type { EmbeddedFileReader } from '@tylina/editor-host/workspace-file-system'
-export type { EmbeddedFileReader, WorkspaceFileSystem, WorkspaceFileStat, WorkspaceDirectoryEntry, WorkspaceFileContent } from '@tylina/editor-host/workspace-file-system'
+export type { EmbeddedFileReader, WorkspaceFileSystem, WorkspaceFileStat, WorkspaceDirectoryEntry, WorkspaceDirectoryPage, WorkspaceDirectoryPageRequest, WorkspaceFileContent } from '@tylina/editor-host/workspace-file-system'
 
 import type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult, EmbeddedWorkspaceRemovals } from '@tylina/editor-host/embedded-workspace'
 export type { EmbeddedWorkspace, EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult, EmbeddedWorkspaceRemovals } from '@tylina/editor-host/embedded-workspace'

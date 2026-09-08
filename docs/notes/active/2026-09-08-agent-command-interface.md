@@ -53,6 +53,9 @@ MCP 入口精简不意味着所有命令正文与 Skills 都进入初始化 prom
 SHA-256 的乐观并发检查在最终 workspace mutation boundary 再执行，读取后并发编辑不能被覆盖。
 同一文件已有 transient editor 时必须沿既有冲突策略处理，不能把草稿 offset 用于 canonical source。
 源文件和资源仍按需读取，查询 UI 状态不扫描整个 workspace。
+独立 Node 文件命令已采用 provider 游标分页，避免查询一页时先读取超大目录的全部 metadata。
+游标无进程状态，可被下一次 CLI 调用使用；代价是 Node 需要重新略过前面的名称。
+不跨目录版本拼接页面，不保留目录句柄或全量 metadata 缓存；嵌入文件树和 DSH 后续接入同一可选能力。
 
 ## 应用操作的接入标准
 

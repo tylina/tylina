@@ -99,6 +99,10 @@ Lens 草稿以 draft 标记，没有 canonical SHA-256，范围只属于该临�
 Web/DSH 与 Electron 的文件命令均读取 canonical memory；Electron 通过受认证控制通道进入 renderer owner。
 Electron 的原生持久化和浏览器工作区事务仍由各自宿主负责，不共用磁盘路径或建立第二份可写状态。
 `file.list` 按目录获取直接子项的 metadata，`file.read` 才按需载入文件；首次读取保留已有 Undo。
+独立 Node 命令的 `file.list` 使用 provider 分页，最多 256 项，返回未知总数 `total: null` 和 `nextCursor`。
+后续请求保持 directory 并传 cursor，不能改用 offset；目录变化后拒绝续页，调用方重新开始发现。
+游标不持有进程或目录句柄，可跨独立 CLI 调用；Node 略过此前的名称，只读取本页元信息，不缓存完整索引。
+最后一个满页之后可能还有空结束页。内存列表继续使用 nextOffset；嵌入文件树与 DSH 的 provider 分页尚未接通。
 文件读取、hash 计算后再次核对 workspace lifetime，最终同步提交前校验文件内容与 transient editor。
 Electron 写入回执区分 `applied` 与 `saved`；保存失败保留已应用修改，不能重放命令或静默回滚。
 当前 Electron 文件修改要求已打开 main；删除当前 main 前需显式切换另一个 main。

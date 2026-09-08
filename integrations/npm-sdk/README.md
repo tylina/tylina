@@ -83,6 +83,7 @@ provider keys or file URIs. An empty path identifies the root for metadata queri
 | --- | --- | --- |
 | `stat(path, signal?)` | `{ kind, version, size? }` or `null` | Metadata only; versions are opaque |
 | `readDirectory(path, signal?)` | `{ name, kind, version, size? }[]` | Direct children, no content reads; at most 4096 entries |
+| `readDirectoryPage?(path, { cursor?, limit }, signal?)` | `{ entries, nextCursor, version }` | Optional provider pagination; opaque continuations, metadata only |
 | `readFile(path, signal?)` | `{ bytes, version }` or `null` | Exact bytes from one observed version |
 
 A host may supply only the `readFile` capability to the embedding when it already owns directory
@@ -92,6 +93,15 @@ tree expands. `workspace.filePaths` and `folders` may contain only previously di
 Listings are coalesced and briefly cached; unchanged metadata does not trigger a document refresh.
 The Agent can explore the same directories with `file.list` with `{ directory: 'paper' }`.
 Enumeration must skip internal repository/dependency directories and must not read file content.
+
+The standalone Node command owner uses provider pages: `file.list` returns at most 256 entries,
+`total: null`, and `nextCursor`. Pass that cursor with the same directory to continue; do not use
+`offset` for this owner. A full final page may be followed by an empty page. A directory change
+invalidates the cursor, so restart discovery instead of combining revisions. Cursors work across
+one-shot CLI invocations without retaining server state or directory handles. Node revisits preceding
+directory names but only stats the requested page; it neither reads file bytes nor caches the entire index.
+Embedding/DSH file-tree discovery still uses `readDirectory`; those adapters do not yet consume the
+optional page method. Hosts with an in-memory listing continue to return `total` and `nextOffset`.
 
 Typst's actual missing-file requests discover imports, images and data, including computed paths.
 Tylina does not scan source strings to guess dependencies. The WASM worker waits asynchronously for
