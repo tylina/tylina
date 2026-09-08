@@ -41,7 +41,10 @@ export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceSt
     signal.throwIfAborted()
     const stored = await store.database.readWorkspace(rootPath)
     signal.throwIfAborted()
-    if (!stored) throw new Error('The Agent workspace was closed')
+    // A fresh canonical Draft may not have its first persisted record yet.
+    // Editor lifetime comes from the live owner; apply still saves and checks the disk transaction.
+    snapshot()
+    if (!stored) return
     const available = missing.filter((path) => stored.files[path] || stored.resources[path])
     if (available.length) await waitForExternalChange(stored, available, lifecycle)
     signal.throwIfAborted()
