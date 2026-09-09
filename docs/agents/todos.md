@@ -88,6 +88,8 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       Electron 已授权连接已通过真实 Codex 的 Document 移焦选区、精确编辑、渲染、保存与 Undo/Redo。
       SDK/CLI 已支持显式 MCP JSON 配置；Electron 已提供直接导出／撤销入口，
       真实窗口和 MCP 验证无需内置会话的编辑、保存、撤销授权及 Undo。
+      打包版 macOS 已通过真实界面导出授权、单工具发现、编译、页面图片、编辑、保存、
+      撤销读写授权和 Undo；独立磁盘 SDK 与真实 Codex 报告任务也已使用匹配 Native 候选验收。
       继续完成其它宿主、客户端和跨平台验收；本机 Claude Code 尚未登录。
 - [ ] 梳理全部 Skills 的渐进发现、核心约束、领域资源和脚本；用实际 Agent 验证任务闭环。
 - [ ] 对照 Typst Web Playground、typst-assets、Noto CJK 与 IBM Plex 审核字体覆盖、许可和懒加载。
@@ -202,7 +204,9 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       前两个版本的旧标签页升级两项通过。Web assets 0.4.8 与 DSH WASM 0.4.10 已发布并校验注册表摘要；
       DSH 已验证公开依赖的真实安装、启用与禁用 Better Sidebar、隔离配置更新命令及 GitHub Release；
       本地 macOS release sidecar 已对齐当前 Tinymist，真实 Electron 文件历史验收通过；
-      Native 正式包仍待统一验证。
+      macOS arm64 已完成匹配的 Native npm 候选编译、独立 SDK、真实 Codex、
+      两种 DSH 侧栏模式及打包版单工具 MCP 连接验收；0.4.0 应用已安装到本机。
+      Native 跨平台正式包仍待最终统一 CI。
       五轮切换后关闭实际页面已验证专用 Worker 全部退出。
       文件选择器另有自动化 DevTools 引用；其它原生对象的长期增长仍需核对，不能据此判定无泄漏。
       嵌入文件树与 DSH 的超大单层目录策略按实际需求决定，不预设必须分页，不阻塞本次部署。
