@@ -48,13 +48,10 @@ is the document used by render and export tools.
 
 ## Packaged Resource Resolution
 
-Read packaged text through `skill.read` using portable paths relative to the
-Skills root, such as `typst-slides/references/seaslides/workflows/quick-mode.md` or
-`_shared/slides/themes/custom-rich/index.json`. Do not assume shell environment variables.
-For scripts or binary assets, resolve `<skillsRoot>/typst-slides` from `workspace.info`
-or `runtime.prepare`. In inherited SeaSlides references, interpret `SKILL_DIR` as that
-domain directory and `TYLINA_SKILLS_ROOT` as the returned Skills root; neither placeholder
-authorizes a different workspace.
+Read packaged text with the host file reader or Skill loader using `skillsRoot` from
+`workspace.info`; in a browser use its resource reader. Paths below are relative to that root.
+In inherited SeaSlides references, `SKILL_DIR` means `<skillsRoot>/typst-slides` and
+`TYLINA_SKILLS_ROOT` means `skillsRoot`; neither placeholder authorizes a different workspace.
 
 ## Current Workspace Boundary
 
@@ -67,9 +64,8 @@ and canonical source.
 
 SeaSlides command-line helpers are packaged under `<skillsRoot>/typst-slides/scripts`. Use one only
 when the host offers a terminal and disk workspace, and it helps source ingestion, asset preparation, PPTX delivery, or a
-supplemental audit. Before the first invocation, read `typst-slides/scripts/TYLINA.md` and call
-`runtime.prepare`. Always prefer the returned global `uv`; when Tylina reports `installing`,
-continue with Tylina commands and retry later. Never install `uv` yourself or modify shell state.
+supplemental audit. Read `typst-slides/scripts/TYLINA.md` for dependencies and usage, then use
+the host's process tools and environment. Browser-only hosts have no native terminal.
 
 ## Modes
 
@@ -133,7 +129,8 @@ change the result. In unattended mode, make a documented choice and continue.
    sufficient. Quick mode is not an exception to real math content: never imitate an equation with
    text, strings, `#raw(...)`, code, or Unicode lookalikes. Read
    `_shared/packages/mitex/README.md` before first using MiTeX.
-8. Validate, render, and visually inspect every page before claiming completion.
+8. Validate and visually inspect every page for a new deck or global theme change;
+   inspect only affected pages for a local edit.
 
 ## Complex-Mode Progressive References
 
@@ -194,6 +191,8 @@ Add meaningful speaker notes to every logical slide when supported.
 
 ### 5. Verify
 
+For a new deck or global redesign:
+
 1. Run `document.validate` and resolve all blocking diagnostics.
 2. Run `render.summary` and confirm physical pages, aspect ratios, and pagination.
 3. Use `render.overview` to find suspicious pages.
@@ -206,6 +205,7 @@ Add meaningful speaker notes to every logical slide when supported.
 
 ## Existing Decks
 
-Edit the current source and theme in place. Re-run narrative planning only when the request
+Edit the current source and theme in place. Validate and inspect affected pages; a small addition
+does not require rerunning the full creation workflow. Re-run narrative planning only when the request
 changes the deck's story, theme, or structure. Preserve logical slide groups and animation
 steps when moving, duplicating, or rewriting content.

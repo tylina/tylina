@@ -13,9 +13,9 @@ Usage: tylina <command> [--args '{"key":"value"}']
        tylina <command> --connection /path/to/mcp.json
        tylina mcp --connection /path/to/mcp.json
 
-Commands: help, editor.state, workspace.info, file.read, file.edit,
-          document.validate, document.export, template.list, skill.read, ...
-Use tylina help --args '{"command":"file.edit"}' for an exact schema.
+Commands: help, editor.state, workspace.info, render.page,
+          document.validate, document.export, template.list, skill.list, ...
+Use tylina help --args '{"command":"document.export"}' for an exact schema.
 
 Set TYLINA_MCP_URL to the live editor's MCP URL and TYLINA_MCP_TOKEN to its
 access token. Credentials are never accepted as positional arguments.

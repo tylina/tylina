@@ -176,12 +176,8 @@ describe('workspace Agent built-in Skills', () => {
       id: 'typst-authoring',
       target: 'blank'
     })
-    expect(authoring).toContain('workspace intent gate')
+    expect(authoring).toContain('Reuse an existing scaffold')
     expect(authoring).toContain('replacing a populated document requires')
-    expect(authoring).toContain('classify the requested mutation')
-    expect(authoring).toContain('in-place continuation')
-    expect(authoring).toContain('explicit overwrite')
-    expect(authoring).toContain('distinct new artifact')
 
     const proof = createWorkspaceAgentSkillInstruction({
       id: 'write-math-proof',
@@ -202,6 +198,16 @@ describe('workspace Agent built-in Skills', () => {
       id: 'typst-diagnostics',
       target: 'document'
     })).toContain('applies the smallest safe fix')
+  })
+
+  test('keeps creation at the selected document target and uses the current command protocol', () => {
+    const instruction = createWorkspaceAgentSkillInstruction({ id: 'build-diagram', target: 'document' })
+    expect(instruction).toContain('Continue in the current document')
+    expect(instruction).toContain('A populated document is not a reason to create a separate artifact')
+    expect(instruction).toContain('host Skill loader or file reader')
+    expect(instruction).not.toContain('tylina_read_skill_resource')
+    expect(instruction).not.toContain('tylina_set_main_file')
+    expect(instruction).not.toContain('prefer a new file')
   })
 
   test('keeps every target-specific instruction bounded', () => {

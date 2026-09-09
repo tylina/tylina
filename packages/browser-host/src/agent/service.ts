@@ -174,10 +174,11 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
     let failure: unknown = null
     try {
       signal.throwIfAborted()
-      if (!session.data.messages.length) {
+      {
         const core = await loadCoreSkillInstructions(options.readSkillResource)
         signal.throwIfAborted()
-        session.data.messages.push({ role: 'system', content: createTylinaMcpSessionInstructions(core, 'memory') +
+        session.data.messages = session.data.messages.filter(message => message.role !== 'system')
+        session.data.messages.unshift({ role: 'system', content: createTylinaMcpSessionInstructions(core, 'memory') +
           '\nThis Agent runs in a browser. It has no shell or local process runtime. Use the available workspace and document tools. Never invent execution results.' })
       }
       const acceptPrompt = async () => {
@@ -215,7 +216,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
             } else if (event.type === 'tool') {
               let id = toolIds.get(event.call)
               if (!id) { id = crypto.randomUUID(); toolIds.set(event.call, id) }
-              const tool = describeTylinaCommandInvocation(operations, event.call.function.name, event.call.function.arguments)
+              const tool = describeTylinaCommandInvocation(event.call.function.name === 'tylina' ? operations : registry, event.call.function.name, event.call.function.arguments)
               record(session, { kind: 'tool', id, name: tool?.title ?? event.call.function.name,
                 input: event.call.function.arguments, edit: tool?.readOnlyHint === false,
                 status: event.status === 'running' ? 'in_progress' : event.status,

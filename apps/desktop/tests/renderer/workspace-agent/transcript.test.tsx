@@ -101,7 +101,7 @@ describe('AgentTranscriptItem', () => {
 
     const activity = container.querySelector('.workspaceAgentActivity')
     expect(activity).not.toBeNull()
-    expect(activity?.querySelector('summary')?.textContent).toContain('4 steps')
+    expect(activity?.querySelector('summary')?.textContent).toContain('Tool calls: 2')
     expect(activity?.querySelectorAll(
       '.workspaceAgentToolCall[data-compact="true"]'
     )).toHaveLength(2)

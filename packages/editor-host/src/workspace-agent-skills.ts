@@ -116,13 +116,15 @@ const TARGET_GUIDANCE: Record<WorkspaceAgentSkillTarget, string> = {
   ].join(' '),
   document: [
     'The visible target is the current document context attached to this message.',
-    'Inspect the current workspace files before editing and keep unrelated content intact.',
+    'Continue in the current document and preserve its existing structure and style.',
+    'A populated document is not a reason to create a separate artifact.',
+    'Inspect the relevant source before editing and keep unrelated content intact.',
     'Document scope does not authorize whole-file replacement.'
   ].join(' '),
   blank: [
     'The current main document is blank, but that does not prove that the workspace is empty',
     'or that no template scaffold was already selected.',
-    'Run the shared typst-authoring workspace intent gate before choosing a creation workflow.'
+    'Reuse an existing scaffold before choosing a new template.'
   ].join(' ')
 }
 
@@ -130,8 +132,8 @@ const INTENT_GUIDANCE: Record<WorkspaceAgentSkillIntent, string> = {
   'create-or-edit': [
     'This mode may create content when the brief is sufficient or edit the current target.',
     'Preserve existing authored content by default; replacing a populated document requires',
-    'explicit user intent. For a distinct new artifact, prefer a new file, select it through',
-    '`tylina_set_main_file`, validate the new current main, and keep the previous document.'
+    'explicit user intent. Creating a component inside the selected target is an in-place edit.',
+    'Create a separate document or switch main only when the user asks for a separate artifact.'
   ].join(' '),
   'transform-existing': [
     'This mode requires existing target content or source material supplied by the user.',
@@ -147,13 +149,6 @@ const INTENT_GUIDANCE: Record<WorkspaceAgentSkillIntent, string> = {
     'and validates it unless the user explicitly requests diagnosis only.'
   ].join(' ')
 }
-
-const MUTATION_BOUNDARY_GUIDANCE = [
-  'If this task will modify non-empty authored source, first classify the requested mutation',
-  'as in-place continuation, explicit overwrite, or a distinct new artifact.',
-  'Preserve existing content by default. Ask one concise question only when continuation and',
-  'overwrite remain genuinely ambiguous and would materially change the result.'
-].join(' ')
 
 export function normalizeWorkspaceAgentSkillInvocation(
   value: unknown
@@ -220,20 +215,18 @@ export function createWorkspaceAgentSkillInstruction(
 ): string {
   const entrypoint = getWorkspaceAgentSkillEntrypoint(invocation.id)
   const domainResourceInstruction = entrypoint.skill === 'typst-authoring'
-    ? 'The typst-authoring core is already present in the Tylina MCP session instructions.'
+    ? 'Tylina session instructions contain the shared document context.'
     : [
-        `Read the exact bundled ${entrypoint.skill} resource now with`,
-        '`tylina_read_skill_resource` using',
-        `path \`${entrypoint.skill}/SKILL.md\`, unless that exact resource was already read`,
-        'in this ACP session. Do not substitute a similarly named host or global Skill;',
-        'reuse the bundled resource on later turns.'
+        `Use the bundled ${entrypoint.skill}/SKILL.md if it is not already loaded.`,
+        'Use the host Skill loader or file reader with skillsRoot from workspace.info;',
+        'in a browser use the resource reader. Do not substitute a similarly named host or global Skill.'
       ].join(' ')
   return [
     `Tylina built-in Skill explicitly selected by the user: ${invocation.id}.`,
     `Apply mode ${entrypoint.mode} from the bundled ${entrypoint.skill} Skill.`,
     INTENT_GUIDANCE[entrypoint.intent],
-    MUTATION_BOUNDARY_GUIDANCE,
     domainResourceInstruction,
+    'Tylina capabilities use the `tylina` tool: {"command":"document.validate"} validates; {"command":"render.page","args":{"page":1}} returns a page image. Use native file tools for source.',
     TARGET_GUIDANCE[invocation.target],
     [
       'The user-visible prompt remains authoritative.',

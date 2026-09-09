@@ -9,10 +9,12 @@ Typst source and workspace resources are canonical; rendered pages are views.
 
 ## Commands
 
-Invoke `tylina` with `{command, args}`. `help` lists capabilities; `help` with
-`args: {command: "file.edit"}` returns one schema. Dotted names are commands.
-`skill.list` discovers domains. When advertised, `editor.state` reads live selection/caret without compilation.
-Standalone hosts have no live selection. Finish or discard Lens drafts before canonical edits.
+Invoke `tylina` with `{command, args}` for editor context, compilation, preview and export.
+Use `help` only for unfamiliar commands. Use the host's normal file tools to read and edit;
+the browser host supplies them when there is no native filesystem. No model-computed hashes or
+edit offsets are required. `workspace.info` provides the actual workspace and resource paths.
+`editor.state` reads live selection/caret without compilation; standalone hosts have no selection.
+Lens offsets belong to a transient draft, not canonical source.
 
 ## Contract
 
@@ -27,32 +29,22 @@ Standalone hosts have no live selection. Finish or discard Lens drafts before ca
 5. A selection or insertion point bounds the edit. Document context does not authorize a rewrite.
 6. Edit normal workspace files so History remains authoritative. Never insert preview anchors,
    placeholders, or invisible projection characters into source, history, or clipboard data;
-   preserve Chinese IME text.
+   preserve Chinese IME text. Native edits arrive through external-change handling;
+   resolve pending-input conflicts before claiming success.
 7. After changing source, require a successful validation receipt from
    `document.validate`. A last-successful preview does not make a failed edit valid.
    Do not substitute a shell `typst compile`: it bypasses Tylina's current-main, verifier, and
    preview state while duplicating work.
-8. For layout changes, use `render.summary`, then inspect only affected pages with
-   `render.page`; use an overview to locate them. Check overflow, clipping,
+8. For layout changes, inspect affected pages with `render.page`; use `render.summary` or
+   an overview only when page count or location is unknown. Check overflow, clipping,
    collisions, contrast, missing content, and pagination.
 9. Export inside the workspace only after validation; overwrite only when explicit. Review-only
-   requests do not modify files unless requested.
-
-## Workflow
-
-1. Run `workspace.info`; read the current target and only the dependencies needed for the task.
-   For selection or caret requests, query `editor.state` when advertised before asking the user to paste text.
-2. Apply the workspace and mutation gate below.
-3. Identify the exact target, selected mode, syntax mode, and existing local convention.
-4. Read the focused reference needed for uncertain syntax, packages or workflows.
-5. Prefer `file.edit` with the current SHA-256 for small replacements. Its offsets refer to the
-   original file in UTF-16 code units. Use `file.write` for new files or deliberate full replacement.
-6. Validate through Tylina; fix structured diagnostics at their real source ranges.
-7. Render affected pages for visual work, then export only when requested. Report incomplete verification.
+   requests do not modify files unless requested. Report incomplete verification.
 
 ## Workspace and Mutation Gate
 
-An empty current main does not prove that the workspace is empty. Classify before writing:
+An empty current main does not prove that the workspace is empty. These are scope boundaries,
+not a required classification step:
 
 - **Truly blank draft**: no authored source or materialized scaffold. A sufficient creation brief
   may start from scratch; use the template workflow when a template is relevant.
@@ -61,9 +53,9 @@ An empty current main does not prove that the workspace is empty. Classify befor
   to apply, but does not prove materialization. Never infer a scaffold from a filename alone.
   Preserve its contract, author the intended entrypoint, switch with
   `document.setMain({file: "relative/path.typ"})`, and validate the newly current main.
-- **Populated document**: classify the request as in-place continuation, explicit overwrite,
-  distinct new artifact, or multi-file work. Preserve by default. Ask one concise question only
-  when continuation versus overwrite is genuinely ambiguous and materially changes the result.
+- **Populated document**: default to in-place continuation. An explicit overwrite or separate
+  artifact requires that intent from the user; a current-document addition stays in place.
+  Ask only when continuation versus overwrite is ambiguous and materially changes the result.
 
 Apply these target rules:
 
@@ -176,7 +168,7 @@ add a package merely because it is listed.
 - Official Typst or Touying behavior: route through `_shared/docs/index.json` to one narrow page.
 - Package capability/API: route through `_shared/packages/index.json` to one README and demo.
 
-All paths above are relative to Tylina's Skills root and readable with
-`skill.read`. Resolve executable or binary resources from `skillsRoot` returned by
-`workspace.info` or `runtime.prepare`; never import a packaged Skill path from final
-Typst source.
+All paths above are relative to `skillsRoot` returned by `workspace.info`. Read them through
+the host Skill loader or file reader; in a browser use its resource reader. Reuse references
+already in context. Scripts use the host process tools. Never import a packaged Skill path
+from final Typst source.

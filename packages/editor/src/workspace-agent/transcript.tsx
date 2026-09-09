@@ -550,7 +550,9 @@ function AgentActivity({
         </span>
         <span className="workspaceAgentActivitySummary">
           <strong>{t('agent.activity')}</strong>
-          <small>{t('agent.activitySteps', { count: items.length })}</small>
+          {items.some((item) => item.type === 'tool') && (
+            <small>{t('agent.activityToolCalls', { count: items.filter((item) => item.type === 'tool').length })}</small>
+          )}
         </span>
         <span className="workspaceAgentActivityStatus" aria-hidden="true" />
         <IconChevronDown

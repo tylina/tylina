@@ -111,7 +111,7 @@ function connect(event: MessageEvent) {
         if (!current) throw new Error('No workspace is open')
         if (method === 'listTools') {
           const tools = await browser.agent.openTools(current.rootPath, requestSignal)
-          try { return tools.registry.definitions() } finally { tools.dispose() }
+          try { return tools.registry.definitions().filter(tool => tool.name === 'tylina') } finally { tools.dispose() }
         }
         const call = params as { name: string; input: unknown }
         if (!call || typeof call.name !== 'string' || toolCalls.size >= 16) throw new Error('Invalid document tool call')

@@ -8,6 +8,7 @@ import { sha256 } from '@tylina/agent-tools/crypto'
 import { createAgentWorkspace } from './workspace'
 import { registerWorkspaceFileCommandTools } from '@tylina/agent-tools/file-command-gateway'
 import { createAgentExport } from './export'
+import { registerBrowserFileTools } from './file-tools'
 import { createAgentTemplateTools } from './templates'
 import type { BrowserAgentOptions } from './index'
 
@@ -94,5 +95,6 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
     return result.data
   }, mutated)
   const registry = createTylinaCommandRegistry(operations.definitions(), operations.call.bind(operations))
+  registerBrowserFileTools(registry, operations.call.bind(operations), options.readSkillResource)
   return { registry, operations, documentTools, files, dispose: () => documentTools.dispose() }
 }

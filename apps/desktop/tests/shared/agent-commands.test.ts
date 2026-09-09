@@ -15,7 +15,7 @@ test('one command entry discovers only available schemas and preserves images, e
   const client = createTylinaCommandClient(registry.call.bind(registry))
   expect(await client.query('help')).toMatchObject({ commands: [{ command: 'render.page', readOnly: true }] })
   expect(await client.query('help', { command: 'render.page' })).toMatchObject({ inputSchema: { required: ['page'] } })
-  await expect(client.execute('file.write')).rejects.toThrow('Unavailable')
+  await expect(client.execute('file.write')).rejects.toThrow()
   await expect(client.execute('render.page', { page: 0 })).rejects.toThrow()
   expect(execute).not.toHaveBeenCalled()
   const signal = AbortSignal.abort(new Error('Document closed'))
@@ -73,4 +73,21 @@ test('workspace save is discoverable only with a persistence owner and does not 
   expect(save).toHaveBeenCalledWith(signal)
   expect(mutated).not.toHaveBeenCalled()
   await expect(gateway.call('tylina', { command: 'workspace.save', args: { contents: 'Do not replay' } })).rejects.toThrow()
+})
+
+
+test('Tylina complements native harness tools instead of advertising file operations', async () => {
+  const operations = [...createTylinaToolDefinitions(), ...createWorkspaceFileToolRegistry().definitions()]
+  const call = vi.fn()
+  const registry = createTylinaCommandRegistry(operations, call)
+  const result = await registry.call('tylina', { command: 'help' })
+  const commands = (result.structuredContent as { commands: { command: string }[] }).commands.map((item) => item.command)
+  expect(commands).toContain('editor.state')
+  expect(commands).toContain('render.page')
+  expect(commands).not.toContain('file.read')
+  expect(commands).not.toContain('file.edit')
+  expect(commands).not.toContain('skill.read')
+  expect(commands).not.toContain('runtime.prepare')
+  await expect(registry.call('tylina', { command: 'file.read', args: { file: 'main.typ' } })).rejects.toThrow()
+  expect(call).not.toHaveBeenCalled()
 })

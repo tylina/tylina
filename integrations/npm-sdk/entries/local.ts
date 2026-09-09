@@ -8,7 +8,6 @@ import { createNodeWorkspaceFileCommands, loadTylinaMcpWorkspaceSnapshot, native
 import type { LspProcessOptions } from '@tylina/node-runtime/lsp-transport'
 import { createTylinaMcpToolService } from '@tylina/agent-tools/tools'
 import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
-import { createWorkspaceFileToolRegistry } from '@tylina/agent-tools/files'
 import { createTylinaCommandClient, createTylinaCommandRegistry, TYLINA_COMMANDS } from '@tylina/agent-tools/commands'
 import { createTylinaMcpSkillResourceReader, loadTylinaMcpCoreSkillInstructions } from '@tylina/agent-tools/node/skills'
 import { createTylinaMcpSessionInstructions } from '@tylina/agent-tools/instructions'
@@ -16,7 +15,6 @@ import type { ToolInvocationContext, ToolResult } from '@tylina/agent-tools/regi
 import type { TylinaCommandConnection, TylinaCommandEndpoint } from './commands'
 import { createLocalExport } from '../local-export'
 import { createLocalTemplates } from '../local-templates'
-import { createLocalToolRuntime } from '../local-tool-runtime'
 
 export interface LocalTylinaOptions {
   workspace: string
@@ -29,8 +27,6 @@ export interface LocalTylinaOptions {
   templates?: false
   /** Optional template-previews directory; defaults to installed Web assets. */
   templatePreviewsRoot?: string
-  /** Optional user-level cache location; false disables script runtime discovery/preparation. */
-  scriptRuntime?: false | { cacheDirectory?: string }
   /** Per-command deadline, default 120 seconds. Expiry cancels the actual operation owner. */
   timeoutMs?: number
   signal?: AbortSignal
@@ -54,15 +50,11 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
   const transport = createRestartingSidecarTransport(runtime.sidecar)
   const intelligence = createTinymistClient(transport)
   const files = createNodeWorkspaceFileCommands(root)
-  const scriptRuntime = options.scriptRuntime === false ? null : createLocalToolRuntime(options.scriptRuntime?.cacheDirectory)
   const sha256 = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex')
   const service = createTylinaMcpToolService({ rootPath: root, mainFilePath: main, intelligence, sha256,
     loadSnapshot: (request) => loadTylinaMcpWorkspaceSnapshot({ ...request, sha256 }),
     skillsRootPath: skillsRoot, readSkillResource: skillsRoot ? createTylinaMcpSkillResourceReader({ skillsRootPath: skillsRoot }) : undefined,
     appControl: {
-      ...(scriptRuntime ? { async toolRuntime(request: { retry?: boolean } | undefined, signal?: AbortSignal) {
-        return { ...await scriptRuntime.request(request, signal), kind: 'tool-runtime' as const }
-      } } : {}),
       ...(options.templates === false ? {} : createLocalTemplates(root, runtime.lsp, skillsRoot,
         options.templatePreviewsRoot ?? (assets ? join(assets, 'web/template-previews') : undefined), files)),
       async getCurrentMainFile() { return { kind: 'get-current-main-file', mainFile: main ? relativeMain() : null } },
@@ -76,16 +68,13 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
     }
   })
   function relativeMain() { return relative(root, main!).split(sep).join('/') }
-  const operations = createTylinaToolRegistry(service), fileOperations = createWorkspaceFileToolRegistry(files)
+  const operations = createTylinaToolRegistry(service)
   const available = ['workspace.info', 'document.setMain', 'document.export', 'document.validate', 'document.outline',
     'document.targets', 'render.summary', 'render.page', 'render.overview', ...(skillsRoot ? ['skill.read'] : []),
-    ...(options.templates === false ? [] : ['template.list', 'template.inspect', 'template.create']),
-    ...(scriptRuntime ? ['runtime.prepare'] : [])]
+    ...(options.templates === false ? [] : ['template.list', 'template.inspect', 'template.create'])]
   const names = new Set(available.map((command) => TYLINA_COMMANDS[command]))
-  const definitions = [...operations.definitions().filter(({ name }) => names.has(name)), ...fileOperations.definitions()]
-  const fileNames = new Set(fileOperations.tools().map(({ name }) => name))
-  const registry = createTylinaCommandRegistry(definitions, (name, args, context) =>
-    (fileNames.has(name) ? fileOperations : operations).call(name, args, context))
+  const definitions = operations.definitions().filter(({ name }) => names.has(name))
+  const registry = createTylinaCommandRegistry(definitions, operations.call.bind(operations))
   const pending = new Set<Promise<ToolResult>>()
   const call = (name: string, input: unknown, context?: ToolInvocationContext) => {
     const current = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs), ...(context?.signal ? [context.signal] : [])])
@@ -103,7 +92,7 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
   const close = () => closing ??= (async () => {
     options.signal?.removeEventListener('abort', abort)
     lifetime.abort(); transport.dispose()
-    await Promise.allSettled([...pending]); await scriptRuntime?.dispose(); await files.close()
+    await Promise.allSettled([...pending]); await files.close()
   })()
   const abort = () => { void close().catch(() => undefined) }
   options.signal?.addEventListener('abort', abort, { once: true })

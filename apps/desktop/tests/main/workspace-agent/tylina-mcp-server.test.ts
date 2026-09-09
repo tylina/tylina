@@ -263,44 +263,30 @@ describe('Tylina MCP server', () => {
         client.connect(clientTransport)
       ])
       expect(client.getInstructions()).toContain(
-        'session-scoped Typst authoring contract'
+        'Use your own harness tools'
       )
       expect(client.getInstructions()).toContain('# Typst Authoring')
       expect(client.getInstructions()).toContain('[content]')
       expect(client.getInstructions()).toContain(
-        '`template.list` before Web search'
+        'help only when an operation is unfamiliar'
       )
       expect(client.getInstructions()).toContain(
-        '`document.validate` reports `valid: true`'
+        'Validate source changes through document.validate'
       )
       expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(['tylina'])
-      const listed = { tools: await Promise.all(TYLINA_MCP_TOOL_NAMES.map(async (name) => {
+      const publicNames = TYLINA_MCP_TOOL_NAMES.filter(name => !['tylina_tool_runtime', 'tylina_read_skill_resource'].includes(name))
+      const listed = { tools: await Promise.all(publicNames.map(async (name) => {
         const command = Object.entries(TYLINA_COMMANDS).find(([, operation]) => operation === name)![0]
         const result = await client.callTool({ name: 'tylina', arguments: { command: 'help', args: { command } } })
         return { ...(result.structuredContent as Record<string, unknown>), name }
       })) as Array<{ name: string; [key: string]: unknown }> }
       expect(listed.tools.map((tool) => tool.name))
-        .toEqual(TYLINA_MCP_TOOL_NAMES)
-      expect(listed.tools.find((tool) => tool.name === 'tylina_tool_runtime'))
-        .toMatchObject({
-          annotations: {
-            readOnlyHint: false,
-            destructiveHint: false,
-            idempotentHint: true,
-            openWorldHint: true
-          }
-        })
-      await expect(callCommand({
-        name: 'tylina_tool_runtime',
-        arguments: {}
-      })).resolves.toMatchObject({
-        structuredContent: {
-          status: 'ready',
-          uvExecutable: '/usr/local/bin/uv',
-          uvSource: 'system'
-        }
-      })
-      expect(tools.toolRuntime).toHaveBeenCalledWith({ retry: false }, expect.any(AbortSignal))
+        .toEqual(publicNames)
+      for (const command of ['file.read', 'file.edit', 'skill.read', 'runtime.prepare']) {
+        const result = await client.callTool({ name: 'tylina', arguments: { command } })
+        expect(result.isError).toBe(true)
+      }
+      expect(tools.toolRuntime).not.toHaveBeenCalled()
       expect(listed.tools.find((tool) => tool.name === 'tylina_validate_document'))
         .toMatchObject({
           description: expect.stringContaining('required completion receipt'),
@@ -457,26 +443,7 @@ describe('Tylina MCP server', () => {
       expect(tools.materializeTemplate).toHaveBeenCalledWith({
         spec: 'tylina:slides/rich/amber-glass@4.0'
       }, expect.any(AbortSignal))
-      const skillResource = await callCommand({
-        name: 'tylina_read_skill_resource',
-        arguments: {
-          path: 'typst-slides/SKILL.md'
-        }
-      })
-      expect(skillResource).toMatchObject({
-        content: [{
-          type: 'text',
-          text: '# Quick Typst Slides\n'
-        }],
-        structuredContent: {
-          available: true,
-          path: 'typst-slides/SKILL.md'
-        }
-      })
-      expect(skillResource.structuredContent).not.toHaveProperty('content')
-      expect(tools.readSkillResource).toHaveBeenCalledWith({
-        path: 'typst-slides/SKILL.md'
-      })
+      expect(tools.readSkillResource).not.toHaveBeenCalled()
       await expect(callCommand({
         name: 'tylina_validate_document',
         arguments: {}

@@ -1,4 +1,4 @@
-import { registerWorkspaceFileCommandTools } from '@tylina/agent-tools/file-command-gateway'
+import { registerWorkspaceSaveCommand } from '@tylina/agent-tools/file-command-gateway'
 import { McpServer } from '@modelcontextprotocol/server'
 import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
 import { createTylinaCommandRegistry } from '@tylina/agent-tools/commands'
@@ -14,7 +14,7 @@ export function createTylinaMcpServer({ tools, version, coreSkillInstructions }:
     instructions: createTylinaMcpSessionInstructions(coreSkillInstructions)
   })
   const operations = createTylinaToolRegistry(tools)
-  if (tools.fileCommand) registerWorkspaceFileCommandTools(operations, tools.fileCommand.bind(tools))
+  if (tools.fileCommand) registerWorkspaceSaveCommand(operations, tools.fileCommand.bind(tools))
   const commands = createTylinaCommandRegistry(operations.definitions(), operations.call.bind(operations))
   for (const tool of commands.tools()) {
     server.registerTool(tool.name, { description: tool.description,

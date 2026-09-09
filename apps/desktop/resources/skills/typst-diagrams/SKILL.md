@@ -10,8 +10,8 @@ Compose this Skill with Typst Authoring.
 ## Entry Modes
 
 - `build`: create or improve a diagram from supplied relationships. A blank target still
-  requires supplied entities, relationships, and direction. Run the Typst Authoring workspace
-  intent gate before creating a whole document.
+  requires supplied entities, relationships, and direction. Adding a diagram to the current
+  document stays at that target; it does not authorize a new document or main-file switch.
 
 ## Workflow
 

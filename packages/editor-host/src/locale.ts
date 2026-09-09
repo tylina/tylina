@@ -208,7 +208,7 @@ const en = {
   'agent.plan': 'Plan',
   'agent.thinking': 'Thinking',
   'agent.activity': 'Agent activity',
-  'agent.activitySteps': '{count} steps',
+  'agent.activityToolCalls': 'Tool calls: {count}',
   'agent.copyResponse': 'Copy response',
   'agent.responseCopied': 'Response copied',
   'agent.toolInput': 'Input',

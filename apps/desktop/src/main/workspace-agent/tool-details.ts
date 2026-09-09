@@ -22,15 +22,46 @@ export function projectWorkspaceAgentToolDetails(
 ): WorkspaceAgentToolDetails | undefined {
   const details: WorkspaceAgentToolDetails = {}
   if (Object.hasOwn(update, 'rawInput')) {
-    details.input = formatUnknownValue(update.rawInput)
+    details.input = formatUnknownValue(unwrapMcpInput(update.rawInput))
   }
   if (Object.hasOwn(update, 'content')) {
     details.content = formatToolContent(update.content)
   }
   if (Object.hasOwn(update, 'rawOutput')) {
-    details.output = formatUnknownValue(update.rawOutput)
+    details.output = formatMcpOutput(update.rawOutput) ?? formatUnknownValue(update.rawOutput)
   }
   return Object.keys(details).length > 0 ? details : undefined
+}
+
+function record(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown> : undefined
+}
+
+function unwrapMcpInput(value: unknown): unknown {
+  const input = record(value)
+  return input && typeof input.server === 'string' && typeof input.tool === 'string'
+    && record(input.arguments) ? input.arguments : value
+}
+
+/** Project the MCP content once; keep binary data in the model transport, out of text details. */
+function formatMcpOutput(value: unknown): string | undefined {
+  const outer = record(value), result = record(outer?.result) ?? outer
+  if (!Array.isArray(result?.content)) return undefined
+  const parts: string[] = []
+  for (const value of result.content.slice(0, MAX_COLLECTION_LENGTH)) {
+    const block = record(value)
+    if (block?.type === 'text' && typeof block.text === 'string') {
+      parts.push(truncate(block.text, MAX_DETAIL_LENGTH))
+    } else if (block?.type === 'image') {
+      parts.push(`Image · ${typeof block.mimeType === 'string' ? block.mimeType : 'image'}`)
+    } else if (block?.type === 'resource_link' && typeof block.uri === 'string') {
+      parts.push(`${block.title ?? block.name ?? 'Resource'}\n${block.uri}`)
+    }
+  }
+  if (outer?.error != null) parts.push(formatUnknownValue(outer.error) ?? 'Tool failed')
+  if (result.isError === true && !parts.length) parts.push('Tool failed')
+  return parts.length ? truncate(parts.join('\n\n'), MAX_DETAIL_LENGTH) : undefined
 }
 
 function formatToolContent(
@@ -124,7 +155,7 @@ function normalizeUnknownValue(
   } else {
     normalized = Object.fromEntries(
       Object.keys(value)
-        .filter((key) => key !== '_meta')
+        .filter((key) => key !== '_meta' && !(key === 'data' && ['image', 'audio'].includes(String((value as Record<string, unknown>).type))))
         .slice(0, MAX_COLLECTION_LENGTH)
         .map((key) => [
           key,

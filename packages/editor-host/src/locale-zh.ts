@@ -161,7 +161,7 @@ export const zh: Record<TranslationKey, string> = {
   'agent.authenticateFirst': '连接当前 Agent 后即可开始任务',
   'agent.send': '发送', 'agent.working': 'Agent 正在处理',
   'agent.plan': '计划', 'agent.thinking': '思考过程',
-  'agent.activity': 'Agent 过程', 'agent.activitySteps': '{count} 个步骤',
+  'agent.activity': 'Agent 过程', 'agent.activityToolCalls': '{count} 次工具调用',
   'agent.copyResponse': '复制回复', 'agent.responseCopied': '已复制回复',
   'agent.toolInput': '输入', 'agent.toolContent': '详情',
   'agent.toolOutput': '输出',
