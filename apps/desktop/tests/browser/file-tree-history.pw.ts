@@ -374,7 +374,7 @@ test('renaming and moving a main-file directory keeps relative includes live thr
   await page.evaluate(() => (window as any).editor.dispose())
 })
 
-test('file rename rewrites include references in the same Undo transaction', async ({ page }) => {
+test('file rename and cross-directory move rewrite includes in the same Undo transactions', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.route('**/include-invalidation-host', route => route.fulfill({ contentType: 'text/html', body:
@@ -385,9 +385,9 @@ test('file rename rewrites include references in the same Undo transaction', asy
     const { createTylinaEditor } = await import(/* @vite-ignore */ url)
     const editor = await createTylinaEditor(document.getElementById('editor'), {
       editorUrl: '/embed.html', tools: true, locale: 'en', theme: 'light',
-      workspace: { name: 'Include invalidation', mainFile: 'main.typ',
+      workspace: { name: 'Include references', mainFile: 'main.typ', folders: ['archive'],
         files: { 'main.typ': '#include "part.typ"\n', 'part.typ': '= Original dependency\n' } },
-      async onSave() {}
+      async onSave(workspace: any) { (window as any).saved = workspace }
     })
     Object.assign(window, { editor })
   })
@@ -421,6 +421,22 @@ test('file rename rewrites include references in the same Undo transaction', asy
   await expect(frame.locator('.workspaceFileButton').filter({ hasText: 'renamed.typ' })).toBeVisible()
   expect(await validate()).toBe(true)
   expect((await call('render.summary')).structuredContent.pageCount).toBe(1)
+  await frame.locator('.workspaceFileButton').filter({ hasText: 'renamed.typ' })
+    .dragTo(frame.locator('.workspaceFolderItem').filter({ hasText: 'archive' }))
+  await frame.getByRole('alertdialog').getByRole('button', { name: 'Move', exact: true }).click()
+  await expect.poll(readMain).toBe('#include "archive/renamed.typ"\n')
+  expect(await validate()).toBe(true)
+  expect((await call('workspace.save')).structuredContent.saved).toBe(true)
+  expect(await page.evaluate(() => (window as any).saved.files)).toEqual({
+    'main.typ': '#include "archive/renamed.typ"\n', 'archive/renamed.typ': '= Original dependency\n'
+  })
+  await frame.getByTestId('monaco-source-editor').click({ position: { x: 140, y: 12 } })
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect.poll(readMain).toBe('#include "renamed.typ"\n')
+  expect(await validate()).toBe(true)
+  await page.keyboard.press('ControlOrMeta+Shift+Z')
+  await expect.poll(readMain).toBe('#include "archive/renamed.typ"\n')
+  expect(await validate()).toBe(true)
   await page.screenshot({ path: '../../.benchmarks/web-include-invalidation-recovered.png' })
   expect(errors).toEqual([])
   await page.evaluate(() => (window as any).editor.dispose())

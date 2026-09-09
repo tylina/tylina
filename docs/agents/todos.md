@@ -214,8 +214,11 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       返回编辑只改变 import 路径，其余源码逐字符保留。
       文件树已接入引用计划与统一快照事务；生产 Web 已验证单独改名 include 后自动更新主文件，
       一次 Undo／Redo 同时恢复路径与引用，实际编译保持成功。
+      已验证把依赖移入另一目录时更新主文件中的相对 include，保存回执与新路径一致，
+      移动的 Undo／Redo 均保持真实编译成功。
       等待期间的新正文、工作区切换与组合输入拒绝旧计划，不提交部分修改。
-      尚未载入的引用文件目前拒绝修改，仍需按需登记后重新规划；跨子树引用和其它宿主仍需验证。
+      尚未载入的引用文件目前拒绝修改，仍需按需登记后重新规划；
+      被移动文件自身的相对依赖、跨子树目录引用和其它宿主仍需验证。
 - [ ] 补 fonts、bib、data、images 与 package cache 的用户可见管理和错误体验。
 - [ ] 重启验收 settings/recent/templates/drafts、sidebar、split ratio、active/main file 与 first render；
       不持久化 SVG 或 transient draft。
