@@ -37,11 +37,13 @@ describe('desktop release packaging', () => {
     )
   })
 
-  test('runs the full packaged Agent UI smoke once on Linux x64', () => {
+  test('verifies packaged MCP on every platform with a virtual display on Linux', () => {
     const workflow = readFileSync(releaseWorkflowPath, 'utf8')
 
-    expect(workflow).toContain("if: matrix.name == 'Linux-x64'")
-    expect(workflow.match(/packaged-agent-smoke\.mjs/g)).toHaveLength(1)
+    expect(workflow).toContain("if: matrix.platform != 'Linux'")
+    expect(workflow).toContain("if: matrix.platform == 'Linux'")
+    expect(workflow).toContain('run: node benchmarks/electron/packaged-mcp-smoke.mjs')
+    expect(workflow).toContain('run: xvfb-run -a node benchmarks/electron/packaged-mcp-smoke.mjs')
   })
 
   test('packages only dependencies that must remain as physical runtime files', () => {
