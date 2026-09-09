@@ -30,7 +30,9 @@ test('Agent files use the embedded FS lazily and cancelled reads leave no stale 
     Object.assign(window, { editor, state })
   })
   const call = (command: string, args = {}) => page.evaluate(({ command, args }) =>
-    (window as any).editor.callTool('tylina', { command, args }), { command, args })
+    (window as any).editor.callTool(
+      ({ 'file.read': 'tylina_read_file', 'file.edit': 'tylina_edit_file', 'file.list': 'tylina_list_files' } as Record<string, string>)[command] ?? 'tylina',
+      command.startsWith('file.') ? args : { command, args }), { command, args })
   expect((await call('file.list')).structuredContent.files).toEqual([{ file: 'papers', kind: 'directory' }])
   expect((await call('file.list', { directory: 'papers' })).structuredContent.files).toHaveLength(2)
   expect(await page.evaluate(() => (window as any).state.reads)).toEqual([])
@@ -42,7 +44,7 @@ test('Agent files use the embedded FS lazily and cancelled reads leave no stale 
   await page.evaluate(() => {
     const controller = new AbortController()
     Object.assign(window, { controller, outcome: null })
-    void (window as any).editor.callTool('tylina', { command: 'file.read', args: { file: 'papers/slow.txt' } },
+    void (window as any).editor.callTool('tylina_read_file', { file: 'papers/slow.txt' },
       { signal: controller.signal }).then(() => { (window as any).outcome = 'unexpected success' },
       (error: Error) => { (window as any).outcome = error.name })
   })

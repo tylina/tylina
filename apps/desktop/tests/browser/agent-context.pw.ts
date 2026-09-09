@@ -23,7 +23,9 @@ test('mainless Agent edits survive save failure and main deletion stays undoable
   const frame = page.frameLocator('#editor iframe')
   await expect(frame.getByTestId('workspace-empty-document')).toBeVisible({ timeout: 30_000 })
   const command = (command: string, args = {}) => page.evaluate(({ command, args }) =>
-    (window as any).embedding.callTool('tylina', { command, args }), { command, args })
+    (window as any).embedding.callTool(
+      ({ 'file.read': 'tylina_read_file', 'file.edit': 'tylina_edit_file', 'file.write': 'tylina_write_file', 'file.delete': 'tylina_delete_files' } as Record<string, string>)[command] ?? 'tylina',
+      command.startsWith('file.') ? args : { command, args }), { command, args })
   expect((await command('editor.state')).structuredContent).toMatchObject({ mainFile: null, selection: null })
   const read = (await command('file.read', { file: 'notes.txt' })).structuredContent
   await page.evaluate(() => { (window as any).failSave = true })
@@ -78,7 +80,9 @@ test('one command entry reads Document and Split selection after chat focus and 
   const frame = page.frameLocator('#editor iframe')
   await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 90_000 })
   const command = (command: string, args = {}) => page.evaluate(({ command, args }) =>
-    (window as any).embedding.callTool('tylina', { command, args }), { command, args })
+    (window as any).embedding.callTool(
+      ({ 'file.read': 'tylina_read_file', 'file.edit': 'tylina_edit_file', 'file.write': 'tylina_write_file', 'file.delete': 'tylina_delete_files' } as Record<string, string>)[command] ?? 'tylina',
+      command.startsWith('file.') ? args : { command, args }), { command, args })
   expect(await page.evaluate(async () => (await (window as any).embedding.listTools()).map((tool: any) => tool.name))).toEqual(['tylina'])
   const help = await command('help')
   expect(help.structuredContent.commands).toContainEqual(expect.objectContaining({ command: 'editor.state' }))
@@ -116,7 +120,7 @@ test('one command entry reads Document and Split selection after chat focus and 
   await page.getByRole('textbox', { name: 'Harness chat' }).focus()
   const selected = (await command('editor.state')).structuredContent.selection
   expect(selected).toMatchObject({ kind: 'source', start: 0, text: 'Human and Agent edit together.' })
-  const edit = await command('file.edit', { file: selected.file, expectedSha256: selected.sourceSha256,
+  const edit = await command('file.edit', { file: selected.file, expectedSha256: (await command('file.read', { file: selected.file })).structuredContent.sha256,
     edits: [{ start: 10, end: 15, text: 'AI' }] })
   expect(edit.isError, JSON.stringify(edit)).not.toBe(true)
   expect((await command('file.read', { file: 'main.typ' })).structuredContent.text).toBe('Human and AI edit together.')

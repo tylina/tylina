@@ -40,7 +40,11 @@ const requireFromDesktop = createRequire(
 )
 const electronExecutablePath = requireFromDesktop('electron')
 const options = readOptions(process.argv.slice(2))
-const cases = selectRealCodexSkillCases(options.skillIds)
+const cases = process.env.TYLINA_AGENT_CURRENT_DOCUMENT === '1' ? [{
+  id: 'build-diagram', source: '= Existing notes\n\nThe process is Draft → Review → Publish.\n',
+  target: 'document', mutation: 'required', prompt: '随便加一个简单的示意图。',
+  expectSource: ['Existing notes', 'Draft', 'Review', 'Publish'], requireRender: true, retainMain: true
+}] : selectRealCodexSkillCases(options.skillIds)
 const sidecarPath = process.env.TYLINA_TINYMIST_SIDECAR?.trim() || resolve(
   repoRootPath,
   'target/release',
@@ -161,10 +165,7 @@ async function runCase(testCase, index) {
       .filter((event) => event.type === 'message-chunk' && event.role === 'agent')
       .map((event) => event.text)
       .join('')
-    const toolNames = unique(events
-      .filter((event) => event.type === 'tool-call')
-      .map((event) => event.title || '')
-      .filter(Boolean))
+    const toolNames = unique(readCompletedToolCalls(events).map(call => call.title))
     const result = {
       id: testCase.id,
       status: 'passed',

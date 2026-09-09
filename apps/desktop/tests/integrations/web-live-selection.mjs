@@ -13,6 +13,7 @@ export async function verifyLiveSelection({ page, expect, saved, prompt, panel }
   for (const _ of Array.from(before.slice(0, start))) await page.keyboard.press('ArrowRight')
   for (const _ of selected) await page.keyboard.press('Shift+ArrowRight')
   const commands = new Set()
+  const tools = new Set()
   const previousCalls = new Set()
   let firstRequest = true
   const observe = (request) => {
@@ -23,6 +24,7 @@ export async function verifyLiveSelection({ page, expect, saved, prompt, panel }
         previousCalls.add(call.id)
         if (firstRequest) continue
         try {
+          tools.add(call.function?.name)
           const args = JSON.parse(call.function?.arguments ?? '{}')
           if (typeof args.command === 'string') commands.add(args.command)
         } catch { /* A partially streamed call is not a completed command. */ }
@@ -32,14 +34,15 @@ export async function verifyLiveSelection({ page, expect, saved, prompt, panel }
   }
   page.on('request', observe)
   try {
-    await prompt.fill('Read my current editor selection using Tylina editor.state. Replace only that selected text with "Selection verified by DeepSeek." using a precise file.edit. Preserve every character outside the selection. Validate and save, without exporting or changing other files. Keep your answer short.')
+    await prompt.fill('Read my current editor selection using Tylina editor.state. Replace only that selected text with "Selection verified by DeepSeek." using your ordinary edit tool. Preserve every character outside the selection. Validate and save, without exporting or changing other files. Keep your answer short.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).not.toBeVisible({ timeout: 180_000 })
     expect((await panel.getByRole('alert').allTextContents()).filter((text) => text.trim())).toEqual([])
     await expect.poll(saved).toBe(before.slice(0, start) + replacement + before.slice(start + selected.length))
     expect(commands.has('editor.state')).toBe(true)
-    expect(commands.has('file.edit')).toBe(true)
+    expect(tools.has('edit')).toBe(true)
+    expect([...commands].some(command => command.startsWith('file.'))).toBe(false)
     await source.click({ position: { x: 100, y: 12 } })
     await page.keyboard.press('ControlOrMeta+Z')
     await expect.poll(saved).toBe(before)

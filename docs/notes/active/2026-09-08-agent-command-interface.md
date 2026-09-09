@@ -17,7 +17,7 @@ Agent 不是一组旁路文件操作；它与人类使用同一 canonical source
 - SDK 提供异步命令调用，可用普通 JavaScript 的变量、条件、循环和函数组合操作。
 - MCP/function calling 只暴露一个 `tylina` 入口，输入为 `{command, args}`。
 - CLI 使用相同命令与 JSON 输入输出；不重新实现编译器或编辑状态。
-- Skills 说明任务决策和可组合工作流，通过命令渐进发现其余资源。
+- Skills 补充必要领域知识。Native 提供可读取路径，Web 使用宿主资源 reader；不强制反复发现命令。
 - Web、Electron、DSH 和外部 Agent adapter 只负责身份、连接、宿主权限与生命周期。
 
 独立 Web 使用浏览器内命令服务和 WASM，不需要 Bash、Node 或 Tylina 服务端。
@@ -26,7 +26,8 @@ Node/Electron 可提供文件系统与进程能力，但这些不能成为共同
 
 ## 发现与组合
 
-`help` 返回简短的当前能力索引，`help {command}` 才返回该命令完整 schema。
+常用命令直接调用。`help` 返回简短能力索引，`help {command}` 返回陌生命令的完整 schema，
+不把帮助查询设为每项任务的必经步骤。
 命令结果保留结构化数据、真实诊断与图像，不把图像 base64 塞进普通 JSON 文本。
 SDK 脚本直接消费结果，筛选后只向模型返回相关信息。
 MCP 入口精简不意味着所有命令正文与 Skills 都进入初始化 prompt。
@@ -45,17 +46,18 @@ MCP 入口精简不意味着所有命令正文与 Skills 都进入初始化 prom
 
 `editor.state` 读取真实应用状态，不启动编译，也不从 SVG/DOM 推断源码。
 必须区分 canonical source、临时 Lens/Preamble 草稿、无选择和不可用选择。
-返回 active file、main file、source revision、UTF-16 半开范围与 canonical 文件 hash。
+返回 active file、main file、source revision、选择文字与定位范围；内部保留版本校验，
+不要求模型携带 canonical 文件 hash 或计算编辑偏移。
 移到聊天框后仍可查询选择；更换工作区或文件后不能返回旧 workspace 的内容。
 读取选择不自动发送 prompt，不授权修改整个文档，也不强行提交 IME 或 Lens 草稿。
 
-`file.edit` 对同一原始 source 的多个 exact range 一次校验、一次提交。
-SHA-256 的乐观并发检查在最终 workspace mutation boundary 再执行，读取后并发编辑不能被覆盖。
-同一文件已有 transient editor 时必须沿既有冲突策略处理，不能把草稿 offset 用于 canonical source。
-源文件和资源仍按需读取，查询 UI 状态不扫描整个 workspace。
-独立 Node 文件命令已采用 provider 游标分页，避免查询一页时先读取超大目录的全部 metadata。
-游标无进程状态，可被下一次 CLI 调用使用；代价是 Node 需要重新略过前面的名称。
-不跨目录版本拼接页面，不保留目录句柄或全量 metadata 缓存；嵌入文件树和 DSH 后续接入同一可选能力。
+Native Agent 使用已有 read/edit/write 与进程工具，Tylina 补充宿主没有的编辑器和文档能力。
+Web harness 提供普通文本读取、唯一文字替换、写入和删除；版本校验由宿主内部执行。
+内部 SDK 文件事务仍复用同一 canonical mutation boundary、History 与冲突策略，
+不能把 transient editor 的草稿 offset 用于 canonical source。
+DSH 在文档工具调用前接收宿主文件变化，不靠 Agent 等待下一轮后台刷新。
+源文件和资源仍按需读取，查询 UI 状态不扫描整个 workspace；目录分页属于 FS 能力，
+不作为单独的 Tylina 模型命令重复暴露。
 
 ## 应用操作的接入标准
 

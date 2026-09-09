@@ -44,11 +44,9 @@ export async function startAgentApi(script?: (round: number, body: any) => {
       return
     }
     if (mode === 'workspace') {
-      const body = requests.at(-1)!.body
-      const read = round === 1 ? JSON.parse(body.messages.findLast((message: { role: string }) => message.role === 'tool').content) : null
       const calls = [
-        { name: 'tylina_read_file', arguments: '{"file":"main.typ"}' },
-        { name: 'tylina_write_file', arguments: JSON.stringify({ file: 'main.typ', contents: '= Browser Agent\n\nEdited through the real workspace. 中文。\n', expectedSha256: read?.sha256 }) },
+        { name: 'read', arguments: '{"path":"main.typ"}' },
+        { name: 'write', arguments: JSON.stringify({ path: 'main.typ', content: '= Browser Agent\n\nEdited through the real workspace. 中文。\n' }) },
         { name: 'tylina_validate_document', arguments: '{}' },
         { name: 'tylina_render_page', arguments: '{"page":1,"ppi":72}' },
         { name: 'tylina_export_document', arguments: '{"format":"pdf","destination":"exports/Agent.pdf"}' }

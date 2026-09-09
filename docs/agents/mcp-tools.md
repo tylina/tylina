@@ -2,7 +2,9 @@
 
 ## 统一命令入口
 
-对外 MCP 与浏览器 function calling 只注册 `tylina`，输入为 `{command, args}`。
+Tylina 对外只有一个 `tylina` 工具，输入为 `{command, args}`，补充宿主缺少的文档能力。
+Native Agent 使用自身 read/edit/write 和进程工具；浏览器 harness 补充普通文件工具，
+不把这些工具再次包装为 Tylina 子命令。Skills 通过资源路径交给宿主读取。
 `help` 返回当前宿主的简短能力索引；`help` 加 `args.command` 返回一个命令的完整参数 schema。
 共享 SDK 的 `createTylinaCommandClient` 用同一协议组合调用，保留图像、错误与取消信号。
 命令映射由 `packages/agent-tools/src/commands.ts` 维护；下文的 `tylina_*` 名称是内部操作标识，
@@ -29,7 +31,7 @@ CLI 也可用 `--workspace` 和可选的 `--main` 创建独立磁盘命令连接
 它与 `TYLINA_MCP_URL` 互斥；`--main` 是工作区相对路径，不扫描仓库猜测入口。
 `tylina-sdk/local` 的 `openTylinaWorkspace` 与 HTTP 连接共用 `TylinaCommandConnection`，
 stdio 只承载该连接的单一命令入口。独立模式不能读取编辑器未保存的输入、选区或 History。
-当前提供文件、主文件选择、inspection、渲染和 PDF/PNG/SVG 导出，
+当前提供主文件选择、inspection、渲染和 PDF/PNG/SVG 导出，
 安装受信的打包资源后才提供 Skills；不广告尚未接入的视图命令。
 独立模板命令共用 Node registry 与精确包解析：Universe 由 Tinymist 获取，内置主题来自受信资源包。
 创建模板走共享文件事务，不覆盖冲突文件，也不自动切换 main；相同文件在发布时再次检查。
@@ -37,10 +39,7 @@ stdio 只承载该连接的单一命令入口。独立模式不能读取编辑�
 目录响应最多 16 MiB，目录请求最多十秒；物化限制 2048 个文件、4096 个条目、32 层和 64 MiB 模板内容。
 SDK 可禁用模板能力；取消传至请求独有的下载或 LSP owner，不能在取消后开始发布。
 主文件选择只在当前进程中保留；无 main 的工作区可创建文件，再验证和选择 main。
-独立 `runtime.prepare` 等待可用路径或失败状态，再允许 CLI 退出；不执行任意脚本或 shell。
-优先发现全局 uv，显式准备时才安装或创建用户缓存；脚本执行归调用方 Agent/Node 宿主所有。
-缓存内先完成临时安装，再通过硬链接原子发布；取消等待安装器进程树退出并清理临时目录。
-SDK 可禁用脚本运行时或选择缓存目录；失败重试必须显式请求，关闭后不继续安装。
+脚本、进程及运行时准备属于宿主能力，不在统一 Tylina 命令目录中。
 独立命令默认 120 秒期限，SDK 可设置；超时和取消传至实际引擎或文件事务，关闭等待已拥有的工作收口。
 文件命令使用共享 Node 路径边界和按文件原子发布，前置 hash 检查、最终冲突检查与受保护的失败恢复。
 同一进程中的 Node workspace store 和独立连接共享 root 发布队列，避免两个旧 hash 校验后的写入交错。
@@ -98,18 +97,20 @@ SDK 嵌入与 DSH native socket 同样传递 compiler/commands 请求的取消�
 宿主按需文件读取保留共享调用的需求，最后一个调用取消时中止 I/O；迟到结果不能进入工作区。
 
 `editor.state` 对应内部 `tylina_editor_context`，通过当前编辑器读取 mode、surface、active/main file、
-revision 和 selection/caret。正文选区返回完整文件 SHA-256、零基 UTF-16 半开范围与最多 32768 字符；
+revision 和 selection/caret。正文选区返回零基 UTF-16 半开范围与最多 32768 字符；
+内部 revision hash 不出现在 Agent 选区回执中，不要求模型手工计算。
 超长选区明确截断。Source 使用当前 Monaco model，Document 使用真实 source-backed range。
 切换聊天焦点不清除选择；过期 model、不同文件或不能映射时返回 unavailable，不猜测选中文字。
 Lens 草稿以 draft 标记，没有 canonical SHA-256，范围只属于该临时编辑器。
 
-`file.edit` 对应内部 `tylina_edit_file`，要求最新完整文件 SHA-256 与最多 64 个范围替换。
+浏览器 `edit` 接受 path、oldText、newText，要求原文精确且唯一匹配。
+宿主内部的 `tylina_edit_file` 使用完整 SHA-256 与范围替换，不暴露给模型。
 范围全部相对于同一原始 source，拒绝重叠、越界、拆分 UTF-16 surrogate pair 和过期版本；
 验证后经既有 workspace write transaction 一次提交，保留 History、换行策略和 Visual Diff。
-Web/DSH 与 Electron 的文件命令均读取 canonical memory；Electron 通过受认证控制通道进入 renderer owner。
+浏览器文件工具读取 canonical memory；Native Agent 使用宿主文件编辑与既有外部修改接收机制。
 Electron 的原生持久化和浏览器工作区事务仍由各自宿主负责，不共用磁盘路径或建立第二份可写状态。
-`file.list` 按目录获取直接子项的 metadata，`file.read` 才按需载入文件；首次读取保留已有 Undo。
-独立 Node 命令的 `file.list` 使用 provider 分页，最多 256 项，返回未知总数 `total: null` 和 `nextCursor`。
+浏览器 `list` 按目录获取直接子项的 metadata，`read` 才按需载入文件；首次读取保留已有 Undo。
+内部 Node 文件 provider 使用分页，最多 256 项，返回未知总数 `total: null` 和 `nextCursor`。
 后续请求保持 directory 并传 cursor，不能改用 offset；目录变化后拒绝续页，调用方重新开始发现。
 游标不持有进程或目录句柄，可跨独立 CLI 调用；Node 略过此前的名称，只读取本页元信息，不缓存完整索引。
 最后一个满页之后可能还有空结束页。内存列表继续使用 nextOffset；嵌入文件树与 DSH 的 provider 分页尚未接通。
@@ -142,11 +143,12 @@ Inspection 通过受认证通道取得一次源码快照，复用 native Tinymis
 MCP initialize instructions 同时加载一次 `typst-authoring/SKILL.md`，
 作为整个 ACP session 的 Typst authoring contract。
 普通用户 prompt 不重复携带该正文；显式选择领域 Skill 时，
-Agent 再通过 `tylina_read_skill_resource` 渐进读取对应资源。
+Native Agent 通过自己的 Skill loader 或文件工具读取对应资源；
+所选 Skill 的绝对路径直接随任务提供。Web 使用浏览器宿主的资源读取入口。
 
 Electron 的文件修改通过 renderer 现有 external-edit transaction 接入 History 和 Visual Diff；
 自动保存与显式工具保存复用 workspace durability owner，Draft 原地保存不打开 Save As。
-Draft 的选区与文本编辑、文件创建／删除沿用同一工具入口；删除和恢复使用共享 Undo／Redo，
+Draft 的选区由 `editor.state` 提供，文件修改沿用宿主工具；删除和恢复使用共享 Undo／Redo，
 持久化写入其物理存储目录，重启后仍保留 Draft 身份和最终文件集合。
 Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立第二份 workspace state。
 切换 main 复用 renderer 的 workspace session transaction；
@@ -162,7 +164,8 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
 
 - `tylina_workspace_info`：返回 workspace root、live main file、main 是否可用、
   source/resource 文件数量，以及可直接读取的 packaged Skills 与内置 Slides themes root。
-- `tylina_tool_runtime`：优先返回可执行的全局 `uv` 绝对路径；全局不可用时，
+- 内部 `tylina_tool_runtime`：用于应用自身管理运行时，不向模型暴露；Agent 使用宿主进程工具。
+  内部请求优先返回可执行的全局 `uv` 绝对路径；全局不可用时，
   立即返回后台安装状态，不阻塞当前 Agent 工作。结果同时提供 Tylina-managed cache、
   Python 与 tool directory 环境变量。失败后只有显式 `retry: true` 才会重试。
 - `tylina_set_main_file`：接收 canonical workspace-relative `.typ` 路径；
@@ -182,7 +185,8 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
 - `tylina_render_summary`：返回 live main 的页面数量与 point 尺寸，不传输 SVG。
 - `tylina_render_overview`：从一基起始页返回最多八张 36–72 PPI PNG；
   用于先定位页面，再请求细节。
-- `tylina_render_page`：按一基页号返回一张 36–288 PPI PNG 与 source/image SHA-256。
+- `tylina_render_page`：按一基页号返回一张 36–288 PPI PNG。文本只显示页码与尺寸；
+  structured receipt 内保留 source/image SHA-256 供宿主核对，不要求模型处理。
 
 ### Catalog 与 Skills
 

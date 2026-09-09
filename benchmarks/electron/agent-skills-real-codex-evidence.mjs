@@ -46,6 +46,9 @@ export function assertRealCodexSkillCase({
   if (!ui.selectedSkillIds.includes(testCase.id)) {
     throw new Error(`${testCase.id} was not preserved in the visible user message`)
   }
+  if (testCase.retainMain && (activeMainFile !== 'main.typ' || Object.keys(afterWorkspace).length !== 1)) {
+    throw new Error('A current-document component task must retain main.typ and not create another document')
+  }
   assertExpectedText(testCase, workspaceSource, response)
   assertRequiredTools(testCase, toolNames)
   assertRetainedMainFileSwitch({
@@ -109,7 +112,6 @@ function assertRequiredTools(testCase, toolNames) {
     assertTool(toolNames, 'tylina_set_main_file', testCase.id)
   }
   if (testCase.requireRender) {
-    assertTool(toolNames, 'tylina_render_summary', testCase.id)
     assertTool(toolNames, 'tylina_render_page', testCase.id)
   }
 }
@@ -175,12 +177,8 @@ function assertRenderEvidence(testCase, events) {
 function assertDomainSkillRead(testCase, toolNames, events) {
   const skillResource = DOMAIN_SKILL_RESOURCES[testCase.id]
   if (!skillResource) return
-  assertTool(toolNames, 'tylina_read_skill_resource', testCase.id)
-  const readEvents = events.filter((event) =>
-    event.type === 'tool-call' &&
-    event.title?.includes('tylina_read_skill_resource')
-  )
-  if (!readEvents.some((event) => JSON.stringify(event.details ?? {})
+  const readEvents = events.filter(event => event.type === 'tool-call')
+  if (!readEvents.some((event) => JSON.stringify(event)
     .includes(`${skillResource}/SKILL.md`))) {
     throw new Error(
       `${testCase.id} did not read ${skillResource}/SKILL.md in its real session`
@@ -212,13 +210,23 @@ function assertRetainedMainFileSwitch({ caseId, activeMainFile, events, required
 
 export function readCompletedToolCalls(events) {
   const titles = new Map()
+  const commands = new Map()
+  const operationNames = { 'document.validate': 'tylina_validate_document', 'render.page': 'tylina_render_page',
+    'render.summary': 'tylina_render_summary', 'document.setMain': 'tylina_set_main_file',
+    'template.list': 'tylina_list_templates', 'template.inspect': 'tylina_inspect_template',
+    'template.create': 'tylina_materialize_template', 'document.export': 'tylina_export_document' }
   const calls = []
   for (const event of events) {
     if (event.type !== 'tool-call' || typeof event.toolCallId !== 'string') continue
     if (typeof event.title === 'string') titles.set(event.toolCallId, event.title)
+    try {
+      const input = JSON.parse(event.details?.input ?? '{}')
+      const command = input.command ?? input.arguments?.command
+      if (typeof command === 'string') commands.set(event.toolCallId, operationNames[command] ?? command)
+    } catch { /* Native command text is not JSON. */ }
     if (event.status !== 'completed') continue
     calls.push({
-      title: titles.get(event.toolCallId) ?? event.title ?? '',
+      title: commands.get(event.toolCallId) ?? titles.get(event.toolCallId) ?? event.title ?? '',
       output: event.details?.output
     })
   }

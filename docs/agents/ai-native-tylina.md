@@ -49,7 +49,9 @@ Tylina 重点服务：
 ### 统一程序入口
 
 Agent 通过一个 `tylina` 工具发现和调用共享子命令，SDK 脚本沿用同一命令协议。
-新增能力扩展命令目录，不新增对外 MCP 工具。领域 Skills 按任务读取，不预载完整资源正文。
+新增能力扩展命令目录，不新增对外 MCP 工具；只补充宿主缺少的文档与编辑器能力。
+Native Agent 使用宿主文件和进程工具；Web harness 提供简单文件工具，内部负责 revision 校验，
+不要求模型计算 hash 或编辑偏移。领域 Skills 按需读取，不预载完整资源正文。
 `editor.state` 读取 live selection/caret、文件与视图；草稿选择必须明确标记，不能当作 canonical range。
 DSH 通过 session-scoped runtime context 注册当前工作区与工具契约，由宿主去重和恢复压缩后的上下文。
 编辑器重连不追加聊天通知；升级后的当前契约替代旧工具说明，历史聊天保留。
@@ -263,7 +265,8 @@ Agent 可以根据当前文档推荐 Skill，
 content/str 类型边界。普通 prompt 不能重复嵌入完整 core 或其他 Skill 正文。
 界面任务入口不是重复 Skill 包；catalog 用 `<verb>-<object>` id 把入口映射为一个
 领域 Skill 与一个 mode。显式选择领域 Skill 时，prompt 只发送短路由；
-Agent 在同一 session 首次需要该领域时，通过 MCP 读取对应 `SKILL.md` 并复用上下文。
+Agent 首次需要该领域时，根据 `workspace.info` 的资源路径，
+通过宿主 Skill loader 或文件工具读取 `SKILL.md`；Web 使用资源 reader，并复用已有上下文。
 TypeScript 只保留可序列化 id、target、兼容别名和 UI presentation，
 不能再保存第二份任务正文或依赖表。旧入口名只允许在输入归一化边界存在，
 不能继续出现在 catalog、资源目录或新持久化状态中。
@@ -298,7 +301,8 @@ Skills 内容遵守以下边界：
   编译成功只证明语法可接受，公式仍须与来源核对并检查渲染结果。
 - 内置任务入口组合共享 Typst core、目标类型与一种 workflow；
   review 不默认修改，source 修改后做真实 validation，
-  visual 再按 summary、overview、目标页 PNG 复核，diagnostic 只使用结构化 diagnostics。
+  visual 检查受影响页面，仅在页数或位置未知时查 summary/overview；
+  diagnostic 只使用结构化 diagnostics。
 - 使用 progressive loading；
   入口只做任务路由，按需读取对应 reference、template、fixture 或 workflow。
 - package recipe 绑定经过真实编译验证的 Typst 和 package 版本，并保留来源；
@@ -334,18 +338,18 @@ Touying、speaker notes、动画或页数假设。它们共享 Typst core 的 wo
 Selection、insertion、document 和 blank 只决定目标范围，不能扩大修改授权。
 其中 blank 只证明 current main 为空；workspace 仍可能含有已选模板 scaffold 或其它源文件。
 任何会修改非空 authored source 的任务，
-都先把意图归类为原位续写、明确覆写或独立新作品。
+都遵守原位续写、明确覆写或独立新作品的边界，无需先输出分类或执行形式化 gate。
 用户措辞已经明确时直接执行；只有续写与覆写仍有真实歧义且会显著改变结果时，
 才在写入前询问一个简短问题。默认保留现有内容。
 全量创作、续写、选区改写、明确覆写、新 main 与多文件分解，
 统一经过 Typst core 的 workspace intent gate。
 因此领域 Skill 不需要各自复制一套工作区判断，也不能绕开现有内容保护。
 共享 gate 按“原目标编辑、明确覆写、新文件、多文件 entrypoint”的顺序决定写入位置。
-创建明显不同的新作品时，默认用无冲突的新文件，经 `tylina_set_main_file` 编译门切 main，
+只有用户要求独立新作品时，才用无冲突的新文件，经 `document.setMain` 编译门切 main，
 再验证 current main，并保留旧文件；
 只有作品边界仍有真实歧义时才追问，不能为了规避决定而停工。
 内置 Slides scaffold 的 `demo.typ` 是主题 API 示例；默认写 `main.typ` 或无冲突等价文件，
-再通过 `tylina_set_main_file` 编译并切到新 entrypoint，随后验证新的 current main。
+明确新建 deck 时再通过 `document.setMain` 切到新 entrypoint，随后验证新的 current main。
 只有目标尚未受现有 scaffold 约束，且任务确实需要模板时，
 创作类 Skill 才把 template discovery 当作候选流程。
 非空 workspace 中明确创建独立新作品时，也可以把模板物化到无冲突路径，

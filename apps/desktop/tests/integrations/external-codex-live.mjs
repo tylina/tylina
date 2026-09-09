@@ -26,7 +26,7 @@ await run('npm', ['install', '--ignore-scripts', '--no-audit', '--no-fund', join
   { cwd: directory, timeout: 120_000 })
 await mkdir(join(project, '.agents/skills'), { recursive: true })
 await cp(join(root, 'integrations/tylina-skill/skills/tylina'), join(project, '.agents/skills/tylina'), { recursive: true })
-const main = join(project, 'main.typ'), original = 'Human preface. Our results are useful.'
+const main = join(project, 'main.typ'), original = 'Human preface. Our results are useful.\n'
 await writeFile(main, '')
 await writeFile(join(project, 'preserve.txt'), 'Leave this unrelated file alone.\n')
 const env = { ...process.env, TYLINA_USER_DATA_DIR: join(directory, 'app-data'), TYLINA_ACP_MCP_CAPTURE_PATH: capture,
@@ -66,9 +66,10 @@ try {
   const bridge = page.getByTestId('document-input-bridge')
   await bridge.focus()
   await page.keyboard.insertText(original)
-  await expect.poll(async () => (await call('file.read', { file: 'main.typ' })).text).toBe(original)
+  await expect.poll(async () => await readFile(main, 'utf8')).toBe(original)
   await ready()
   await bridge.focus()
+  await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('ArrowLeft')
   for (let i = 0; i < 'useful'.length; i++) await page.keyboard.press('Shift+ArrowLeft')
   await expect.poll(async () => (await call('editor.state')).selection?.text).toBe('useful')
@@ -87,41 +88,49 @@ try {
       required: true, startup_timeout_sec: 30, tool_timeout_sec: 120, default_tools_approval_mode: 'approve' },
     prompt: `Use $tylina with the connected live editor. Replace only the word I currently selected with "valuable".
 Do not infer my selection from disk contents or ask me to paste it. Discover and read the editor's actual selection.
-Preserve all other text and files. Use a precise Tylina edit, validate it, inspect the rendered page, and save it.
-Use the connected document tools for document operations; do not edit project files with shell commands.
+Preserve all other text and files. Use your ordinary file editing tool for the change, then validate through Tylina and inspect the rendered page.
 Finish by stating what you selected, changed and verified. Do not switch documents or open a standalone workspace.` })
   const events = (await readFile(join(directory, 'events.jsonl'), 'utf8')).split('\n').filter(Boolean).map(JSON.parse)
   assert.ok(events.some((event) => event.type === 'turn.completed'))
   const calls = events.filter((event) => event.type === 'item.completed' && event.item?.type === 'mcp_tool_call').map((event) => event.item)
   const successful = calls.filter((call) => call.tool === 'tylina' && call.status === 'completed' && call.result?.isError !== true)
   const commands = successful.map((call) => call.arguments?.command)
-  for (const command of ['help', 'editor.state', 'file.edit', 'document.validate']) assert.ok(commands.includes(command), `Missing ${command}`)
+  for (const command of ['editor.state', 'document.validate']) assert.ok(commands.includes(command), `Missing ${command}`)
   const state = successful.find((call) => call.arguments.command === 'editor.state')?.result?.structured_content
   assert.equal(state.selection.text, 'useful')
   assert.equal(state.selection.start, selected.start); assert.equal(state.selection.end, selected.end)
-  const edits = successful.filter((call) => call.arguments.command === 'file.edit')
-  assert.equal(edits.length, 1, 'A focused word replacement should be one canonical transaction')
-  assert.deepEqual(edits[0].arguments.args.edits, [{ start: selected.start, end: selected.end, text: 'valuable' }])
-  assert.equal(edits[0].result.structured_content.saved, true)
+  assert.ok(!commands.some(command => command?.startsWith('file.')), 'Tylina must not duplicate the harness file tools')
+  assert.ok(events.some(event => event.type === 'item.completed' && ['file_change', 'command_execution'].includes(event.item?.type)),
+    'The Agent must use its own harness to edit source')
   const render = successful.find((call) => ['render.page', 'render.overview'].includes(call.arguments.command))
   assert.ok(render?.result?.content.some((item) => item.type === 'image'), 'Agent did not receive the rendered document')
   const expected = original.replace('useful', 'valuable')
-  assert.equal((await call('file.read', { file: 'main.typ' })).text, expected)
+  await expect.poll(() => readFile(main, 'utf8')).toBe(expected)
   await expect.poll(() => readFile(main, 'utf8')).toBe(expected)
   assert.equal(await readFile(join(project, 'preserve.txt'), 'utf8'), 'Leave this unrelated file alone.\n')
   await ready()
   await expect(page.getByText(/Typing new content/u)).toHaveCount(0, { timeout: 20_000 })
   await page.screenshot({ path: join(directory, 'edited-after.png') })
   await bridge.focus()
-  await page.keyboard.press('ControlOrMeta+Z')
-  await expect.poll(async () => (await call('file.read', { file: 'main.typ' })).text).toBe(original)
-  await page.keyboard.press('ControlOrMeta+Shift+Z')
-  await expect.poll(async () => (await call('file.read', { file: 'main.typ' })).text).toBe(expected)
+  let undoSteps = 0
+  while (await readFile(main, 'utf8') !== original && undoSteps < 3) {
+    const beforeUndo = await readFile(main, 'utf8')
+    await page.keyboard.press('ControlOrMeta+Z')
+    await expect.poll(() => readFile(main, 'utf8')).not.toBe(beforeUndo)
+    undoSteps++
+  }
+  assert.equal(await readFile(main, 'utf8'), original, 'Native edits must remain undoable')
+  for (let index = 0; index < undoSteps; index++) {
+    const beforeRedo = await readFile(main, 'utf8')
+    await page.keyboard.press('ControlOrMeta+Shift+Z')
+    await expect.poll(() => readFile(main, 'utf8')).not.toBe(beforeRedo)
+  }
+  await expect.poll(() => readFile(main, 'utf8')).toBe(expected)
   assert.deepEqual(await call('workspace.save'), { saved: true })
-  assert.equal(await readFile(main, 'utf8'), expected)
+  await expect.poll(() => readFile(main, 'utf8')).toBe(expected)
   assert.deepEqual(errors, [])
   await writeFile(join(directory, 'summary.json'), JSON.stringify({ commands, selection: selected,
-    before: original, after: expected, undoRedo: true, completedAt: new Date().toISOString() }, null, 2))
+    before: original, after: expected, undoRedo: true, undoSteps, completedAt: new Date().toISOString() }, null, 2))
   console.log(`PASS: real Codex discovered the live selection after chat focus, edited it precisely, rendered, saved and preserved user Undo/Redo; ${directory}`)
 } catch (error) {
   if (application) await (await application.firstWindow()).screenshot({ path: join(directory, 'failure.png') }).catch(() => undefined)

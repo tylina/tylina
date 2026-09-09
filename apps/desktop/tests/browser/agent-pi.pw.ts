@@ -101,11 +101,10 @@ test('Pi cancellation, provider failure and interrupted reload preserve edits wi
   test.setTimeout(120_000)
   const contents = '= Pi recovery\n\nThis edit must happen once.\n'
   const api = await startAgentApi((round, body) => {
-    if (round === 0) return { tool: { name: 'tylina_read_file', arguments: '{"file":"main.typ"}' } }
+    if (round === 0) return { tool: { name: 'read', arguments: '{"path":"main.typ"}' } }
     if (round === 1) {
-      const read = JSON.parse(body.messages.findLast((message: { role: string }) => message.role === 'tool').content)
       api.stallNext()
-      return { tool: { name: 'tylina_write_file', arguments: JSON.stringify({ file: 'main.typ', contents, expectedSha256: read.sha256 }) } }
+      return { tool: { name: 'write', arguments: JSON.stringify({ path: 'main.typ', content: contents }) } }
     }
     return { text: `Recovered response ${round}.` }
   })
@@ -168,7 +167,7 @@ test('Pi cancellation, provider failure and interrupted reload preserve edits wi
     await expect(stop).not.toBeVisible()
     expect(api.requests).toHaveLength(8)
     const history = api.requests.at(-1)!.body.messages
-    expect(history.flatMap((message: any) => message.tool_calls ?? []).filter((call: any) => call.function.name === 'tylina' && JSON.parse(call.function.arguments).command === 'file.write')).toHaveLength(1)
+    expect(history.flatMap((message: any) => message.tool_calls ?? []).filter((call: any) => call.function.name === 'write')).toHaveLength(1)
     expect(await savedMain(page)).toBe(contents)
     await expect(page.getByTestId('external-edit-transition-box')).toHaveCount(0)
   } finally { await api.close() }

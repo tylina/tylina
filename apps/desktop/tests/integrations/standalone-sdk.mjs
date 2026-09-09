@@ -44,20 +44,8 @@ try {
   }
   const help = await invoke('help')
   assert.ok(help.structuredContent.commands.some(({ command }) => command === 'document.export'))
-  await mkdir(join(project, 'many'))
-  for (let offset = 0; offset < 4200; offset += 100) {
-    await Promise.all(Array.from({ length: 100 }, (_, index) => writeFile(join(project, 'many', `${offset + index}.txt`), '')))
-  }
-  const firstPage = (await invoke('file.list', { directory: 'many', limit: 8 })).structuredContent
-  assert.equal(firstPage.files.length, 8)
-  assert.equal(firstPage.total, null)
-  assert.equal(typeof firstPage.nextCursor, 'string')
-  // A new CLI process can continue the directory without a retained server or directory handle.
-  const secondPage = (await invoke('file.list', { directory: 'many', limit: 8, cursor: firstPage.nextCursor })).structuredContent
-  assert.equal(new Set([...firstPage.files, ...secondPage.files].map(({ file }) => file)).size, 16)
-  const runtime = (await invoke('runtime.prepare')).structuredContent
-  assert.equal(runtime.status, 'ready', JSON.stringify(runtime))
-  await run(runtime.uvExecutable, ['--version'], { cwd: project, env: { ...env, ...runtime.environment }, timeout: 10_000 })
+  assert.ok(help.structuredContent.commands.every(({ command }) =>
+    !command.startsWith('file.') && command !== 'runtime.prepare' && command !== 'skill.read'))
   assert.equal((await invoke('document.validate')).structuredContent.valid, true)
   transport = new StdioClientTransport({ command: process.execPath,
     args: [cli, 'mcp', '--workspace', project, '--main', 'main.typ'], cwd: directory, env, stderr: 'pipe' })
@@ -72,9 +60,8 @@ try {
     assert.notEqual(result.isError, true, JSON.stringify(result))
     return result
   }
-  const { text, sha256 } = (await call('file.read', { file: 'main.typ' })).structuredContent
-  await call('file.edit', { file: 'main.typ', expectedSha256: sha256,
-    edits: [{ start: text.indexOf('Original'), end: text.length, text: 'Edited by an external Agent connection.' }] })
+  const text = await readFile(join(project, 'main.typ'), 'utf8')
+  await writeFile(join(project, 'main.typ'), text.replace('Original text.', 'Edited by an external Agent connection.'))
   assert.equal((await call('document.validate')).structuredContent.valid, true)
   assert.ok((await call('render.page', { page: 1, ppi: 72 })).content.some((item) => item.type === 'image'))
   const exported = await call('document.export', { format: 'pdf', destination: 'exports/result.pdf' })
