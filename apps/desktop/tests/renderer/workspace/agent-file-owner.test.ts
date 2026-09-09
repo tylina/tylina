@@ -142,3 +142,29 @@ for (const mainless of [false, true]) {
     expect(f.disk.current?.folders).toEqual(['/workspace/unread-folder'])
   })
 }
+
+test('one entry snapshot applies both a path move and referring source edits through Undo and Redo', async () => {
+  const { owner, runtime, state } = setup()
+  await owner.materialize('/workspace/chapter.typ')
+  owner.commit([{ path: '/workspace/main.typ', contents: '#include "chapter.typ"' }])
+  const before = owner.snapshot()
+  const destination = '/workspace/renamed.typ'
+  const next: PersistedWorkspaceRecord = { ...before,
+    filePaths: ['/workspace/main.typ', destination],
+    files: {
+      '/workspace/main.typ': { path: '/workspace/main.typ', contents: '#include "renamed.typ"' },
+      [destination]: { ...before.files['/workspace/chapter.typ'], path: destination }
+    }
+  }
+  owner.applyEntrySnapshot(next, { fromPath: '/workspace/chapter.typ', toPath: destination })
+  expect(state.current.workspace.files['/workspace/main.typ'].contents).toBe('#include "renamed.typ"')
+  expect(state.current.workspace.files[destination].contents).toBe('Original chapter')
+  expect(state.current.workspace.files['/workspace/chapter.typ']).toBeUndefined()
+  expect((await runtime.repository.undo('/workspace/main.typ')).status).toBe('applied')
+  expect(state.current.workspace.files['/workspace/main.typ'].contents).toBe('#include "chapter.typ"')
+  expect(state.current.workspace.files['/workspace/chapter.typ'].contents).toBe('Original chapter')
+  expect(state.current.workspace.files[destination]).toBeUndefined()
+  expect((await runtime.repository.redo('/workspace/main.typ')).status).toBe('applied')
+  expect(state.current.workspace.files['/workspace/main.typ'].contents).toBe('#include "renamed.typ"')
+  expect(state.current.workspace.files[destination].contents).toBe('Original chapter')
+})

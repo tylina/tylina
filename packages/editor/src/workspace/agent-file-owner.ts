@@ -50,8 +50,8 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Workspac
         options.setBrowsingWorkspace(next, { history: 'external' })
       } else {
         const state = editorStateRef.current
-        options.replaceEditorState(move ? remapEditorWorkspacePaths(state, move)
-          : applyWorkspaceFolderRefreshToEditorState(state, next), { history: 'external' })
+        const remapped = move ? remapEditorWorkspacePaths(state, move) : state
+        options.replaceEditorState(applyWorkspaceFolderRefreshToEditorState(remapped, next), { history: 'external' })
       }
       folderPathsRef.current = next.folders ?? []; options.setFolderPaths(folderPathsRef.current)
     },

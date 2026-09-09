@@ -1907,6 +1907,8 @@ EOL 变化通过同一个 Monaco undo element 记录精确前后文本，
 操作返回的磁盘 snapshot 更新 durability baseline，不应清除同一工作区既有的源码 Undo。
 单文件 rename/move 使用 path remap 和同一原子 WorkspaceEdit；Undo 恢复旧路径及入口，
 保留旧 model 的先前编辑，Redo 再次移到新路径。
+已接受的路径迁移快照同时包含正文修改时，先迁移编辑器路径身份，再应用完整快照；
+正文与路径通过同一次外部 WorkspaceEdit 进入 Undo，不能因存在 path move 而忽略快照正文。
 单文件操作前只按需载入该文件，不读取相邻文件或递归读取目录。
 移动回执仅含资源 metadata 时，磁盘基线保留操作前已确认的字节，供保存冲突校验。
 显式删除同时移除文本、资源和对应路径索引；Undo 恢复资源时也补回索引。
