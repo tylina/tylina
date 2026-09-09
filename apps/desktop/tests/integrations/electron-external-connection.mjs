@@ -58,16 +58,17 @@ try {
     assert.notEqual(result.isError, true, `Command failed: ${command}`)
     return result.structuredContent
   }
-  const file = await call('file.read', { file: 'main.typ' })
-  assert.equal(file.text, 'Human and Agent write together.')
+  assert.equal(await readFile(join(project, 'main.typ'), 'utf8'), 'Human and Agent write together.')
   assert.equal((await call('document.validate')).valid, true)
   const rendered = await client.callTool({ name: 'tylina', arguments: {
     command: 'render.page', args: { page: 1, ppi: 72 }
   } })
   assert.notEqual(rendered.isError, true)
   assert.ok(rendered.content.some(item => item.type === 'image'), 'The actual application must return a rendered image')
-  await call('file.edit', { file: 'main.typ', expectedSha256: file.sha256,
-    edits: [{ start: 0, end: 5, text: 'People' }] })
+  await writeFile(join(project, 'main.typ'), 'People and Agent write together.')
+  await call('view.set', { target: 'mode', value: 'split' })
+  await expect(page.getByTestId('monaco-source-editor')).toContainText('People and Agent write together.')
+  await call('view.set', { target: 'mode', value: 'document' })
   await call('workspace.save')
   await expect.poll(() => readFile(join(project, 'main.typ'), 'utf8')).toBe('People and Agent write together.')
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
@@ -75,12 +76,11 @@ try {
   await connect.click()
   await expect.poll(async () => (await application.evaluate(() => globalThis.connectionDialogs)).length).toBe(2)
   await expect.poll(async () => {
-    const result = await client.callTool({ name: 'tylina', arguments: { command: 'file.read', args: { file: 'main.typ' } } })
+    const result = await client.callTool({ name: 'tylina', arguments: { command: 'workspace.info' } })
     return result.isError
   }).toBe(true)
   const revokedEdit = await client.callTool({ name: 'tylina', arguments: {
-    command: 'file.edit', args: { file: 'main.typ', expectedSha256: file.sha256,
-      edits: [{ start: 0, end: 6, text: 'Unauthorized' }] }
+    command: 'document.setMain', args: { file: 'main.typ' }
   } })
   assert.equal(revokedEdit.isError, true)
   assert.equal(await readFile(join(project, 'main.typ'), 'utf8'), 'People and Agent write together.')
@@ -90,7 +90,7 @@ try {
   await expect.poll(() => readFile(join(project, 'main.typ'), 'utf8')).toBe('Human and Agent write together.')
   assert.deepEqual(errors, [])
   await page.screenshot({ path: join(directory, 'revoked-and-undone.png') })
-  console.log(`PASS: real Electron button exported a usable MCP grant, edited and saved without an AI session, revoked reads/writes and preserved Undo; ${directory}`)
+  console.log(`PASS: real Electron button exported a usable MCP grant, observed native editing without an AI session, revoked document queries/mutations and preserved Undo; ${directory}`)
 } catch (error) {
   if (application) await (await application.firstWindow()).screenshot({ path: join(directory, 'failure.png') }).catch(() => undefined)
   throw error
