@@ -6,12 +6,12 @@ Typst rendering, templates, editing tools and Agent capabilities as [Tylina](htt
 [Try the editor](https://tylina.github.io/app/) · [DSH integration](https://github.com/tylina/dsh-tylina)
 
 ```sh
-npm install tylina-sdk@next tylina-web-assets
+npm install tylina-sdk tylina-web-assets
 ```
 
-The command client, CLI and MCP bridge documented here currently use the SDK's `next` channel.
+The stable SDK includes the command client, CLI and MCP bridge.
 Use the same command to update; check [published channels](https://www.npmjs.com/package/tylina-sdk?activeTab=versions)
-before choosing a stable release. Application lockfiles should retain exact resolved dependencies.
+when selecting a release. Application lockfiles should retain exact resolved dependencies.
 
 The SDK contains compiled JavaScript and TypeScript declarations. `tylina-web-assets` supplies the
 editor page, workers, WASM, fonts, templates and Skills. Serve its Web asset roots at one URL prefix;
@@ -269,8 +269,8 @@ Connect that signal to your fetch or filesystem operation. Tool cancellation wai
 it does not roll back an already applied edit or release a pending save before the host acknowledges it.
 Unavailable dependencies retain the original compiler diagnostics.
 
-Published native runtime 0.4.1 and DSH Native 0.4.4 still require complete input snapshots. Do not
-enable partial native workspaces with those binaries; use WASM until the matching native release.
+Use native runtime 0.4.3 or newer for host-backed reads and cancellation. Upgrade the SDK,
+Web assets and native runtime together; older binaries require complete input snapshots.
 
 ## One command interface for Agents and scripts
 
@@ -546,7 +546,6 @@ server work and its session slot. An unreachable endpoint has a bounded shutdown
 The adapter accepts at most 16 concurrent calls and 512 KiB of arguments per call. It never retries
 mutations automatically or retargets a client when the original editor connection expires.
 
-`tylina mcp` and the command interface above currently use the SDK's `next` channel.
 Use the installation command above and check `tylina --help` when upgrading an older installation.
 The editor must likewise expose the new gateway. The external
 [Tylina Skill](https://github.com/tylina/tylina-skill) provides progressive workflows for compatible builds.
