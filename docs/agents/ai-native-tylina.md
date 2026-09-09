@@ -51,6 +51,8 @@ Tylina 重点服务：
 Agent 通过一个 `tylina` 工具发现和调用共享子命令，SDK 脚本沿用同一命令协议。
 新增能力扩展命令目录，不新增对外 MCP 工具。领域 Skills 按任务读取，不预载完整资源正文。
 `editor.state` 读取 live selection/caret、文件与视图；草稿选择必须明确标记，不能当作 canonical range。
+DSH 通过 session-scoped runtime context 注册当前工作区与工具契约，由宿主去重和恢复压缩后的上下文。
+编辑器重连不追加聊天通知；升级后的当前契约替代旧工具说明，历史聊天保留。
 CLI、外部 Skill 与全应用操作见 [统一 Agent 接口设计](../notes/active/2026-09-08-agent-command-interface.md)；
 实现与验收完成前不宣称已支持这些计划能力。
 
