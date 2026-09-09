@@ -75,7 +75,7 @@ import { createWorkspaceWriteQueue } from './workspace-write-queue'
 import { acceptExternalWorkspaceConflictVersion } from './conflict-resolution'
 import { createWorkspacePathActions } from './workspace-path-actions'
 import { createWorkspaceEntryActions } from './workspace-entry-actions'
-import { isLoadedWorkspaceFile, mergeMovedWorkspaceBaseline, prepareWorkspaceEntryHistory } from './workspace-entry-history'
+import { isLoadedWorkspaceFile, mergeMovedWorkspaceBaseline, mergeWorkspaceMutationBaseline, prepareWorkspaceEntryHistory } from './workspace-entry-history'
 import { createDirectoryEntryAction } from './directory-entry-actions'
 import { useEditorHost } from '../app/editor-host'
 import type { WorkspaceSessionController } from './workspace-session-controller'
@@ -829,6 +829,7 @@ export function useWorkspaceSession({
       return
     }
 
+    record = mergeWorkspaceMutationBaseline(previousDisk, record)
     let reconciledRecord = reconcileWorkspaceFolderSnapshot({
       current: currentRecord,
       previousDisk,

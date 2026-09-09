@@ -169,7 +169,7 @@ describe('workspace folder changes', () => {
     }))
   })
 
-  test('reports a missing main file without replacing the accepted disk baseline', async () => {
+  test.each([false, true])('missing main notification distinguishes a pending canonical move: %s', async pendingMove => {
     const workspace = createWorkspace('Before')
     const state = createInitialEditorState('Before')
     state.workspace = {
@@ -191,7 +191,8 @@ describe('workspace folder changes', () => {
       })
     } as unknown as WorkspacePersistenceApi
     const diskWorkspaceRef = React.createRef<PersistedWorkspaceRecord>()
-    diskWorkspaceRef.current = workspace
+    const baseline = pendingMove ? { ...workspace, mainFilePath: '/workspace/previous.typ' } : workspace
+    diskWorkspaceRef.current = baseline
     const onChange = vi.fn()
     const onMainFileMissing = vi.fn()
     const root = createRoot(document.createElement('div'))
@@ -219,12 +220,13 @@ describe('workspace folder changes', () => {
       await Promise.resolve()
     })
 
-    expect(onMainFileMissing).toHaveBeenCalledWith({
+    if (pendingMove) expect(onMainFileMissing).not.toHaveBeenCalled()
+    else expect(onMainFileMissing).toHaveBeenCalledWith({
       rootPath: workspace.rootPath,
       mainFilePath: workspace.mainFilePath
     })
     expect(onChange).not.toHaveBeenCalled()
-    expect(diskWorkspaceRef.current).toBe(workspace)
+    expect(diskWorkspaceRef.current).toBe(baseline)
   })
 })
 

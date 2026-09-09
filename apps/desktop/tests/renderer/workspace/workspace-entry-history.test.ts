@@ -1,10 +1,20 @@
 import { expect, test, vi } from 'vitest'
 import type { CanonicalFileOwner } from '@tylina/agent-tools/canonical-files'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
-import { mergeMovedWorkspaceBaseline, prepareWorkspaceEntryHistory } from '../../../../../packages/editor/src/workspace/workspace-entry-history'
+import { mergeWorkspaceMutationBaseline, mergeMovedWorkspaceBaseline, prepareWorkspaceEntryHistory } from '../../../../../packages/editor/src/workspace/workspace-entry-history'
 import { removeDeletedWorkspacePathFromRecord } from '../../../../../packages/editor/src/workspace/persistence-model'
 
 const path = '/project/image.png', moved = '/project/renamed.png'
+test('metadata-only entry receipts retain indexed bytes without restoring deleted files', () => {
+  const source = '/project/reference.typ', removed = '/project/deleted.typ'
+  const previous = { ...record(), files: {
+    [source]: { path: source, contents: '#include "renamed.typ"' },
+    [removed]: { path: removed, contents: 'Deleted' }
+  }, resources: { [path]: { path, kind: 'image' as const, contentsBase64: '' } } }
+  const result = mergeWorkspaceMutationBaseline(previous, { ...record(), filePaths: [source] })
+  expect(result.files).toEqual({ [source]: previous.files[source] })
+  expect(result.resources[path].contentsBase64).toBe('')
+})
 function record(): PersistedWorkspaceRecord {
   return { rootPath: '/project', mainFilePath: null, activeSourceFilePath: null, files: {},
     resources: { [path]: { path, kind: 'image' } }, filePaths: [path, '/project/unloaded.typ'], folders: ['/project/large'] }

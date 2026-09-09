@@ -57,6 +57,21 @@ export async function prepareWorkspaceEntryHistory(owner: CanonicalFileOwner, re
   }
 }
 
+/** Host mutations may return an index without rereading unchanged source/resource bytes. */
+export function mergeWorkspaceMutationBaseline(previous: PersistedWorkspaceRecord, next: PersistedWorkspaceRecord): PersistedWorkspaceRecord {
+  const paths = new Set(next.filePaths ?? Object.keys(next.files))
+  const files = { ...next.files }, resources = { ...next.resources }
+  for (const [path, file] of Object.entries(previous.files)) {
+    if (paths.has(path) && !files[path] && !resources[path]) files[path] = file
+  }
+  for (const [path, resource] of Object.entries(resources)) {
+    if (resource.contentsBase64 === undefined && previous.resources[path]?.contentsBase64 !== undefined) {
+      resources[path] = { ...resource, contentsBase64: previous.resources[path].contentsBase64 }
+    }
+  }
+  return { ...next, files, resources }
+}
+
 /** A metadata-only rename receipt must not forget bytes already checked before the move. */
 export function mergeMovedWorkspaceBaseline(previous: PersistedWorkspaceRecord, next: PersistedWorkspaceRecord,
   move: WorkspacePathMove): PersistedWorkspaceRecord {

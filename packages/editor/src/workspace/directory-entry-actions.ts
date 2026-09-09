@@ -19,13 +19,13 @@ export interface WorkspaceEntryOwner extends CanonicalFileOwner {
 export type DirectoryEntryAction = { kind: 'rename'; request: WorkspaceRenameEntryRequest }
   | { kind: 'move'; request: WorkspaceMoveEntryRequest } | { kind: 'delete'; request: WorkspaceDeleteEntryRequest }
 
-/** Directory changes enter canonical Undo before normal guarded persistence touches the disk. */
+/** Entry changes enter canonical Undo before normal guarded persistence touches the disk. */
 export function createDirectoryEntryAction(owner: WorkspaceEntryOwner, prepareReferences?: PrepareRenameReferences) {
   return async (action: DirectoryEntryAction): Promise<(() => Promise<boolean>) | undefined> => {
     const { request } = action, before = owner.snapshot(), identity = owner.identity()
     if (before.rootPath !== request.rootPath) throw new Error('The workspace is no longer open')
     const directory = before.folders?.includes(request.path)
-    if (!directory && (action.kind === 'delete' || !prepareReferences)) return undefined
+    if (!directory && action.kind !== 'delete' && !prepareReferences) return undefined
     if (!isWorkspacePathDescendant(request.path, before.rootPath)) throw new Error('The workspace root cannot be changed here')
     await prepareWorkspaceEntryHistory(owner, request)
     if (owner.identity() !== identity || owner.snapshot().rootPath !== request.rootPath) throw new Error('The workspace is no longer open')

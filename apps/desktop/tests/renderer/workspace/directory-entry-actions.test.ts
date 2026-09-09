@@ -37,6 +37,21 @@ test('deleting a directory containing main enters a mainless snapshot and preser
   expect(f.owner.snapshot()).toMatchObject({ files: {}, resources: {}, mainFilePath: null,
     activeSourceFilePath: null, folders: ['/project/archive'] })
 })
+test.each(['data.bin', 'main.typ'])('single-file deletion of %s commits canonical state before persistence', async name => {
+  const f = setup(), path = `/project/tree/${name}`
+  const reference = '/project/reference.typ'
+  f.owner.snapshot().files[reference] = { path: reference, contents: '#include "tree/main.typ"' }
+  const persist = await f.run({ kind: 'delete', request: {
+    rootPath: '/project', path, currentMainFilePath: '/project/tree/main.typ'
+  } })
+  expect(f.apply).toHaveBeenCalledTimes(1)
+  expect(f.owner.snapshot().files[path]).toBeUndefined()
+  expect(f.owner.snapshot().resources[path]).toBeUndefined()
+  expect(f.owner.snapshot().files[reference].contents).toBe('#include "tree/main.typ"')
+  expect(f.owner.snapshot().mainFilePath).toBe(name === 'main.typ' ? null : '/project/tree/main.typ')
+  expect(f.owner.persist).not.toHaveBeenCalled()
+  expect(await persist!()).toBe(true)
+})
 test.each(['archive', 'tree/inside', '../escape'])('invalid directory destination %s changes neither history nor disk', async name => {
   const f = setup()
   await expect(f.run({ kind: 'rename', request: { rootPath: '/project', path: '/project/tree',

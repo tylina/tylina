@@ -86,6 +86,9 @@ export function useWorkspaceFolderChanges({
           if (diskWorkspaceRef.current !== diskAtRead) continue
 
           if (result.status === 'main-missing') {
+            // Undo/rename changes the canonical main before its debounced save.
+            // Absence at that new path is not deletion of the accepted disk main.
+            if (result.mainFilePath !== diskAtRead.mainFilePath) return
             onMainFileMissing({
               rootPath,
               mainFilePath: result.mainFilePath
