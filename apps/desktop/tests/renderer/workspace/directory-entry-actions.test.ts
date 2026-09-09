@@ -83,3 +83,43 @@ test('a single file and its reference edits are committed before persistence tog
   expect(f.owner.persist).not.toHaveBeenCalled()
   expect(await persist!()).toBe(true)
 })
+
+test('rename admits only provider-named sources and replans before committing', async () => {
+  const { RenameReferenceFilesNeeded } = await import('../../../../../packages/editor/src/workspace/rename-reference-plan')
+  const f = setup(), path = '/project/references.typ'
+  f.owner.materialize = vi.fn(async requested => {
+    expect(requested).toBe(path)
+    const before = f.owner.snapshot()
+    f.owner.snapshot = () => ({ ...before, files: { ...before.files, [path]: { path, contents: '#include "tree/main.typ"' } } })
+  })
+  const prepare = vi.fn(async (record: PersistedWorkspaceRecord) => {
+    if (!record.files[path]) throw new RenameReferenceFilesNeeded([path])
+    return { ...record, files: { ...record.files, [path]: { path, contents: '#include "renamed/main.typ"' } } }
+  })
+  const persist = await createDirectoryEntryAction(f.owner, prepare)({ kind: 'rename', request: {
+    rootPath: '/project', path: '/project/tree', currentMainFilePath: '/project/tree/main.typ', name: 'renamed'
+  } })
+  expect(prepare).toHaveBeenCalledTimes(2)
+  expect(f.owner.materialize).toHaveBeenCalledExactlyOnceWith(path)
+  expect(f.apply).toHaveBeenCalledTimes(1)
+  expect(f.apply.mock.calls[0][0].files[path].contents).toBe('#include "renamed/main.typ"')
+  expect(f.apply.mock.calls[0][0].mainFilePath).toBe('/project/renamed/main.typ')
+  expect(await persist!()).toBe(true)
+})
+
+test.each(['switch', 'edit', 'missing'])('reference admission refuses %s without applying a path change', async reason => {
+  const { RenameReferenceFilesNeeded } = await import('../../../../../packages/editor/src/workspace/rename-reference-plan')
+  const f = setup(), path = '/project/references.typ'
+  f.owner.materialize = vi.fn(async () => {
+    if (reason === 'switch') f.switch()
+    const before = f.owner.snapshot()
+    if (reason !== 'missing') f.owner.snapshot = () => ({ ...before, files: { ...before.files,
+      [path]: { path, contents: 'Reference' },
+      ...(reason === 'edit' ? { '/project/tree/main.typ': { path: '/project/tree/main.typ', contents: 'Human edit' } } : {}) } })
+  })
+  await expect(createDirectoryEntryAction(f.owner, async () => { throw new RenameReferenceFilesNeeded([path]) })({ kind: 'rename', request: {
+    rootPath: '/project', path: '/project/tree', currentMainFilePath: '/project/tree/main.typ', name: 'renamed'
+  } })).rejects.toThrow()
+  expect(f.apply).not.toHaveBeenCalled()
+  expect(f.owner.persist).not.toHaveBeenCalled()
+})

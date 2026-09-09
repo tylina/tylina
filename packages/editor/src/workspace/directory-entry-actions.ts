@@ -10,7 +10,7 @@ import {
 import { removeDeletedWorkspacePathFromRecord } from './persistence-model'
 import { remapPersistedWorkspaceRecordPaths } from './path-move'
 import { isLoadedWorkspaceFile, prepareWorkspaceEntryHistory } from './workspace-entry-history'
-import { isWorkspaceContentDirty } from './durability-model'
+import { prepareRenameReferences } from './prepare-rename-references'
 import type { PrepareRenameReferences } from './use-rename-references'
 
 export interface WorkspaceEntryOwner extends CanonicalFileOwner {
@@ -52,16 +52,8 @@ export function createDirectoryEntryAction(owner: WorkspaceEntryOwner, prepareRe
         throw new Error('A file or folder already has that name')
       }
       move = { fromPath: request.path, toPath: destination }
-      const planned = prepareReferences ? await prepareReferences(current, move) : current
-      const latest = owner.snapshot()
-      const latestPaths = new Set(latest.filePaths ?? Object.keys(latest.files))
-      const plannedPaths = new Set(current.filePaths ?? Object.keys(current.files))
-      if (owner.identity() !== identity || !owner.canEdit() || latest.mainFilePath !== current.mainFilePath ||
-        latest.diskRevision !== current.diskRevision || latestPaths.size !== plannedPaths.size ||
-        [...latestPaths].some(path => !plannedPaths.has(path)) || isWorkspaceContentDirty({ current: latest, baseline: current })) {
-        throw new Error('The workspace changed while preparing rename; try again')
-      }
-      next = remapPersistedWorkspaceRecordPaths({ ...latest, files: planned.files }, move)
+      const planned = prepareReferences ? await prepareRenameReferences(owner, move, prepareReferences) : current
+      next = remapPersistedWorkspaceRecordPaths(planned, move)
     }
     owner.applyEntrySnapshot(next, move)
     // The entry queue must release before persistence joins that same queue.

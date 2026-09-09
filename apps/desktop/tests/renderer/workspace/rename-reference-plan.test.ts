@@ -21,3 +21,17 @@ test.each([
   expect(() => applyRenameReferencePlan(record, workspace, receipt)).toThrow()
   expect(record.files['/workspace/main.typ'].contents).toBe('#include "old.typ"\nUnchanged 😀\n')
 })
+
+test('provider-only workspace references request admission before any source rewrite', async () => {
+  const { RenameReferenceFilesNeeded } = await import('../../../../../packages/editor/src/workspace/rename-reference-plan')
+  try {
+    applyRenameReferencePlan(record, workspace, { changes: {
+      'file:///workspace/main.typ': [edit], 'file:///workspace/other%20%23.typ': [edit]
+    } })
+    throw new Error('Expected admission')
+  } catch (error) {
+    expect(error).toBeInstanceOf(RenameReferenceFilesNeeded)
+    expect((error as InstanceType<typeof RenameReferenceFilesNeeded>).paths).toEqual(['/workspace/other #.typ'])
+  }
+  expect(record.files['/workspace/main.typ'].contents).toBe('#include "old.typ"\nUnchanged 😀\n')
+})

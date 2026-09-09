@@ -2,6 +2,13 @@ import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-per
 import type { WorkspaceState } from '@tylina/document-intelligence'
 import { createSourceEditorUri, lspPositionToSourceOffset, sourceOffsetToLspPosition } from '../source-editor/model'
 import { isSameMonacoSourceEditorUri } from '../source-editor/uri'
+import { resolveWorkspacePathReference, isWorkspacePathDescendant } from '@tylina/editor-host/workspace-path'
+
+export class RenameReferenceFilesNeeded extends Error {
+  constructor(readonly paths: string[]) {
+    super('Rename needs the original contents of referenced files')
+  }
+}
 
 interface Position { line: number; character: number }
 interface TextEdit { range: { start: Position; end: Position }; newText: string }
@@ -38,10 +45,18 @@ export function applyRenameReferencePlan(record: PersistedWorkspaceRecord, works
     }
   }
   const byFile = new Map<string, Array<{ start: number; end: number; text: string }>>()
-  for (const group of groups) {
-    const path = Object.keys(record.files).find(path => isSameMonacoSourceEditorUri(
-      createSourceEditorUri({ workspace, filePath: path }), group.uri))
-    if (!path) throw new Error('The rename references an unloaded or external file; open that file before retrying')
+  const knownPaths = [...new Set([...(record.filePaths ?? []), ...Object.keys(record.files)])]
+  const resolved = groups.map(group => {
+    const path = knownPaths.find(path => isSameMonacoSourceEditorUri(
+      createSourceEditorUri({ workspace, filePath: path }), group.uri)) ?? resolveWorkspacePathReference({ rootPath: record.rootPath, reference: group.uri })
+    if (!path || !isWorkspacePathDescendant(path, record.rootPath)) throw new Error('The rename references an external file')
+    return { ...group, path }
+  })
+  const missing = [...new Set(resolved.filter(group => group.edits.length && !record.files[group.path]).map(group => group.path))]
+  if (missing.length) throw new RenameReferenceFilesNeeded(missing)
+  for (const group of resolved) {
+    if (!group.edits.length) continue
+    const path = group.path
     const text = record.files[path].contents
     const edits = byFile.get(path) ?? []
     for (const edit of group.edits) {
