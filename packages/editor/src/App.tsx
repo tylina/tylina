@@ -1,4 +1,5 @@
 import { EMPTY_TYLINA_OWNED_VIEWS } from '@tylina/editor-host/view-control'
+import { useRenameReferences } from './workspace/use-rename-references'
 import { createEditorWorkspaceInspection } from './document-tools/workspace-inspection'
 import { createEditorFileCommandHandler } from './document-tools/file-commands'
 import { useAppViewControl } from './app/use-app-view-control'
@@ -158,6 +159,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   const [workspaceFileRevealRequest, setWorkspaceFileRevealRequest] =
     useState<WorkspaceSidebarFileRevealRequest | null>(null)
   const workspaceFileRevealRequestIdRef = useRef(0)
+  const renameReferences = useRenameReferences(editorStateRef)
   const [templateGalleryInitialSelectedSpec, setTemplateGalleryInitialSelectedSpec] = useState<string | null>(null)
   const externalEditTransition = useExternalEditTransition({ provider: documentIntelligence, mode: externalEditAnimationMode, editorState, editorStateRef, setEditorState, replaceEditorState })
   const {
@@ -199,6 +201,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     handleCopyWorkspacePath,
     handleCopyWorkspaceText
   } = useWorkspaceSession({
+    prepareRenameReferences: renameReferences.prepare,
     editorSourceRuntimeRef, workspaceSourceProjectionRef,
     workspacePersistence,
     workspaceIdentity: () => editorSourceRuntimeRef.current.repository.getSnapshot().id,
@@ -394,6 +397,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     isWorkspaceSessionReady: hasLoadedWorkspaceSession,
     isBrowsingWorkspaceWithoutMain
   })
+  renameReferences.session.current = sourceEditorLanguageServiceSession
   const isSourceLensLanguageServiceDocumentSynced = Boolean(
     sourceLensLanguageContext &&
       syncedSourceEditorDocument?.uri === sourceLensLanguageContext.document.uri &&

@@ -23,8 +23,11 @@ import {
 import { createSourceEditorDocument, type SourceEditorDocument } from '../model'
 import type { TinymistCompileStatus } from './compile-status'
 import { createDocumentReadiness } from './document-readiness'
+import type { SourceEditorFileRename } from './requests'
 
 export interface SourceEditorLanguageServiceSession {
+  requestSyncedFileRename(request: { workspace: WorkspaceState; document: SourceEditorDocument;
+    files: SourceEditorFileRename[]; signal?: AbortSignal }): Promise<unknown>
   client: SourceEditorLanguageServiceClient
   supportsCompletionItemResolve(): boolean
   whenDocumentReady(document: SourceEditorDocument): Promise<boolean>
@@ -250,6 +253,11 @@ export function createSourceEditorLanguageServiceSession({
   })
 
   return {
+    async requestSyncedFileRename({ workspace, document, files, signal }) {
+      if (!await syncCurrentDocument({ workspace, document, signal })) throw new Error('Tinymist workspace changed before rename')
+      signal?.throwIfAborted()
+      return client.requestWillRenameFiles({ files, signal })
+    },
     client,
 
     supportsCompletionItemResolve() {

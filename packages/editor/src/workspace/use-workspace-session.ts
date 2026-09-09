@@ -1,4 +1,5 @@
 import { useWorkspaceFolderWatch } from './use-workspace-folder-watch'
+import type { PrepareRenameReferences } from './use-rename-references'
 import { equalWorkspaceFolders } from '../editor/source-repository/workspace-folders'
 import { createMainlessSourceOwner, type WorkspaceSourceProjection } from './mainless-source-owner'
 import type { EditorSourceRuntime } from '../editor/source-repository/editor-source-runtime'
@@ -81,6 +82,7 @@ import type { WorkspaceSessionController } from './workspace-session-controller'
 export type { WorkspaceSessionController } from './workspace-session-controller'
 
 export function useWorkspaceSession({
+  prepareRenameReferences,
   editorSourceRuntimeRef, workspaceSourceProjectionRef,
   workspacePersistence,
   workspaceIdentity,
@@ -94,6 +96,7 @@ export function useWorkspaceSession({
   applyExternalEditorRefresh,
   finishExternalEditTransition
 }: {
+  prepareRenameReferences?: PrepareRenameReferences
   editorSourceRuntimeRef: MutableRefObject<EditorSourceRuntime>
   workspaceSourceProjectionRef: MutableRefObject<WorkspaceSourceProjection | null>
   workspacePersistence: WorkspacePersistenceApi | undefined
@@ -795,7 +798,7 @@ export function useWorkspaceSession({
     prepare: () => workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow),
     queue: workspaceWriteQueue,
     preparePath: agentFileOwner ? (request) => prepareWorkspaceEntryHistory(agentFileOwner, request) : undefined,
-    directoryAction: agentFileOwner ? createDirectoryEntryAction(agentFileOwner) : undefined,
+    directoryAction: agentFileOwner ? createDirectoryEntryAction(agentFileOwner, prepareRenameReferences) : undefined,
     applyRecord: applyWorkspaceMutationRecord,
     applyRename: applyWorkspaceRenameMutationResult
   })

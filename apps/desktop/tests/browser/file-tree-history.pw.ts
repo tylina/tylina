@@ -374,7 +374,7 @@ test('renaming and moving a main-file directory keeps relative includes live thr
   await page.evaluate(() => (window as any).editor.dispose())
 })
 
-test('a renamed include invalidates compilation, preserves preview and recovers after reference repair and Undo', async ({ page }) => {
+test('file rename rewrites include references in the same Undo transaction', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
   await page.route('**/include-invalidation-host', route => route.fulfill({ contentType: 'text/html', body:
@@ -400,29 +400,25 @@ test('a renamed include invalidates compilation, preserves preview and recovers 
   await call('view.set', { target: 'workspace', value: true })
   await call('view.set', { target: 'workspaceView', value: 'files' })
   await call('view.set', { target: 'mode', value: 'split' })
-  const preview = await frame.locator('.typst-doc').first().innerHTML()
   await frame.locator('.workspaceFileButton').filter({ hasText: 'part.typ' }).click({ button: 'right' })
   await frame.getByRole('menuitem', { name: 'Rename', exact: true }).click()
   const name = frame.getByRole('textbox', { name: 'Rename', exact: true })
   await name.fill('renamed.typ'); await name.press('Enter')
   await expect(frame.locator('.workspaceFileButton').filter({ hasText: 'renamed.typ' })).toBeVisible()
-  expect(await validate()).toBe(false)
-  await expect(frame.locator('.typst-doc').first()).toBeVisible()
-  expect(await frame.locator('.typst-doc').first().innerHTML()).toBe(preview)
-  const main = (await call('file.read', { file: 'main.typ' })).structuredContent
-  expect(main.text).toBe('#include "part.typ"\n')
-  const edit = await call('file.edit', { file: 'main.typ', expectedSha256: main.sha256,
-    edits: [{ start: 0, end: main.text.length, text: '#include "renamed.typ"\n' }] })
-  expect(edit.isError).not.toBe(true)
   expect(await validate()).toBe(true)
+  await expect(frame.locator('.typst-doc').first()).toBeVisible()
+  const readMain = async () => (await call('file.read', { file: 'main.typ' })).structuredContent.text
+  expect(await readMain()).toBe('#include "renamed.typ"\n')
   expect((await call('render.summary')).structuredContent.pageCount).toBe(1)
   await frame.locator('.workspaceFileButton').filter({ hasText: 'main.typ' }).click()
   await frame.getByTestId('monaco-source-editor').click({ position: { x: 140, y: 12 } })
   await page.keyboard.press('ControlOrMeta+Z')
-  await expect.poll(async () => (await call('file.read', { file: 'main.typ' })).structuredContent.text).toBe(main.text)
-  expect(await validate()).toBe(false)
-  await page.keyboard.press('ControlOrMeta+Z')
+  await expect.poll(readMain).toBe('#include "part.typ"\n')
   await expect(frame.locator('.workspaceFileButton').filter({ hasText: 'part.typ' })).toBeVisible()
+  expect(await validate()).toBe(true)
+  await page.keyboard.press('ControlOrMeta+Shift+Z')
+  await expect.poll(readMain).toBe('#include "renamed.typ"\n')
+  await expect(frame.locator('.workspaceFileButton').filter({ hasText: 'renamed.typ' })).toBeVisible()
   expect(await validate()).toBe(true)
   expect((await call('render.summary')).structuredContent.pageCount).toBe(1)
   await page.screenshot({ path: '../../.benchmarks/web-include-invalidation-recovered.png' })

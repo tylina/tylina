@@ -51,3 +51,35 @@ test('workspace lifetime changes during enumeration cannot commit a pending dire
     currentMainFilePath: '/project/tree/main.typ' } })).rejects.toThrow('no longer open')
   expect(f.apply).not.toHaveBeenCalled()
 })
+
+test.each(['edit', 'switch', 'composition'])('a pending rename plan cannot commit after %s', async reason => {
+  const f = setup()
+  const before = f.owner.snapshot()
+  const run = createDirectoryEntryAction(f.owner, async record => {
+    if (reason === 'switch') f.switch()
+    if (reason === 'composition') f.owner.canEdit = () => false
+    if (reason === 'edit') {
+      const latest = { ...record, files: { ...record.files,
+        '/project/tree/main.typ': { path: '/project/tree/main.typ', contents: '= Later human edit' } } }
+      f.owner.snapshot = () => latest
+    }
+    return record
+  })
+  await expect(run({ kind: 'rename', request: { rootPath: '/project', path: '/project/tree',
+    currentMainFilePath: before.mainFilePath, name: 'renamed' } })).rejects.toThrow('workspace changed')
+  expect(f.apply).not.toHaveBeenCalled()
+  expect(f.owner.persist).not.toHaveBeenCalled()
+})
+
+test('a single file and its reference edits are committed before persistence together', async () => {
+  const f = setup()
+  const run = createDirectoryEntryAction(f.owner, async record => ({ ...record, files: { ...record.files,
+    '/project/tree/main.typ': { path: '/project/tree/main.typ', contents: '= Planned source' } } }))
+  const persist = await run({ kind: 'rename', request: { rootPath: '/project', path: '/project/tree/main.typ',
+    currentMainFilePath: '/project/tree/main.typ', name: 'renamed.typ' } })
+  expect(f.apply).toHaveBeenCalledTimes(1)
+  expect(f.owner.snapshot().files['/project/tree/renamed.typ'].contents).toBe('= Planned source')
+  expect(f.owner.snapshot().files['/project/tree/main.typ']).toBeUndefined()
+  expect(f.owner.persist).not.toHaveBeenCalled()
+  expect(await persist!()).toBe(true)
+})
