@@ -293,8 +293,6 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
 
 统一命令、Skills 和三宿主接入的当前任务集中在本文开头，协议行为见 [MCP 契约](mcp-tools.md)。
 
-- [ ] 协调首次使用引导与 AI 编辑进度提示的浮层位置；
-      `agent-product.pw.ts` 的真实窗口截图可见两者重叠，应避免遮住模板入口且不挤动正文。
 - [ ] 在现有内置 catalog、共享 Typst core 和按需领域 references 上，
       为论文、定理与证明、表格、笔记、报告和作业补齐可复用 templates 与真实 fixtures；
       保持 Touying 当前 recipe 的 package-version fixture；

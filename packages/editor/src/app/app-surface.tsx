@@ -30,6 +30,7 @@ import type { useAppViewModel } from '../App'
 import { useEditorHost } from './editor-host'
 import { GettingStarted } from './getting-started'
 import { SuggestionNotices } from './suggestion-notice'
+import { ExternalEditTransitionStatus } from '../workspace/external-edit-transition-status'
 import { MainlessSourceSurface } from '../workspace/mainless-source-surface'
 
 export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Element {
@@ -308,6 +309,9 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
           onAgent={workspaceAgent ? workspaceAgentSelection.requestOpen : undefined}
         /> : null}
         <SlidesModeSuggestionNotice suggestion={slidesModeSuggestion} />
+        {editorState.externalEditTransition
+          ? <ExternalEditTransitionStatus transition={editorState.externalEditTransition} />
+          : null}
       </SuggestionNotices>
       <PresenterSpeakerView controller={presenterController} />
     </main>

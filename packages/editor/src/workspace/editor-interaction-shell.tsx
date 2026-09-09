@@ -30,7 +30,6 @@ import type {
   WorkspaceAgentAutomaticContext
 } from '../workspace-agent/automatic-context'
 import { ConnectedWorkspaceTerminalLayout } from '../workspace-terminal/runtime'
-import { ExternalEditTransitionStatus } from './external-edit-transition-status'
 
 export function EditorInteractionShell({
   terminalApi,
@@ -134,7 +133,8 @@ export function EditorInteractionShell({
         onMaximizedChange={onTerminalMaximizedChange}
         primaryInteractionLocked={locked}
         primaryOverlay={externalEditTransition
-          ? <ExternalEditTransitionStatus transition={externalEditTransition} />
+          ? <div className="externalEditTransitionShield"
+              data-testid="external-edit-transition" data-phase={externalEditTransition.phase} />
           : null}
       >
         {children}

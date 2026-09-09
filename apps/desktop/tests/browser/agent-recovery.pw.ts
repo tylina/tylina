@@ -52,7 +52,8 @@ test('refresh restores the selected browser conversation without connecting to t
   } finally { await api.close() }
 })
 
-test('browser Agent source edits show real compiled external-edit animation', async ({ page }) => {
+for (const width of [1440, 390]) test(`browser Agent source edits show real compiled external-edit animation at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 1000 })
   const api = await startAgentApi()
   const consoleErrors: string[] = []
   page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()) })
@@ -83,12 +84,23 @@ test('browser Agent source edits show real compiled external-edit animation', as
         }
       }).observe(document.body, { childList: true, attributes: true, subtree: true, characterData: true })
     })
+    const intro = page.getByRole('complementary', { name: 'Quick start', exact: true })
+    await intro.hover()
+    const previewBounds = await page.getByTestId('document-preview').boundingBox()
     await page.getByLabel('Ask the Agent to work in this document…', { exact: true }).fill('Edit this document with visible feedback.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(page.getByTestId('external-edit-transition-box').first()).toBeVisible()
-    await page.screenshot({ path: '../../.benchmarks/agent-edit-continuity.png' })
+    const notices = await page.evaluate(() => {
+      const intro = document.querySelector('[aria-label="Quick start"]')!.getBoundingClientRect()
+      const progress = document.querySelector('.externalEditTransitionStatus')!.getBoundingClientRect()
+      return { introBottom: intro.bottom, progressTop: progress.top }
+    })
+    expect(notices.progressTop).toBeGreaterThanOrEqual(notices.introBottom + 8)
+    expect(await page.getByTestId('document-preview').boundingBox()).toEqual(previewBounds)
+    await page.screenshot({ path: `../../.benchmarks/agent-edit-continuity-${width}.png` })
     await expect(page.getByText('The workspace was updated and compiled successfully.', { exact: true })).toBeVisible({ timeout: 60_000 })
     await expect(page.getByTestId('external-edit-transition')).not.toBeVisible()
+    await expect(page.locator('.externalEditTransitionStatus')).toHaveCount(0)
     await expect(page.getByTestId('external-edit-transition-box')).toHaveCount(0)
     const phases = await page.evaluate(() => (window as unknown as { observedAgentEditPhases: string[] }).observedAgentEditPhases)
     expect(phases.filter((phase) => phase === 'remove' || phase === 'add'), JSON.stringify({ phases: [...new Set(phases)], consoleErrors })).not.toEqual([])

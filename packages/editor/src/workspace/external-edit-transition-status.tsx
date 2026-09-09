@@ -22,16 +22,10 @@ export function ExternalEditTransitionStatus({
         : t('externalEdit.adding')
 
   return (
-    <div
-      className="externalEditTransitionShield"
-      data-phase={transition.phase}
-      data-testid="external-edit-transition"
-    >
       <div className="externalEditTransitionStatus" role="status" aria-live="polite">
         <IconSparkles size={16} stroke={1.8} aria-hidden="true" />
         <span>{phaseLabel}</span>
         {progress ? <span className="externalEditTransitionProgress">{progress}</span> : null}
       </div>
-    </div>
   )
 }
