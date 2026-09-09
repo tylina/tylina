@@ -47,11 +47,12 @@ require prepared WASM assets and are not prerequisites for producing a desktop i
 The release workflow bundles Electron directly, then prepares and stages the native runtime once.
 The independent DSH and compiled npm packages have their own release versions.
 
-Each native matrix job audits package size and runs packaged terminal and MCP smoke tests against its bundled
-runtime before uploading installers. Linux x64 additionally runs the complete real-window Agent workflow under
-Xvfb. This representative UI job checks Agent startup, History review, session resume, and process shutdown
-without repeating the same renderer automation on every target. Platform-specific PTY, MCP/sidecar, runtime-path,
-installer, and signature failures still block the release on every supported target.
+Each native matrix job audits package size and runs packaged terminal and real-window MCP smoke tests against
+its bundled runtime before uploading installers. The MCP check verifies external Agent authorization,
+compilation, rendered images, editing, saving, revocation and Undo; Linux uses Xvfb.
+The complete Agent interaction suite (`node benchmarks/electron/packaged-agent-smoke.mjs`) runs locally
+before release. Platform-specific PTY, MCP/sidecar, runtime-path, installer and signature failures still
+block the release on every supported target.
 
 The matrix follows Tinymist's multi-architecture release layout, but only includes architectures for which Electron, the Rust sidecar, the Tinymist LSP, and `node-pty` can all be built natively on GitHub-hosted runners. ARM32 has no hosted native runner and is leaving Electron's supported binary set; musl, RISC-V, and LoongArch do not have a complete official Electron runtime and native-dependency toolchain.
 
@@ -64,6 +65,11 @@ Release, then mirrors the same installers and checksums to the public
 `tylina/tylina-issues` Release used by the website.
 
 Before tagging, run the Release workflow manually with a branch, tag, or commit in its `ref` input. This uses the complete native matrix and uploads the installers plus `SHA256SUMS.txt` as 14-day workflow artifacts, but it never creates or changes a GitHub Release. The version consistency check runs from the selected commit rather than the workflow's default checkout.
+
+Manual runs can select one `platform` to verify or recover an individual build. Their checksums cover only
+that run's artifacts; they are not a complete release manifest. Tags always build all platforms.
+When assembling a release from separate runs, verify the same application source and version, collect every
+supported installer, and regenerate checksums over the complete set before publication.
 
 CI and release jobs cache the pnpm store, Cargo registry/git sources and build output, Electron archives, and
 electron-builder toolsets. Electron caches live outside the repository so downloaded CommonJS tooling cannot inherit

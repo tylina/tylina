@@ -12,7 +12,8 @@ export async function reviewWorkspaceAgentPicker({
   await evaluateCdp(
     client,
     `document.querySelector(
-      '.workspaceAgentDockActions button:first-child'
+      '.workspaceAgentDockActions button[aria-label="New conversation"], ' +
+      '.workspaceAgentDockActions button[aria-label="新建会话"]'
     )?.click()`
   )
   await waitForCdpValue(

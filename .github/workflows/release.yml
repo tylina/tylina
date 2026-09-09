@@ -6,6 +6,19 @@ on:
       - "v*"
   workflow_dispatch:
     inputs:
+      platform:
+        description: Platform for a manual verification build (tags always build all)
+        required: false
+        default: all
+        type: choice
+        options:
+          - all
+          - macOS-arm64
+          - macOS-x64
+          - Windows-arm64
+          - Windows-x64
+          - Linux-arm64
+          - Linux-x64
       native_only:
         description: Build and verify npm native runtimes only
         required: false
@@ -38,12 +51,19 @@ jobs:
       tag: ${{ steps.release.outputs.tag }}
       sha: ${{ steps.release.outputs.sha }}
       publish: ${{ steps.release.outputs.publish }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
 
     steps:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
           submodules: recursive
+
+      - name: Select build platforms
+        id: matrix
+        env:
+          REQUESTED_PLATFORM: ${{ inputs.platform }}
+        run: node scripts/release-platforms.mjs
 
       - name: Resolve release commit
         id: release
@@ -114,38 +134,7 @@ jobs:
       WINDOWS_RELEASE_CREDENTIALS: ${{ secrets.WIN_CSC_LINK != '' }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - name: macOS-arm64
-            runtime: darwin-arm64
-            os: macos-15
-            platform: macOS
-            builderArgs: --mac --arm64
-          - name: macOS-x64
-            runtime: darwin-x64
-            os: macos-15-intel
-            platform: macOS
-            builderArgs: --mac --x64
-          - name: Windows-arm64
-            runtime: win32-arm64
-            os: windows-11-arm
-            platform: Windows
-            builderArgs: --win --arm64
-          - name: Windows-x64
-            runtime: win32-x64
-            os: windows-latest
-            platform: Windows
-            builderArgs: --win --x64
-          - name: Linux-arm64
-            runtime: linux-arm64
-            os: ubuntu-22.04-arm
-            platform: Linux
-            builderArgs: --linux --arm64
-          - name: Linux-x64
-            runtime: linux-x64
-            os: ubuntu-22.04
-            platform: Linux
-            builderArgs: --linux --x64
+      matrix: ${{ fromJSON(needs.validate.outputs.matrix) }}
 
     steps:
       - uses: actions/checkout@v6
@@ -294,14 +283,6 @@ jobs:
       - name: Verify packaged MCP and bundled sidecar on Linux
         if: matrix.platform == 'Linux'
         run: xvfb-run -a node benchmarks/electron/packaged-mcp-smoke.mjs
-
-      - name: Verify packaged Agent workflow
-        if: matrix.name == 'Linux-x64'
-        run: xvfb-run -a node benchmarks/electron/packaged-agent-smoke.mjs
-        env:
-          # TODO(electron-ci): remove when packaged runners reliably deliver the
-          # modifier-click used by the linked Source interaction.
-          TYLINA_SKIP_LINKED_SOURCE_INTERACTION: 'true'
 
       - name: Verify macOS application signature
         if: matrix.platform == 'macOS'
