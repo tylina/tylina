@@ -35,6 +35,7 @@ try {
   const pageCdp = await context.newCDPSession(page)
   const sample = async (round, fixture, stage, elapsedMs = null) => {
     const { processInfo } = await browserCdp.send('SystemInfo.getProcessInfo')
+    const sampledAtMs = performance.now()
     const pids = processInfo.map(process => process.id)
     const rows = execFileSync('ps', ['-o', 'pid=,rss=', '-p', pids.join(',')], { encoding: 'utf8' })
     const rss = new Map(rows.trim().split('\n').map(line => line.trim().split(/\s+/u).map(Number)))
@@ -46,7 +47,8 @@ try {
     const workerIsolates = await measureWorkerIsolates(browserCdp)
     const workers = workerIsolates.length
     const heap = await pageCdp.send('Runtime.getHeapUsage')
-    samples.push({ round, fixture, stage, elapsedMs, workers, rssBytesByRole,
+    samples.push({ round, fixture, stage, elapsedMs, workers, rssBytesByRole, sampledAtMs,
+      processCpuSeconds: processInfo.map(({ id, type, cpuTime }) => ({ pid: id, role: type, seconds: cpuTime })),
       totalRssBytes: Object.values(rssBytesByRole).reduce((sum, value) => sum + value, 0),
       // This target's heap excludes dedicated Worker heaps and is not total WASM memory.
       hostTargetHeapUsedBytes: heap.usedSize, hostBackingStorageBytes: heap.backingStorageSize,
@@ -111,6 +113,7 @@ try {
         'Worker isolate heap and ArrayBuffer/external-string backing storage are measured separately; neither is total WASM memory.',
         'Font request events are logical requests, not measured wire bytes.',
         'Opened timings combine initialization and preview; cold and warm samples remain separate in raw data.',
+        'CPU counters are cumulative seconds per Chromium PID, not instantaneous percentages; retired processes cannot be differenced.',
         'No forced GC while editing; host-target GC is requested only after iframe disposal.'] } })
   writeBenchmarkReport(output, report)
   console.log(`PASS ${rounds} rounds, ${rounds * fixtures.length * 3} edits; report ${output}`)

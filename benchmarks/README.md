@@ -577,7 +577,9 @@ cold/warm opening times and logical font requests. Summed RSS can double-count s
 not a JavaScript leak measurement. Reports measure dedicated Worker isolates separately from the host
 heap, retaining isolate IDs, used/total heap and ArrayBuffer/external-string backing storage. These
 figures are not total WASM memory; backing storage also includes non-WASM buffers and strings.
-Host GC runs only after iframe disposal, not during editing. The instrumentation regression
+CPU counters retain each Chromium PID, role and cumulative CPU seconds alongside the sampling time.
+Compare matching PIDs over a time interval; these are not instantaneous percentages, and processes that
+retire between samples have no final counter. Host GC runs only after iframe disposal, not during editing. The instrumentation regression
 (`node --test benchmarks/web/isolate-memory.test.mjs`) checks a real Worker with an 8 MiB buffer
 and confirms terminated Workers disappear from the measurements.
 These lifecycle diagnostics do not replace the real Electron interaction or long-document suites.
