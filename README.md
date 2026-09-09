@@ -29,6 +29,7 @@ Browse the template library, bring your own Typst project, or ask your AI assist
 | **Web** | [Open Tylina](https://tylina.github.io/app/) | WASM Workers in your browser; no Tylina server or local installation |
 | **Desktop** | [Download for macOS, Windows, or Linux](https://tylina.github.io/download/) | Native Typst/Tinymist processes on your computer |
 | **DeepSeek Harness** | [dsh-tylina](https://github.com/tylina/dsh-tylina) | Browser WASM or native processes on the Harness host, sharing the conversation's workspace |
+| **Coding Agent** | [Tylina Skill](https://github.com/tylina/tylina-skill) | Use the connected editor's runtime, or a matching native runtime through the CLI/SDK |
 
 Web workspaces are stored in this browser. Download a workspace ZIP to keep a portable copy.
 AI is optional and uses your configured provider and API key; model requests go to that provider.
@@ -40,6 +41,6 @@ The embedding SDK lets other Web platforms host the same editor.
 
 [Development guide](docs/development.md) · [Web development](docs/web-development.md) · [Embedding API](packages/embed/README.md) · [Releases](docs/releasing.md)
 
-Tylina is under active development. [Report a problem](https://github.com/OrangeX4/tylina/issues) with the steps to reproduce it and a sample document when possible.
+Tylina is under active development. [Report a problem](https://github.com/tylina/tylina-issues/issues) with the steps to reproduce it and a sample document when possible.
 
 <sub>Tylina is proprietary software. Public source visibility does not grant an open-source license. Third-party components, templates, and fonts retain their own licenses.</sub>

@@ -6,11 +6,12 @@ Typst rendering, templates, editing tools and Agent capabilities as [Tylina](htt
 [Try the editor](https://tylina.github.io/app/) · [DSH integration](https://github.com/tylina/dsh-tylina)
 
 ```sh
-npm install tylina-sdk@0.4.3 tylina-web-assets@0.4.7
+npm install tylina-sdk@next tylina-web-assets
 ```
 
-SDK 0.4.3 is published under the `next` tag; `latest` remains 0.4.2. Pin 0.4.3 for the
-command client, CLI and MCP bridge documented here.
+The command client, CLI and MCP bridge documented here currently use the SDK's `next` channel.
+Use the same command to update; check [published channels](https://www.npmjs.com/package/tylina-sdk?activeTab=versions)
+before choosing a stable release. Application lockfiles should retain exact resolved dependencies.
 
 The SDK contains compiled JavaScript and TypeScript declarations. `tylina-web-assets` supplies the
 editor page, workers, WASM, fonts, templates and Skills. Serve its Web asset roots at one URL prefix;
@@ -545,8 +546,8 @@ server work and its session slot. An unreachable endpoint has a bounded shutdown
 The adapter accepts at most 16 concurrent calls and 512 KiB of arguments per call. It never retries
 mutations automatically or retargets a client when the original editor connection expires.
 
-`tylina mcp` and the command interface above are available in published SDK 0.4.3 (`next`).
-SDK 0.4.2 (`latest`) does not include them. Install the explicit version shown above.
+`tylina mcp` and the command interface above currently use the SDK's `next` channel.
+Use the installation command above and check `tylina --help` when upgrading an older installation.
 The editor must likewise expose the new gateway. The external
 [Tylina Skill](https://github.com/tylina/tylina-skill) provides progressive workflows for compatible builds.
 

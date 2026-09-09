@@ -29,6 +29,7 @@ Tylina 是一款以文档为中心的 [Typst](https://typst.app/) 编辑器，�
 | **Web** | [打开 Tylina](https://tylina.github.io/app/) | 浏览器内的 WASM Worker，无需 Tylina 服务器或本地安装 |
 | **桌面版** | [下载 macOS、Windows 或 Linux 版本](https://tylina.github.io/download/) | 电脑上的原生 Typst/Tinymist 进程 |
 | **DeepSeek Harness** | [dsh-tylina](https://github.com/tylina/dsh-tylina) | 浏览器 WASM 或 Harness 主机上的原生进程，与当前会话共享工作区 |
+| **编程 Agent** | [Tylina Skill](https://github.com/tylina/tylina-skill) | 使用已连接编辑器的运行时，或通过 CLI/SDK 使用匹配的原生运行时 |
 
 Web 工作区保存在当前浏览器中，可以下载工作区 ZIP 留存副本。
 AI 是可选功能，使用你配置的服务和 API key；模型请求直接发给相应服务商。
@@ -40,6 +41,6 @@ Web 与 Electron 共用编辑器，通过独立的宿主适配层处理存储、
 
 [开发指南](docs/development.md) · [Web 开发](docs/web-development.md) · [嵌入 API](packages/embed/README.md) · [版本发布](docs/releasing.md)
 
-Tylina 仍在持续开发中。欢迎[反馈问题](https://github.com/OrangeX4/tylina/issues)，尽可能附上复现步骤和示例文档。
+Tylina 仍在持续开发中。欢迎[反馈问题](https://github.com/tylina/tylina-issues/issues)，尽可能附上复现步骤和示例文档。
 
 <sub>Tylina 是专有软件。源码公开不代表授予开源许可；第三方组件、模板和字体保留各自的许可证。</sub>
