@@ -275,8 +275,8 @@ Web assets and native runtime together; older binaries require complete input sn
 ## One command interface for Agents and scripts
 
 Grant `tools: true` when creating an editor. `listTools()` advertises one tool, **tylina**.
-Discover commands with `{ command: 'help' }`; request an exact parameter schema with
-`{ command: 'help', args: { command: 'file.edit' } }`. Definitions load progressively.
+Use `{command: 'document.validate'}` or `{command: 'render.page', args: {page: 1}}` directly.
+Use `help` only for an unfamiliar command. Native Agents use their own filesystem and process tools.
 
 ```ts
 import { createTylinaCommandClient } from 'tylina-sdk/client'
@@ -284,7 +284,7 @@ import { createTylinaCommandClient } from 'tylina-sdk/client'
 const tylina = createTylinaCommandClient((name, input, options) => editor.callTool(name, input, options))
 const state = await tylina.query('editor.state')
 const skills = await tylina.query('skill.list')
-await tylina.execute('skill.read', { path: 'typst-slides/SKILL.md' })
+const workspace = await tylina.query('workspace.info') // Read Skills using the host and workspace.skillsRoot
 await tylina.execute('document.validate')
 const exported = await tylina.execute('document.export', {
   format: 'pdf', destination: 'exports/paper.pdf', overwrite: false,
@@ -296,10 +296,11 @@ Canonical selections carry exact zero-based UTF-16 offsets and a full-file SHA-2
 is explicitly a draft: its offsets cannot be used to edit the canonical file. Long selections report
 truncation. Unavailable or stale mappings are reported instead of guessed from preview text.
 
-`file.edit` applies up to 64 non-overlapping replacements against the original file and expected
-SHA-256, through one existing workspace transaction. `file.write` creates/replaces a whole file.
-Validate after source changes; use `render.page`/`render.overview` to inspect layout. `document.export`
-supports **PDF, PNG and SVG**; PDF takes an output file, PNG/SVG take a directory.
+The gateway provides editor-specific capabilities, not generic filesystem operations. Native Agents
+read and edit through their harness; the browser Agent host supplies familiar `read`, `edit`, `write`
+and `list` tools. Browser `edit` replaces a unique `oldText` with `newText`; the host performs revision
+checks internally. Models do not supply hashes or offsets. Validate changed source and inspect affected
+pages. `document.export` supports PDF, PNG and SVG; PDF takes a file, PNG/SVG take a directory.
 
 ### Retry a save without repeating an edit
 
@@ -386,9 +387,9 @@ such as the connection copied from the DSH integration. Set `TYLINA_MCP_URL` and
 
 ```sh
 tylina help
-tylina help --args '{"command":"file.edit"}'
+tylina help --args '{"command":"document.export"}'
 tylina editor.state
-printf '%s' '{"file":"main.typ"}' | tylina file.read --stdin
+printf '%s' '{"page":1}' | tylina render.page --stdin
 tylina document.validate
 ```
 
@@ -418,7 +419,7 @@ Install a matching `tylina-native-<platform>-<arch>` package alongside it; for e
 `tylina-native-darwin-arm64` on Apple Silicon. `tylina-web-assets` optionally provides bundled Skills,
 slide themes, resumes, posters and template previews.
 The CLI requires an installed native document runtime. Script runtime preparation is an explicit
-`runtime.prepare` command; merely opening a workspace never installs tools. Cross-platform publication
+host process API; merely opening a workspace never installs tools. Cross-platform publication
 remains separate from the local macOS native acceptance described here.
 
 ```sh
@@ -493,43 +494,12 @@ the shared file transaction. No repository inventory or unrelated workspace byte
 Cancellation stops the owned fetch/LSP operation and prevents late publication; it is not a replay.
 
 
-### Skill script runtime
+### Skill resources and scripts
 
-`runtime.prepare` returns the executable, environment and resource roots needed by packaged Python
-scripts. A working system `uv` is preferred. Otherwise the pinned official installer prepares a
-user-level cache, without changing shell profiles or PATH. Standalone CLI/SDK requests wait until
-installation finishes; interactive editor hosts can return `installing` and allow a later status check.
-Check `status` before using an executable; a failed installation requires explicit `retry: true`.
-
-```ts
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
-import { join } from 'node:path'
-import type { TylinaMcpToolRuntimeResult } from 'tylina-sdk/tools'
-
-const runtime = await project.query<TylinaMcpToolRuntimeResult>('runtime.prepare')
-if (runtime.status !== 'ready' || !runtime.skillsRoot) throw new Error('Script resources are not ready')
-const { stdout } = await promisify(execFile)(runtime.uvExecutable, [
-  'run', '--no-project', join(runtime.skillsRoot, 'typst-slides/scripts/project_manager.py'),
-  'workspace', runtime.workspaceRoot, '--entry', 'main.typ', '--json',
-], { cwd: runtime.workspaceRoot, env: { ...process.env, ...runtime.environment }, timeout: 30_000 })
-```
-
-Use the returned workspace root as `cwd`. Follow the selected Skill's script and dependency guidance;
-`--no-project` prevents adopting an unrelated Python project. See the
-[uv script guide](https://docs.astral.sh/uv/guides/scripts/) for inline dependencies.
-Execution belongs to the calling Agent or Node application and its permission/lifecycle controls;
-`runtime.prepare` does not run arbitrary shell commands inside the editor. Browser-only hosts do not
-provide this native runtime.
-
-`scriptRuntime: false` removes the capability. `scriptRuntime: { cacheDirectory: '/absolute/cache' }`
-chooses a host-managed cache; otherwise OS user cache conventions apply. Independent connections in
-one process serialize preparation of the same cache. Installers stage complete executables and publish
-with an atomic hard link, so the cache filesystem must support hard links. Concurrent publishers do
-not overwrite each other. Cancellation stops the owned installer process tree, waits for cleanup,
-and leaves no partial executable at the final path. Completed cached installations remain reusable.
-Local acceptance covers macOS installation, cancellation, the returned CLI executable and a shipped
-Skill script; Windows process-tree termination still requires the final cross-platform run.
+`workspace.info` returns resource paths; use the host file reader or Skill loader to read only the
+relevant `SKILL.md` and references. Optional scripts use the host terminal and its environment.
+Runtime installation and generic file I/O are not Tylina commands. Browser-only Agents have no native
+terminal; their host provides resource reading and the shared compilation/rendering capabilities.
 
 ### MCP transport
 
