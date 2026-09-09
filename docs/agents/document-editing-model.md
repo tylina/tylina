@@ -1251,6 +1251,8 @@ Typst/LSP 上下文存在，并被隐藏和保护。会话期间 canonical repos
 workspace history 始终不变；普通输入、IME、paste、source command、format、symbol 和视觉工具
 只修改 local model，并使用 local undo/redo。React 只同步规范化 selection bounds；同一 bounds
 不得重新调用 `setSelection`，因此向左或向上拖选仍由 Monaco 保留真实 anchor/head 方向。
+Preamble 光标与选区按当前 session 的完整 draft 和可编辑 leading range 校验，
+不能使用未提交原文的长度拒绝新增内容中的位置。选区移动同步 draft 反馈，但不增加编译 revision。
 
 Preamble 会话在 DOM 挂载前就创建并持有 local Monaco model；
 Document 导航切换 owner 后，已接受的排队文本与 IME commit 必须转交这个 model，

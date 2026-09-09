@@ -39,6 +39,27 @@ afterEach(() => {
 })
 
 describe('Document Preamble Area controller', () => {
+  test('accepts the post-input caret beyond canonical EOF without recompiling a selection move', async () => {
+    const source = 'Body.'
+    const state = applyRenderedSvgPages(createInitialEditorState(source), [{ pageIndex: 0,
+      pageSize: { width: 595, height: 842 }, svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' }])
+    const prefix = createSourceRangeForSelection({ source, mainFilePath: state.workspace.mainFilePath,
+      selection: { start: 0, end: 0 } })!
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+    const rendered = await renderController({ state, prefix })
+    act(() => rendered.getController().toggle())
+    // Monaco publishes the changed model before its final cursor event.
+    act(() => rendered.getController().changeDraft('//abcdef\nBody.', 9, { start: 5, end: 5 }))
+    const draft = rendered.getState().preamblePreview!
+    act(() => rendered.getController().activate({ start: 8, end: 8 }))
+    expect(rendered.getState().selectedSourceRange?.start.offset).toBe(8)
+    expect(rendered.getState().selectedSourceRange?.end.offset).toBe(8)
+    expect(rendered.getState().preamblePreview?.selectedSourceRange?.end.offset).toBe(8)
+    expect(rendered.getState().preamblePreview?.draftRevision).toBe(draft.draftRevision)
+    expect(rendered.getState().workspace).toBe(state.workspace)
+    expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
+  })
+
   test('leaves an untouched temporary Preamble without waiting for its compile-only preview', async () => {
     const source = 'Body.'
     const state = applyRenderedSvgPages(createInitialEditorState(source), [{ pageIndex: 0,

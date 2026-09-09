@@ -1,6 +1,32 @@
 import type { SourceRange } from '@tylina/document-intelligence'
 
 import type { EditorState, PreamblePreviewPatch } from '../types'
+import { createSourceSelectionForRange } from '../source-pane'
+import { applySelectedSourceRange } from './source-selection'
+
+/** Cursor events belong to the current draft, whose offsets can exceed canonical EOF. */
+export function applyPreambleSelection(
+  state: EditorState,
+  sessionId: number,
+  selectedSourceRange: SourceRange
+): EditorState {
+  const draft = state.preamblePreview
+  if (!draft) return applySelectedSourceRange(state, selectedSourceRange)
+  if (draft.sessionId !== sessionId) return state
+  const selection = createSourceSelectionForRange({
+    source: draft.draftSource,
+    mainFilePath: draft.filePath,
+    selectedSourceRange
+  })
+  if (!selection || selection.end > draft.sourceRange.end.offset) return state
+  if (sameSourceRange(state.selectedSourceRange, selectedSourceRange) &&
+      sameSourceRange(draft.selectedSourceRange, selectedSourceRange)) return state
+  return {
+    ...state,
+    selectedSourceRange,
+    preamblePreview: { ...draft, selectedSourceRange }
+  }
+}
 
 export function applyPreamblePreviewDraft(
   state: EditorState,

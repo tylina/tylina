@@ -192,6 +192,7 @@ export {
   cancelSourceLensPreviewDraft
 } from './state/source-lens'
 export {
+  applyPreambleSelection,
   applyPreamblePreviewDraft,
   cancelPreamblePreviewDraft
 } from './state/preamble'

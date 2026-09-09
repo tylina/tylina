@@ -11,6 +11,7 @@ import {
   activateDocumentEditingSurface,
   activatePreambleEditingSurface,
   applyPreamblePreviewDraft,
+  applyPreambleSelection,
   applySelectedSourceRange,
   cancelPreamblePreviewDraft,
   createEditorCompileRequestKey,
@@ -511,7 +512,7 @@ export function useDocumentPreambleArea({
         selection: normalizedSelection(nextSelection)
       })
       updateState((current) => activatePreambleEditingSurface(
-        selectedRange ? applySelectedSourceRange(current, selectedRange) : current
+        selectedRange ? applyPreambleSelection(current, next.id, selectedRange) : current
       ))
     },
     changeDraft,
