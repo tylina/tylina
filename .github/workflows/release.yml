@@ -117,26 +117,32 @@ jobs:
       matrix:
         include:
           - name: macOS-arm64
+            runtime: darwin-arm64
             os: macos-15
             platform: macOS
             builderArgs: --mac --arm64
           - name: macOS-x64
+            runtime: darwin-x64
             os: macos-15-intel
             platform: macOS
             builderArgs: --mac --x64
           - name: Windows-arm64
+            runtime: win32-arm64
             os: windows-11-arm
             platform: Windows
             builderArgs: --win --arm64
           - name: Windows-x64
+            runtime: win32-x64
             os: windows-latest
             platform: Windows
             builderArgs: --win --x64
           - name: Linux-arm64
+            runtime: linux-arm64
             os: ubuntu-22.04-arm
             platform: Linux
             builderArgs: --linux --arm64
           - name: Linux-x64
+            runtime: linux-x64
             os: ubuntu-22.04
             platform: Linux
             builderArgs: --linux --x64
@@ -196,6 +202,22 @@ jobs:
         run: pnpm --filter @tylina/desktop exec electron-vite build
       - name: Build and stage native runtime
         run: pnpm prepare:desktop-runtime
+
+      - name: Package matching npm runtime
+        run: node integrations/npm-sdk/native.mjs
+
+      - name: Verify npm runtime compilation and LSP startup
+        run: node integrations/npm-sdk/smoke-native.mjs
+
+      - name: Pack npm runtime
+        run: pnpm --dir release/npm/native-${{ matrix.runtime }} pack --pack-destination ..
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tylina-native-${{ matrix.runtime }}
+          path: release/npm/*.tgz
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Save native runtime build cache
         if: steps.native-runtime.outputs.cache-hit != 'true'
@@ -266,7 +288,12 @@ jobs:
         run: node benchmarks/electron/packaged-terminal-smoke.mjs
 
       - name: Verify packaged MCP and bundled sidecar
+        if: matrix.platform != 'Linux'
         run: node benchmarks/electron/packaged-mcp-smoke.mjs
+
+      - name: Verify packaged MCP and bundled sidecar on Linux
+        if: matrix.platform == 'Linux'
+        run: xvfb-run -a node benchmarks/electron/packaged-mcp-smoke.mjs
 
       - name: Verify packaged Agent workflow
         if: matrix.name == 'Linux-x64'

@@ -8,7 +8,7 @@
 
 = What's New
 
-_Tylina 0.4.0 development preview_
+_Tylina 0.4.1 development preview_
 
 This development preview includes Tylina's document-first writing, project, presentation, and Agent features.
 

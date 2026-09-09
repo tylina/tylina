@@ -8,7 +8,7 @@
 
 = Privacy Policy
 
-_Applies to Tylina 0.4.0._
+_Applies to Tylina 0.4.1._
 
 Tylina is proprietary software developed by OrangeX4. This document describes the Desktop application and standalone Web editor. Embedded editors also use the storage and services supplied by their containing application; those applications and external services have their own privacy policies.
 
@@ -20,7 +20,7 @@ Desktop files stay in the locations you open; drafts, preferences and history us
 
 An embedded editor sends saves to its containing application. The Harness plugin saves to the selected project; its native variant also sends compilation snapshots to the Harness server.
 
-Tylina 0.4.0 does not include advertising, usage analytics, or automatic crash-report uploads.
+Tylina 0.4.1 does not include advertising, usage analytics, or automatic crash-report uploads.
 
 == Network access
 
