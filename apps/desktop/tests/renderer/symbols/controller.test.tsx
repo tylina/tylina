@@ -295,6 +295,7 @@ function createLanguageSession(
     executeSyncedCommand: vi.fn(async () => [{ mode }]) as never,
     requestSyncedDocumentSymbols: vi.fn(),
     requestSyncedWorkspaceSymbols: vi.fn(),
+    requestSyncedFileRename: vi.fn(),
     closeDocument: vi.fn(),
     closeWorkspaceDocuments: vi.fn(),
     dispose: vi.fn()

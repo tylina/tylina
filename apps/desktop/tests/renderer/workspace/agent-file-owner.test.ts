@@ -146,7 +146,7 @@ for (const mainless of [false, true]) {
 test('one entry snapshot applies both a path move and referring source edits through Undo and Redo', async () => {
   const { owner, runtime, state } = setup()
   await owner.materialize('/workspace/chapter.typ')
-  owner.commit([{ path: '/workspace/main.typ', contents: '#include "chapter.typ"' }])
+  owner.commit([{ path: '/workspace/main.typ', contents: '#include "chapter.typ"', expectedSha256: null }])
   const before = owner.snapshot()
   const destination = '/workspace/renamed.typ'
   const next: PersistedWorkspaceRecord = { ...before,

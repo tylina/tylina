@@ -189,6 +189,7 @@ function createSession(response: unknown): SourceEditorLanguageServiceSession {
     executeSyncedCommand,
     requestSyncedDocumentSymbols: vi.fn(),
     requestSyncedWorkspaceSymbols: vi.fn(),
+    requestSyncedFileRename: vi.fn(),
     closeDocument: vi.fn(),
     closeWorkspaceDocuments: vi.fn(),
     dispose: vi.fn()

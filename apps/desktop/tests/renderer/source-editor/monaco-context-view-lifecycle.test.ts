@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest'
+// @ts-expect-error Monaco ships no declarations for this internal module; this test exercises our runtime patch.
 import { ContextViewHandler } from 'monaco-editor/esm/vs/platform/contextview/browser/contextViewService.js'
 
 test('hidden Monaco context views do not retain a retired editor container', () => {
