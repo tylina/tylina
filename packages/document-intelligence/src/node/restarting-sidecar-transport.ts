@@ -26,6 +26,7 @@ export interface SidecarTransportPerformanceSample {
   sourceRevision: number
   documentTargetIntent?: string | null
   documentTargetDirection?: string | null
+  sourceOffset?: number
   documentTargetOffset?: number
   documentTargetResultKind?: string | null
   documentTargetResultOffset?: number | null
@@ -252,6 +253,8 @@ export function createRestartingSidecarTransport({
           sequence,
           queryKind: request.query.kind,
           sourceRevision: request.workspace.sourceRevision,
+          ...(request.query.kind === 'sourceOffsetToRenderedPositions'
+            ? { sourceOffset: request.query.offset } : {}),
           ...(request.query.kind === 'documentTargetForSourceOffset' ||
               request.query.kind === 'documentTargetForVisualNavigation'
             ? {

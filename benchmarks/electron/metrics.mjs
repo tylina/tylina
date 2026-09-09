@@ -207,6 +207,7 @@ export function assertPointerDragWorkIsBounded(samples) {
           .map((entry) => ({
             sequence: entry.sequence,
             sourceRevision: entry.sourceRevision,
+            sourceOffset: entry.sourceOffset,
             documentTargetIntent: entry.documentTargetIntent,
             documentTargetDirection: entry.documentTargetDirection,
             documentTargetOffset: entry.documentTargetOffset,

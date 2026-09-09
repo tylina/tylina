@@ -60,6 +60,7 @@ export function useDocumentRenderedFeedbackMapping({
   onDocumentFeedbackTarget
 }: DocumentRenderedFeedbackMappingOptions): DocumentRenderedFeedbackPresentation {
   const onDocumentFeedbackTargetRef = useRef(onDocumentFeedbackTarget)
+  const staleMappingGenerationRef = useRef(0)
   const [resolvedCaretMappingIdentity, setResolvedCaretMappingIdentity] =
     useState<string | null>(
       editorState.selectedRenderedPositions.length > 0
@@ -159,6 +160,23 @@ export function useDocumentRenderedFeedbackMapping({
   onDocumentFeedbackTargetRef.current = onDocumentFeedbackTarget
 
   useEffect(() => {
+    // Pointer and input owners advance synchronously; a passive effect can still
+    // belong to an older rendered snapshot. Do not enqueue reads or clear the
+    // newer occurrence preference on behalf of that snapshot.
+    const currentState = editorStateRef.current
+    if (
+      currentState.activeEditingSurface !== editorState.activeEditingSurface ||
+      currentState.compileStatus !== editorState.compileStatus ||
+      currentState.workspace.renderGeneration !== editorState.workspace.renderGeneration ||
+      createEditorCompileRequestKey(currentState) !== createEditorCompileRequestKey(editorState) ||
+      !isSameSourceRange(currentState.selectedSourceRange, editorState.selectedSourceRange) ||
+      createDocumentSelectionMappingIdentity(currentState) !== createDocumentSelectionMappingIdentity(editorState)
+    ) {
+      // The next published render must revisit this effect even if intervening
+      // input returns to the same logical range before React renders it.
+      staleMappingGenerationRef.current += 1
+      return
+    }
     const currentSelectedRange = editorState.selectedSourceRange
     const retainedPreference = renderedPositionPreferenceRef.current
     const isCrossingDocumentTarget = Boolean(
@@ -417,6 +435,7 @@ export function useDocumentRenderedFeedbackMapping({
       controller.abort()
     }
   }, [
+    staleMappingGenerationRef.current,
     documentIntelligence,
     editorState.activeEditingSurface,
     editorState.compileStatus,

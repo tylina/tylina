@@ -1247,6 +1247,9 @@ Document 普通异步 paste 必须跟踪原始逻辑 source boundary，
 在等待期间有同步 Document edit 时用最新 canonical snapshot 重新规划；
 它不能跟随后来 caret，无法安全跟踪的重叠 edit 或 owner 变化必须拒绝。
 IME preedit 不得推进 canonical revision，commit 必须只推进一次。
+Document 反馈 effect 发起 mapping 前核对同步 owner 的当前范围、编译输入和 render generation；
+过期 React 快照既不发起查询，也不清除新的物理位置偏好。
+跳过后，下一次发布界面仍需重新核对，即使连续输入已经回到原来的逻辑范围。
 Slides 必须连续跨页发送方向键并验证 range 变化与输入焦点；
 Symbol Palette 必须测真实资源加载、连续 canonical insertion 与 matching preview。
 Source Lens 专用 suite 必须覆盖 measured layout、Monaco focus、draft preview、cancel、commit、focus return 和 Undo；
