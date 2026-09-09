@@ -501,12 +501,12 @@ the packaged executable and bundled sidecar:
 pnpm test:electron:packaged-agent
 ```
 
-Verify that the packaged Tylina MCP starts through the packaged executable,
-lists its inspection and app-controlled tools, returns structured diagnostics and the main-file
-source outline, inspects provider-backed source targets, renders a bounded
-multi-page overview and a single requested page through the bundled sidecar,
-compiles and switches to another main through an authenticated control fixture,
-and exits after the client closes:
+Verify the real packaged application's external Agent connection: its UI exports
+a usable MCP grant, exposes only the `tylina` tool, compiles and renders through
+the bundled runtime, edits and saves canonical source, revokes reads and writes,
+and preserves Undo after revocation. Only OS dialog responses are automated;
+the application, renderer owner, IPC and MCP processes are real. This reuses the
+development-build connection acceptance rather than a separate fake control server:
 
 ```sh
 pnpm test:electron:packaged-mcp

@@ -16,11 +16,13 @@ await mkdir(project)
 await writeFile(join(project, 'main.typ'), 'Human and Agent write together.')
 const env = { ...process.env, TYLINA_USER_DATA_DIR: join(directory, 'app-data'),
   TYLINA_TINYMIST_SIDECAR: join(root, 'target/release/tylina-tinymist') }
+const packaged = process.env.TYLINA_PACKAGED_EXECUTABLE
+if (packaged) delete env.TYLINA_TINYMIST_SIDECAR
 delete env.ELECTRON_RUN_AS_NODE
 let application, client
 try {
-  application = await _electron.launch({ executablePath: require('electron'),
-    args: [join(root, 'apps/desktop'), join(project, 'main.typ')], env, timeout: 60_000 })
+  application = await _electron.launch({ executablePath: packaged ?? require('electron'),
+    args: [...(packaged ? [] : [join(root, 'apps/desktop')]), join(project, 'main.typ')], env, timeout: 60_000 })
   const page = await application.firstWindow(), errors = []
   page.on('pageerror', (error) => errors.push(error.message))
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
@@ -58,6 +60,12 @@ try {
   }
   const file = await call('file.read', { file: 'main.typ' })
   assert.equal(file.text, 'Human and Agent write together.')
+  assert.equal((await call('document.validate')).valid, true)
+  const rendered = await client.callTool({ name: 'tylina', arguments: {
+    command: 'render.page', args: { page: 1, ppi: 72 }
+  } })
+  assert.notEqual(rendered.isError, true)
+  assert.ok(rendered.content.some(item => item.type === 'image'), 'The actual application must return a rendered image')
   await call('file.edit', { file: 'main.typ', expectedSha256: file.sha256,
     edits: [{ start: 0, end: 5, text: 'People' }] })
   await call('workspace.save')
