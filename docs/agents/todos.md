@@ -218,7 +218,9 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       移动的 Undo／Redo 均保持真实编译成功。
       等待期间的新正文、工作区切换与组合输入拒绝旧计划，不提交部分修改。
       尚未载入的引用文件目前拒绝修改，仍需按需登记后重新规划；
-      被移动文件自身的相对依赖、跨子树目录引用和其它宿主仍需验证。
+      Tinymist 已修复被移动源码自身的字面量相对 import/include；
+      Native 定向查询覆盖两种语法，生产 Web 验证两层 include 移动后编译、保存及 Undo／Redo，
+      既有 Native rename 回归通过。其它资源路径、计算得到的路径、跨子树目录引用和其它宿主仍需验证。
 - [ ] 补 fonts、bib、data、images 与 package cache 的用户可见管理和错误体验。
 - [ ] 重启验收 settings/recent/templates/drafts、sidebar、split ratio、active/main file 与 first render；
       不持久化 SVG 或 transient draft。
