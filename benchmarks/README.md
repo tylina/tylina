@@ -76,6 +76,11 @@ repeats clicks, double-clicks and drags, then checks exact persisted input and B
 It records full Worker query arguments and receipts; compare cold semantic-index hits separately from warm hits.
 These complement the release sidecar and real Electron interaction suites; they do not replace them.
 
+`agent-recovery.pw.ts` also runs against the public deployment. Animation geometry uses an existing
+Chinese document whose fonts have already compiled. A separate cold-font case delays the real font
+response beyond the animation planning budget and verifies cleanup, resource/text Undo, and subsequent
+human Document input. Font download time is not an animation or input latency measurement.
+
 `node apps/desktop/tests/integrations/electron-symbol-palette.mjs` repeats five fresh desktop sessions,
 restores an empty Draft after typing/Backspace, then inserts ten symbols per session.
 The setup checks canonical source length and the actual insertion point; workspace metadata revisions

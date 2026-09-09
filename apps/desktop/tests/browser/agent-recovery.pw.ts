@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test'
 import { startAgentApi } from './fixtures/agent-api'
 import { configureAgent } from './fixtures/agent-product-ui'
-import { savedMain, webMenuAction } from './helpers'
+import { savedMain, savedWorkspace, webMenuAction } from './helpers'
 
 test('refresh restores the selected browser conversation without connecting to the model', async ({ page }) => {
   const api = await startAgentApi(() => ({ text: 'This conversation stays with the workspace.' }))
   try {
     await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
-    await page.goto('/')
+    await page.goto('./')
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     const settings = await configureAgent(page, `${api.baseUrl}restore/`)
     await settings.locator('.appSettingsClose').click()
@@ -59,7 +59,14 @@ for (const width of [1440, 390]) test(`browser Agent source edits show real comp
   page.on('console', (message) => { if (message.type() === 'error') consoleErrors.push(message.text()) })
   try {
     await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
-    await page.goto('/')
+    await page.goto('./')
+    await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+    // Measure animation of an existing document with its fonts already compiled.
+    // Cold font downloads have a separate bounded-planning recovery check below.
+    await page.getByRole('complementary', { name: 'Quick start', exact: true }).hover()
+    await page.getByTestId('document-input-bridge').focus()
+    await page.keyboard.insertText('Before the Agent. 中文。')
+    await expect.poll(() => savedMain(page)).toBe('Before the Agent. 中文。')
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     const settings = await configureAgent(page, `${api.baseUrl}workspace/`)
     await settings.locator('.appSettingsClose').click()
@@ -113,5 +120,53 @@ for (const width of [1440, 390]) test(`browser Agent source edits show real comp
     expect(highlights.maximumTransitionMs).toBe(100)
     expect(consoleErrors.filter((error) => error.includes('External edit transition'))).toEqual([])
     await expect.poll(() => savedMain(page)).toBe('= Browser Agent\n\nEdited through the real workspace. 中文。\n')
+  } finally { await api.close() }
+})
+
+test('cold font downloads can outlast animation planning without locking Agent edits', async ({ page }) => {
+  const api = await startAgentApi()
+  let delayedFonts = 0, planningTimedOut = false
+  page.on('console', message => {
+    if (message.text().includes('External edit transition query timed out')) planningTimedOut = true
+  })
+  try {
+    await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+    await page.route('**/NotoSansSC-Variable-*.ttf', async route => {
+      delayedFonts++
+      await new Promise(resolve => setTimeout(resolve, 2500))
+      await route.continue()
+    })
+    await page.goto('./')
+    await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+    const settings = await configureAgent(page, `${api.baseUrl}workspace/`)
+    await settings.locator('.appSettingsClose').click()
+    await webMenuAction(page, 'Tools', 'Agent')
+    await page.getByLabel('Ask the Agent to work in this document…', { exact: true }).fill('Edit while fonts are loading.')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    const edited = '= Browser Agent\n\nEdited through the real workspace. 中文。\n'
+    await expect.poll(() => savedMain(page)).toBe(edited)
+    await expect(page.getByText('The workspace was updated and compiled successfully.', { exact: true })).toBeVisible({ timeout: 60_000 })
+    expect(delayedFonts).toBeGreaterThan(0)
+    expect(planningTimedOut).toBe(true)
+    await expect(page.getByTestId('external-edit-transition')).toHaveCount(0)
+    await expect(page.locator('.externalEditTransitionStatus')).toHaveCount(0)
+    await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+    await page.getByRole('button', { name: 'Hide Agent', exact: true }).click()
+    const hasExport = async () => Object.keys((await savedWorkspace(page))?.resources ?? {})
+      .some(path => path.endsWith('/exports/Agent.pdf'))
+    await expect.poll(hasExport).toBe(true)
+    // The exported PDF is a separate canonical transaction after the text edit.
+    await webMenuAction(page, 'Edit', 'Undo')
+    await expect.poll(hasExport).toBe(false)
+    expect(await savedMain(page)).toBe(edited)
+    await webMenuAction(page, 'Edit', 'Undo')
+    await expect.poll(() => savedMain(page)).toBe('')
+    await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+    // Restore a real document caret, rather than focusing the hidden input without one.
+    await page.locator('.typstPage').first().click()
+    await expect(page.getByTestId('document-input-bridge')).toHaveAttribute('data-input-enabled', 'true')
+    await page.keyboard.insertText('Human editing still works.')
+    await expect.poll(() => savedMain(page)).toBe('Human editing still works.')
+    await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
   } finally { await api.close() }
 })
