@@ -569,12 +569,13 @@ provider-backed main-file outline、source-file semantic targets、
 官方 Typst Universe templates 列表、rendered page summary、
 有界 PNG overview、按 PPI 获取单页 PNG，
 把 inspect 后的精确模板冲突安全地物化到 active session workspace，
-按 portable relative path 读取受信 packaged Skill UTF-8 text resource，
-以及一个通用的可选 command-line tool runtime discovery。
+Native Agent 使用已有文件与进程工具，Skill 通过只读 host 路径提供。
+Web harness 提供普通 read/edit/write/remove/list，内部沿用 canonical 文件事务与并发校验；
+这些宿主文件能力不作为额外的 Tylina MCP 工具暴露。
 Workspace info 同时返回 packaged Skills 与内置 Slides themes 的只读 host root；
 具备文件系统能力的 Agent 可以按 Skill 指引检查这些目录，
 但跨 Agent 的可靠模板复制仍使用同一个主进程 materializer。
-Skill resource 单文件最多 128 KiB；返回 media type、byte count 与 SHA-256，
+内部 Skill resource reader 单文件最多 128 KiB；返回 media type、byte count 与 SHA-256，
 拒绝绝对路径、越界、symlink、二进制和不支持的扩展名。
 Templates 列表与 Template Gallery 共用官方 preview package index loader；
 MCP 单次最多返回 50 项有界 metadata，并在进程内缓存五分钟 catalog snapshot。
@@ -749,12 +750,14 @@ Renderer 只显示 Agent 实际声明的名称、说明与 input hint；
 
 Tylina 自带的 Skills 与 ACP Agent 声明的 commands 分开。
 Renderer 只提交已知 Skill id 与 selection、insertion、document 或 blank target；
-main 再组合对应 target guidance、共享 Typst core、review/source/visual/diagnostic workflow 和任务说明。
+main 组合对应 target guidance、任务说明和可直接读取的 packaged Skill 绝对路径；
+共享 Typst core 保留在会话契约中，不重复拼入普通用户消息。
 用户 prompt 始终作为独立 content block 保持权威，不能被 Skill 模板替换。
 Source workflow 修改后调用结构化 validation；
-visual workflow 再按 summary、overview、目标页 PNG 的顺序复核，
+visual workflow 直接检查受影响页 PNG；只有页数或位置未知时才读取 summary 或 overview，
 不能把 overview 当成细节检查或把编译成功当成视觉通过。
-Main 在一次 active prompt 内观察 ACP 报告的 `.typ` file edit 与 Tylina validation tool lifecycle。
+Main 在一次 active prompt 内观察 ACP 报告的 `.typ` file edit 与 `tylina` 的 `document.validate` lifecycle。
+识别原始命令参数和对应回执，不能依赖旧独立工具名或把其它命令的成功误算作 validation。
 最后一次 source edit 之后完成且返回 `valid: true` 的调用，才形成当前 validation receipt；
 返回 `valid: false` 的 MCP result 保持 failed。
 Agent 无当前回执却结束时，main 在同一任务内最多发起两次 assistant-only verifier continuation；
