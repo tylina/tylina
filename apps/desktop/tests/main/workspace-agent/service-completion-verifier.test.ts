@@ -45,7 +45,7 @@ describe('workspace Agent service completion verification', () => {
     expect(fixture.prompt.mock.calls[1]?.[0]).toEqual([
       expect.objectContaining({
         type: 'text',
-        text: expect.stringContaining('tylina_validate_document')
+        text: expect.stringContaining('document.validate')
       })
     ])
     expect(readUserMessages(fixture.owner)).toEqual(['Update the document.'])
@@ -69,7 +69,7 @@ describe('workspace Agent service completion verification', () => {
       expect(readSessionState(fixture.owner)).toMatchObject({
         status: 'ready',
         error: expect.stringContaining(
-          'no current successful tylina_validate_document result'
+          'no current successful document.validate result'
         ),
         promptRetryable: false
       })
@@ -176,13 +176,13 @@ function validationUpdate(valid: boolean): SessionUpdate {
   return {
     sessionUpdate: 'tool_call',
     toolCallId: 'validate-main',
-    title: 'mcp.Tylina.tylina_validate_document',
+    title: 'mcp.Tylina.tylina',
     kind: 'execute',
     status: valid ? 'completed' : 'failed',
     rawInput: {
       server: 'Tylina',
-      tool: 'tylina_validate_document',
-      arguments: {}
+      tool: 'tylina',
+      arguments: { command: 'document.validate' }
     },
     rawOutput: {
       result: {

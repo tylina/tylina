@@ -2,7 +2,7 @@ import { createWorkspaceAgentTextAttachment } from '@tylina/agent-tools/prompt'
 export { summarizeWorkspaceAgentAttachment } from '@tylina/agent-tools/prompt'
 import type { ContentBlock } from '@agentclientprotocol/sdk'
 import { stat } from 'node:fs/promises'
-import { basename, isAbsolute, relative, resolve, sep } from 'node:path'
+import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 import type {
@@ -10,6 +10,7 @@ import type {
 } from '@tylina/editor-host/workspace-agent'
 import {
   createWorkspaceAgentSkillInstruction,
+  getWorkspaceAgentSkillEntrypoint,
   type WorkspaceAgentSkillInvocation
 } from '@tylina/editor-host/workspace-agent-skills'
 
@@ -17,18 +18,22 @@ export async function createWorkspaceAgentPromptContent({
   cwd,
   prompt,
   skill,
+  skillsRootPath,
   attachments
 }: {
   cwd: string
   prompt: string
   skill: WorkspaceAgentSkillInvocation | null
+  skillsRootPath?: string
   attachments: WorkspaceAgentPromptAttachment[]
 }): Promise<ContentBlock[]> {
   const content: ContentBlock[] = [{ type: 'text', text: prompt }]
   if (skill) {
     content.push({
       type: 'text',
-      text: createWorkspaceAgentSkillInstruction(skill),
+      text: createWorkspaceAgentSkillInstruction(skill) + (skillsRootPath
+        ? `\nRead the selected Skill directly at ${join(skillsRootPath, getWorkspaceAgentSkillEntrypoint(skill.id).skill, 'SKILL.md')}.`
+        : ''),
       annotations: { audience: ['assistant'], priority: 0.8 }
     })
   }

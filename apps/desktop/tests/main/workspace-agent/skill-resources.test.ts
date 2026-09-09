@@ -37,6 +37,7 @@ describe('workspace Agent bundled Skill resources', () => {
     const content = await createWorkspaceAgentPromptContent({
       cwd: '/workspace',
       prompt: 'Make a short deck about source mapping.',
+      skillsRootPath: '/Applications/Tylina.app/Contents/Resources/skills',
       skill: { id: 'quick-slides', target: 'blank' },
       attachments: []
     })
@@ -49,7 +50,7 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(content[1]).toMatchObject({
       type: 'text',
       annotations: { audience: ['assistant'] },
-      text: expect.stringContaining('typst-slides/SKILL.md')
+      text: expect.stringContaining('/Applications/Tylina.app/Contents/Resources/skills/typst-slides/SKILL.md')
     })
     expect(content.map((block) => block.type === 'text' ? block.text : '')
       .join('\n')).not.toContain('# Typst Authoring')

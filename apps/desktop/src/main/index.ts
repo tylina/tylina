@@ -354,6 +354,7 @@ const workspaceAgentMcpService = createWorkspaceAgentMcpService({
   testCwd: workspacePersistencePaths.versionDir
 })
 const workspaceAgentService = createWorkspaceAgentService({
+  skillsRootPath: builtInSkillsRootPath,
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   defaultAgentId: null,
   listAgents: () => workspaceAgentCatalogService.listAgents(),

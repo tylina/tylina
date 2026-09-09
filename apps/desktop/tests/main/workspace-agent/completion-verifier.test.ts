@@ -35,7 +35,7 @@ describe('workspace Agent completion verifier', () => {
     expect(prompt.mock.calls[1]?.[0]).toEqual([
       expect.objectContaining({
         type: 'text',
-        text: expect.stringContaining('tylina_validate_document')
+        text: expect.stringContaining('document.validate')
       })
     ])
   })
@@ -50,6 +50,22 @@ describe('workspace Agent completion verifier', () => {
 
     await expect(verifier.run(prompt, userPrompt())).resolves.toBe('end_turn')
     expect(prompt).toHaveBeenCalledOnce()
+  })
+
+  test('recognizes direct unified arguments and does not confuse another command with validation', async () => {
+    const verifier = createWorkspaceAgentCompletionVerifier()
+    const prompt = vi.fn(async () => {
+      if (prompt.mock.calls.length === 1) {
+        verifier.observe(typstEditUpdate())
+        verifier.observe({ ...validationUpdate({ valid: true, toolCallId: 'wrong-command' }),
+          rawInput: { command: 'workspace.info' } })
+      } else {
+        verifier.observe({ ...validationUpdate({ valid: true }), rawInput: { command: 'document.validate' } })
+      }
+      return 'end_turn' as const
+    })
+    await expect(verifier.run(prompt, userPrompt())).resolves.toBe('end_turn')
+    expect(prompt).toHaveBeenCalledTimes(2)
   })
 
   test('continues after invalid diagnostics until validation succeeds', async () => {
@@ -103,7 +119,7 @@ describe('workspace Agent completion verifier', () => {
     })
 
     await expect(verifier.run(prompt, userPrompt())).rejects.toThrow(
-      'no current successful tylina_validate_document result'
+      'no current successful document.validate result'
     )
     expect(prompt).toHaveBeenCalledTimes(3)
   })
@@ -165,13 +181,13 @@ function validationUpdate({
   return {
     sessionUpdate: status === 'in_progress' ? 'tool_call' : 'tool_call_update',
     toolCallId,
-    title: 'mcp.Tylina.tylina_validate_document',
+    title: 'mcp.Tylina.tylina',
     kind: 'execute',
     status,
     rawInput: {
       server: 'Tylina',
-      tool: 'tylina_validate_document',
-      arguments: {}
+      tool: 'tylina',
+      arguments: { command: 'document.validate' }
     },
     rawOutput
   }

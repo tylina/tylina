@@ -5,7 +5,7 @@ import type {
 } from '@agentclientprotocol/sdk'
 import { extname } from 'node:path'
 
-const VALIDATION_TOOL = 'tylina_validate_document'
+const VALIDATION_COMMAND = 'document.validate'
 const DEFAULT_MAX_ATTEMPTS = 2
 
 type PromptAgent = (content: ContentBlock[]) => Promise<StopReason>
@@ -19,7 +19,7 @@ export class WorkspaceAgentCompletionVerificationError extends Error {
   constructor() {
     super(
       'Tylina completion verification failed: Typst source changed, but ' +
-      'no current successful tylina_validate_document result was observed.'
+      'no current successful document.validate result was observed.'
     )
     this.name = 'WorkspaceAgentCompletionVerificationError'
   }
@@ -116,14 +116,12 @@ function reportsTylinaValidation(
   >
 ): boolean {
   const input = asRecord(update.rawInput)
-  if (
-    input?.tool === VALIDATION_TOOL &&
-    typeof input.server === 'string' &&
-    input.server.toLocaleLowerCase() === 'tylina'
-  ) return true
+  const arguments_ = asRecord(input?.arguments)
+  if (input?.tool === 'tylina' && typeof input.server === 'string' &&
+    input.server.toLocaleLowerCase() === 'tylina') return arguments_?.command === VALIDATION_COMMAND
   const displayName = update.name ?? update.title
-  return displayName === `mcp.Tylina.${VALIDATION_TOOL}` ||
-    displayName === VALIDATION_TOOL
+  return (displayName === 'mcp.Tylina.tylina' || displayName === 'tylina') &&
+    input?.command === VALIDATION_COMMAND
 }
 
 function readValidationResult(rawOutput: unknown): boolean | null {
@@ -144,7 +142,7 @@ function createVerifierPrompt(attempt: number): ContentBlock {
     text: [
       `Tylina completion verifier attempt ${attempt}.`,
       'Typst source changed after the latest successful validation receipt.',
-      'Call `tylina_validate_document` now. If it reports invalid, fix the',
+      'Call `tylina` with {"command":"document.validate"} now. If it reports invalid, fix the',
       'structured diagnostics and call it again. Do not claim completion until',
       'a completed call reports `valid: true` for the current source.'
     ].join(' '),
