@@ -1,51 +1,46 @@
 import type { AgentModelConnection } from '@tylina/editor-host/agent-models'
 import type { WorkspaceAgentSessionConfigOption } from '@tylina/editor-host/workspace-agent'
 import type { ChatRequest } from './protocol'
-import { supportsDeepseekReasoningEffort } from './model-capabilities'
+import { reasoningConfig, type ModelInfo, type ReasoningConnection } from './model-capabilities'
 
-export const reasoningEfforts = ['default', 'none', 'low', 'high', 'max'] as const
-export type ReasoningEffort = typeof reasoningEfforts[number]
+export type ReasoningEffort = string
 
-// /models only advertises identifiers. These capabilities come from the provider's documented API,
-// not the user-facing connection name or a model-name substring guess.
-// https://api-docs.deepseek.com/guides/thinking_mode/
-export const supportsReasoningEffort = supportsDeepseekReasoningEffort
-
-export function browserSessionConfig(connection: Pick<AgentModelConnection, 'baseUrl'> | undefined,
+export function browserSessionConfig(connection: ReasoningConnection | undefined,
   data: { model: string; reasoningEffort?: ReasoningEffort; harness?: 'ai-sdk' | 'pi' }, models: string[],
-  harness?: { canChange: boolean }): WorkspaceAgentSessionConfigOption[] {
+  info?: ModelInfo): WorkspaceAgentSessionConfigOption[] {
   const options: WorkspaceAgentSessionConfigOption[] = [{ id: 'model', name: 'Model', description: null, category: 'model', type: 'select',
     currentValue: data.model, options: models.map((value) => ({ type: 'option', value, name: value, description: null })) }]
-  if (connection && supportsReasoningEffort(connection.baseUrl, data.model)) {
+  const reasoning = connection ? reasoningConfig(connection, info) : null
+  if (reasoning?.levels.length) {
+    const selected = data.reasoningEffort ?? 'default'
     options.push({ id: 'reasoning_effort', name: 'Reasoning effort', category: 'thought_level', type: 'select',
-      description: 'Applies to the next response. Higher effort can take more time and tokens.', currentValue: data.reasoningEffort ?? 'default',
-      options: [
-        { value: 'default', name: 'API default', description: 'Use this connection’s thinking setting and the API’s default effort.' },
-        { value: 'none', name: 'Off', description: 'Disable thinking for this conversation.' },
-        { value: 'low', name: 'Low', description: 'Light reasoning for simple tasks.' },
-        { value: 'high', name: 'High', description: 'The provider’s default reasoning level.' },
-        { value: 'max', name: 'Max', description: 'More reasoning for complex tasks.' }
-      ].map((option) => ({ ...option, type: 'option' })) })
+      description: reasoning.source === 'api' ? 'From this API’s model metadata.' : reasoning.source === 'connection'
+        ? 'From your connection settings.' : 'Protocol defaults; this API does not publish model capabilities. Adjustable in connection settings.',
+      currentValue: reasoning.levels.includes(selected) ? selected : 'default',
+      options: [{ type: 'option', value: 'default', name: 'API default', description: 'Use the API’s default effort.' },
+        ...reasoning.levels.map((value) => ({ type: 'option' as const, value,
+          name: value === 'none' ? 'Off' : value.charAt(0).toUpperCase() + value.slice(1), description: null }))] })
   }
-  if (harness && connection) options.push({
-    id: 'harness', name: 'Agent harness', description: harness.canChange ? 'Choose the runtime for this new conversation.' :
-      'This conversation keeps its original runtime. Start a new conversation to choose another.', category: 'harness', type: 'select',
-    currentValue: data.harness ?? 'ai-sdk', options: [
-      { type: 'option' as const, value: 'pi', name: 'Pi', description: 'Durable AgentHarness sessions in this browser.' },
-      { type: 'option' as const, value: 'ai-sdk', name: 'AI SDK', description: 'The compatible browser Agent runtime.' }
-    ].filter((item) => harness.canChange || item.value === (data.harness ?? 'ai-sdk'))
-  })
   return options
 }
 
-export function browserModelRequest(connection: Pick<AgentModelConnection, 'baseUrl' | 'thinking'>,
-  data: { model: string; reasoningEffort?: ReasoningEffort }): Pick<ChatRequest, 'model' | 'thinking' | 'reasoning_effort'> {
-  const request: Pick<ChatRequest, 'model' | 'thinking' | 'reasoning_effort'> = { model: data.model,
-    ...(connection.thinking === 'default' ? {} : { thinking: { type: connection.thinking } }) }
+export function browserModelRequest(connection: ReasoningConnection & Pick<AgentModelConnection, 'thinking'>,
+  data: { model: string; reasoningEffort?: ReasoningEffort }, info?: ModelInfo):
+  Pick<ChatRequest, 'model' | 'thinking' | 'reasoning_effort' | 'reasoning'> {
+  const request: Pick<ChatRequest, 'model' | 'thinking' | 'reasoning_effort' | 'reasoning'> = { model: data.model }
+  const config = reasoningConfig(connection, info)
+  if (!config) return request
   const effort = data.reasoningEffort ?? 'default'
-  if (supportsReasoningEffort(connection.baseUrl, data.model) && effort !== 'default') {
-    request.thinking = { type: effort === 'none' ? 'disabled' : 'enabled' }
-    if (effort !== 'none') request.reasoning_effort = effort
-  }
+  const explicit = effort !== 'default' && config.levels.includes(effort)
+  if (config.api === 'thinking-effort') {
+    if (connection.thinking !== 'default') request.thinking = { type: connection.thinking }
+    if (explicit) {
+      request.thinking = { type: effort === 'none' ? 'disabled' : 'enabled' }
+      if (effort !== 'none') request.reasoning_effort = effort
+    }
+  } else if (config.api === 'nested') {
+    if (explicit) request.reasoning = { effort }
+    else if (connection.thinking !== 'default') request.reasoning = { enabled: connection.thinking === 'enabled' }
+  } else if (explicit) request.reasoning_effort = effort
   return request
 }

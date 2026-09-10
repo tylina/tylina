@@ -40,10 +40,11 @@ export interface WorkspaceAgentSessionController {
   activeSessionId: string | null
   isStarting: boolean
   isRestoring: boolean
+  hasCheckedSavedSessions: boolean
   startError: string | null
   sessionHistory: WorkspaceAgentSessionHistoryState
   savedHistorySourceId: string | null
-  startConversation(agentId?: string): Promise<void>
+  startConversation(agentId?: string, harnessId?: string): Promise<void>
   loadSessionHistory(sessionId: string, cursor?: string | null): Promise<void>
   restoreConversation(
     sourceSessionId: string,
@@ -195,7 +196,7 @@ export function useWorkspaceAgentSessions({
     }, messageFlushIntervalRef.current)
   }, [flushEventQueue])
 
-  const startConversation = useCallback(async (agentId?: string) => {
+  const startConversation = useCallback(async (agentId?: string, harnessId?: string) => {
     if (isCreatingRef.current || isDisposedRef.current) return
     const selectedAgentId = agentId ?? defaultAgentId
     if (!selectedAgentId) {
@@ -221,6 +222,7 @@ export function useWorkspaceAgentSessions({
       const descriptor = await api.create({
         workspaceRootPath,
         agentId: selectedAgentId,
+        ...(harnessId ? { harnessId } : {}),
         ...(mainFileRelativePath ? { mainFileRelativePath } : {})
       })
       if (isDisposedRef.current || creationRef.current !== creation) {
@@ -584,7 +586,7 @@ export function useWorkspaceAgentSessions({
       return
     }
     if (!api.savedSessions || restoredWorkspaceKeysRef.current.has(workspaceKey)) {
-      if (defaultAgentId) {
+      if (defaultAgentId && !api.modelConnections) {
         activatedWorkspaceKeysRef.current.add(workspaceKey)
         void startConversation()
       }
@@ -657,6 +659,7 @@ export function useWorkspaceAgentSessions({
     isRestoring,
     startError,
     sessionHistory,
+    hasCheckedSavedSessions: !api.savedSessions || restoredWorkspaceKeysRef.current.has(workspaceKey) || activatedWorkspaceKeysRef.current.has(workspaceKey),
     savedHistorySourceId: api.savedSessions ? workspaceRootPath : null,
     startConversation,
     loadSessionHistory,

@@ -57,7 +57,7 @@ export function WorkspaceAgentHeader({ controller, agentCatalog, defaultAgentId,
       isStarting={controller.isStarting || controller.isRestoring}
       modelConnections={modelConnections}
       onRefresh={agentCatalog.refresh}
-      onSelect={(agentId) => { onAgentPickerOpenChange(false); void controller.startConversation(agentId) }}
+      onSelect={(agentId, harnessId) => { onAgentPickerOpenChange(false); void controller.startConversation(agentId, harnessId) }}
       onManageConnections={onManageConnections ? () => { onAgentPickerOpenChange(false); onManageConnections() } : undefined}
       onClose={() => onAgentPickerOpenChange(false)}
     /> : null}

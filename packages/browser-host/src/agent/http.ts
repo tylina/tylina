@@ -1,4 +1,5 @@
 import { createParser } from 'eventsource-parser'
+import { modelInfo, type ModelInfo } from './model-capabilities'
 import { createChatAccumulator, type ChatRequest, type ChatDelta } from './protocol'
 
 export interface ModelConnection { baseUrl: string; apiKey: string }
@@ -23,8 +24,7 @@ export class ModelHttpError extends Error {
 }
 
 export function createModelHttp(request: typeof fetch = (...args) => fetch(...args)) {
-  return {
-    async models(connection: ModelConnection, signal?: AbortSignal): Promise<string[]> {
+  const catalog = async (connection: ModelConnection, signal?: AbortSignal): Promise<ModelInfo[]> => {
       const operation = AbortSignal.any([...(signal ? [signal] : []), AbortSignal.timeout(30_000)])
       const response = await request(new URL('models', normalizeModelBaseUrl(connection.baseUrl)), {
         headers: headers(connection), credentials: 'omit', redirect: 'error', cache: 'no-store', signal: operation })
@@ -48,8 +48,13 @@ export function createModelHttp(request: typeof fetch = (...args) => fetch(...ar
         const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
         if (!Array.isArray(value?.data) || value.data.length > 1000 || value.data.some((item: { id?: unknown } | null) =>
           typeof item?.id !== 'string' || !item.id || item.id.length > 256)) throw new Error('The model API returned an invalid model list')
-        return [...new Set<string>(value.data.map((item: { id: string }) => item.id))]
+        return [...new Map<string, ModelInfo>(value.data.map((item: Parameters<typeof modelInfo>[0]) => [item.id, modelInfo(item)])).values()]
       } finally { operation.removeEventListener('abort', abort); await reader.cancel().catch(() => undefined); reader.releaseLock() }
+  }
+  return {
+    catalog,
+    async models(connection: ModelConnection, signal?: AbortSignal): Promise<string[]> {
+      return (await catalog(connection, signal)).map((model) => model.id)
     },
     async complete(connection: ModelConnection, input: ChatRequest, options: {
       signal?: AbortSignal; onDelta?(delta: ChatDelta): void; idleTimeoutMs?: number

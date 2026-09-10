@@ -38,7 +38,7 @@ export async function runBrowserPiTurn(options: Parameters<typeof runAgentTurn>[
     async onAccepted() { await options.accepted(); await runtime.harness.setName(data.title, context) }
   })
   try {
-    await runtime.lane.setThinkingLevel(options.request.thinking?.type === 'disabled' ? 'off' : options.request.reasoning_effort ?? 'high', context)
+    await runtime.lane.setThinkingLevel(options.request.thinking?.type === 'disabled' || options.request.reasoning?.enabled === false ? 'off' : 'high', context)
     const { content, ...metadata } = prompt
     await runtime.prompt(content, prompt.id, metadata)
   } finally { try { await project(runtime, data, options.tools) } finally { await runtime.close() } }

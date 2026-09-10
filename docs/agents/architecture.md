@@ -619,7 +619,8 @@ Electron adapter 负责可信目录和文件系统读取；Web 构建从同一�
 浏览器按需获取 manifest 和指定资源，校验长度与 hash，并限制内存缓存；打开文档不预载 Skills。
 浏览器的模型 transport 与 Agent adapter 位于 `packages/browser-host/src/agent`。
 新建浏览器会话默认使用 Pi `AgentHarness` 与 `JsonlSessionRepo`；
-首次发送前可在输入框的会话设置中选择 Pi 或 AI SDK，发送后固定该会话的 harness。
+新建会话时选择 Pi 或 AI SDK，并选择独立的模型连接；创建后固定 harness。
+输入框的会话设置只提供可中途调整的模型和推理强度，不再提供框架切换。
 所有兼容连接均可选择开源 AI SDK 的 `ToolLoopAgent` 拥有多步模型与工具调度；
 已有 AI SDK 会话继续使用原运行时，不改写为 Pi 格式。
 Pi 按需加载；harness 选择不依赖模型名称或固定目录，也不筛除 API 发现的模型。
@@ -644,15 +645,19 @@ ACP stdio 与本机 MCP 进程由 Electron 或 Node 宿主提供，不能在 Web
 `length`、中断、无效参数和断流不能被当作完成。
 模型历史保留原始 `reasoning_content` 和 tool-call ID；完成的工具结果先保存，再请求下一轮。
 浏览器会话以同一配置协议向输入框底部提供模型和推理强度选择，renderer 不判断 provider 能力。
-DeepSeek 官方 V4 连接声明默认、关闭、low、high、max；能力来自精确 API 地址和已验证模型表。
-显式强度同时开启 thinking，关闭只发送 thinking disabled，默认沿用连接设置且不覆盖 API effort。
-每轮请求使用同一配置快照；运行期间禁止修改。强度与真实发现的模型列表随会话持久化，
+模型列表与能力来自当前 API；保留已声明参数、推理强度值和图像输入信息，不按型号名称推断能力。
+未声明与明确不支持必须区分；连接设置可覆盖推理协议格式和强度值。
+只返回型号的 API 使用可调整的协议默认值，UI 明确标记来源，不能伪称已发现模型能力。
+推理参数按声明的协议编码；thinking 与 effort 联用的接口在显式选择强度时开启 thinking。
+默认沿用连接设置，不覆盖 API effort；其它协议不能收到无关的 thinking 字段。
+每轮请求前刷新能力，再冻结配置快照；运行期间禁止修改。
+强度与真实发现的模型列表及能力元信息随会话持久化，
 恢复历史不请求模型，发送下一轮前重新验证可用列表；缓存只用于原 API 地址。
 不支持 effort 的模型不显示该选项，也不收到之前模型的 effort 参数。
 取消为未开始的工具补齐取消结果；保存失败保留已完成动作，并关闭尚未执行的调用。
 图像只在连接明确支持时以 user image blocks 发送；文本连接必须明确告知模型未看到图像。
 Pi 与 AI SDK 统一沿用连接的图像能力声明；禁用图像时保留历史图像，
-但仅向当前模型发送明确的不可见说明。
+但仅向当前模型发送明确的不可见说明；API 明确声明不支持图像时也不能发送。
 Tool loop 由宿主验证最终文档，最多允许两次验证续轮，不把缺少编译回执的结果标记为完成。
 Browser Agent 的文件适配器通过 lifecycle 同步读取当前 canonical snapshot，
 不依赖 React effect 中滞后的观察通知。写入以读取时的 SHA-256 校验目标文件，

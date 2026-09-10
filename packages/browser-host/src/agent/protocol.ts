@@ -14,7 +14,8 @@ export interface ChatRequest {
   messages: ChatMessage[]
   tools?: ChatToolDefinition[]
   thinking?: { type: 'enabled' | 'disabled' }
-  reasoning_effort?: 'low' | 'high' | 'max'
+  reasoning_effort?: string
+  reasoning?: { effort?: string; enabled?: boolean }
 }
 export interface ChatUsage { input: number; output: number; total: number }
 export interface ChatCompletion {

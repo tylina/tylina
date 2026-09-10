@@ -95,3 +95,13 @@ test('another tab removing a connection clears this tab’s key even after a lat
     expect((await accounts.api.list())[0].hasKey).toBe(false)
   } finally { accounts.dispose() }
 })
+
+
+test('reasoning protocol and custom effort values persist without credentials in the metadata', async () => {
+  const accounts = setup()
+  try {
+    const saved = await accounts.api.save({ ...input, reasoningApi: 'nested', reasoningLevels: ['economy', 'extended'] })
+    expect(accounts.connection(saved.id)).toMatchObject({ reasoningApi: 'nested', reasoningLevels: ['economy', 'extended'] })
+    expect(JSON.stringify(await accounts.api.list())).not.toContain(input.apiKey)
+  } finally { accounts.dispose() }
+})

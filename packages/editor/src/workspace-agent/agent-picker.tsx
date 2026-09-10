@@ -8,7 +8,8 @@ import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import {
   useEffect,
   useLayoutEffect,
-  useRef
+  useRef,
+  useState
 } from 'react'
 import type { JSX } from 'react'
 
@@ -35,7 +36,7 @@ export function WorkspaceAgentPicker({
   defaultAgentId: string | null
   isStarting: boolean
   onRefresh(): void
-  onSelect(agentId: string): void
+  onSelect(agentId: string, harnessId?: string): void
   onManageConnections?(): void
   modelConnections?: boolean
   onClose(): void
@@ -44,6 +45,9 @@ export function WorkspaceAgentPicker({
   const frameRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const agents = state.catalog?.agents ?? []
+  const harnesses = state.catalog?.harnesses
+  const [chosenConnection, setChosenConnection] = useState(defaultAgentId ?? '')
+  const connectionId = agents.some((agent) => agent.id === chosenConnection) ? chosenConnection : agents.length === 1 ? agents[0].id : ''
 
   useLayoutEffect(() => {
     const defaultButton = defaultAgentId
@@ -53,7 +57,7 @@ export function WorkspaceAgentPicker({
       : null
     ;(defaultButton ?? getAgentButtons(frameRef.current)[0] ??
       closeRef.current)?.focus()
-  }, [defaultAgentId])
+  }, [defaultAgentId, agents.length, harnesses?.length])
 
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent): void => {
@@ -85,6 +89,7 @@ export function WorkspaceAgentPicker({
           onClose()
           return
         }
+        if (event.target instanceof HTMLSelectElement) return
         if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
         const buttons = getAgentButtons(frameRef.current)
         if (buttons.length === 0) return
@@ -132,7 +137,23 @@ export function WorkspaceAgentPicker({
       </header>
 
       <div className="workspaceAgentPickerList">
-        {agents.map((agent) => (
+        {harnesses?.length ? <>
+          <label className="workspaceAgentPickerConnection">{t('agent.modelConnection')}
+            <select aria-label={t('agent.modelConnection')} disabled={isStarting} value={connectionId}
+              onChange={(event) => setChosenConnection(event.target.value)}>
+              <option value="" disabled>{t('settings.modelsChoose')}</option>
+              {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name} · {agent.description}</option>)}
+            </select>
+          </label>
+          {harnesses.map((harness) => <button key={harness.id} type="button" className="workspaceAgentPickerChoice"
+            data-harness-id={harness.id} disabled={isStarting || !connectionId}
+            onClick={() => onSelect(connectionId, harness.id)}>
+            <span className="workspaceAgentPickerChoiceIcon" aria-hidden="true"><IconRobot size={15} stroke={1.65} /></span>
+            <span className="workspaceAgentPickerChoiceText"><span className="workspaceAgentPickerChoiceTitle"><strong>{harness.name}</strong></span>
+              <p>{harness.description}</p></span>
+          </button>)}
+          <p className="workspaceAgentPickerHint">{t('agent.harnessCreationHint')}</p>
+        </> : agents.map((agent) => (
           <AgentChoice
             key={agent.id}
             agent={agent}
@@ -199,7 +220,7 @@ function AgentChoice({
   agent: WorkspaceAgentCatalogEntry
   isDefault: boolean
   disabled: boolean
-  onSelect(agentId: string): void
+  onSelect(agentId: string, harnessId?: string): void
 }): JSX.Element {
   const { t } = useI18n()
   return (

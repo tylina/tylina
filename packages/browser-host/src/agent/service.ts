@@ -17,6 +17,7 @@ import type { BrowserAgentOptions } from './index'
 import type { ChatToolCall } from './protocol'
 import { createBrowserAgentUsage, projectBrowserAgentUsage, recordBrowserAgentUsage } from './usage'
 import { browserModelRequest, browserSessionConfig, type ReasoningEffort } from './session-config'
+import { browserHarness, browserHarnesses } from './harnesses'
 import { withAgentSessionLock } from './session-lock'
 
 interface Session {
@@ -43,7 +44,12 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
     void accounts.api.list().then((entries) => {
       for (const session of sessions.values()) {
         if (session.running || session.descriptor.status === 'closed') continue
-        const connected = entries.some((entry) => entry.id === session.data.connectionId && entry.hasKey)
+        const connection = entries.find((entry) => entry.id === session.data.connectionId)
+        const connected = Boolean(connection?.hasKey)
+        const models = session.data.modelCatalog?.baseUrl === connection?.baseUrl ? session.data.modelCatalog!.models : [session.data.model]
+        session.descriptor.configOptions = config(connection, session.data, models)
+        options.emit({ type: 'config-options', sessionId: session.descriptor.id, sequence: ++session.sequence,
+          options: structuredClone(session.descriptor.configOptions) })
         state(session, connected && (!session.failedAuthenticationScope || session.failedAuthenticationScope.aborted) ? 'ready' : 'auth-required')
       }
     }).catch(() => undefined)
@@ -68,15 +74,18 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
     session.data.updatedAt = Date.now()
     return storage.save(session.data)
   }
+  const modelInfo = (connection: Parameters<typeof browserSessionConfig>[0], data: StoredAgentSession) =>
+    data.modelCatalog?.baseUrl === connection?.baseUrl ? data.modelCatalog?.details?.find((item) => item.id === data.model) : undefined
   const config = (connection: Parameters<typeof browserSessionConfig>[0], data: StoredAgentSession, models: string[]) =>
-    browserSessionConfig(connection, data, models, { canChange: data.journal.length === 0 && data.messages.every((message) => message.role === 'system') })
+    browserSessionConfig(connection, data, models, modelInfo(connection, data))
   const connect = async (data: StoredAgentSession, discover = true): Promise<Session> => {
     data.usage ??= createBrowserAgentUsage(data.messages.length === 0)
     const connection = (await accounts.api.list()).find((entry) => entry.id === data.connectionId)
     const online = discover ? accounts.connection(data.connectionId) : null
     const cached = data.modelCatalog?.baseUrl === connection?.baseUrl ? data.modelCatalog?.models : undefined
-    const models = online ? await http.models(online, AbortSignal.any([lifetime.signal, online.signal])) : cached ?? [data.model]
-    if (online) data.modelCatalog = { baseUrl: online.baseUrl, models }
+    const details = online ? await http.catalog(online, AbortSignal.any([lifetime.signal, online.signal])) : undefined
+    const models = details?.map((item) => item.id) ?? cached ?? [data.model]
+    if (online) data.modelCatalog = { baseUrl: online.baseUrl, models, details }
     if (data.harness !== 'pi' && !models.includes(data.model)) {
       if (!connection || !models.includes(connection.model)) throw new Error('The saved model is not available from this API. Choose an available model for this connection in Settings.')
       data.model = connection.model
@@ -84,7 +93,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
     lifetime.signal.throwIfAborted()
     const descriptor: WorkspaceAgentSessionDescriptor = {
       id: crypto.randomUUID(), agentSessionId: data.id, agentId: data.connectionId, title: data.title,
-      workspaceRootPath: data.rootPath, cwd: data.rootPath, workspaceLabel: options.workspaceLabel(data.rootPath), agentName: connection?.name ?? 'Model connection', protocolVersion: 1,
+      workspaceRootPath: data.rootPath, cwd: data.rootPath, workspaceLabel: options.workspaceLabel(data.rootPath), agentName: `${data.harness === 'pi' ? 'Pi' : 'AI SDK'} · ${connection?.name ?? 'Model connection'}`, protocolVersion: 1,
       status: connection?.hasKey ? 'ready' : 'auth-required', disconnected: false, reconnectable: false,
       authMethods: [{ id: 'api-key', name: 'API Key', description: 'Configure this model connection in Settings' }],
       capabilities: { listSessions: true, loadSession: true, resumeSession: true, deleteSession: true },
@@ -191,8 +200,8 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
         await save(session)
       }
       const discoverModels = async () => {
-        const models = await http.models(connection, signal)
-        session.data.modelCatalog = { baseUrl: connection.baseUrl, models }
+        const details = await http.catalog(connection, signal), models = details.map((item) => item.id)
+        session.data.modelCatalog = { baseUrl: connection.baseUrl, models, details }
         if (session.data.harness !== 'pi' && !models.includes(session.data.model)) {
           if (!models.includes(connection.model)) throw new Error('The saved model is unavailable. Select an available model in Settings.')
           session.data.model = connection.model
@@ -202,13 +211,14 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
           options: structuredClone(session.descriptor.configOptions) })
         if (!models.includes(session.data.model)) throw new Error('The saved model is unavailable. Choose an available model for this conversation.')
       }
-      if (session.data.harness !== 'pi') { await acceptPrompt(); await discoverModels() }
+      if (session.data.harness !== 'pi') await acceptPrompt()
+      await discoverModels()
       let modified = false
       const { documentTools, registry, operations } = createBrowserWorkspaceTools(options, session.data.rootPath, signal, () => { modified = true })
       const toolIds = new WeakMap<ChatToolCall, string>()
       try {
-        const turn: Parameters<typeof runAgentTurn>[0] = { http, connection, request: browserModelRequest(connection, session.data),
-          messages: session.data.messages, tools: registry, signal, images: connection.images, checkpoint: () => save(session),
+        const turn: Parameters<typeof runAgentTurn>[0] = { http, connection, request: browserModelRequest(connection, session.data, modelInfo(connection, session.data)),
+          messages: session.data.messages, tools: registry, signal, images: connection.images && modelInfo(connection, session.data)?.images !== false, checkpoint: () => save(session),
           emit(event) {
             if (event.type === 'delta' && event.delta.kind !== 'tool') {
               record(session, { kind: 'message', id: `${turnId}:${event.response}:${event.delta.kind}`,
@@ -244,7 +254,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
         }
         if (session.data.harness === 'pi') {
           await (await import('./pi/session')).runBrowserPiTurn({ ...turn, storageName: options.storageName, data: session.data,
-            prompt: { ...prompt, kind: 'user', id: turnId }, accepted: async () => { await acceptPrompt(); await discoverModels() } })
+            prompt: { ...prompt, kind: 'user', id: turnId }, accepted: acceptPrompt })
           session.descriptor.usage = projectBrowserAgentUsage(session.data.usage!)
         } else await runAgentTurn(turn)
       } finally { documentTools.dispose() }
@@ -265,7 +275,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
     // would restore an already-sent prompt and display the same failure twice.
   }
   const api: ServiceApi = {
-    async listAgents() { return { defaultAgentId: null, agents: (await accounts.api.list()).filter((entry) => entry.hasKey).map((entry) => ({
+    async listAgents() { return { defaultAgentId: null, harnesses: browserHarnesses.map((item) => ({ ...item })), agents: (await accounts.api.list()).filter((entry) => entry.hasKey).map((entry) => ({
       id: entry.id, name: entry.name, description: entry.model, source: 'configured' as const, launchHint: new URL(entry.baseUrl).origin })) } },
     async testAgentConnection({ agentId }) {
       const connection = accounts.connection(agentId)
@@ -273,13 +283,13 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       if (!models.includes(connection.model)) throw new Error('This model is not available from the configured API')
       return { agentName: connection.name, protocolVersion: 1, authenticationRequired: false }
     },
-    async create({ workspaceRootPath, agentId }) {
+    async create({ workspaceRootPath, agentId, harnessId }) {
       if (!agentId) throw new Error('Choose a model connection before creating a conversation')
       workspace(workspaceRootPath).snapshot()
       const connection = accounts.connection(agentId)
       const data: StoredAgentSession = { version: 1, revision: 0, id: crypto.randomUUID(), rootPath: workspaceRootPath, connectionId: agentId,
         title: 'New conversation', model: connection.model, updatedAt: Date.now(), outcome: { status: 'idle', error: null }, messages: [], journal: [],
-        harness: 'pi' }
+        harness: browserHarness(harnessId) }
       const session = await connect(data)
       try { await save(session) } catch (error) { sessions.delete(session.descriptor.id); throw error }
       return structuredClone(session.descriptor)
@@ -335,10 +345,9 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       const option = session.descriptor.configOptions.find((option) => option.id === configId)
       if (option?.type !== 'select' || typeof value !== 'string' || !option.options.some((item) => item.type === 'option' && item.value === value)) throw new Error('This session setting is unavailable')
       await withAgentSessionLock(options.storageName, session.data.id, async () => {
-        const previous = { model: session.data.model, reasoningEffort: session.data.reasoningEffort, harness: session.data.harness }
+        const previous = { model: session.data.model, reasoningEffort: session.data.reasoningEffort }
         if (configId === 'model') session.data.model = value
         else if (configId === 'reasoning_effort') session.data.reasoningEffort = value as ReasoningEffort
-        else if (configId === 'harness' && !session.data.journal.length && session.data.messages.every((message) => message.role === 'system')) session.data.harness = value as 'pi' | 'ai-sdk'
         else throw new Error('Unknown session setting')
         try { await save(session) } catch (error) { Object.assign(session.data, previous); throw error }
       }, lifetime.signal)

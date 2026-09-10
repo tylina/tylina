@@ -6,6 +6,8 @@ export interface AgentModelConnection {
   model: string
   images: boolean
   thinking: 'default' | 'enabled' | 'disabled'
+  reasoningApi?: 'auto' | 'none' | 'effort' | 'thinking-effort' | 'nested'
+  reasoningLevels?: string[]
   keyStorage: 'tab' | 'browser'
   hasKey: boolean
   /** Removed connections retain their identity so their conversations can be recovered. */

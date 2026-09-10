@@ -62,6 +62,8 @@ CLI、外部 Skill 与全应用操作见 [统一 Agent 接口设计](../notes/ac
 
 - Tylina 根据宿主、连接和 session 声明的能力决定 UI；ACP 宿主还使用真实握手结果。
 - Model、mode、effort、commands、MCP 和 session restore 不能按 Agent 名称硬编码。
+- 型号名只作为 API 标识，不通过名称、前缀或白名单判断 harness、推理强度或图像能力。
+  优先查询 API 元信息；缺少信息时使用可调整、明确标记来源的协议配置。
 - Agent 不支持的能力自然隐藏或明确降级，不能用前端假结果补齐。
 
 ### 上下文透明

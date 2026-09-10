@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { startAgentApi } from './fixtures/agent-api'
 import { configureAgent } from './fixtures/agent-product-ui'
-import { savedMain, savedWorkspace, webMenuAction } from './helpers'
+import { chooseBrowserHarness, savedMain, savedWorkspace, webMenuAction } from './helpers'
 
 test('removed model connections can recover their original conversations after reload', async ({ page }) => {
   test.setTimeout(90_000)
@@ -13,11 +13,8 @@ test('removed model connections can recover their original conversations after r
     const settings = await configureAgent(page, `${api.baseUrl}archive-connection/`)
     await settings.locator('.appSettingsClose').click()
     await page.locator('#web-toolbar').getByRole('button', { name: 'Agent', exact: true }).click()
+    await chooseBrowserHarness(page, 'ai-sdk')
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
-    // Preserve coverage of the existing AI SDK conversation format and its recovery behavior.
-    await page.locator('.workspaceAgentSessionConfigSummary').click()
-    await page.getByRole('combobox', { name: 'Agent harness', exact: true }).selectOption('ai-sdk')
-    await page.keyboard.press('Escape')
     await prompt.fill('Verify this document for later.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(page.getByText('The document compiles.', { exact: true })).toBeVisible()
@@ -50,7 +47,7 @@ test('removed model connections can recover their original conversations after r
     await expect(settings.getByRole('button', { name: 'Edit connection: Browser model', exact: true })).toBeVisible()
     expect((await connections())[0]).toMatchObject({ id: original.id, archived: false })
     await settings.locator('.appSettingsClose').click()
-    if (!await prompt.isVisible()) await webMenuAction(page, 'Tools', 'Agent')
+    if (!await prompt.isVisible()) await webMenuAction(page, 'Tools', 'Agent', false)
     await expect(prompt).toBeEnabled()
     await expect(page.locator('.workspaceAgentIdentity strong')).toHaveText('Verify this document for later.')
     await expect(page.getByText('The document compiles.', { exact: true })).toBeVisible()
@@ -75,12 +72,8 @@ test('browser Agent settings, real tool edits, exact Undo and stored conversatio
     const settings = await configureAgent(page, `${api.baseUrl}workspace/`)
     await page.screenshot({ path: '../../.benchmarks/web-agent-connections.png' })
     await settings.locator('.appSettingsClose').click()
-    await webMenuAction(page, 'Tools', 'Agent')
+    await webMenuAction(page, 'Tools', 'Agent', 'ai-sdk')
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
-    // Preserve coverage of the existing AI SDK conversation format and its recovery behavior.
-    await page.locator('.workspaceAgentSessionConfigSummary').click()
-    await page.getByRole('combobox', { name: 'Agent harness', exact: true }).selectOption('ai-sdk')
-    await page.keyboard.press('Escape')
     await expect(prompt).toBeEnabled()
     await prompt.fill('Edit this document and verify it.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -114,7 +107,7 @@ test('browser Agent settings, real tool edits, exact Undo and stored conversatio
       .some((path) => path.endsWith('/exports/Agent.pdf'))).toBe(true)
     await page.reload()
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
-    if (!await prompt.isVisible()) await webMenuAction(page, 'Tools', 'Agent')
+    if (!await prompt.isVisible()) await webMenuAction(page, 'Tools', 'Agent', false)
     await expect(prompt).toBeEnabled()
     await expect(page.locator('.workspaceAgentIdentity strong')).toHaveText('Edit this document and verify it.')
     await expect(page.getByText('The workspace was updated and compiled successfully.', { exact: true })).toBeVisible()
@@ -139,7 +132,7 @@ test('browser Agent settings, real tool edits, exact Undo and stored conversatio
     await expect.poll(() => api.requests.length).toBe(8)
     await page.reload()
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
-    if (!await prompt.isVisible()) await webMenuAction(page, 'Tools', 'Agent')
+    if (!await prompt.isVisible()) await webMenuAction(page, 'Tools', 'Agent', false)
     await expect(prompt).toBeEnabled()
     await expect(page.locator('.workspaceAgentIdentity strong')).toHaveText('Edit this document and verify it.')
     await expect(page.getByRole('complementary', { name: 'Agent', exact: true }).getByRole('alert')).toContainText('This response was interrupted')
@@ -160,7 +153,7 @@ test('browser Agent failures, explicit retry and forgotten credentials preserve 
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     const settings = await configureAgent(page, `${api.baseUrl}recovery/`)
     await settings.locator('.appSettingsClose').click()
-    await webMenuAction(page, 'Tools', 'Agent')
+    await webMenuAction(page, 'Tools', 'Agent', 'ai-sdk')
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
     await expect(prompt).toBeEnabled()
     api.failNext(503)

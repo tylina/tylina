@@ -61,7 +61,7 @@ for (const slides of [false, true]) test(`Aurora Agent edit reveals its actual f
   }
 })
 
-for (const harness of ['ai-sdk', 'pi']) test(`${harness} file edits link to exact History comparisons, including after reload`, async ({ page }, info) => {
+for (const harness of ['ai-sdk', 'pi'] as const) test(`${harness} file edits link to exact History comparisons, including after reload`, async ({ page }, info) => {
   test.setTimeout(120_000)
   const api = await startAgentApi((round) => {
     const calls = [
@@ -85,10 +85,7 @@ for (const harness of ['ai-sdk', 'pi']) test(`${harness} file edits link to exac
     await expect.poll(() => savedMain(page)).toBe('Original sentence.')
     const settings = await configureAgent(page, 'https://api.deepseek.com', { model: 'deepseek-v4-flash' })
     await settings.locator('.appSettingsClose').click()
-    await webMenuAction(page, 'Tools', 'Agent')
-    await page.locator('.workspaceAgentSessionConfigSummary').click()
-    await page.getByRole('combobox', { name: 'Agent harness', exact: true }).selectOption(harness)
-    await page.keyboard.press('Escape')
+    await webMenuAction(page, 'Tools', 'Agent', harness)
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
     await prompt.fill('Make two successive edits to this sentence.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -98,7 +95,7 @@ for (const harness of ['ai-sdk', 'pi']) test(`${harness} file edits link to exac
       if (reload) {
         await page.reload()
         await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
-        if (!await prompt.isVisible()) await webMenuAction(page, 'Tools', 'Agent')
+        if (!await prompt.isVisible()) await webMenuAction(page, 'Tools', 'Agent', false)
       }
       const activity = page.locator('details.workspaceAgentActivity').first()
       if (await activity.count() && !await activity.evaluate((element) => (element as HTMLDetailsElement).open)) await activity.locator(':scope > summary').click()

@@ -5,6 +5,8 @@ import { createModelHttp, normalizeModelBaseUrl } from './http'
 
 const metadata = z.object({ id: z.uuid(), name: z.string().trim().min(1).max(80), baseUrl: z.string().max(2048),
   model: z.string().trim().min(1).max(256), images: z.boolean(), thinking: z.enum(['default', 'enabled', 'disabled']),
+  reasoningApi: z.enum(['auto', 'none', 'effort', 'thinking-effort', 'nested']).optional(),
+  reasoningLevels: z.array(z.string().trim().min(1).max(64)).max(32).optional(),
   keyStorage: z.enum(['tab', 'browser']), archived: z.boolean().default(false) })
 type Metadata = z.infer<typeof metadata>
 function validateKey(value: string): string {
@@ -14,7 +16,7 @@ function validateKey(value: string): string {
 }
 
 /** Account storage is separate from workspace data and session transcripts. */
-export function createAgentConnections(storageName: string, http = createModelHttp()) {
+export function createAgentConnections(storageName: string, http: Pick<ReturnType<typeof createModelHttp>, 'models' | 'complete'> = createModelHttp()) {
   const configKey = `${storageName}:agent-connections`, secretPrefix = `${storageName}:agent-key:`
   const scopes = new Map<string, AbortController>(), changed = createEvent()
   const lifetime = new AbortController()

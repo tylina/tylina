@@ -8,7 +8,7 @@ export async function startAgentApi(script?: (round: number, body: any) => {
 }) {
   const requests: { mode: string; headers: Record<string, unknown>; body: any }[] = []
   const rounds = new Map<string, number>()
-  let modelIds = ['fixture-model']
+  let modelEntries: { id: string; supported_parameters?: string[]; reasoning_efforts?: string[]; reasoning?: { supported_efforts: string[] }; architecture?: { input_modalities: string[] } }[] = [{ id: 'fixture-model' }]
   let preflights = 0, cancelled = false, stallNext = false, failNext: number | null = null
   const send = (response: ServerResponse, delta: object, finish: string) => {
     const requestTools = requests.at(-1)?.body.tools ?? []
@@ -28,7 +28,7 @@ export async function startAgentApi(script?: (round: number, body: any) => {
     response.setHeader('Access-Control-Allow-Headers', 'authorization,content-type')
     response.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
     if (request.method === 'OPTIONS') { preflights++; response.end(); return }
-    if (request.url?.endsWith('/models')) { response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify({ data: modelIds.map((id) => ({ id })) })); return }
+    if (request.url?.endsWith('/models')) { response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify({ data: modelEntries })); return }
     const chunks: Buffer[] = []
     for await (const chunk of request) chunks.push(chunk)
     const mode = new URL(request.url!, 'http://localhost').pathname.split('/')[1]
@@ -67,7 +67,7 @@ export async function startAgentApi(script?: (round: number, body: any) => {
   const address = server.address()
   if (!address || typeof address === 'string') throw new Error('The Agent test API did not start')
   return { baseUrl: `http://127.0.0.1:${address.port}/`, requests, preflights: () => preflights, cancelled: () => cancelled,
-    setModels(models: string[]) { modelIds = models },
+    setModels(models: (string | typeof modelEntries[number])[]) { modelEntries = models.map((model) => typeof model === 'string' ? { id: model } : model) },
     stallNext() { stallNext = true; cancelled = false },
     failNext(status: number) { failNext = status },
     async close() { server.closeAllConnections(); await new Promise<void>((resolve) => server.close(() => resolve())) } }

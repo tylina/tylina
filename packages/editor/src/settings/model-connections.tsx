@@ -79,6 +79,7 @@ function ModelConnectionForm({ api, entry, onClose }: { api: AgentModelConnectio
     id: null, name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', model: '', images: false,
     thinking: 'default', keyStorage: 'tab', apiKey: ''
   })
+  const [reasoningLevels, setReasoningLevels] = useState(entry?.reasoningLevels?.join(', ') ?? '')
   const [models, setModels] = useState(entry ? [entry.model] : []), [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const operation = useRef<AbortController | null>(null)
@@ -89,7 +90,7 @@ function ModelConnectionForm({ api, entry, onClose }: { api: AgentModelConnectio
     if (pending) return
     operation.current?.abort(); const controller = new AbortController(); operation.current = controller
     setPending(true); setError(null)
-    const input = { ...value, apiKey: value.apiKey?.trim() || undefined }
+    const input = { ...value, reasoningLevels: reasoningLevels.split(',').map((item) => item.trim()).filter(Boolean), apiKey: value.apiKey?.trim() || undefined }
     try {
       const models = await api.models({ id: entry?.id, baseUrl: input.baseUrl, apiKey: input.apiKey }, controller.signal)
       controller.signal.throwIfAborted()
@@ -110,6 +111,18 @@ function ModelConnectionForm({ api, entry, onClose }: { api: AgentModelConnectio
       <div className="modelConnectionModel"><label>{t('settings.modelsModel')}<select value={value.model} required onChange={(event) => update('model', event.target.value)}>
         <option value="" disabled>{t('settings.modelsChoose')}</option>{models.map((model) => <option key={model} value={model}>{model}</option>)}
       </select></label><button type="button" onClick={() => { void run(false) }}>{t('settings.modelsDiscover')}</button></div>
+      <details><summary>{t('settings.modelsCapabilities')}</summary>
+      <p>{t('settings.modelsCapabilitiesHint')}</p>
+      <label>{t('settings.modelsReasoningApi')}<select value={value.reasoningApi ?? 'auto'}
+        onChange={(event) => update('reasoningApi', event.target.value as AgentModelConnectionInput['reasoningApi'])}>
+        <option value="auto">{t('settings.modelsCapabilitiesAuto')}</option>
+        <option value="none">{t('settings.modelsThinkingOff')}</option>
+        <option value="effort">reasoning_effort</option><option value="thinking-effort">thinking + reasoning_effort</option>
+        <option value="nested">reasoning.effort</option>
+      </select></label>
+      <label>{t('settings.modelsReasoningLevels')}<input value={reasoningLevels} maxLength={2048}
+        placeholder="low, medium, high" onChange={(event) => setReasoningLevels(event.target.value)} /></label>
+      </details>
       <label>{t('settings.modelsThinking')}<select value={value.thinking} onChange={(event) => update('thinking', event.target.value as AgentModelConnectionInput['thinking'])}>
         <option value="default">{t('settings.modelsThinkingDefault')}</option><option value="enabled">{t('settings.modelsThinkingOn')}</option><option value="disabled">{t('settings.modelsThinkingOff')}</option>
       </select></label>

@@ -36,7 +36,7 @@ export async function downloadMain(page: Page): Promise<string> {
   return new TextDecoder('utf-8', { ignoreBOM: true }).decode(source![1])
 }
 
-export async function webMenuAction(page: Page, menu: string, item: string) {
+export async function webMenuAction(page: Page, menu: string, item: string, harness: 'pi' | 'ai-sdk' | false = 'pi') {
   const top = page.getByRole('button', { name: menu, exact: true })
   const compact = page.getByRole('button', { name: /^(Main menu|主菜单)$/u })
   await expect.poll(async () => await top.isVisible() || await compact.isVisible()).toBe(true)
@@ -46,6 +46,17 @@ export async function webMenuAction(page: Page, menu: string, item: string) {
     await page.getByRole('menuitem', { name: menu, exact: true }).click()
   }
   await page.getByRole('menuitem', { name: item, exact: true }).click()
+  if (menu === 'Tools' && item === 'Agent' && harness) await chooseBrowserHarness(page, harness)
+}
+
+export async function chooseBrowserHarness(page: Page, harness: 'pi' | 'ai-sdk' = 'pi') {
+  const choice = page.locator(`.workspaceAgentPicker [data-harness-id="${harness}"]`)
+  const config = page.locator('.workspaceAgentSessionConfigSummary')
+  if (!await choice.isVisible() && !await config.isVisible()) {
+    await page.locator('.workspaceAgentHeader').getByRole('button', { name: 'New conversation', exact: true }).click()
+  }
+  await expect.poll(async () => await choice.count() > 0 || await config.count() > 0).toBe(true)
+  if (await choice.isVisible()) await choice.click()
 }
 
 export async function savedMain(page: Page): Promise<string | null> {

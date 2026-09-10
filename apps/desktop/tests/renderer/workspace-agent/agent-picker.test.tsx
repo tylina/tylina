@@ -108,3 +108,21 @@ describe('WorkspaceAgentPicker', () => {
     expect(onManageConnections).toHaveBeenCalledOnce()
   })
 })
+
+
+test('browser creation chooses a harness and an independent connection before starting', () => {
+  const container = document.createElement('div'); document.body.append(container)
+  const root = createRoot(container); roots.push(root)
+  const onSelect = vi.fn()
+  act(() => root.render(<WorkspaceAgentPicker state={{ status: 'ready', error: null, refresh() {}, catalog: {
+    defaultAgentId: 'connection-a', harnesses: [{ id: 'pi', name: 'Pi', description: 'Pi runtime' }, { id: 'ai-sdk', name: 'AI SDK', description: 'AI SDK runtime' }],
+    agents: [{ id: 'connection-a', name: 'Account A', description: 'Model A', source: 'configured', launchHint: null },
+      { id: 'connection-b', name: 'Account B', description: 'Model B', source: 'configured', launchHint: null }]
+  } }} defaultAgentId="connection-a" isStarting={false} onRefresh={() => {}} onSelect={onSelect} onClose={() => {}} modelConnections />))
+  expect(onSelect).not.toHaveBeenCalled()
+  const connection = container.querySelector('select')!
+  expect(connection.value).toBe('connection-a')
+  act(() => { connection.value = 'connection-b'; connection.dispatchEvent(new Event('change', { bubbles: true })) })
+  act(() => container.querySelector<HTMLButtonElement>('[data-harness-id="ai-sdk"]')!.click())
+  expect(onSelect).toHaveBeenCalledWith('connection-b', 'ai-sdk')
+})

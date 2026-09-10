@@ -254,7 +254,8 @@ export function WorkspaceAgentSurface({
       activeSession ||
       isStarting ||
       isRestoring ||
-      defaultAgentId ||
+      !sessionController.hasCheckedSavedSessions ||
+      (defaultAgentId && !api.modelConnections) ||
       agentCatalog.status === 'loading'
     ) return
     const workspaceKey = createWorkspacePathKey(workspaceRootPath)
@@ -264,6 +265,7 @@ export function WorkspaceAgentSurface({
   }, [
     activeSession,
     agentCatalog.status,
+    sessionController.hasCheckedSavedSessions,
     isRestoring,
     defaultAgentId,
     isActive,

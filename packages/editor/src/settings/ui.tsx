@@ -143,7 +143,7 @@ export function AppSettingsModal({
       className="appSettingsOverlay"
       role="dialog"
       aria-modal="true"
-      aria-labelledby="app-settings-title"
+      aria-label={t('settings.title')}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
