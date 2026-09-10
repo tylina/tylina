@@ -391,7 +391,8 @@ export function useDocumentPreambleArea({
       setCanonicalRange(null)
       return
     }
-    if (!api || state.compileStatus !== 'success' || state.preview.kind !== 'typst' ||
+    // Animation frames are preview-only and may contain an incomplete typing prefix.
+    if (!api || state.externalEditTransition || state.compileStatus !== 'success' || state.preview.kind !== 'typst' ||
         state.preview.snapshot.sourceRevision !==
           createEditorCompileWorkspace(state).sourceRevision) return
 
@@ -407,10 +408,12 @@ export function useDocumentPreambleArea({
         setCanonicalRange(prefix)
       }
     }).catch((error) => {
-      if (!cancelled) console.error('Document preamble range query failed', error)
+      if (!cancelled && createEditorCompileRequestKey(stateRef.current) === requestKey) {
+        console.error('Document preamble range query failed', error)
+      }
     })
     return () => { cancelled = true }
-  }, [api, available, state.compileStatus, state.preview.kind,
+  }, [api, available, state.compileStatus, state.externalEditTransition, state.preview.kind,
     state.preview.snapshot.sourceRevision, state.workspace.mainFilePath,
     state.workspace.sourceRevision, state.preamblePreview?.draftRevision, stateRef])
 

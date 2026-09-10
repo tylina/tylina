@@ -39,6 +39,29 @@ afterEach(() => {
 })
 
 describe('Document Preamble Area controller', () => {
+  test('queries Prefix only after external animation returns to the canonical preview', async () => {
+    const source = '#let title = "Hello"\n= #title'
+    const pages = [{ pageIndex: 0, pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' }]
+    const canonical = applyRenderedSvgPages(createInitialEditorState(source), pages)
+    const prefix = createSourceRangeForSelection({ source, mainFilePath: canonical.workspace.mainFilePath,
+      selection: { start: 0, end: 21 } })!
+    const state = applyRenderedSvgPages({ ...canonical, externalEditTransition: {
+      kind: 'external-edit-transition-preview', sessionId: 1, draftRevision: 1,
+      phaseIndex: 1, phaseCount: 3, phase: 'add', typing: true,
+      filePath: canonical.workspace.mainFilePath,
+      draftFiles: { [canonical.workspace.mainFilePath]: source.slice(0, -1) },
+      focusKind: 'heading', focusPreview: '', focusRange: prefix, originalCompileStatus: 'success'
+    } }, pages)
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+    const documentPrefixRange = vi.fn().mockResolvedValue(prefix)
+    const rendered = await renderController({ state, prefix, documentPrefixRange })
+    expect(documentPrefixRange).not.toHaveBeenCalled()
+    await act(async () => rendered.setState(canonical))
+    expect(documentPrefixRange).toHaveBeenCalledTimes(1)
+    expect(documentPrefixRange.mock.calls[0][0].workspace.files[canonical.workspace.mainFilePath].contents).toBe(source)
+  })
+
   test('accepts the post-input caret beyond canonical EOF without recompiling a selection move', async () => {
     const source = 'Body.'
     const state = applyRenderedSvgPages(createInitialEditorState(source), [{ pageIndex: 0,
