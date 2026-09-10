@@ -24,11 +24,27 @@ test('effort overrides enable thinking explicitly; off and defaults have distinc
   expect(browserModelRequest(connection, { model: 'other-model', reasoningEffort: 'max' })).toEqual({ model: 'other-model' })
 })
 
-test('the official deepseek-flash model exposes effort without inventing a Pi catalog entry', () => {
+test('the official deepseek-flash model exposes effort independently of harness choices', () => {
   const model = 'deepseek-flash'
   const options = browserSessionConfig(connection, { model }, [model], { canChange: true })
-  expect(options.map((option) => option.id)).toEqual(['model', 'reasoning_effort'])
+  expect(options.map((option) => option.id)).toEqual(['model', 'reasoning_effort', 'harness'])
   expect(browserModelRequest(connection, { model, reasoningEffort: 'max' }))
     .toEqual({ model, thinking: { type: 'enabled' }, reasoning_effort: 'max' })
   expect(supportsReasoningEffort('https://another-provider.example', model)).toBe(false)
+})
+
+
+test.each(['deepseek-flash', 'deepseek-v4-pro', 'custom-model'])('model %s does not restrict harnesses or model discovery', (model) => {
+  const models = ['deepseek-flash', 'deepseek-v4-pro', 'custom-model']
+  for (const baseUrl of [connection.baseUrl, 'https://custom-provider.example/v1']) {
+    for (const harness of ['pi', 'ai-sdk'] as const) {
+      const options = browserSessionConfig({ baseUrl }, { model, harness }, models, { canChange: true })
+      expect(options.find((option) => option.id === 'harness')).toMatchObject({ currentValue: harness,
+        options: [expect.objectContaining({ value: 'pi' }), expect.objectContaining({ value: 'ai-sdk' })] })
+      expect(options[0]).toMatchObject({ options: models.map((value) => expect.objectContaining({ value })) })
+      const existing = browserSessionConfig({ baseUrl }, { model, harness }, models, { canChange: false })
+      expect(existing.find((option) => option.id === 'harness')).toMatchObject({ currentValue: harness,
+        options: [expect.objectContaining({ value: harness })] })
+    }
+  }
 })

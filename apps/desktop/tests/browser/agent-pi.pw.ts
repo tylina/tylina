@@ -6,7 +6,7 @@ import { savedMain, webMenuAction } from './helpers'
 test('the Pi conversation uses the shared Dock, edits real documents, and restores its complete history offline', async ({ page }) => {
   test.setTimeout(120_000)
   const api = await startAgentApi()
-  api.setModels(['deepseek-v4-flash', 'deepseek-v4-pro'])
+  api.setModels(['deepseek-flash', 'deepseek-v4-pro', 'custom-model'])
   let offline = false
   try {
     await page.route('https://api.deepseek.com/**', async (route) => {
@@ -18,7 +18,7 @@ test('the Pi conversation uses the shared Dock, edits real documents, and restor
     await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
     await page.goto(process.env.TYLINA_AGENT_TEST_URL ?? './')
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
-    const settings = await configureAgent(page, 'https://api.deepseek.com', { model: 'deepseek-v4-flash' })
+    const settings = await configureAgent(page, 'https://api.deepseek.com', { model: 'deepseek-flash' })
     await settings.locator('.appSettingsClose').click()
     await webMenuAction(page, 'Tools', 'Agent')
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
@@ -27,6 +27,13 @@ test('the Pi conversation uses the shared Dock, edits real documents, and restor
     const harness = page.getByRole('combobox', { name: 'Agent harness', exact: true })
     await expect(harness).toHaveValue('pi')
     await expect(harness.locator('option')).toHaveCount(2)
+    const modelChoice = page.getByRole('combobox', { name: 'Model', exact: true })
+    for (const id of ['deepseek-v4-pro', 'custom-model', 'deepseek-flash']) {
+      await modelChoice.selectOption(id)
+      await expect(harness).toHaveValue('pi')
+      await expect(harness.locator('option')).toHaveCount(2)
+      await expect(modelChoice.locator('option')).toHaveCount(3)
+    }
     await page.getByRole('combobox', { name: 'Reasoning effort', exact: true }).selectOption('max')
     await page.screenshot({ path: '../../.benchmarks/web-agent-pi-settings.png' })
     await page.keyboard.press('Escape')
@@ -36,7 +43,7 @@ test('the Pi conversation uses the shared Dock, edits real documents, and restor
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).not.toBeVisible()
     await expect.poll(() => savedMain(page)).toBe('= Browser Agent\n\nEdited through the real workspace. 中文。\n')
     expect(api.requests).toHaveLength(6)
-    for (const request of api.requests) expect(request.body).toMatchObject({ model: 'deepseek-v4-flash', reasoning_effort: 'max' })
+    for (const request of api.requests) expect(request.body).toMatchObject({ model: 'deepseek-flash', reasoning_effort: 'max' })
     await expect(page.getByTestId('external-edit-transition-box')).toHaveCount(0)
     await page.screenshot({ path: '../../.benchmarks/web-agent-pi.png' })
     offline = true
@@ -76,7 +83,7 @@ test('the Pi conversation uses the shared Dock, edits real documents, and restor
     expect(api.requests[6].body).not.toHaveProperty('reasoning_effort')
     expect(await savedMain(page)).toBe('= Browser Agent\n\nEdited through the real workspace. 中文。\n')
     // Retiring a model must keep the conversation readable and require an explicit replacement.
-    api.setModels(['deepseek-v4-flash'])
+    api.setModels(['deepseek-flash'])
     await prompt.fill('Use the current model if it is still available.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(page.getByRole('complementary', { name: 'Agent', exact: true }).getByRole('alert')).toContainText('model is unavailable')
@@ -87,13 +94,13 @@ test('the Pi conversation uses the shared Dock, edits real documents, and restor
     await config.click()
     const model = page.getByRole('combobox', { name: 'Model', exact: true })
     await expect(model).toHaveValue('deepseek-v4-pro')
-    await model.selectOption('deepseek-v4-flash')
+    await model.selectOption('deepseek-flash')
     await page.keyboard.press('Escape')
     await prompt.fill('Continue with the replacement I selected.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect.poll(() => api.requests.length).toBe(8)
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).not.toBeVisible()
-    expect(api.requests[7].body.model).toBe('deepseek-v4-flash')
+    expect(api.requests[7].body.model).toBe('deepseek-flash')
   } finally { await api.close() }
 })
 
@@ -108,7 +115,7 @@ test('Pi cancellation, provider failure and interrupted reload preserve edits wi
     }
     return { text: `Recovered response ${round}.` }
   })
-  api.setModels(['deepseek-v4-flash'])
+  api.setModels(['custom-model'])
   try {
     // Preserve fetch's real streaming/abort behavior; only redirect the controlled provider endpoint.
     await page.addInitScript((baseUrl) => {
@@ -116,13 +123,13 @@ test('Pi cancellation, provider failure and interrupted reload preserve edits wi
       const request = window.fetch.bind(window)
       window.fetch = (input, init) => {
         const url = new URL(input instanceof Request ? input.url : input.toString(), location.href)
-        if (url.origin === 'https://api.deepseek.com') return request(new URL(`recovery${url.pathname}`, baseUrl), init)
+        if (url.origin === 'https://custom-provider.example') return request(new URL(`recovery${url.pathname}`, baseUrl), init)
         return request(input, init)
       }
     }, api.baseUrl)
     await page.goto('./')
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
-    const settings = await configureAgent(page, 'https://api.deepseek.com', { model: 'deepseek-v4-flash' })
+    const settings = await configureAgent(page, 'https://custom-provider.example', { model: 'custom-model' })
     await settings.locator('.appSettingsClose').click()
     await webMenuAction(page, 'Tools', 'Agent')
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })

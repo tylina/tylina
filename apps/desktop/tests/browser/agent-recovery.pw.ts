@@ -102,7 +102,8 @@ for (const width of [1440, 390]) test(`browser Agent source edits show real comp
       const progress = document.querySelector('.externalEditTransitionStatus')!.getBoundingClientRect()
       return { introBottom: intro.bottom, progressTop: progress.top }
     })
-    expect(notices.progressTop).toBeGreaterThanOrEqual(notices.introBottom + 8)
+    // The notice entrance transition can leave subpixel bounding-box differences.
+    expect(Math.round(notices.progressTop - notices.introBottom)).toBeGreaterThanOrEqual(8)
     expect(await page.getByTestId('document-preview').boundingBox()).toEqual(previewBounds)
     await page.screenshot({ path: `../../.benchmarks/agent-edit-continuity-${width}.png` })
     await expect(page.getByText('The workspace was updated and compiled successfully.', { exact: true })).toBeVisible({ timeout: 60_000 })
@@ -123,7 +124,7 @@ for (const width of [1440, 390]) test(`browser Agent source edits show real comp
   } finally { await api.close() }
 })
 
-test('cold font downloads can outlast animation planning without locking Agent edits', async ({ page }) => {
+test('cold font downloads retain animation planning without locking Agent edits', async ({ page }) => {
   const api = await startAgentApi()
   let delayedFonts = 0, planningTimedOut = false
   page.on('console', message => {
@@ -147,7 +148,7 @@ test('cold font downloads can outlast animation planning without locking Agent e
     await expect.poll(() => savedMain(page)).toBe(edited)
     await expect(page.getByText('The workspace was updated and compiled successfully.', { exact: true })).toBeVisible({ timeout: 60_000 })
     expect(delayedFonts).toBeGreaterThan(0)
-    expect(planningTimedOut).toBe(true)
+    expect(planningTimedOut).toBe(false)
     await expect(page.getByTestId('external-edit-transition')).toHaveCount(0)
     await expect(page.locator('.externalEditTransitionStatus')).toHaveCount(0)
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')

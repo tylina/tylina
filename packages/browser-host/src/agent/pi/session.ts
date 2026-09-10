@@ -33,7 +33,7 @@ export async function runBrowserPiTurn(options: Parameters<typeof runAgentTurn>[
 }) {
   const { data, prompt } = options
   const runtime = await openBrowserPiSession({ ...options, sessionId: data.id, rootPath: data.rootPath,
-    createIfMissing: data.journal.length === 0, model: browserPiModel(data.model, data.connectionId),
+    createIfMissing: data.journal.length === 0, model: browserPiModel(data.model, data.connectionId, options.images),
     systemPrompt: data.messages.filter((message) => message.role === 'system').map((message) => message.content).join('\n'),
     async onAccepted() { await options.accepted(); await runtime.harness.setName(data.title, context) }
   })

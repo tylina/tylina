@@ -618,11 +618,12 @@ Skill resource reader 只拥有 packaged Skills root，
 Electron adapter 负责可信目录和文件系统读取；Web 构建从同一目录发布内容寻址的文本资源。
 浏览器按需获取 manifest 和指定资源，校验长度与 hash，并限制内存缓存；打开文档不预载 Skills。
 浏览器的模型 transport 与 Agent adapter 位于 `packages/browser-host/src/agent`。
-新建官方 DeepSeek V4 会话默认使用 Pi `AgentHarness` 与 `JsonlSessionRepo`；
+新建浏览器会话默认使用 Pi `AgentHarness` 与 `JsonlSessionRepo`；
 首次发送前可在输入框的会话设置中选择 Pi 或 AI SDK，发送后固定该会话的 harness。
-其它兼容 API 使用开源 AI SDK 的 `ToolLoopAgent` 拥有多步模型与工具调度；
+所有兼容连接均可选择开源 AI SDK 的 `ToolLoopAgent` 拥有多步模型与工具调度；
 已有 AI SDK 会话继续使用原运行时，不改写为 Pi 格式。
-Pi 按需加载，模型容量与身份来自固定版本的已知模型表；不能为未知模型猜测上下文限制。
+Pi 按需加载；harness 选择不依赖模型名称或固定目录，也不筛除 API 发现的模型。
+模型身份来自当前连接；未声明的容量与价格在 Pi 适配层记为未知，不猜测或发送输出限制。
 Pi 的 JSONL 是模型消息、工具意图与回执的权威状态，存于同一会话数据库的分块 IndexedDB。
 共享 Dock journal 只是可重建投影；用户可见 prompt metadata 与真实 API usage 随 Pi 消息持久保存。
 打开历史不需要密钥、不发现模型，也不驱动未完成操作；
@@ -650,8 +651,8 @@ DeepSeek 官方 V4 连接声明默认、关闭、low、high、max；能力来自
 不支持 effort 的模型不显示该选项，也不收到之前模型的 effort 参数。
 取消为未开始的工具补齐取消结果；保存失败保留已完成动作，并关闭尚未执行的调用。
 图像只在连接明确支持时以 user image blocks 发送；文本连接必须明确告知模型未看到图像。
-Pi 还校验当前模型表的 image input 能力；从视觉模型切换到文本模型时，
-保留历史图像，但仅向当前模型发送明确的不可见说明。
+Pi 与 AI SDK 统一沿用连接的图像能力声明；禁用图像时保留历史图像，
+但仅向当前模型发送明确的不可见说明。
 Tool loop 由宿主验证最终文档，最多允许两次验证续轮，不把缺少编译回执的结果标记为完成。
 Browser Agent 的文件适配器通过 lifecycle 同步读取当前 canonical snapshot，
 不依赖 React effect 中滞后的观察通知。写入以读取时的 SHA-256 校验目标文件，

@@ -14,6 +14,10 @@ test('removed model connections can recover their original conversations after r
     await settings.locator('.appSettingsClose').click()
     await page.locator('#web-toolbar').getByRole('button', { name: 'Agent', exact: true }).click()
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
+    // Preserve coverage of the existing AI SDK conversation format and its recovery behavior.
+    await page.locator('.workspaceAgentSessionConfigSummary').click()
+    await page.getByRole('combobox', { name: 'Agent harness', exact: true }).selectOption('ai-sdk')
+    await page.keyboard.press('Escape')
     await prompt.fill('Verify this document for later.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(page.getByText('The document compiles.', { exact: true })).toBeVisible()
@@ -73,6 +77,10 @@ test('browser Agent settings, real tool edits, exact Undo and stored conversatio
     await settings.locator('.appSettingsClose').click()
     await webMenuAction(page, 'Tools', 'Agent')
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
+    // Preserve coverage of the existing AI SDK conversation format and its recovery behavior.
+    await page.locator('.workspaceAgentSessionConfigSummary').click()
+    await page.getByRole('combobox', { name: 'Agent harness', exact: true }).selectOption('ai-sdk')
+    await page.keyboard.press('Escape')
     await expect(prompt).toBeEnabled()
     await prompt.fill('Edit this document and verify it.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()

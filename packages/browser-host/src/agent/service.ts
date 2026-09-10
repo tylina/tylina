@@ -18,7 +18,6 @@ import type { ChatToolCall } from './protocol'
 import { createBrowserAgentUsage, projectBrowserAgentUsage, recordBrowserAgentUsage } from './usage'
 import { browserModelRequest, browserSessionConfig, type ReasoningEffort } from './session-config'
 import { withAgentSessionLock } from './session-lock'
-import { supportsPiHarness } from './model-capabilities'
 
 interface Session {
   data: StoredAgentSession
@@ -244,7 +243,6 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
           }
         }
         if (session.data.harness === 'pi') {
-          if (!supportsPiHarness(connection.baseUrl, session.data.model)) throw new Error('This Pi conversation requires a supported DeepSeek connection')
           await (await import('./pi/session')).runBrowserPiTurn({ ...turn, storageName: options.storageName, data: session.data,
             prompt: { ...prompt, kind: 'user', id: turnId }, accepted: async () => { await acceptPrompt(); await discoverModels() } })
           session.descriptor.usage = projectBrowserAgentUsage(session.data.usage!)
@@ -281,7 +279,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       const connection = accounts.connection(agentId)
       const data: StoredAgentSession = { version: 1, revision: 0, id: crypto.randomUUID(), rootPath: workspaceRootPath, connectionId: agentId,
         title: 'New conversation', model: connection.model, updatedAt: Date.now(), outcome: { status: 'idle', error: null }, messages: [], journal: [],
-        harness: supportsPiHarness(connection.baseUrl, connection.model) ? 'pi' : 'ai-sdk' }
+        harness: 'pi' }
       const session = await connect(data)
       try { await save(session) } catch (error) { sessions.delete(session.descriptor.id); throw error }
       return structuredClone(session.descriptor)
