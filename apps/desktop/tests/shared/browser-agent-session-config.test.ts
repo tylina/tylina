@@ -23,3 +23,12 @@ test('effort overrides enable thinking explicitly; off and defaults have distinc
     .toEqual({ model, thinking: { type: 'disabled' } })
   expect(browserModelRequest(connection, { model: 'other-model', reasoningEffort: 'max' })).toEqual({ model: 'other-model' })
 })
+
+test('the official deepseek-flash model exposes effort without inventing a Pi catalog entry', () => {
+  const model = 'deepseek-flash'
+  const options = browserSessionConfig(connection, { model }, [model], { canChange: true })
+  expect(options.map((option) => option.id)).toEqual(['model', 'reasoning_effort'])
+  expect(browserModelRequest(connection, { model, reasoningEffort: 'max' }))
+    .toEqual({ model, thinking: { type: 'enabled' }, reasoning_effort: 'max' })
+  expect(supportsReasoningEffort('https://another-provider.example', model)).toBe(false)
+})

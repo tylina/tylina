@@ -14,6 +14,8 @@ const browser = await chromium.launch({ headless: Boolean(process.env.CI) });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
 const page = await context.newPage(); page.setDefaultTimeout(30_000);
 const images = process.env.TYLINA_LIVE_IMAGES === '1';
+const effort = process.env.TYLINA_LIVE_EFFORT;
+const requestedEfforts = [];
 const statuses = []; let sent = 0, imageInputs = 0;
 page.on('response', r => { if (new URL(r.url()).origin === 'https://api.deepseek.com') {
   statuses.push({ path: new URL(r.url()).pathname, status: r.status() });
@@ -22,6 +24,7 @@ page.on('response', r => { if (new URL(r.url()).origin === 'https://api.deepseek
 page.on('request', r => {
   if (r.url() !== 'https://api.deepseek.com/chat/completions') return;
   sent++;
+  requestedEfforts.push(r.postDataJSON().reasoning_effort);
   // Observe only image-input counts, never record messages or credentials.
   imageInputs += r.postDataJSON().messages.flatMap(m=>Array.isArray(m.content) ? m.content : [])
     .filter(part=>part.type==='image_url' && part.image_url.url.startsWith('data:image/png;base64,')).length;
@@ -65,6 +68,13 @@ try {
     await expect(harness).toHaveValue(process.env.TYLINA_LIVE_HARNESS);
     await page.keyboard.press('Escape');
     console.log('Harness', process.env.TYLINA_LIVE_HARNESS);
+  }
+  if (effort) {
+    await page.locator('.workspaceAgentSessionConfigSummary').click();
+    await page.getByRole('combobox', { name: 'Reasoning effort', exact: true }).selectOption(effort);
+    await expect(page.getByRole('combobox', { name: 'Reasoning effort', exact: true })).toHaveValue(effort);
+    await page.screenshot({ path: join(root, '.benchmarks/web-live-effort.png') });
+    await page.keyboard.press('Escape');
   }
   await prompt.fill('This is an empty disposable test document. Use your real workspace tools to read its main file and then replace it with a short Typst document titled "DeepSeek browser verification", containing the exact sentence "Edited by a real model through browser tools." and the equation $ x^2 + y^2 = z^2 $. Compile and validate the final document with your tools, then export a PDF to exports/DeepSeek.pdf. Keep this task small; do not install templates or create unrelated files. Finally say briefly what you actually verified.' +
     (images ? ' Render page 1 with the Tylina page-rendering tool. Inspect the actual returned PNG image and describe the heading and equation you can see.' : ''));
@@ -114,6 +124,8 @@ try {
   expect((await panel.getByRole('alert').allTextContents()).filter(x=>x.trim())).toEqual([]);
   await page.screenshot({path:join(root,'.benchmarks/web-live-deepseek.png')});
   if (process.env.TYLINA_LIVE_SELECTION === '1') await verifyLiveSelection({ page, expect, saved, prompt, panel });
+  if (effort) expect(requestedEfforts.every(value => value === effort)).toBe(true);
+  console.log('Verified request efforts', JSON.stringify(requestedEfforts));
   console.log('PASS: browser-origin real model discovery, streaming Agent tools, real WASM compilation, exact Undo/Redo and reload persistence.',JSON.stringify({selected,sent,imageInputs,statuses}));
 } catch(error) {
   console.error(String(error).replaceAll(apiKey,'[REDACTED]').slice(0,3500));

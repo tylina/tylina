@@ -1,7 +1,7 @@
 import type { AgentModelConnection } from '@tylina/editor-host/agent-models'
 import type { WorkspaceAgentSessionConfigOption } from '@tylina/editor-host/workspace-agent'
 import type { ChatRequest } from './protocol'
-import { isKnownDeepseekV4, supportsPiHarness } from './model-capabilities'
+import { supportsDeepseekReasoningEffort, supportsPiHarness } from './model-capabilities'
 
 export const reasoningEfforts = ['default', 'none', 'low', 'high', 'max'] as const
 export type ReasoningEffort = typeof reasoningEfforts[number]
@@ -9,7 +9,7 @@ export type ReasoningEffort = typeof reasoningEfforts[number]
 // /models only advertises identifiers. These capabilities come from the provider's documented API,
 // not the user-facing connection name or a model-name substring guess.
 // https://api-docs.deepseek.com/guides/thinking_mode/
-export const supportsReasoningEffort = isKnownDeepseekV4
+export const supportsReasoningEffort = supportsDeepseekReasoningEffort
 
 export function browserSessionConfig(connection: Pick<AgentModelConnection, 'baseUrl'> | undefined,
   data: { model: string; reasoningEffort?: ReasoningEffort; harness?: 'ai-sdk' | 'pi' }, models: string[],

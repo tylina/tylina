@@ -3,10 +3,10 @@ import { startAgentApi } from './fixtures/agent-api'
 import { configureAgent } from './fixtures/agent-product-ui'
 import { webMenuAction } from './helpers'
 
-test('DeepSeek effort controls reach every model request and survive conversation reload', async ({ page }) => {
+for (const model of ['deepseek-v4-flash', 'deepseek-flash']) test(`${model} effort controls reach every model request and survive conversation reload`, async ({ page }) => {
   const api = await startAgentApi((round) => round === 0
     ? { tool: { name: 'tylina_validate_document', arguments: '{}' } } : { text: `Verified response ${round}.` })
-  api.setModels(['deepseek-v4-flash', 'unsupported-model'])
+  api.setModels([model, 'unsupported-model'])
   try {
     // The provider response is controlled; the application, SDK loop, storage and Typst compiler are real.
     await page.route('https://api.deepseek.com/**', async (route) => {
@@ -15,16 +15,16 @@ test('DeepSeek effort controls reach every model request and survive conversatio
       await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': new URL(page.url()).origin } })
     })
     await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
-    await page.goto(process.env.TYLINA_AGENT_TEST_URL ?? '/')
+    await page.goto(process.env.TYLINA_AGENT_TEST_URL ?? './')
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
-    const settings = await configureAgent(page, 'https://api.deepseek.com', { model: 'deepseek-v4-flash' })
+    const settings = await configureAgent(page, 'https://api.deepseek.com', { model })
     await settings.locator('.appSettingsClose').click()
     await webMenuAction(page, 'Tools', 'Agent')
     // Creating the ordinary Agent session publishes the provider's available settings before inference.
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
     await expect(page.locator('.workspaceAgentSessionConfigSummary')).toBeVisible()
     await page.locator('.workspaceAgentSessionConfigSummary').click()
-    await page.getByRole('combobox', { name: 'Agent harness', exact: true }).selectOption('ai-sdk')
+    if (model === 'deepseek-v4-flash') await page.getByRole('combobox', { name: 'Agent harness', exact: true }).selectOption('ai-sdk')
     await expect(page.getByRole('combobox', { name: 'Model', exact: true }).locator('option')).toHaveCount(2)
     const effort = page.getByRole('combobox', { name: 'Reasoning effort', exact: true })
     await expect(effort).toBeVisible()
