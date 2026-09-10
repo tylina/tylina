@@ -77,7 +77,7 @@ placeholder 永远不写 source。
 
 文件监听确认 File、Workspace 或已持久化 Draft 被外部工具改写时，
 最终磁盘 snapshot 立即成为 canonical source；
-Document 可以把修改前 source 和 provider 对前后 revision 返回的真实顶层 AST nodes
+Document 可以把修改前 source 和 provider 对前后 revision 返回的真实 AST nodes
 投影为一次可丢弃的 external-edit transition。
 transition 先按 source 顺序从后向前移除不再匹配的 nodes，
 再从前向后加入新 nodes；
@@ -95,14 +95,16 @@ provider 识别到的修改量把总视觉预算映射到 3–6 秒，
 单帧真实编译与呈现较慢时允许超过预算，不能跳过有效页面确认。
 失败 checkpoint 不进入 canonical 或 history，
 而是成倍跳向后续 checkpoint；
-代码节点、超大变更和 frame-memory budget 超限时退回整节点。
+不能细化为叶级正文的代码变更、超大变更和 frame-memory budget 超限时退回整节点。
 期间锁定 Document、Source、Lens 与 Preamble 的编辑交互，
 但 workspace terminal 保持可用；
 Document scroll reveal 只在当前变化范围完全离开视口时做最小量跟随，
 范围仍有部分可见时不能移动用户视口。
 嵌套内容节点的动画高亮取实际改动源码行与 provider 节点范围的交集，
 不能把连续多页所属的整个顶层段落当作修改位置。
-包含子节点的段落按完整节点播放，不能按纯文字截断 Typst 表达式。
+若前后变化都落在同一个 provider 确认的叶级正文节点内，
+逐字动画保留外层结构及未改的前后缀，只逐步替换实际变化的 Unicode 字素。
+跨节点、外层结构变化或超出快照预算时仍按完整节点播放；不能按纯文字截断 Typst 表达式。
 workspace root 或 main file 改变时建立新的 preview session；
 新文档没有 source-backed feedback target 时从第一页顶部开始，
 不能复用上一文档的 scroll、zoom、incremental root 或迟到 reveal。

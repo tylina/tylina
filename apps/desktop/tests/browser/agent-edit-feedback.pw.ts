@@ -116,11 +116,12 @@ for (const harness of ['ai-sdk', 'pi'] as const) test(`${harness} file edits lin
 })
 
 
-test('Cherry card wording edits show their real red and green History regions', async ({ page }, info) => {
+for (const typing of [false, true]) test(`Cherry card ${typing ? 'typing animation' : 'visual History'} preserves nested content`, async ({ page }, info) => {
   test.setTimeout(120_000)
   const api = await startAgentApi((round) => round === 0
     ? { tool: { name: 'edit', arguments: JSON.stringify({ path: 'demo.typ',
-      oldText: 'under blooming sakura trees', newText: 'beneath the blooming trees' }) } }
+      oldText: typing ? 'brief bloom of cherry blossoms.' : 'under blooming sakura trees',
+      newText: typing ? 'brief bloom of cherry blossoms, and the impermanence it honours.' : 'beneath the blooming trees' }) } }
     : { text: 'The card wording was updated.' })
   try {
     await page.addInitScript(() => {
@@ -140,10 +141,26 @@ test('Cherry card wording edits show their real red and green History regions', 
     const settings = await configureAgent(page, api.baseUrl)
     await settings.locator('.appSettingsClose').click()
     await webMenuAction(page, 'Tools', 'Agent')
-    await page.getByLabel('Ask the Agent to work in this document…', { exact: true }).fill('Reword the Hanami paragraph.')
+    if (typing) await page.evaluate(() => {
+      const frames: string[] = []
+      Object.assign(window, { cardTypingFrames: frames })
+      new MutationObserver(() => {
+        const boxes = [...document.querySelectorAll('[data-testid="external-edit-transition-box"][data-motion="extend"]')]
+        const shape = boxes.map((box) => `${box.closest('[data-page-index]')?.getAttribute('data-page-index')}:${box.getAttribute('style')}`).join('|')
+        if (shape && !frames.includes(shape) && frames.length < 100) frames.push(shape)
+      }).observe(document.body, { subtree: true, attributes: true, childList: true })
+    })
+    await page.getByLabel('Ask the Agent to work in this document…', { exact: true }).fill('Reword the card paragraph.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
     await expect(page.getByText('The card wording was updated.', { exact: true })).toBeVisible({ timeout: 60_000 })
-    await expect.poll(() => savedMain(page)).toContain('beneath the blooming trees')
+    await expect.poll(() => savedMain(page)).toContain(typing ? 'the impermanence it honours.' : 'beneath the blooming trees')
+    if (typing) {
+      await expect.poll(() => page.evaluate(() => (window as any).cardTypingFrames.length)).toBeGreaterThan(2)
+      expect(await page.evaluate(() => (window as any).cardTypingFrames.every((frame: string) => frame.split('|').every((box) => box.startsWith('3:'))))).toBe(true)
+      await expect(page.getByTestId('external-edit-transition')).toHaveCount(0, { timeout: 15_000 })
+      await page.screenshot({ path: info.outputPath('cherry-card-after-typing.png') })
+      return
+    }
     const activity = page.locator('details.workspaceAgentActivity').first()
     if (await activity.count() && !await activity.evaluate((element) => (element as HTMLDetailsElement).open)) await activity.locator(':scope > summary').click()
     await page.getByRole('button', { name: 'Review changes', exact: true }).click()

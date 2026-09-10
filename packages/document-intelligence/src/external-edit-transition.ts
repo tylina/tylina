@@ -1,4 +1,5 @@
 import type { DocumentNode, DocumentNodeKind } from './index'
+import { createTextEditTransitionPlan } from './text-edit-transition'
 
 export type ExternalEditTransitionFrameKind = 'remove' | 'add'
 export type ExternalEditTransitionAdditionStyle = 'node' | 'typing'
@@ -153,6 +154,10 @@ export function createExternalEditTransitionPlan({
         )
       )
     : requestedFrameLimit
+  if (additionStyle === 'typing') {
+    const textPlan = createTextEditTransitionPlan({ beforeSource, afterSource, beforeNodes, afterNodes, frameLimit })
+    if (textPlan) return textPlan
+  }
   if (frameLimit === 1 && removedUnits.length > 0 && addedUnits.length > 0) {
     const focus = createFallbackFocus(addedUnits, afterSource)
     return {
