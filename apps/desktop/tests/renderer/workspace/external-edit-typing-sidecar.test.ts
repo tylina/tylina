@@ -31,3 +31,42 @@ test('types a changed paragraph inside a real slide card while keeping its conta
     }
   } finally { client.dispose() }
 }, 60_000)
+
+for (const depth of [1, 4, 9]) test(`types through ${depth} generic nested content arguments`, async () => {
+  const name = `custom-container-${depth}`
+  const opening = `#let ${name}(body) = block(inset: 2pt, body)\n` + `#${name}[`.repeat(depth)
+  const closing = ']'.repeat(depth)
+  const beforeText = 'Stable _emphasis_ and ordinary text.'
+  const afterText = 'Stable _emphasis_ and ordinary text, extended here.'
+  const beforeSource = opening + beforeText + closing, afterSource = opening + afterText + closing
+  const filePath = '/workspace/main.typ'
+  const workspace = (source: string) => createWorkspaceState({ rootPath: '/workspace', mainFilePath: filePath, files: { [filePath]: source } })
+  const client = createTinymistSidecarClient({ command, args: ['--serve'], cwd: root })
+  try {
+    const beforeNodes = await client.documentNodes({ workspace: workspace(beforeSource), filePath })
+    const afterNodes = await client.documentNodes({ workspace: workspace(afterSource), filePath })
+    const plan = createExternalEditTransitionPlan({ beforeSource, afterSource, beforeNodes, afterNodes, additionStyle: 'typing' })
+    expect(plan.frames.filter((frame) => frame.typing).length).toBeGreaterThan(2)
+    expect(plan.frames.at(-1)?.source).toBe(afterSource)
+    for (const frame of plan.frames) {
+      expect(frame.source.startsWith(opening + 'Stable _emphasis_ and ordinary text')).toBe(true)
+      expect(frame.source.endsWith(closing)).toBe(true)
+      expect(await client.compileToSvgPages({ workspace: workspace(frame.source) })).toHaveLength(1)
+    }
+  } finally { client.dispose() }
+}, 30_000)
+
+test('changes spanning separate nested paragraphs retain structural animation', async () => {
+  const beforeSource = '#let container(body) = block(body)\n#container[First paragraph.\n\nSecond paragraph.]'
+  const afterSource = beforeSource.replace('First paragraph.', 'First revised paragraph.').replace('Second paragraph.', 'Second revised paragraph.')
+  const filePath = '/workspace/main.typ'
+  const workspace = (source: string) => createWorkspaceState({ rootPath: '/workspace', mainFilePath: filePath, files: { [filePath]: source } })
+  const client = createTinymistSidecarClient({ command, args: ['--serve'], cwd: root })
+  try {
+    const beforeNodes = await client.documentNodes({ workspace: workspace(beforeSource), filePath })
+    const afterNodes = await client.documentNodes({ workspace: workspace(afterSource), filePath })
+    const plan = createExternalEditTransitionPlan({ beforeSource, afterSource, beforeNodes, afterNodes, additionStyle: 'typing' })
+    expect(plan.frames.some((frame) => frame.typing)).toBe(false)
+    expect(plan.frames.at(-1)?.source).toBe(afterSource)
+  } finally { client.dispose() }
+}, 30_000)
