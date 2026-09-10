@@ -28,6 +28,10 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
 设计与取舍见 [统一 Agent 接口](../notes/active/2026-09-08-agent-command-interface.md)。
 以下工作已获用户授权。跨平台发布运行统一 CI，普通 Web 与文档更新继续本地验证。
 
+- [ ] 复核 Electron 综合冒烟脚本的富文本 Typst 粘贴与 Draft 自动保存；
+      `node benchmarks/electron/external-edit-smoke.mjs` 在 `verifyWebTypstPaste` 接受粘贴后，
+      等待磁盘正文超时，尚未进入外部编辑动画检查。先判断实际粘贴行为与测试预期是否一致，
+      不以独立动画测试通过替代此项验收。
 - [ ] 完成 one MCP/function tool + SDK command client 的三宿主真实验收；
       覆盖选区移焦、精确编辑、能力发现、图片结果、取消和会话切换。
       Web Pi 已通过真实 DeepSeek 的模型发现、编辑、编译、PDF 导出、Undo/Redo 和刷新后继续会话；
