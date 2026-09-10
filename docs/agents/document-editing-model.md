@@ -85,6 +85,8 @@ transition 先按 source 顺序从后向前移除不再匹配的 nodes，
 当前 frame 的 focus boxes 属于已呈现反馈。
 下一 frame 的真实 SVG 与 range mapping 尚未完成时继续保留当前 boxes；
 新 boxes 可用后一次替换，query 失败也不能先清空再补回。
+映射耗时超过 500ms 不代表没有修改位置；同一帧等待真实回执，受整个 transition 的存活期限约束。
+不得用短时限返回空 boxes，再把该帧标为完成；超过整体期限或用户取消后仍忽略迟到回执。
 「自适应打字」只在 provider 已确认的文本节点内部按 Unicode 字素生成 transient checkpoints；
 controller 同时只允许一个 frame compile，
 按真实 compile、SVG DOM acknowledgement 与 focus query 的总耗时放大下一批字素。

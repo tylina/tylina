@@ -78,19 +78,21 @@ export async function openBrowserPiSession(options: BrowserPiOptions) {
     harness = attached.harness
     const lane = await harness.lane('main', context)
     const snapshot = await lane.watch(context)
-    const remember = (id: string, name: string, args: unknown) => {
+    const historyIds = new Map<string, string>()
+    const remember = (id: string, name: string, args: unknown, entryId?: string) => {
+      if (entryId) historyIds.set(id, `${entryId}:${id}`)
       const call: ChatToolCall = { id, type: 'function', function: { name, arguments: JSON.stringify(args) } }
       calls.set(id, call); return call
     }
     for (const entry of snapshot.snapshot.transcript) {
       if (entry.type !== 'message' || entry.message.role !== 'assistant') continue
-      for (const call of entry.message.content) if (call.type === 'toolCall') remember(call.id, call.name, call.arguments)
+      for (const call of entry.message.content) if (call.type === 'toolCall') remember(call.id, call.name, call.arguments, entry.id)
     }
     for (const tool of snapshot.snapshot.operation?.runningTools ?? []) remember(tool.toolCallId, tool.toolName, tool.args)
     snapshot.unsubscribe()
     stop.push(harness.events.on('entry_added', (event) => {
       if (event.entry.type !== 'message' || event.entry.message.role !== 'assistant') return
-      for (const call of event.entry.message.content) if (call.type === 'toolCall') remember(call.id, call.name, call.arguments)
+      for (const call of event.entry.message.content) if (call.type === 'toolCall') remember(call.id, call.name, call.arguments, event.entry.id)
     }))
     stop.push(harness.events.on('message_start', (event) => { if (event.message.role === 'assistant') response++ }))
     stop.push(harness.events.on('message_update', (event) => {
@@ -99,13 +101,13 @@ export async function openBrowserPiSession(options: BrowserPiOptions) {
     }))
     stop.push(harness.events.on('tool_start', (event) => {
       const call = calls.get(event.toolCallId) ?? remember(event.toolCallId, event.toolName, event.args)
-      options.emit({ type: 'tool', call, status: 'running' })
+      options.emit({ type: 'tool', call, historyId: historyIds.get(event.toolCallId), status: 'running' })
     }))
     stop.push(harness.events.on('tool_end', (event) => {
       // Recovery can settle a previously started tool without a new tool_start event.
       const call = calls.get(event.toolCallId)
       if (!call) { failure ??= new Error('The Pi tool result has no matching request'); return }
-      options.emit({ type: 'tool', call, status: event.isError ? 'failed' : 'completed', result: {
+      options.emit({ type: 'tool', call, historyId: historyIds.get(event.toolCallId), status: event.isError ? 'failed' : 'completed', result: {
         content: event.result.content, structuredContent: event.result.details, isError: event.isError
       } as ToolResult })
     }))

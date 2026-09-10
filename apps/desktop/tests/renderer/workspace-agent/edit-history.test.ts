@@ -90,6 +90,32 @@ describe('workspace Agent edit history', () => {
     )
   })
 
+  test('freezes successive edits separately while checkpoint writes are pending', async () => {
+    let release!: () => void
+    const waiting = new Promise<void>((resolve) => { release = resolve })
+    const record = vi.fn(async (request: WorkspaceHistoryRecordRequest) => {
+      await waiting
+      return { ...entry(`version-${request.sourceRevision}`, request.files['/workspace/main.typ']!, true),
+        ...(request.agentEdit ? { agentEdits: [request.agentEdit] } : {}) }
+    })
+    const onReviewTarget = vi.fn()
+    const coordinator = new WorkspaceAgentEditHistoryCoordinator({ record, onReviewTarget })
+    coordinator.updateWorkspaceSnapshot(snapshot('Original', 0), true)
+    for (const [index, text] of ['First', 'Second'].entries()) {
+      coordinator.handleEvent(toolEvent({ toolCallId: `edit-${index}`, status: 'in_progress', sequence: index * 2 }),
+        '/workspace', 'agent', 'session')
+      coordinator.updateWorkspaceSnapshot(snapshot(text, index + 1), true)
+      coordinator.handleEvent(toolEvent({ toolCallId: `edit-${index}`, status: 'completed', sequence: index * 2 + 1 }),
+        '/workspace', 'agent', 'session')
+    }
+    release()
+    await flushPromises()
+    await vi.waitFor(() => expect(onReviewTarget).toHaveBeenCalledTimes(2))
+    expect(record.mock.calls.filter(([request]) => request.agentEdit).map(([request]) => request.files['/workspace/main.typ']))
+      .toEqual(['First', 'Second'])
+    coordinator.dispose()
+  })
+
   test('opens the exact History version for a multi-file edit', async () => {
     const baseline = snapshot('= Before\n', 1)
     baseline.files['/workspace/notes.typ'] = '= Notes before\n'

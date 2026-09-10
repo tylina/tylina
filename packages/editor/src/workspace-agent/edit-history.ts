@@ -170,6 +170,7 @@ export class WorkspaceAgentEditHistoryCoordinator {
 
     const overlapping = [...this.pending.values()].filter(
       (mutation) =>
+        !mutation.finalizing &&
         createWorkspacePathKey(mutation.workspaceRootPath) ===
         createWorkspacePathKey(snapshot.rootPath)
     )

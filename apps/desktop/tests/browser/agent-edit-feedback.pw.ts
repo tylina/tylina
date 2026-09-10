@@ -1,0 +1,119 @@
+import { expect, test } from '@playwright/test'
+import { startAgentApi } from './fixtures/agent-api'
+import { configureAgent } from './fixtures/agent-product-ui'
+import { savedMain, webMenuAction } from './helpers'
+import { observeDocumentNavigation } from './fixtures/navigation-observer'
+
+for (const slides of [false, true]) test(`Aurora Agent edit reveals its actual feedback in ${slides ? 'Slides' : 'Document'}`, async ({ page }, info) => {
+  test.setTimeout(180_000)
+  const observations = await observeDocumentNavigation(page, 700, ['sourceRangeToRenderedSelectionBoxes'], 400)
+  const api = await startAgentApi((round) => round === 0
+    ? { tool: { name: 'edit', arguments: JSON.stringify({ path: 'demo.typ', oldText: 'Thank You', newText: 'See You' }) } }
+    : { text: 'The ending slide was updated.' })
+  try {
+    await page.addInitScript(() => {
+      localStorage.setItem('tylina.locale', 'en')
+      localStorage.setItem('tylina.getting-started.acknowledged', 'true')
+    })
+    await page.goto('./')
+    const root = page.getByTestId('tylina-root')
+    await expect(root).toHaveAttribute('data-compile-status', 'success')
+    await webMenuAction(page, 'Templates', 'Browse templates…')
+    const gallery = page.getByRole('dialog', { name: 'Templates', exact: true })
+    await gallery.getByPlaceholder('Search templates').fill('Aurora Borealis')
+    await gallery.locator('.templateGalleryCard').filter({ has: page.locator('[data-template-card-favorite="tylina:slides/rich/aurora-borealis@4.0"]') }).locator('.templateGalleryCardMain').click()
+    await gallery.getByRole('button', { name: 'Open as Draft', exact: true }).click()
+    await expect(gallery).toBeHidden()
+    await expect(root).toHaveAttribute('data-compile-status', 'success', { timeout: 60_000 })
+    const settings = await configureAgent(page, api.baseUrl)
+    await settings.locator('.appSettingsClose').click()
+    if (slides) await page.locator('#web-toolbar').getByRole('button', { name: 'Slides', exact: true }).click()
+    await webMenuAction(page, 'Tools', 'Agent')
+    const preview = page.getByTestId('document-preview')
+    await preview.evaluate((element) => {
+      element.scrollTo({ top: 0 })
+      const state = { visiblePages: [] as number[] }
+      Object.assign(window, { editFeedbackProbe: state })
+      const observer = new MutationObserver(() => {
+        const viewport = element.getBoundingClientRect()
+        for (const box of element.querySelectorAll('[data-testid="external-edit-transition-box"]')) {
+          const rect = box.getBoundingClientRect(), index = Number(box.closest('[data-page-index]')?.getAttribute('data-page-index'))
+          if (rect.height > 0 && rect.top >= viewport.top && rect.bottom <= viewport.bottom && !state.visiblePages.includes(index)) state.visiblePages.push(index)
+        }
+      })
+      observer.observe(element, { subtree: true, attributes: true, childList: true })
+      element.addEventListener('scroll', () => element.setAttribute('data-probe-scroll', String(element.scrollTop)))
+    })
+    await page.getByLabel('Ask the Agent to work in this document…', { exact: true }).fill('Change Thank You on the ending slide to See You.')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(page.getByText('The ending slide was updated.', { exact: true })).toBeVisible({ timeout: 60_000 })
+    await expect.poll(() => savedMain(page)).toContain('See You')
+    await expect.poll(() => page.evaluate(() => (window as any).editFeedbackProbe.visiblePages.some((index: number) => index > 10)), { timeout: 20_000 }).toBe(true)
+    await expect(page.getByTestId('external-edit-transition')).toHaveCount(0, { timeout: 15_000 })
+    const lastPage = await page.evaluate(() => (window as any).editFeedbackProbe.visiblePages.at(-1))
+    await expect(page.locator(`.typstPage[data-page-index="${lastPage}"]`)).toBeInViewport()
+    if (!slides) expect(await preview.evaluate((element) => element.scrollTop)).toBeGreaterThan(1000)
+    expect((await observations()).delayed).toBeGreaterThan(0)
+    await page.screenshot({ path: info.outputPath('changed-slide.png') })
+  } finally {
+    await info.attach('provider-requests', { body: JSON.stringify(await observations()), contentType: 'application/json' })
+    await api.close()
+  }
+})
+
+for (const harness of ['ai-sdk', 'pi']) test(`${harness} file edits link to exact History comparisons, including after reload`, async ({ page }, info) => {
+  test.setTimeout(120_000)
+  const api = await startAgentApi((round) => {
+    const calls = [
+      { name: 'edit', arguments: JSON.stringify({ path: 'Review.typ', oldText: 'Original sentence.', newText: 'First edit.' }) },
+      { name: 'edit', arguments: JSON.stringify({ path: 'Review.typ', oldText: 'First edit.', newText: 'Second edit.' }) }
+    ]
+    return round < calls.length ? { tool: calls[round] } : { text: 'Both edits are complete.' }
+  })
+  api.setModels(['deepseek-v4-flash'])
+  try {
+    await page.route('https://api.deepseek.com/**', async (route) => {
+      const response = await route.fetch({ url: new URL(`review${new URL(route.request().url()).pathname}`, api.baseUrl).href })
+      await route.fulfill({ response, headers: { ...response.headers(), 'access-control-allow-origin': new URL(page.url()).origin } })
+    })
+    await page.addInitScript(() => { localStorage.setItem('tylina.locale', 'en'); localStorage.setItem('tylina.getting-started.acknowledged', 'true') })
+    await page.goto('./')
+    await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+    const chooser = page.waitForEvent('filechooser')
+    await webMenuAction(page, 'File', 'Open…')
+    await (await chooser).setFiles({ name: 'Review.typ', mimeType: 'text/plain', buffer: Buffer.from('Original sentence.') })
+    await expect.poll(() => savedMain(page)).toBe('Original sentence.')
+    const settings = await configureAgent(page, 'https://api.deepseek.com', { model: 'deepseek-v4-flash' })
+    await settings.locator('.appSettingsClose').click()
+    await webMenuAction(page, 'Tools', 'Agent')
+    await page.locator('.workspaceAgentSessionConfigSummary').click()
+    await page.getByRole('combobox', { name: 'Agent harness', exact: true }).selectOption(harness)
+    await page.keyboard.press('Escape')
+    const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
+    await prompt.fill('Make two successive edits to this sentence.')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(page.getByText('Both edits are complete.', { exact: true })).toBeVisible({ timeout: 60_000 })
+    await expect.poll(() => savedMain(page)).toBe('Second edit.')
+    for (const reload of [false, true]) {
+      if (reload) {
+        await page.reload()
+        await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+        if (!await prompt.isVisible()) await webMenuAction(page, 'Tools', 'Agent')
+      }
+      const activity = page.locator('details.workspaceAgentActivity').first()
+      if (await activity.count() && !await activity.evaluate((element) => (element as HTMLDetailsElement).open)) await activity.locator(':scope > summary').click()
+      const reviews = page.getByRole('button', { name: 'Review changes', exact: true })
+      await expect(reviews).toHaveCount(2)
+      await reviews.first().click()
+      const history = page.getByRole('dialog', { name: 'Version History', exact: true })
+      await expect(history).toBeVisible()
+      await history.getByRole('tab', { name: /Source/ }).click()
+      await expect(history.locator('.sourceDiffViewer')).toContainText('Original sentence.')
+      await expect(history.locator('.sourceDiffViewer')).toContainText('First edit.')
+      await expect(history.locator('.sourceDiffViewer')).not.toContainText('Second edit.')
+      await page.screenshot({ path: info.outputPath(`review-${reload ? 'restored' : 'live'}.png`) })
+      await page.keyboard.press('Escape')
+      expect(await savedMain(page)).toBe('Second edit.')
+    }
+  } finally { await api.close() }
+})

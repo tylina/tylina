@@ -1,3 +1,4 @@
+import { browserFileToolLocationsFromJson } from './tool-locations'
 import { describeTylinaCommandInvocation } from '@tylina/agent-tools/commands'
 import type { WorkspaceAgentApi, WorkspaceAgentEvent, WorkspaceAgentSessionDescriptor } from '@tylina/editor-host/workspace-agent'
 import type { WorkspaceAgentSavedSessionsApi } from '@tylina/editor-host/agent-saved-sessions'
@@ -215,10 +216,10 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
                 role: event.delta.kind === 'reasoning' ? 'thought' : 'agent', text: event.delta.text })
             } else if (event.type === 'tool') {
               let id = toolIds.get(event.call)
-              if (!id) { id = crypto.randomUUID(); toolIds.set(event.call, id) }
+              if (!id) { id = event.historyId ?? crypto.randomUUID(); toolIds.set(event.call, id) }
               const tool = describeTylinaCommandInvocation(event.call.function.name === 'tylina' ? operations : registry, event.call.function.name, event.call.function.arguments)
               record(session, { kind: 'tool', id, name: tool?.title ?? event.call.function.name,
-                input: event.call.function.arguments, edit: tool?.readOnlyHint === false,
+                input: event.call.function.arguments, locations: browserFileToolLocationsFromJson(event.call.function.name, event.call.function.arguments), edit: tool?.readOnlyHint === false,
                 status: event.status === 'running' ? 'in_progress' : event.status,
                 output: event.result?.content.filter((content) => content.type === 'text').map((content) => content.text).join('\n').slice(0, 256 * 1024) })
             } else if (event.type === 'verification') {

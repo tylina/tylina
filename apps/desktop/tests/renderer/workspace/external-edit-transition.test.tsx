@@ -104,11 +104,33 @@ describe('external edit transition controller', () => {
       })
       expect(harness.state().externalEditTransition?.phase).toBe('preparing')
       await act(async () => { await vi.advanceTimersByTimeAsync(1_501) })
+      expect(harness.state().externalEditTransition?.phase).toBe('preparing')
+      await act(async () => { await vi.advanceTimersByTimeAsync(8_500) })
       expect(harness.state().externalEditTransition).toBeNull()
       expect(harness.state().workspace.files[filePath]?.contents).toBe('New.')
       await act(async () => { planning.resolve([]); await flushMicrotasks() })
       expect(harness.state().externalEditTransition).toBeNull()
     } finally { error.mockRestore() }
+  })
+
+  test('keeps a slow real mapping eligible until the transition deadline', async () => {
+    const mapping = deferred<Array<{ pageIndex: number; x: number; y: number; width: number; height: number }>>()
+    const provider = createProvider()
+    provider.renderedSelectionBoxesForSourceRange.mockImplementationOnce(() => mapping.promise)
+    const harness = renderHarness({ root, initialState: createRenderedState('Old.'), provider, mode: 'nodes' })
+    await act(async () => {
+      harness.controller().applyExternalRefresh(harness.state(), createRefreshedState(harness.state(), 'New.'))
+      await flushMicrotasks()
+      await vi.advanceTimersByTimeAsync(700)
+    })
+    await act(async () => {
+      mapping.resolve([{ pageIndex: 12, x: 10, y: 20, width: 100, height: 18 }])
+      await flushMicrotasks()
+    })
+    expect(harness.controller().focusPageIndex).toBe(12)
+    expect(harness.controller().revealKey).not.toBeNull()
+    act(() => harness.controller().finish())
+    expect(harness.controller().focusBoxes).toEqual([])
   })
 
   test('expires independently of compilation and resource refresh, then ignores late completion', async () => {

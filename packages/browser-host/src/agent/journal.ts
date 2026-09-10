@@ -16,7 +16,8 @@ export const journalSchema = z.discriminatedUnion('kind', [
   }) }),
   z.object({ kind: z.literal('message'), id, role: z.enum(['agent', 'thought']), text }),
   z.object({ kind: z.literal('tool'), id, name: z.string().max(256), input: text, output: text.optional(),
-    status: z.enum(['in_progress', 'completed', 'failed']), edit: z.boolean() })
+    status: z.enum(['in_progress', 'completed', 'failed']), edit: z.boolean(),
+    locations: z.array(z.object({ path: z.string().min(1).max(8192), line: z.number().int().min(0).nullable() })).max(64).optional() })
 ])
 export type JournalEntry = z.infer<typeof journalSchema>
 
@@ -27,7 +28,7 @@ export function journalEvent(entry: JournalEntry, sessionId: string, sequence: n
       attachments: entry.attachments.map(summarizeWorkspaceAgentAttachment) }
     case 'message': return { ...base, type: 'message-chunk', role: entry.role, messageId: entry.id, text: entry.text }
     case 'tool': return { ...base, type: 'tool-call', toolCallId: entry.id, title: entry.name,
-      kind: entry.edit ? 'edit' : 'read', status: entry.status, locations: null,
+      kind: entry.edit ? 'edit' : 'read', status: entry.status, locations: entry.locations ?? null,
       details: { input: entry.input, output: entry.output ?? null } }
   }
 }

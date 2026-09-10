@@ -1171,6 +1171,8 @@ History 检查点只持久化 catalog agent id、稳定 ACP session id、tool ca
 恢复 ACP 会话时据此重建审阅入口，不复制或接管 Agent transcript。
 功能加入前没有来源标记的旧会话不能通过时间、标题或文本推测关联。
 缺少开始事件、文件位置、canonical 变化或发生并发写入时不显示入口。
+Web 文件工具也必须保留文件位置和稳定工具调用身份；Pi 的实时事件与恢复投影使用相同身份。
+已提交的 canonical 快照不等待动画结束；检查点异步落盘不能把后续顺序编辑误判为并发。
 
 Document 的 source-backed 非折叠选区在操作条提供 Agent 入口；
 Source 中的真实 Monaco selection 则可通过 Agent 菜单或快捷键使用同一入口。

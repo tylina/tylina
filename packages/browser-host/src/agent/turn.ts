@@ -7,7 +7,7 @@ import { toSdkMessages } from './sdk-messages'
 
 export type AgentTurnEvent = { type: 'delta'; response: number; delta: ChatDelta } |
   { type: 'usage'; usage: ChatUsage | null } |
-  { type: 'tool'; call: ChatToolCall; status: 'running' | 'completed' | 'failed'; result?: ToolResult } |
+  { type: 'tool'; call: ChatToolCall; historyId?: string; status: 'running' | 'completed' | 'failed'; result?: ToolResult } |
   { type: 'verification'; instruction: string }
 
 /** AI SDK owns the Agent loop; Tylina owns durable receipts and canonical document transactions. */

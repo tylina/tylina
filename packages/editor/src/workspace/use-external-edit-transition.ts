@@ -31,8 +31,6 @@ import { createExternalEditAnimationTiming } from './external-edit-animation-tim
 
 // Leave room for the 100ms focus-box extension before releasing the final feedback.
 const FINAL_FRAME_MINIMUM_MS = 120
-const TRANSITION_QUERY_TIMEOUT_MS = 1_500
-const FOCUS_QUERY_TIMEOUT_MS = 500
 const TYPING_MAX_ADVANCE_STRIDE = 8
 // Includes semantic planning and slow/missing compile receipts. Animation must never own the preview indefinitely.
 const TRANSITION_LIFETIME_MS = 10_000
@@ -196,7 +194,7 @@ export function useExternalEditTransition({
     const previousSource = frameIndex === 0
       ? transition.baseDraftFiles[transition.filePath]!
       : transition.frames[frameIndex - 1]!.source
-    void resolveWithin(provider.renderedSelectionBoxesForSourceRange({
+    void provider.renderedSelectionBoxesForSourceRange({
       workspace: createTransitionWorkspace(
         transition.baseWorkspace,
         transition.filePath,
@@ -205,7 +203,7 @@ export function useExternalEditTransition({
       filePath: transition.filePath,
       startOffset: previousFocus.startOffset,
       endOffset: previousFocus.endOffset
-    }), FOCUS_QUERY_TIMEOUT_MS, []).then((boxes) => {
+    }).then((boxes) => {
       const active = activeTransitionRef.current
       if (active?.id !== transition.id || active.frameIndex !== frameIndex) return
       if (boxes.length) setPresentedFeedback({
@@ -339,10 +337,10 @@ export function useExternalEditTransition({
       filePath,
       afterSource
     )
-    void resolveWithin(Promise.all([
+    void Promise.all([
       provider.documentNodes({ workspace: beforeWorkspace, filePath }),
       provider.documentNodes({ workspace: afterWorkspace, filePath })
-    ]), TRANSITION_QUERY_TIMEOUT_MS).then(([beforeNodes, afterNodes]) => {
+    ]).then(([beforeNodes, afterNodes]) => {
       if (nextSessionIdRef.current !== sessionId) return
       const plan = createExternalEditTransitionPlan({
         beforeSource,
@@ -376,6 +374,7 @@ export function useExternalEditTransition({
       activeTransitionRef.current = transition
       setTransitionFrame(transition, 0)
     }).catch((error) => {
+      if (nextSessionIdRef.current !== sessionId) return
       console.error('External edit transition planning failed', error)
       finishTransition(sessionId)
     })
@@ -477,12 +476,12 @@ export function useExternalEditTransition({
     }
 
     const workspace = createEditorCompileWorkspace(state)
-    void resolveWithin(provider.renderedSelectionBoxesForSourceRange({
+    void provider.renderedSelectionBoxesForSourceRange({
       workspace,
       filePath: patch.focusRange.filePath,
       startOffset: patch.focusRange.start.offset,
       endOffset: patch.focusRange.end.offset
-    }), FOCUS_QUERY_TIMEOUT_MS, []).then((boxes) => {
+    }).then((boxes) => {
       const active = activeTransitionRef.current
       const currentPatch = editorStateRef.current.externalEditTransition
       if (
@@ -653,31 +652,4 @@ function scoreTransitionFile(
     (filePath === state.workspace.mainFilePath ? 2 : 0) +
     (filePath === state.activeSourceFilePath ? 1 : 0)
   )
-}
-
-function resolveWithin<T>(
-  promise: Promise<T>,
-  timeoutMs: number,
-  timeoutValue?: T
-): Promise<T> {
-  const hasTimeoutValue = arguments.length >= 3
-  return new Promise<T>((resolve, reject) => {
-    const timeoutId = window.setTimeout(() => {
-      if (hasTimeoutValue) {
-        resolve(timeoutValue as T)
-      } else {
-        reject(new Error('External edit transition query timed out'))
-      }
-    }, timeoutMs)
-    promise.then(
-      (value) => {
-        window.clearTimeout(timeoutId)
-        resolve(value)
-      },
-      (error) => {
-        window.clearTimeout(timeoutId)
-        reject(error)
-      }
-    )
-  })
 }

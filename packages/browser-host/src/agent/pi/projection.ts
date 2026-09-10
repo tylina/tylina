@@ -1,3 +1,4 @@
+import { browserFileToolLocations } from '../tool-locations'
 import { z } from 'zod'
 import type { LaneSnapshot } from '@earendil-works/pi-agent-core'
 import type { AssistantMessage, UserMessage } from '@earendil-works/pi-ai'
@@ -22,8 +23,9 @@ export function projectPiConversation(snapshot: Pick<LaneSnapshot, 'transcript' 
         const text = part.type === 'text' ? part.text : part.thinking
         if (text) journal.push({ kind: 'message', id: `${id}:${index}`, role: part.type === 'text' ? 'agent' : 'thought', text })
       } else if (part.type === 'toolCall') {
-        const info = toolInfo(part.name)
+        const info = toolInfo(part.name), locations = browserFileToolLocations(part.name, part.arguments)
         const entry: ToolEntry = { kind: 'tool', id: `${id}:${part.id}`, name: info.title, edit: info.edit,
+          ...(locations.length ? { locations } : {}),
           input: JSON.stringify(part.arguments), status: 'failed', output: interrupted }
         pending.set(part.id, entry); journal.push(entry)
       }

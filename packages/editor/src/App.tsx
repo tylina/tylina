@@ -245,7 +245,8 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   })
   const workspaceHistoryRequests = useWorkspaceHistoryRequests({
     api: workspaceHistory, available: isWorkspaceHistoryAvailable, stateRef: editorStateRef,
-    sourceRevision: editorState.workspace.sourceRevision, stable: editorState.externalEditTransition === null
+    // The snapshot is canonical; preview-only animation must not delay freezing a tool receipt.
+    sourceRevision: editorState.workspace.sourceRevision, stable: true
   })
   useWorkspaceFileMenu({
     applicationMenu,
