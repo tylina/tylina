@@ -90,10 +90,12 @@ describe('Workspace History rendered visual diff with Tinymist', () => {
     }
   }, 30_000)
 
-  test('maps a paragraph edit inside a bundled slide card', async () => {
+  test.each([false, true])('maps nested card content without highlighting comments (comment: %s)', async (commentOnly) => {
     const theme = resolve(repoRootPath, 'apps/desktop/resources/skills/_shared/slides/themes/custom-plain/cherry')
-    const beforeSource = await readFile(resolve(theme, 'demo.typ'), 'utf8')
-    const afterSource = beforeSource.replace('under blooming sakura trees', 'beneath the blooming trees')
+    const demo = await readFile(resolve(theme, 'demo.typ'), 'utf8')
+    const beforeSource = commentOnly ? demo.replace('  Each spring', '  // Previous private note\n  Each spring') : demo
+    const afterSource = commentOnly ? beforeSource.replace('Previous private note', 'Updated private note')
+      : beforeSource.replace('under blooming sakura trees', 'beneath the blooming trees')
     const templatePath = '/workspace/template.typ'
     const template = await readFile(resolve(theme, 'template.typ'), 'utf8')
     const files = { [mainFilePath]: afterSource, [templatePath]: template }
@@ -104,6 +106,10 @@ describe('Workspace History rendered visual diff with Tinymist', () => {
         version: { entry: { id: 'card-edit', createdAt: 2, updatedAt: 2, sourceRevision: 2,
           mainFilePath, contentHash: 'e'.repeat(64), changes: [{ path: mainFilePath, kind: 'modified', addedLines: 1, removedLines: 1 }] },
           previousFiles: { ...files, [mainFilePath]: beforeSource }, files } })
+      if (commentOnly) {
+        expect(result).toEqual({ status: 'unavailable', reason: 'no-visible-changes' })
+        return
+      }
       expect(result.status).toBe('available')
       if (result.status !== 'available') return
       expect(result.diff.before.boxes.length).toBeGreaterThan(0)
