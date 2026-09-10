@@ -11,6 +11,35 @@ const repoRootPath = fileURLToPath(new URL('../../../../', import.meta.url))
 const mainFilePath = '/workspace/main.typ'
 
 describe('Tinymist external edit transitions', () => {
+  test('keeps nested-content frames valid and maps only the edited page', async () => {
+    const beforeSource = '#set page(width: 600pt, height: 420pt)\n#let slide(body) = { pagebreak(weak: true); block(body) }\n#slide[= First page\nKeep this page.]\n#slide[= Second page\nKeep this too.]\n#slide[= Third page\nChange this sentence.]\n'
+    const afterSource = beforeSource.replace('Change this sentence.', 'The Agent updated this sentence.')
+    const client = createTinymistSidecarClient({
+      command: process.env.TYLINA_TINYMIST_SIDECAR ?? 'cargo',
+      args: process.env.TYLINA_TINYMIST_SIDECAR ? ['--serve'] : ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      cwd: repoRootPath
+    })
+    try {
+      const beforeWorkspace = createWorkspace(beforeSource, 0), afterWorkspace = createWorkspace(afterSource, 1)
+      const beforeNodes = await client.documentNodes({ workspace: beforeWorkspace, filePath: mainFilePath })
+      const afterNodes = await client.documentNodes({ workspace: afterWorkspace, filePath: mainFilePath })
+      const plan = createExternalEditTransitionPlan({ beforeSource, afterSource, beforeNodes, afterNodes, additionStyle: 'typing' })
+      expect(plan.frames.every((frame) => !frame.typing)).toBe(true)
+      for (const [index, frame] of plan.frames.entries()) {
+        await expect(client.compileToSvgPages({ workspace: createWorkspace(frame.source, index + 2) })).resolves.toBeDefined()
+      }
+      const final = plan.frames.at(-1)!
+      const boxes = await client.renderedSelectionBoxesForSourceRange({ workspace: afterWorkspace, filePath: mainFilePath,
+        startOffset: final.focus.startOffset, endOffset: final.focus.endOffset })
+      expect([...new Set(boxes.map((box) => box.pageIndex))]).toEqual([2])
+      const departing = plan.frames.find((frame) => frame.previousFocus)?.previousFocus
+      expect(departing).toBeDefined()
+      const removed = await client.renderedSelectionBoxesForSourceRange({ workspace: beforeWorkspace, filePath: mainFilePath,
+        startOffset: departing!.startOffset, endOffset: departing!.endOffset })
+      expect([...new Set(removed.map((box) => box.pageIndex))]).toEqual([2])
+    } finally { client.dispose() }
+  }, 30_000)
+
   test('plans provider AST blocks and compiles every staged frame', async () => {
     const beforeSource = [
       '#set page(width: 320pt, height: 220pt, margin: 20pt)',
@@ -37,8 +66,8 @@ describe('Tinymist external edit transitions', () => {
     const beforeWorkspace = createWorkspace(beforeSource, 0)
     const afterWorkspace = createWorkspace(afterSource, 1)
     const client = createTinymistSidecarClient({
-      command: 'cargo',
-      args: ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
+      command: process.env.TYLINA_TINYMIST_SIDECAR ?? 'cargo',
+      args: process.env.TYLINA_TINYMIST_SIDECAR ? ['--serve'] : ['run', '--quiet', '-p', 'tylina-tinymist', '--', '--serve'],
       cwd: repoRootPath
     })
 

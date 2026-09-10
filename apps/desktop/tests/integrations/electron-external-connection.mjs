@@ -1,3 +1,4 @@
+import { verifyEditAnimation } from '../../../../integrations/dsh-tylina/tests/edit-animation.mjs'
 import assert from 'node:assert/strict'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -72,6 +73,18 @@ try {
   await call('workspace.save')
   await expect.poll(() => readFile(join(project, 'main.typ'), 'utf8')).toBe('People and Agent write together.')
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
+  const bridge = page.getByTestId('document-input-bridge')
+  await bridge.focus()
+  await page.keyboard.press('ControlOrMeta+Z')
+  await expect.poll(() => readFile(join(project, 'main.typ'), 'utf8')).toBe('Human and Agent write together.')
+  await verifyEditAnimation({ frame: page, expect, call,
+    writeSource: (text) => writeFile(join(project, 'main.typ'), text),
+    screenshot: (view) => page.screenshot({ path: join(directory, `animation-${view}.png`) })
+  })
+  await writeFile(join(project, 'main.typ'), 'People and Agent write together.')
+  await call('view.set', { target: 'mode', value: 'split' })
+  await expect(page.getByTestId('monaco-source-editor')).toContainText('People and Agent write together.')
+  await call('view.set', { target: 'mode', value: 'document' })
   await application.evaluate(() => { globalThis.connectionAction = 'revoke' })
   await connect.click()
   await expect.poll(async () => (await application.evaluate(() => globalThis.connectionDialogs)).length).toBe(2)
@@ -84,10 +97,6 @@ try {
   } })
   assert.equal(revokedEdit.isError, true)
   assert.equal(await readFile(join(project, 'main.typ'), 'utf8'), 'People and Agent write together.')
-  const bridge = page.getByTestId('document-input-bridge')
-  await bridge.focus()
-  await page.keyboard.press('ControlOrMeta+Z')
-  await expect.poll(() => readFile(join(project, 'main.typ'), 'utf8')).toBe('Human and Agent write together.')
   assert.deepEqual(errors, [])
   await page.screenshot({ path: join(directory, 'revoked-and-undone.png') })
   console.log(`PASS: real Electron button exported a usable MCP grant, observed native editing without an AI session, revoked document queries/mutations and preserved Undo; ${directory}`)

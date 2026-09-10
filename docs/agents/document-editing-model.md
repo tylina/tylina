@@ -98,6 +98,9 @@ provider 识别到的修改量把总视觉预算映射到 3–6 秒，
 但 workspace terminal 保持可用；
 Document scroll reveal 只在当前变化范围完全离开视口时做最小量跟随，
 范围仍有部分可见时不能移动用户视口。
+嵌套内容节点的动画高亮取实际改动源码行与 provider 节点范围的交集，
+不能把连续多页所属的整个顶层段落当作修改位置。
+包含子节点的段落按完整节点播放，不能按纯文字截断 Typst 表达式。
 workspace root 或 main file 改变时建立新的 preview session；
 新文档没有 source-backed feedback target 时从第一页顶部开始，
 不能复用上一文档的 scroll、zoom、incremental root 或迟到 reveal。

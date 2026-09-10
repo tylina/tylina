@@ -43,6 +43,7 @@ interface StructuralUnit {
   startOffset: number
   endOffset: number
   signature: string
+  focus?: SourceOffsetRange
 }
 
 interface StructuralChangePlan {
@@ -110,9 +111,16 @@ export function createExternalEditTransitionPlan({
     }
   }
 
-  const removedUnits = [...changes.removedUnits]
+  const changedLines = createChangedLineRanges(beforeSource, afterSource)
+  const withChangedFocus = (units: StructuralUnit[], ranges: SourceOffsetRange[]) => units.map((unit) => ({
+    ...unit,
+    focus: unit.node.children.length > 0
+      ? refineStructuralUnitFocuses([unit], ranges, [])[0] ?? createStructuralUnitFocus(unit)
+      : createStructuralUnitFocus(unit)
+  }))
+  const removedUnits = withChangedFocus(changes.removedUnits, changedLines.beforeRanges)
     .sort((left, right) => right.startOffset - left.startOffset)
-  const addedUnits = [...changes.addedUnits]
+  const addedUnits = withChangedFocus(changes.addedUnits, changedLines.afterRanges)
     .sort((left, right) => left.startOffset - right.startOffset)
 
   if (removedUnits.length === 0 && addedUnits.length === 0) {
@@ -153,7 +161,7 @@ export function createExternalEditTransitionPlan({
         source: afterSource,
         focus,
         ...(additionStyle === 'typing'
-          ? { typing: isTypingNodeKind(focus.kind) }
+          ? { typing: canTypeUnit(addedUnits[0]!) }
           : {})
       }],
       changedSourceUnits
@@ -179,11 +187,12 @@ export function createExternalEditTransitionPlan({
 
   for (const batch of createBatches(removedUnits, removeFrameCount)) {
     const focusUnit = batch.at(-1)!
+    const unitFocus = createStructuralUnitFocus(focusUnit)
     const previousFocus = {
       kind: focusUnit.node.kind,
       preview: focusUnit.node.preview,
-      startOffset: mapOffsetAfterRemovals(focusUnit.startOffset, [...removed]),
-      endOffset: mapOffsetAfterRemovals(focusUnit.endOffset, [...removed])
+      startOffset: mapOffsetAfterRemovals(unitFocus.startOffset, [...removed]),
+      endOffset: mapOffsetAfterRemovals(unitFocus.endOffset, [...removed])
     }
     for (const unit of batch) removed.add(unit)
     const source = removeStructuralUnits(beforeSource, [...removed])
@@ -220,14 +229,15 @@ export function createExternalEditTransitionPlan({
       const omitted = addedUnits.filter((unit) => !included.has(unit))
       const source = removeStructuralUnits(afterSource, omitted)
       const focusUnit = batch.at(-1)!
+      const unitFocus = createStructuralUnitFocus(focusUnit)
       frames.push({
         kind: 'add',
         source,
         focus: {
           kind: focusUnit.node.kind,
           preview: focusUnit.node.preview,
-          startOffset: mapOffsetAfterRemovals(focusUnit.startOffset, omitted),
-          endOffset: mapOffsetAfterRemovals(focusUnit.endOffset, omitted)
+          startOffset: mapOffsetAfterRemovals(unitFocus.startOffset, omitted),
+          endOffset: mapOffsetAfterRemovals(unitFocus.endOffset, omitted)
         }
       })
     }
@@ -337,8 +347,8 @@ function createStructuralUnitFocus(
   return {
     kind: unit.node.kind,
     preview: unit.node.preview,
-    startOffset: unit.startOffset,
-    endOffset: unit.endOffset
+    startOffset: unit.focus?.startOffset ?? unit.startOffset,
+    endOffset: unit.focus?.endOffset ?? unit.endOffset
   }
 }
 
@@ -659,7 +669,6 @@ function createTypingAdditionFrames({
 
   return checkpoints.map((checkpoint) => {
     const unit = units[checkpoint.unitIndex]!
-    const unitSource = source.slice(unit.startOffset, unit.endOffset)
     const frameSource = createTypingFrameSource({
       source,
       units,
@@ -673,8 +682,8 @@ function createTypingAdditionFrames({
       focus: {
         kind: unit.node.kind,
         preview: unit.node.preview,
-        startOffset: unit.startOffset,
-        endOffset: unit.startOffset + Math.min(checkpoint.prefixEnd, unitSource.length)
+        startOffset: unit.focus?.startOffset ?? unit.startOffset,
+        endOffset: Math.min(unit.focus?.endOffset ?? unit.endOffset, unit.startOffset + checkpoint.prefixEnd)
       }
     }
   })
@@ -721,7 +730,7 @@ function createTypingCheckpoints({
 
   const slotsByUnit = new Array<number>(units.length).fill(1)
   const typingUnitIndexes = units.flatMap((unit, index) =>
-    isTypingNodeKind(unit.node.kind) ? [index] : []
+    canTypeUnit(unit) ? [index] : []
   )
   let remainingSlots = frameLimit - units.length
   for (
@@ -735,7 +744,7 @@ function createTypingCheckpoints({
 
   return units.flatMap((unit, unitIndex): TypingCheckpoint[] => {
     const unitSource = source.slice(unit.startOffset, unit.endOffset)
-    if (!isTypingNodeKind(unit.node.kind)) {
+    if (!canTypeUnit(unit)) {
       return [{ unitIndex, prefixEnd: unitSource.length, typing: false }]
     }
     return createCappedGraphemeEndOffsets(
@@ -785,8 +794,10 @@ function createCappedGraphemeEndOffsets(
   return offsets
 }
 
-function isTypingNodeKind(kind: DocumentNodeKind): boolean {
-  return TYPING_NODE_KINDS.has(kind)
+function canTypeUnit(unit: StructuralUnit): boolean {
+  // A provider paragraph can contain several code/content calls. Cutting its source
+  // at a grapheme boundary would split Typst expressions and animate unrelated pages.
+  return TYPING_NODE_KINDS.has(unit.node.kind) && unit.node.children.length === 0
 }
 
 function createStructuralUnits(
@@ -905,12 +916,7 @@ function createFallbackFocus(
 ): ExternalEditTransitionFocus {
   const unit = units[0]
   return unit
-    ? {
-        kind: unit.node.kind,
-        preview: unit.node.preview,
-        startOffset: unit.startOffset,
-        endOffset: unit.endOffset
-      }
+    ? createStructuralUnitFocus(unit)
     : {
         kind: 'code',
         preview: '',
