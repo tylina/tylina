@@ -171,3 +171,57 @@ for (const typing of [false, true]) test(`Cherry card ${typing ? 'typing animati
     await page.screenshot({ path: info.outputPath('cherry-card-visual-diff.png') })
   } finally { await api.close() }
 })
+
+for (const slides of [false, true]) test(`independent paragraph edits animate across pages in ${slides ? 'Slides' : 'Document'}`, async ({ page }, info) => {
+  test.setTimeout(120_000)
+  await observeDocumentNavigation(page, 250, ['sourceRangeToRenderedSelectionBoxes'])
+  const before = '#set page(width: 400pt, height: 260pt, margin: 20pt)\n#let wrap(body) = block(body)\n' +
+    '#wrap[#wrap[First _paragraph_ has its old ending.]]\n#pagebreak()\n' +
+    '#wrap[Second _paragraph_ has another old ending.]'
+  const after = before.replace('its old ending', 'a longer, carefully revised ending')
+    .replace('another old ending', 'its own independently revised ending')
+  const api = await startAgentApi((round) => round === 0
+    ? { tool: { name: 'edit', arguments: JSON.stringify({ path: 'Paragraphs.typ', oldText: before, newText: after }) } }
+    : { text: 'Both paragraphs were revised.' })
+  try {
+    await page.addInitScript(() => {
+      localStorage.setItem('tylina.locale', 'en')
+      localStorage.setItem('tylina.getting-started.acknowledged', 'true')
+    })
+    await page.goto('./')
+    await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+    const chooser = page.waitForEvent('filechooser')
+    await webMenuAction(page, 'File', 'Open…')
+    await (await chooser).setFiles({ name: 'Paragraphs.typ', mimeType: 'text/plain', buffer: Buffer.from(before) })
+    await expect.poll(() => savedMain(page)).toBe(before)
+    const settings = await configureAgent(page, api.baseUrl)
+    await settings.locator('.appSettingsClose').click()
+    if (slides) await page.locator('#web-toolbar').getByRole('button', { name: 'Slides', exact: true }).click()
+    await webMenuAction(page, 'Tools', 'Agent')
+    await page.evaluate(() => {
+      const frames: Record<string, string[]> = {}
+      Object.assign(window, { paragraphFrames: frames })
+      new MutationObserver(() => {
+        for (const box of document.querySelectorAll('[data-testid="external-edit-transition-box"][data-motion="extend"]')) {
+          const page = box.closest('[data-page-index]')?.getAttribute('data-page-index')
+          if (page === undefined || page === null) continue
+          const value = box.getAttribute('style') ?? '', values = frames[page] ??= []
+          if (!values.includes(value) && values.length < 100) values.push(value)
+        }
+      }).observe(document.body, { subtree: true, attributes: true, childList: true })
+    })
+    await page.getByLabel('Ask the Agent to work in this document…', { exact: true }).fill('Revise both paragraphs together.')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(page.getByText('Both paragraphs were revised.', { exact: true })).toBeVisible({ timeout: 60_000 })
+    await expect.poll(() => page.evaluate(() => Math.min(...['0', '1'].map((index) => (window as any).paragraphFrames[index]?.length ?? 0))),
+      { timeout: 15_000 }).toBeGreaterThan(1)
+    await expect(page.getByTestId('external-edit-transition')).toHaveCount(0, { timeout: 15_000 })
+    expect(await savedMain(page)).toBe(after)
+    await expect(page.getByTestId('document-preview').locator('.typstPage[data-page-index="1"]')).toBeInViewport()
+    if (slides) await expect.poll(() => page.locator('.slidesSidebarThumbnail').evaluateAll((thumbnails) => {
+      const generations = thumbnails.map((thumbnail) => thumbnail.getAttribute('data-thumbnail-render-generation'))
+      return generations.length === 2 && generations.every(Boolean) && new Set(generations).size === 1
+    })).toBe(true)
+    await page.screenshot({ path: info.outputPath('multi-paragraph-typing.png') })
+  } finally { await api.close() }
+})

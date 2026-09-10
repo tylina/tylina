@@ -79,7 +79,7 @@ placeholder 永远不写 source。
 最终磁盘 snapshot 立即成为 canonical source；
 Document 可以把修改前 source 和 provider 对前后 revision 返回的真实 AST nodes
 投影为一次可丢弃的 external-edit transition。
-transition 先按 source 顺序从后向前移除不再匹配的 nodes，
+结构动画先按 source 顺序从后向前移除不再匹配的 nodes，
 再从前向后加入新 nodes；
 每一帧都使用真实 Typst workspace 编译，并在增量 SVG DOM 确认呈现后才推进。
 当前 frame 的 focus boxes 属于已呈现反馈。
@@ -102,9 +102,12 @@ Document scroll reveal 只在当前变化范围完全离开视口时做最小量
 范围仍有部分可见时不能移动用户视口。
 嵌套内容节点的动画高亮取实际改动源码行与 provider 节点范围的交集，
 不能把连续多页所属的整个顶层段落当作修改位置。
-若前后变化都落在同一个 provider 确认的叶级正文节点内，
-逐字动画保留外层结构及未改的前后缀，只逐步替换实际变化的 Unicode 字素。
-跨节点、外层结构变化或超出快照预算时仍按完整节点播放；不能按纯文字截断 Typst 表达式。
+若前后 provider 节点树结构一致，且叶级正文以外的源码全部相同，
+逐字动画按源码顺序独立处理发生变化的正文节点，保留外层结构及各段未改的前后缀。
+先前段落完成后才处理后续段落，并把源码范围映射到当前中间快照的偏移。
+各段共用帧数、字素划分与完整快照预算；内存预算计入先增长、后缩短时更大的中间快照。
+自适应跳帧不得跨过当前段落的终帧和下一段的首帧；整体取消与存活期限仍然有效。
+节点树或外层结构变化、预算不足时仍按完整节点播放；不能按纯文字截断 Typst 表达式。
 workspace root 或 main file 改变时建立新的 preview session；
 新文档没有 source-backed feedback target 时从第一页顶部开始，
 不能复用上一文档的 scroll、zoom、incremental root 或迟到 reveal。

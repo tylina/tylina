@@ -17,6 +17,8 @@ export interface ExternalEditTransitionFrame {
   focus: ExternalEditTransitionFocus
   previousFocus?: ExternalEditTransitionFocus
   typing?: boolean
+  /** Adjacent checkpoints for one independent text edit. */
+  typingGroup?: number
 }
 
 export interface ExternalEditTransitionPlan {
@@ -155,7 +157,8 @@ export function createExternalEditTransitionPlan({
       )
     : requestedFrameLimit
   if (additionStyle === 'typing') {
-    const textPlan = createTextEditTransitionPlan({ beforeSource, afterSource, beforeNodes, afterNodes, frameLimit })
+    const textPlan = createTextEditTransitionPlan({ beforeSource, afterSource, beforeNodes, afterNodes, frameLimit,
+      sourceUnitBudget: MAX_TYPING_FRAME_SOURCE_UNITS })
     if (textPlan) return textPlan
   }
   if (frameLimit === 1 && removedUnits.length > 0 && addedUnits.length > 0) {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 
-import { createExternalEditAnimationTiming } from '../../../../../packages/editor/src/workspace/external-edit-animation-timing'
+import { createExternalEditAnimationTiming, nextExternalEditFrameIndex } from '../../../../../packages/editor/src/workspace/external-edit-animation-timing'
 
 describe('external edit animation timing', () => {
   test('maps provider-confirmed change volume from three to six seconds', () => {
@@ -37,4 +37,12 @@ describe('external edit animation timing', () => {
       targetFrameMs: 3_000
     })
   })
+})
+
+
+test('slow frames cannot skip the completion or start of an independent paragraph edit', () => {
+  const frames = [0, 0, 0, 1, 1, 2].map((typingGroup) => ({ typingGroup }))
+  expect([0, 2, 3, 4, 5].map((current) => nextExternalEditFrameIndex(frames, current, 8))).toEqual([2, 3, 4, 5, 5])
+  expect(nextExternalEditFrameIndex(frames, 0, 1)).toBe(1)
+  expect(nextExternalEditFrameIndex([{}, {}, {}, {}], 0, 3)).toBe(3)
 })

@@ -56,7 +56,7 @@ for (const depth of [1, 4, 9]) test(`types through ${depth} generic nested conte
   } finally { client.dispose() }
 }, 30_000)
 
-test('changes spanning separate nested paragraphs retain structural animation', async () => {
+test('changes spanning separate nested paragraphs animate independently', async () => {
   const beforeSource = '#let container(body) = block(body)\n#container[First paragraph.\n\nSecond paragraph.]'
   const afterSource = beforeSource.replace('First paragraph.', 'First revised paragraph.').replace('Second paragraph.', 'Second revised paragraph.')
   const filePath = '/workspace/main.typ'
@@ -66,7 +66,40 @@ test('changes spanning separate nested paragraphs retain structural animation', 
     const beforeNodes = await client.documentNodes({ workspace: workspace(beforeSource), filePath })
     const afterNodes = await client.documentNodes({ workspace: workspace(afterSource), filePath })
     const plan = createExternalEditTransitionPlan({ beforeSource, afterSource, beforeNodes, afterNodes, additionStyle: 'typing' })
-    expect(plan.frames.some((frame) => frame.typing)).toBe(false)
+    expect(new Set(plan.frames.map((frame) => frame.typingGroup))).toEqual(new Set([0, 1]))
+    expect(plan.frames.some((frame) => frame.typing)).toBe(true)
+    expect(plan.frames.at(-1)?.source).toBe(afterSource)
+    for (const frame of plan.frames) {
+      if (frame.typingGroup === 0) expect(frame.source).toContain('Second paragraph.')
+      else expect(frame.source).toContain('First revised paragraph.')
+      expect(await client.compileToSvgPages({ workspace: workspace(frame.source) })).toHaveLength(1)
+    }
+  } finally { client.dispose() }
+}, 30_000)
+
+
+test('rebases separate-page ranges after shortening a paragraph, preserving nested wrappers', async () => {
+  const beforeSource = '#set page(width: 400pt, height: 300pt)\n#let shell(body) = block(body)\n' +
+    '#shell[#shell[First _emphasized_ paragraph with extra words.]]\n#pagebreak()\n' +
+    '#shell[Second 中文 paragraph.]'
+  const afterSource = beforeSource.replace(' with extra words', '').replace('Second 中文', 'Second 中文与😀')
+  const filePath = '/workspace/main.typ'
+  const workspace = (source: string) => createWorkspaceState({ rootPath: '/workspace', mainFilePath: filePath, files: { [filePath]: source } })
+  const client = createTinymistSidecarClient({ command, args: ['--serve'], cwd: root })
+  try {
+    const beforeNodes = await client.documentNodes({ workspace: workspace(beforeSource), filePath })
+    const afterNodes = await client.documentNodes({ workspace: workspace(afterSource), filePath })
+    const plan = createExternalEditTransitionPlan({ beforeSource, afterSource, beforeNodes, afterNodes, additionStyle: 'typing' })
+    expect(new Set(plan.frames.map((frame) => frame.typingGroup))).toEqual(new Set([0, 1]))
+    for (const frame of plan.frames) {
+      const state = workspace(frame.source)
+      expect(await client.compileToSvgPages({ workspace: state })).toHaveLength(2)
+      expect(frame.source).toContain('#shell[#shell[First _emphasized_ paragraph')
+      if (frame.focus.startOffset === frame.focus.endOffset) continue
+      const boxes = await client.renderedSelectionBoxesForSourceRanges({ workspace: state,
+        ranges: [{ filePath, startOffset: frame.focus.startOffset, endOffset: frame.focus.endOffset }] })
+      expect(new Set(boxes.flat().map((box) => box.pageIndex))).toEqual(new Set([frame.typingGroup]))
+    }
     expect(plan.frames.at(-1)?.source).toBe(afterSource)
   } finally { client.dispose() }
 }, 30_000)

@@ -27,7 +27,7 @@ import {
   type ExternalEditTransitionPreviewPatch
 } from '../editor/state'
 import { createWorkspacePathKey } from '@tylina/editor-host/workspace-path'
-import { createExternalEditAnimationTiming } from './external-edit-animation-timing'
+import { createExternalEditAnimationTiming, nextExternalEditFrameIndex } from './external-edit-animation-timing'
 
 // Leave room for the 100ms focus-box extension before releasing the final feedback.
 const FINAL_FRAME_MINIMUM_MS = 120
@@ -437,9 +437,8 @@ export function useExternalEditTransition({
       if (transition.frameIndex >= transition.frames.length - 1) {
         finishTransition(transition.id)
       } else {
-        const nextFrameIndex = Math.min(
-          transition.frames.length - 1,
-          transition.frameIndex + resolveAdvanceStride()
+        const nextFrameIndex = nextExternalEditFrameIndex(
+          transition.frames, transition.frameIndex, resolveAdvanceStride()
         )
         setTransitionFrame(transition, nextFrameIndex)
       }
