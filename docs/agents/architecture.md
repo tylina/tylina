@@ -2107,6 +2107,8 @@ Web 的独立应用把历史索引与去重文本对象放在独立 IndexedDB �
   provider structural range 仍决定可视差异的合法边界；
   coarse changed node 可以与 generic source line diff 相交，
   只把节点内部实际变化的行交给 mapping，避免整节点 provenance 产生假阳性。
+  可见区域以同 revision 的 range mapping 为准；光标端点可能落在容器上或没有映射，
+  不能用端点重合、行数或坐标范围过滤掉 provider 返回的变更框。
   编译页面、range 和 boxes 都是 derived view state，
   不进入 canonical source、Monaco、Version History 或持久化；
   也不能从 SVG、DOM、函数名、source 字符形状或可见文字反推。

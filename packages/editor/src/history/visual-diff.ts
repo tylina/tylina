@@ -5,7 +5,6 @@ import {
 } from '@tylina/document-intelligence'
 
 import type {
-  RenderedPosition,
   RenderedSelectionBox,
   RenderedSvgPage,
   TylinaApi
@@ -42,11 +41,7 @@ export type WorkspaceHistoryVisualDiffProvider =
     'compileToSvgPages' |
     'documentNodes' |
     'renderedSelectionBoxesForSourceRanges'
-  > &
-  Partial<Pick<
-    TylinaApi['documentIntelligence'],
-    'renderedPositionsForSourceOffset'
-  >>
+  >
 
 export async function loadWorkspaceHistoryVisualDiff({
   provider,
@@ -214,7 +209,7 @@ async function loadVisualDiffSide({
     }
   }
   if (!workspace) return null
-  const [pages, boxGroups, positionGroups] = await Promise.all([
+  const [pages, boxGroups] = await Promise.all([
     provider.compileToSvgPages({ workspace }),
     ranges.length === 0
       ? Promise.resolve([])
@@ -225,113 +220,16 @@ async function loadVisualDiffSide({
             startOffset: range.startOffset,
             endOffset: range.endOffset
           }))
-        }),
-    provider.renderedPositionsForSourceOffset && ranges.length > 0
-      ? Promise.all(ranges.map(async (range) => ({
-          start: await provider.renderedPositionsForSourceOffset!({
-            workspace,
-            filePath,
-            offset: range.startOffset
-          }),
-          end: await provider.renderedPositionsForSourceOffset!({
-            workspace,
-            filePath,
-            offset: range.endOffset
-          })
-        })))
-      : Promise.resolve(null)
+        })
   ])
   if (pages.length === 0) return null
   return {
     pages,
-    boxes: deduplicateRenderedBoxes(
-      boxGroups.flatMap((boxes, index) => {
-        const positions = positionGroups?.[index]
-        return positions
-          ? localizeRenderedSelectionBoxes({
-              boxes,
-              startPositions: positions.start,
-              endPositions: positions.end
-            })
-          : boxes
-      })
-    ),
+    // The range query owns source-to-render mapping. Caret endpoints can resolve
+    // to enclosing elements (or be absent) and cannot invalidate these boxes.
+    boxes: deduplicateRenderedBoxes(boxGroups.flat()),
     absent: false
   }
-}
-
-export function localizeRenderedSelectionBoxes({
-  boxes,
-  startPositions,
-  endPositions
-}: {
-  boxes: readonly RenderedSelectionBox[]
-  startPositions: readonly RenderedPosition[]
-  endPositions: readonly RenderedPosition[]
-}): RenderedSelectionBox[] {
-  if (boxes.length === 0) return []
-  if (startPositions.length === 0 || endPositions.length === 0) return []
-
-  const collapsed = startPositions.every((start) =>
-    endPositions.some((end) =>
-      start.pageIndex === end.pageIndex &&
-      Math.abs(start.x - end.x) <= 0.5 &&
-      Math.abs(start.y - end.y) <= 0.5
-    )
-  ) && endPositions.every((end) =>
-    startPositions.some((start) =>
-      start.pageIndex === end.pageIndex &&
-      Math.abs(start.x - end.x) <= 0.5 &&
-      Math.abs(start.y - end.y) <= 0.5
-    )
-  )
-  if (collapsed && countRenderedBoxRows(boxes) > 1) {
-    return []
-  }
-
-  const positions = [...startPositions, ...endPositions]
-  const minimumPage = Math.min(...positions.map(({ pageIndex }) => pageIndex))
-  const maximumPage = Math.max(...positions.map(({ pageIndex }) => pageIndex))
-  const minimumPageY = Math.min(...positions
-    .filter(({ pageIndex }) => pageIndex === minimumPage)
-    .map(({ y }) => y))
-  const maximumPageY = Math.max(...positions
-    .filter(({ pageIndex }) => pageIndex === maximumPage)
-    .map(({ y }) => y))
-  const tolerance = Math.max(
-    3,
-    ...positions.map(({ height }) => height * 1.5)
-  )
-  return boxes.filter((box) => {
-    if (box.pageIndex < minimumPage || box.pageIndex > maximumPage) return false
-    if (minimumPage !== maximumPage) {
-      if (
-        box.pageIndex === minimumPage &&
-        box.y < minimumPageY - tolerance
-      ) {
-        return false
-      }
-      if (
-        box.pageIndex === maximumPage &&
-        box.y > maximumPageY + tolerance
-      ) {
-        return false
-      }
-      return true
-    }
-    return (
-      box.y >= minimumPageY - tolerance &&
-      box.y <= maximumPageY + tolerance
-    )
-  })
-}
-
-function countRenderedBoxRows(
-  boxes: readonly RenderedSelectionBox[]
-): number {
-  return new Set(
-    boxes.map((box) => `${box.pageIndex}:${Math.round(box.y * 2)}`)
-  ).size
 }
 
 function deduplicateRenderedBoxes(

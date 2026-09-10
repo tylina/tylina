@@ -114,3 +114,43 @@ for (const harness of ['ai-sdk', 'pi'] as const) test(`${harness} file edits lin
     }
   } finally { await api.close() }
 })
+
+
+test('Cherry card wording edits show their real red and green History regions', async ({ page }, info) => {
+  test.setTimeout(120_000)
+  const api = await startAgentApi((round) => round === 0
+    ? { tool: { name: 'edit', arguments: JSON.stringify({ path: 'demo.typ',
+      oldText: 'under blooming sakura trees', newText: 'beneath the blooming trees' }) } }
+    : { text: 'The card wording was updated.' })
+  try {
+    await page.addInitScript(() => {
+      localStorage.setItem('tylina.locale', 'en')
+      localStorage.setItem('tylina.getting-started.acknowledged', 'true')
+    })
+    await page.goto('./')
+    const root = page.getByTestId('tylina-root')
+    await expect(root).toHaveAttribute('data-compile-status', 'success')
+    await webMenuAction(page, 'Templates', 'Browse templates…')
+    const gallery = page.getByRole('dialog', { name: 'Templates', exact: true })
+    await gallery.getByPlaceholder('Search templates').fill('Cherry')
+    await gallery.locator('.templateGalleryCardMain').first().click()
+    await gallery.getByRole('button', { name: 'Open as Draft', exact: true }).click()
+    await expect(gallery).toBeHidden()
+    await expect(root).toHaveAttribute('data-compile-status', 'success', { timeout: 60_000 })
+    const settings = await configureAgent(page, api.baseUrl)
+    await settings.locator('.appSettingsClose').click()
+    await webMenuAction(page, 'Tools', 'Agent')
+    await page.getByLabel('Ask the Agent to work in this document…', { exact: true }).fill('Reword the Hanami paragraph.')
+    await page.getByRole('button', { name: 'Send', exact: true }).click()
+    await expect(page.getByText('The card wording was updated.', { exact: true })).toBeVisible({ timeout: 60_000 })
+    await expect.poll(() => savedMain(page)).toContain('beneath the blooming trees')
+    const activity = page.locator('details.workspaceAgentActivity').first()
+    if (await activity.count() && !await activity.evaluate((element) => (element as HTMLDetailsElement).open)) await activity.locator(':scope > summary').click()
+    await page.getByRole('button', { name: 'Review changes', exact: true }).click()
+    const diff = page.getByTestId('history-visual-diff')
+    await expect(diff).toBeVisible({ timeout: 60_000 })
+    await expect(diff.locator('.workspaceHistoryVisualChangeBox')).toHaveCount(4)
+    await expect(diff.locator('.workspaceHistoryVisualPage')).toHaveCount(2)
+    await page.screenshot({ path: info.outputPath('cherry-card-visual-diff.png') })
+  } finally { await api.close() }
+})

@@ -1,4 +1,5 @@
 import { resolve } from 'node:path'
+import { readFile } from 'node:fs/promises'
 import { describe, expect, test } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
@@ -88,6 +89,29 @@ describe('Workspace History rendered visual diff with Tinymist', () => {
       client.dispose()
     }
   }, 30_000)
+
+  test('maps a paragraph edit inside a bundled slide card', async () => {
+    const theme = resolve(repoRootPath, 'apps/desktop/resources/skills/_shared/slides/themes/custom-plain/cherry')
+    const beforeSource = await readFile(resolve(theme, 'demo.typ'), 'utf8')
+    const afterSource = beforeSource.replace('under blooming sakura trees', 'beneath the blooming trees')
+    const templatePath = '/workspace/template.typ'
+    const template = await readFile(resolve(theme, 'template.typ'), 'utf8')
+    const files = { [mainFilePath]: afterSource, [templatePath]: template }
+    const workspace = createWorkspaceState({ rootPath: '/workspace', mainFilePath, files })
+    const client = createTinymistSidecarClient({ command: sidecarCommand, args: ['--serve'], cwd: repoRootPath })
+    try {
+      const result = await loadWorkspaceHistoryVisualDiff({ provider: client, workspace, filePath: mainFilePath,
+        version: { entry: { id: 'card-edit', createdAt: 2, updatedAt: 2, sourceRevision: 2,
+          mainFilePath, contentHash: 'e'.repeat(64), changes: [{ path: mainFilePath, kind: 'modified', addedLines: 1, removedLines: 1 }] },
+          previousFiles: { ...files, [mainFilePath]: beforeSource }, files } })
+      expect(result.status).toBe('available')
+      if (result.status !== 'available') return
+      expect(result.diff.before.boxes.length).toBeGreaterThan(0)
+      expect(result.diff.after.boxes.length).toBeGreaterThan(0)
+      expect([...new Set(result.diff.before.boxes.map((box) => box.pageIndex))]).toEqual([3])
+      expect([...new Set(result.diff.after.boxes.map((box) => box.pageIndex))]).toEqual([3])
+    } finally { client.dispose() }
+  }, 60_000)
 
   test('rejects a comment-only source change with no rendered range', async () => {
     const beforeSource = [
