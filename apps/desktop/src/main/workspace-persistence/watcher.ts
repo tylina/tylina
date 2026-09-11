@@ -62,7 +62,8 @@ export function createWorkspaceFolderWatcher({
   }
 
   let watcher: Pick<FSWatcher, 'close' | 'on'> | null = null
-  const admitted = !watchPath && process.platform === 'darwin'
+  // Linux's recursive Node watcher may retain the old inode after atomic replacement.
+  const admitted = !watchPath && (process.platform === 'darwin' || process.platform === 'linux')
     ? createAdmittedFileWatcher({ rootPath, paths: filePaths,
         onInvalidate: path => scheduleInvalidate(relative(normalizedRootPath, path)) })
     : null

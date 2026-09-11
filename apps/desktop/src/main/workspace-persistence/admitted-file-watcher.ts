@@ -2,7 +2,7 @@ import { watch, type FSWatcher } from 'node:fs'
 import { lstat, realpath } from 'node:fs/promises'
 import { isAbsolute, relative, sep } from 'node:path'
 
-/** Supplement FSEvents for admitted files only: no tree scan, polling or retained file bytes. */
+/** Supplement directory backends for admitted files only: no tree scan, polling or retained file bytes. */
 export function createAdmittedFileWatcher({ rootPath, paths, onInvalidate }: {
   rootPath: string
   paths: readonly string[]

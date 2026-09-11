@@ -187,6 +187,8 @@ jobs:
       # Browser tests have their own WASM build prerequisites.
       - name: Check desktop application types
         run: pnpm --filter @tylina/desktop exec tsc --noEmit -p tsconfig.build.json
+      - name: Verify file watching after atomic saves
+        run: pnpm --filter @tylina/desktop exec vitest run tests/main/workspace-persistence/watcher-replacement.test.ts
       - name: Build desktop application
         run: pnpm --filter @tylina/desktop exec electron-vite build
       - name: Build and stage native runtime

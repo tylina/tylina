@@ -1776,11 +1776,12 @@ main 为当前 File、Workspace 和已持久化 Draft 维护一个文件系统 w
 watch burst 合并为一次 invalidation，
 原子保存临时路径归一化到最终目标，
 无法确定具体路径时请求完整 refresh；
-macOS 为已经 admission 的正文和已加载资源补充 Node 文件监听，接收 exclusive-link 发布后的删除通知，
-避免 FSEvents 漏报；文件替换后重新绑定 inode，关闭或移出 admission 时释放句柄。
+macOS、Linux 为已经 admission 的正文和已加载资源补充 Node 文件监听，
+接收 exclusive-link 发布后的删除通知，并在原子替换后重新绑定 inode；
+避免 FSEvents 漏报和 Linux 递归监听保留旧 inode，关闭或移出 admission 时释放句柄。
 监听列表只由当前 canonical 文件与已加载资源产生，不递归枚举目录，也不读取文件字节；
 未打开资源、目录索引与 `.git` 等无关内容不因此进入监听列表。正文变化不重启监听。
-Windows、Linux 保留 Node 目录监听；所有平台在切换工作区后丢弃旧监听的初始化失败并释放其订阅。
+所有平台保留 Node 目录监听；切换工作区后丢弃旧监听的初始化失败并释放其订阅。
 Draft 的物理 app-data path 映射回稳定的虚拟 workspace path。
 renderer 的 File/Workspace Save/Restore 与 Draft session 内容写入共用一条 workspace 写队列。
 main 对 Draft 内容写入返回 `saved` 或 `conflict`；

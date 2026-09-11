@@ -1,6 +1,6 @@
 {
   "name": "tylina",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "A document-first desktop editor for Typst.",
   "private": true,
   "type": "module",
