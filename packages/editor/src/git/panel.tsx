@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
 import IconHistory from '@tabler/icons-react/dist/esm/icons/IconHistory.mjs'
 import IconUser from '@tabler/icons-react/dist/esm/icons/IconUser.mjs'
@@ -16,18 +16,27 @@ import { GitSync } from './sync'
 import './style.css'
 import './history.css'
 
-export function GitPanel({ api, rootPath, headerActions }: { api: WorkspaceGitApi; rootPath: string; headerActions: HTMLElement | null }) {
+export function GitPanel({ api, rootPath, prepareBranchSwitch, headerActions }: {
+  api: WorkspaceGitApi; rootPath: string; prepareBranchSwitch(rootPath: string): Promise<boolean>
+  headerActions: HTMLElement | null
+}) {
   const t = useGitLocale(), { status, busy, error, run, refresh } = useGitPanel(api, rootPath)
   const openHistory = useGitHistoryNavigation()
   const messageKey = `tylina:git-message:${rootPath}`
   const [message, updateMessage] = useState(() => { try { return sessionStorage.getItem(messageKey) ?? '' } catch { return '' } })
   const setMessage = (value: string) => { updateMessage(value); try { sessionStorage.setItem(messageKey, value) } catch { /* Keep the draft in memory. */ } }
-  const [author, setAuthor] = useState(() => api.author() ?? { name: '', email: '' })
+  const [author, setAuthor] = useState(() => api.localNative ? { name: '', email: '' } : api.author() ?? { name: '', email: '' })
   const [editingAuthor, setEditingAuthor] = useState(false)
   const [accountOpen, setAccountOpen] = useState(false)
   const [diff, setDiff] = useState<{ value: WorkspaceGitDiff; area: 'staged' | 'unstaged'; returnFocus: HTMLElement | null } | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   const pendingFocus = useRef<{ element: HTMLElement | null; revision: number; path?: string } | null>(null)
+  useEffect(() => {
+    if (!status || editingAuthor) return
+    const configured = api.author()
+    if (!configured) return
+    setAuthor((current) => current.name.trim() || current.email.trim() ? current : configured)
+  }, [api, status, editingAuthor])
   useLayoutEffect(() => {
     const pending = pendingFocus.current
     if (!pending || !status || status.revision === pending.revision) return
@@ -50,11 +59,16 @@ export function GitPanel({ api, rootPath, headerActions }: { api: WorkspaceGitAp
   }
   return <div className="gitPanel" ref={panel} aria-busy={busy}>
     <GitSync api={api} status={status} busy={busy} run={run} refresh={refresh} connect={() => setAccountOpen(true)}
+      prepareBranchSwitch={prepareBranchSwitch}
       headerActions={headerActions}
       onHistory={api.history && openHistory ? () => openHistory(rootPath) : undefined} />
     {error ? <p className="gitError" role="alert">{error}</p> : null}
-    {busy ? <div className="gitOperation" role="status"><span aria-hidden="true" className="gitProgress" /><button type="button" onClick={() => api.cancel()}>{t.cancel}</button></div> : null}
-    {!status ? <p className="gitHint">{t.loading}</p> : !status.repository ? <div className="gitInitialize"><p>{t.initializeHint}</p>
+    {busy ? <div className="gitOperation" role="status"><span aria-hidden="true" className="gitProgress" />
+      {!api.localNative ? <button type="button" onClick={() => api.cancel()}>{t.cancel}</button> : null}
+    </div> : null}
+    {!status ? <p className="gitHint">{t.loading}</p> : status.availability === 'workspace-required'
+      ? <p className="gitInitializeHint">{t.workspaceRequiredHint}</p>
+      : !status.repository ? <div className="gitInitialize"><p>{api.localNative ? t.initializeNativeHint : t.initializeHint}</p>
       <button type="button" disabled={busy} onClick={() => void run(() => api.initialize(rootPath))}>{t.initialize}</button></div> : <>
       <form className="gitCommit" onSubmit={(event) => { event.preventDefault(); commit() }}>
         <GitCommitMessage label={t.message} value={message} onChange={setMessage} onCommit={commit} />
@@ -62,7 +76,7 @@ export function GitPanel({ api, rootPath, headerActions }: { api: WorkspaceGitAp
           <label>{t.name}<input autoFocus aria-label={t.name} autoComplete="name" value={author.name} onChange={(event) => setAuthor({ ...author, name: event.currentTarget.value })} /></label>
           <label>{t.email}<input aria-label={t.email} autoComplete="email" type="email" value={author.email} onChange={(event) => setAuthor({ ...author, email: event.currentTarget.value })} /></label>
         </fieldset> : null}
-        <div className="gitCommitActions"><button className="gitCommitButton" type="submit" aria-label={t.commit} title={status.remoteCapabilities?.push === false ? t.localCommitHint : t.commitHint}
+        <div className="gitCommitActions"><button className="gitCommitButton" type="submit" aria-label={t.commit} title={status.remoteCapabilities?.push === false ? t.localCommitHint : api.localNative ? t.localNativeCommitHint : t.commitHint}
           disabled={busy || !message.trim() || !status.staged.length}><IconCheck size={14} />{t.commitShort}</button>
           <button type="button" className="gitAuthor" aria-label={t.editAuthor} title={`${t.editAuthor}${author.name ? ` · ${author.name}` : ''}`}
             aria-expanded={editingAuthor} onClick={() => setEditingAuthor(!editingAuthor)}><IconUser size={15} /></button></div>
@@ -78,6 +92,9 @@ export function GitPanel({ api, rootPath, headerActions }: { api: WorkspaceGitAp
         <ol>{status.commits.map((commit) => <li key={commit.oid}><button type="button" disabled={!api.history || !openHistory} title={commit.message}
           onClick={() => openHistory?.(rootPath, commit.oid)}><IconHistory size={13} /><span>{commit.message.split('\n')[0]}</span><code>{commit.oid.slice(0, 7)}</code><IconChevronRight size={12} /></button></li>)}</ol></section> : null}
     </>}
+    {status?.repoRootPath && status.repoRootPath !== status.rootPath ? <p className="gitRepositoryRoot" title={status.repoRootPath}>
+      {t.repositoryRoot}: <code>{status.repoRootPath}</code>
+    </p> : null}
     {status && api.account && status.remoteCapabilities?.account !== false ? <footer className="gitAccountEntry"><button type="button" disabled={busy} onClick={() => setAccountOpen(true)}
       title={account ? t.account : t.connect}><IconBrandGithub size={15} /><span>{account ? account.login : t.connect}</span><IconChevronRight size={12} /></button></footer> : null}
     {status?.remoteCapabilities?.push === false ? <p className="gitHint gitRemoteHint">{t.remoteReadOnly}</p> : null}

@@ -1,3 +1,4 @@
+import { CompilerFeatureSetting } from './compiler-settings'
 import IconAdjustments from '@tabler/icons-react/dist/esm/icons/IconAdjustments.mjs'
 import IconBrain from '@tabler/icons-react/dist/esm/icons/IconBrain.mjs'
 import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
@@ -25,6 +26,10 @@ import {
 } from 'react'
 import type { JSX, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 
+import {
+  MAX_EDITOR_TYPOGRAPHY_FONT_SIZE,
+  MIN_EDITOR_TYPOGRAPHY_FONT_SIZE
+} from '@tylina/editor-host/editor-settings'
 import type {
   ColorThemePreference,
   DocumentBlockControlMode,
@@ -61,6 +66,9 @@ export interface AppSettingsValues {
   smoothCaretAnimationEnabled: boolean
   externalEditAnimationMode: ExternalEditAnimationMode
   mathConversion: MathConversionPreference
+  sourceFontFamily: string
+  sourceFontSize: number
+  aiFontSize: number
 }
 
 export type AppSettingsUpdate =
@@ -72,6 +80,8 @@ export type AppSettingsUpdate =
   | { id: 'smooth-caret'; value: boolean }
   | { id: 'external-edits'; value: ExternalEditAnimationMode }
   | { id: 'math-conversion'; value: MathConversionPreference }
+  | { id: 'source-font-family'; value: string }
+  | { id: 'source-font-size' | 'ai-font-size'; value: number }
 
 export function AppSettingsModal({
   initialCategory = 'general',
@@ -305,6 +315,8 @@ function SettingsItem({
   onUpdate(update: AppSettingsUpdate): Promise<void>
 }): JSX.Element {
   const { t } = useI18n()
+  if (id === 'compiler-html') return <CompilerFeatureSetting feature="html" />
+  if (id === 'compiler-a11y-extras') return <CompilerFeatureSetting feature="a11y-extras" />
   if (id === 'agent-summary') {
     return <AgentSettingsItem settings={agentSettings} />
   }
@@ -378,6 +390,23 @@ function createSettingControl({
         ['line-break', t('settings.enter.line')]
       ]}
       onChange={(value) => onUpdate({ id: 'enter-behavior', value })}
+    />
+  }
+  if (id === 'source-font-family') {
+    return <SettingsTextInput
+      value={values.sourceFontFamily}
+      label={t('settings.sourceFontFamily')}
+      disabled={disabled}
+      onChange={(value) => onUpdate({ id: 'source-font-family', value })}
+    />
+  }
+  if (id === 'source-font-size' || id === 'ai-font-size') {
+    const source = id === 'source-font-size'
+    return <SettingsNumberInput
+      value={source ? values.sourceFontSize : values.aiFontSize}
+      label={t(source ? 'settings.sourceFontSize' : 'settings.aiFontSize')}
+      disabled={disabled}
+      onChange={(value) => onUpdate({ id, value })}
     />
   }
   if (id === 'block-controls') {
@@ -496,6 +525,107 @@ function SettingsSelect<Value extends string>({
   )
 }
 
+function SettingsTextInput({
+  value,
+  label,
+  disabled,
+  onChange
+}: {
+  value: string
+  label: string
+  disabled: boolean
+  onChange(value: string): Promise<void>
+}): JSX.Element {
+  const [draft, setDraft] = useState(value)
+  const isEditingRef = useRef(false)
+  useEffect(() => {
+    if (!isEditingRef.current) setDraft(value)
+  }, [value])
+  return (
+    <input
+      type="text"
+      value={draft}
+      maxLength={256}
+      aria-label={label}
+      disabled={disabled}
+      onFocus={() => { isEditingRef.current = true }}
+      onChange={(event) => {
+        const next = event.currentTarget.value
+        setDraft(next)
+        const trimmed = next.trim()
+        if (
+          trimmed &&
+          trimmed.length <= 256 &&
+          !/[\u0000-\u001f\u007f]/u.test(trimmed)
+        ) {
+          void onChange(trimmed)
+        }
+      }}
+      onBlur={() => {
+        isEditingRef.current = false
+        const trimmed = draft.trim()
+        if (!trimmed) {
+          setDraft(value)
+        } else if (trimmed.length <= 256 && !/[\u0000-\u001f\u007f]/u.test(trimmed)) {
+          setDraft(trimmed)
+          void onChange(trimmed)
+        } else {
+          setDraft(value)
+        }
+      }}
+    />
+  )
+}
+
+function SettingsNumberInput({
+  value,
+  label,
+  disabled,
+  onChange
+}: {
+  value: number
+  label: string
+  disabled: boolean
+  onChange(value: number): Promise<void>
+}): JSX.Element {
+  const [draft, setDraft] = useState(String(value))
+  useEffect(() => setDraft(String(value)), [value])
+  return (
+    <input
+      type="number"
+      min={MIN_EDITOR_TYPOGRAPHY_FONT_SIZE}
+      max={MAX_EDITOR_TYPOGRAPHY_FONT_SIZE}
+      step={1}
+      value={draft}
+      aria-label={label}
+      disabled={disabled}
+      onChange={(event) => {
+        const next = event.currentTarget.value
+        setDraft(next)
+        if (!next) return
+        const parsed = Number(next)
+        if (
+          Number.isInteger(parsed) &&
+          parsed >= MIN_EDITOR_TYPOGRAPHY_FONT_SIZE &&
+          parsed <= MAX_EDITOR_TYPOGRAPHY_FONT_SIZE
+        ) {
+          void onChange(parsed)
+        }
+      }}
+      onBlur={() => {
+        const parsed = Number(draft)
+        if (
+          !Number.isInteger(parsed) ||
+          parsed < MIN_EDITOR_TYPOGRAPHY_FONT_SIZE ||
+          parsed > MAX_EDITOR_TYPOGRAPHY_FONT_SIZE
+        ) {
+          setDraft(String(value))
+        }
+      }}
+    />
+  )
+}
+
 function SettingsSwitch({
   checked,
   label,
@@ -542,6 +672,9 @@ function getItemIcon(item: SettingsItemId): JSX.Element {
     case 'appearance': return <IconPalette {...props} />
     case 'language': return <IconLanguage {...props} />
     case 'enter-behavior': return <IconTypography {...props} />
+    case 'source-font-family': return <IconTypography {...props} />
+    case 'source-font-size': return <IconCode {...props} />
+    case 'ai-font-size': return <IconSparkles {...props} />
     case 'block-controls': return <IconAdjustments {...props} />
     case 'smooth-caret': return <IconClockEdit {...props} />
     case 'whitespace': return <IconEye {...props} />
@@ -552,7 +685,8 @@ function getItemIcon(item: SettingsItemId): JSX.Element {
     case 'agent-summary': return <IconRobot {...props} />
     case 'mcp-servers': return <IconBrain {...props} />
     case 'built-in-skills': return <IconSparkles {...props} />
-    case 'advanced-summary': return <IconCode {...props} />
+    case 'compiler-html':
+    case 'compiler-a11y-extras': return <IconCode {...props} />
   }
 }
 

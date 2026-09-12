@@ -35,6 +35,8 @@ describe('AppSettingsModal', () => {
       findButton(container, 'Editing & Input').click()
     })
     expect(text(container)).toContain('Smooth caret animation')
+    expect(text(container)).toContain('Source font family')
+    expect(text(container)).toContain('Agent message and prompt size')
 
     await act(async () => {
       container.querySelector<HTMLButtonElement>('[role="switch"]')?.click()
@@ -43,6 +45,35 @@ describe('AppSettingsModal', () => {
       id: 'smooth-caret',
       value: false
     })
+  })
+
+  test('updates source family and source/Agent text sizes from Editing settings', async () => {
+    const { container, onUpdate } = renderSettings()
+    await act(async () => findButton(container, 'Editing & Input').click())
+
+    const family = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Source font family"]'
+    )
+    expect(family?.value).toBe(values.sourceFontFamily)
+    await act(async () => {
+      setInputValue(family, 'Cascadia Mono, monospace')
+    })
+    expect(onUpdate).toHaveBeenCalledWith({
+      id: 'source-font-family',
+      value: 'Cascadia Mono, monospace'
+    })
+
+    const sourceSize = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Source font size"]'
+    )
+    await act(async () => setInputValue(sourceSize, '16'))
+    expect(onUpdate).toHaveBeenCalledWith({ id: 'source-font-size', value: 16 })
+
+    const aiSize = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Agent message and prompt size"]'
+    )
+    await act(async () => setInputValue(aiSize, '15'))
+    expect(onUpdate).toHaveBeenCalledWith({ id: 'ai-font-size', value: 15 })
   })
 
   test('searches across categories and clears search before closing', async () => {
@@ -149,6 +180,17 @@ function findButton(container: HTMLElement, label: string): HTMLButtonElement {
   return button
 }
 
+function setInputValue(input: HTMLInputElement | null, value: string): void {
+  if (!input) throw new Error('Expected settings input')
+  const setter = Object.getOwnPropertyDescriptor(
+    HTMLInputElement.prototype,
+    'value'
+  )?.set
+  setter?.call(input, value)
+  input.dispatchEvent(new Event('input', { bubbles: true }))
+  input.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
 function text(container: HTMLElement): string {
   return container.textContent?.replace(/\s+/g, ' ') ?? ''
 }
@@ -161,5 +203,8 @@ const values: AppSettingsValues = {
   documentEnterBehavior: 'paragraph-break',
   smoothCaretAnimationEnabled: true,
   externalEditAnimationMode: 'adaptive',
-  mathConversion: 'native-typst'
+  mathConversion: 'native-typst',
+  sourceFontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
+  sourceFontSize: 13,
+  aiFontSize: 11
 }

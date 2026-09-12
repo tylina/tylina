@@ -1,4 +1,8 @@
 import { useEditorHost } from '../../app/editor-host'
+import {
+  scaleSourceEditorLineHeight,
+  useEditorTypographyPreferences
+} from '../../app/typography'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { CSSProperties, JSX } from 'react'
@@ -75,6 +79,7 @@ export function DocumentPreambleArea({
   onExitToDocument(direction: 'right' | 'down'): void
 }): JSX.Element {
   const host = useEditorHost()
+  const { preferences: typography } = useEditorTypographyPreferences(host?.editorSettings)
   const handoffContext = useContext(SourceLensInputHandoffContext)
   const handoff = handoffContext?.handoff
   const inputPending = Boolean(handoffContext?.compositionActive ||
@@ -136,12 +141,15 @@ export function DocumentPreambleArea({
         contextmenu: true,
         fixedOverflowWidgets: true,
         folding: false,
-        fontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
-        fontSize: 13,
+        fontFamily: typography.sourceFontFamily,
+        fontSize: typography.sourceFontSize,
         glyphMargin: false,
         inlayHints: { enabled: 'off' },
         lineDecorationsWidth: 10,
-        lineHeight: PREAMBLE_LINE_HEIGHT_PX,
+        lineHeight: scaleSourceEditorLineHeight(
+          PREAMBLE_LINE_HEIGHT_PX,
+          typography.sourceFontSize
+        ),
         lineNumbers: 'on',
         lineNumbersMinChars: 5,
         minimap: { enabled: false },
@@ -454,6 +462,17 @@ export function DocumentPreambleArea({
       modelRef.current = null
     }
   }, [sessionId])
+
+  useEffect(() => {
+    editorRef.current?.updateOptions({
+      fontFamily: typography.sourceFontFamily,
+      fontSize: typography.sourceFontSize,
+      lineHeight: scaleSourceEditorLineHeight(
+        PREAMBLE_LINE_HEIGHT_PX,
+        typography.sourceFontSize
+      )
+    })
+  }, [typography.sourceFontFamily, typography.sourceFontSize])
 
   useEffect(() => {
     const editor = editorRef.current

@@ -1,0 +1,53 @@
+import { describe, expect, test } from 'vitest'
+
+import {
+  DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES,
+  MAX_EDITOR_TYPOGRAPHY_FONT_SIZE,
+  MIN_EDITOR_TYPOGRAPHY_FONT_SIZE,
+  normalizeEditorTypographyPreferences
+} from '../src/editor-settings'
+
+describe('editor typography preferences', () => {
+  test('keeps the current source and Agent font defaults', () => {
+    expect(DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES).toMatchObject({
+      sourceFontSize: 13,
+      aiFontSize: 11
+    })
+  })
+
+  test('accepts a custom family and rounds bounded text sizes', () => {
+    expect(normalizeEditorTypographyPreferences({
+      sourceFontFamily: ' Cascadia Mono, monospace ',
+      sourceFontSize: 16.4,
+      aiFontSize: 15.6
+    })).toEqual({
+      sourceFontFamily: 'Cascadia Mono, monospace',
+      sourceFontSize: 16,
+      aiFontSize: 16
+    })
+  })
+
+  test('rejects invalid families and sizes outside the supported range', () => {
+    const valid = { ...DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES }
+    expect(normalizeEditorTypographyPreferences({
+      ...valid,
+      sourceFontFamily: '  '
+    })).toBeNull()
+    expect(normalizeEditorTypographyPreferences({
+      ...valid,
+      sourceFontFamily: 'a'.repeat(257)
+    })).toBeNull()
+    expect(normalizeEditorTypographyPreferences({
+      ...valid,
+      sourceFontSize: MIN_EDITOR_TYPOGRAPHY_FONT_SIZE - 1
+    })).toBeNull()
+    expect(normalizeEditorTypographyPreferences({
+      ...valid,
+      aiFontSize: MAX_EDITOR_TYPOGRAPHY_FONT_SIZE + 1
+    })).toBeNull()
+    expect(normalizeEditorTypographyPreferences({
+      ...valid,
+      sourceFontSize: Number.NaN
+    })).toBeNull()
+  })
+})

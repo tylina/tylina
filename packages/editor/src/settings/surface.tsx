@@ -13,6 +13,10 @@ import { useExternalEditAnimationMode } from '../app/external-edit-animation'
 import { useI18n } from '../app/locale'
 import { useMathConversionPreference } from '../app/math-conversion'
 import { useSmoothCaretAnimation } from '../app/smooth-caret-animation'
+import {
+  updateEditorTypographyPreferences,
+  useEditorTypographyPreferences
+} from '../app/typography'
 import { useWhitespaceHintDisplay } from '../app/whitespace-hints'
 import { useWorkspaceAgentCatalog } from '../workspace-agent/agent-catalog'
 import {
@@ -75,6 +79,7 @@ function ConnectedAppSettingsModal({
   const smoothCaretAnimationEnabled = useSmoothCaretAnimation(api)
   const externalEditAnimationMode = useExternalEditAnimationMode(api)
   const mathConversion = useMathConversionPreference(api).mode
+  const { preferences: typography } = useEditorTypographyPreferences(api)
   const agentCatalog = useWorkspaceAgentCatalog({
     api: agentApi,
     enabled: Boolean(agentApi)
@@ -113,6 +118,16 @@ function ConnectedAppSettingsModal({
         return api.updateExternalEditAnimationMode(update.value)
       case 'math-conversion':
         return api.updateMathConversion(update.value)
+      case 'source-font-family':
+        return updateEditorTypographyPreferences(api, {
+          sourceFontFamily: update.value
+        })
+      case 'source-font-size':
+        return updateEditorTypographyPreferences(api, {
+          sourceFontSize: update.value
+        })
+      case 'ai-font-size':
+        return updateEditorTypographyPreferences(api, { aiFontSize: update.value })
     }
   }, [api])
 
@@ -127,7 +142,10 @@ function ConnectedAppSettingsModal({
         documentEnterBehavior,
         smoothCaretAnimationEnabled,
         externalEditAnimationMode,
-        mathConversion
+        mathConversion,
+        sourceFontFamily: typography.sourceFontFamily,
+        sourceFontSize: typography.sourceFontSize,
+        aiFontSize: typography.aiFontSize
       }}
       agentSettings={agentApi
         ? {

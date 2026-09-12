@@ -1,3 +1,4 @@
+import { compilerFeaturesKey, normalizeExperimentalCompilerFeatures } from '@tylina/document-intelligence'
 import { createOwnedLspRequest } from '@tylina/editor-host/owned-lsp-request'
 import type { WorkspaceState } from '@tylina/document-intelligence'
 
@@ -114,6 +115,9 @@ export function createSourceEditorLanguageServiceSession({
   })
   let initializePromise: ReturnType<typeof createOwnedLspRequest> | null = null
   let initializedWorkspaceRootUri: string | null = null
+  let configuredFeatures = '[]'
+  let requestedFeatures = '[]'
+  let configurePromise: Promise<void> = Promise.resolve()
   let workspaceSessionGeneration = 0
   const syncedResourceContentsByUri: SyncedResourceContentsByUri = new Map()
   let pinnedMainFilePath: string | null = null
@@ -141,7 +145,9 @@ export function createSourceEditorLanguageServiceSession({
     await syncWorkspaceResources({
       client,
       workspace,
-      syncedResourceContentsByUri, signal
+      syncedResourceContentsByUri,
+      isCurrent: () => isCurrentWorkspaceSession(sessionToken),
+      signal
     })
     signal?.throwIfAborted()
     if (!isCurrentWorkspaceSession(sessionToken)) {
@@ -150,7 +156,9 @@ export function createSourceEditorLanguageServiceSession({
     await closeStaleWorkspaceDocuments({
       client,
       documents: createWorkspaceSyncDocuments({ workspace, activeDocument: document }),
-      protectedUris: protectedEphemeralUris, signal
+      protectedUris: protectedEphemeralUris,
+      isCurrent: () => isCurrentWorkspaceSession(sessionToken),
+      signal
     })
     signal?.throwIfAborted()
     if (!isCurrentWorkspaceSession(sessionToken)) {
@@ -160,7 +168,9 @@ export function createSourceEditorLanguageServiceSession({
       client,
       workspace,
       activeDocument: document,
-      activeContentChanges: contentChanges, signal
+      activeContentChanges: contentChanges,
+      isCurrent: () => isCurrentWorkspaceSession(sessionToken),
+      signal
     })
     signal?.throwIfAborted()
     if (!isCurrentWorkspaceSession(sessionToken)) {
@@ -170,6 +180,7 @@ export function createSourceEditorLanguageServiceSession({
       client,
       workspace,
       signal,
+      isCurrent: () => isCurrentWorkspaceSession(sessionToken),
       pinnedMainFilePathRef: {
         get: () => pinnedMainFilePath,
         set: (filePath) => {
@@ -183,6 +194,9 @@ export function createSourceEditorLanguageServiceSession({
   async function ensureInitialized(workspace: WorkspaceState, signal?: AbortSignal): Promise<WorkspaceSessionToken | null> {
     if (disposed) return null
     const languageServiceWorkspace = createSourceEditorLanguageServiceWorkspace(workspace)
+    const features = normalizeExperimentalCompilerFeatures(workspace.experimentalFeatures)
+    const featuresKey = compilerFeaturesKey(features)
+    requestedFeatures = featuresKey
     if (
       initializePromise &&
       (initializePromise.cancelled || initializedWorkspaceRootUri !== languageServiceWorkspace.rootUri)
@@ -225,13 +239,24 @@ export function createSourceEditorLanguageServiceSession({
 
     const sessionToken = {
       generation: workspaceSessionGeneration,
-      rootUri: languageServiceWorkspace.rootUri
+      rootUri: languageServiceWorkspace.rootUri,
+      featuresKey
     }
     await initializePromise.wait(signal)
     if (!isCurrentWorkspaceSession(sessionToken)) {
       return null
     }
-    return sessionToken
+    if (configuredFeatures !== featuresKey) {
+      configuredFeatures = featuresKey
+      configurePromise = configurePromise.catch(() => undefined).then(async () => {
+        if (!isCurrentWorkspaceSession(sessionToken)) return
+        await transport.notify('workspace/didChangeConfiguration', {
+          settings: { typstExtraArgs: features.flatMap(feature => ['--features', feature]) }
+        })
+      }).catch(error => { configuredFeatures = ''; throw error })
+    }
+    await configurePromise
+    return isCurrentWorkspaceSession(sessionToken) ? sessionToken : null
   }
 
   function resetLanguageServiceWorkspaceState(): void {
@@ -240,6 +265,8 @@ export function createSourceEditorLanguageServiceSession({
     syncedResourceContentsByUri.clear()
     pinnedMainFilePath = null
     initializePromise = null
+    configuredFeatures = '[]'
+    configurePromise = Promise.resolve()
     initializedWorkspaceRootUri = null
     supportsCompletionItemResolve = false
   }
@@ -293,18 +320,25 @@ export function createSourceEditorLanguageServiceSession({
           await syncWorkspaceResources({
             client,
             workspace,
-            syncedResourceContentsByUri
+            syncedResourceContentsByUri,
+            isCurrent: () => isCurrentWorkspaceSession(sessionToken)
           })
           if (!isCurrentWorkspaceSession(sessionToken)) {
             throw new Error('Tinymist workspace changed while preparing completion')
           }
-          await syncWorkspaceDocuments({ client, workspace, activeDocument: document })
+          await syncWorkspaceDocuments({
+            client,
+            workspace,
+            activeDocument: document,
+            isCurrent: () => isCurrentWorkspaceSession(sessionToken)
+          })
           if (!isCurrentWorkspaceSession(sessionToken)) {
             throw new Error('Tinymist workspace changed while preparing completion')
           }
           await pinWorkspaceMainFile({
             client,
             workspace,
+            isCurrent: () => isCurrentWorkspaceSession(sessionToken),
             pinnedMainFilePathRef: {
               get: () => pinnedMainFilePath,
               set: (filePath) => {
@@ -312,6 +346,9 @@ export function createSourceEditorLanguageServiceSession({
               }
             }
           })
+          if (!isCurrentWorkspaceSession(sessionToken)) {
+            throw new Error('Tinymist workspace changed while preparing completion')
+          }
           return await client.requestCompletion<TResponse>({ document, offset, context })
         } finally {
           protectedEphemeralUris.delete(document.uri)
@@ -414,7 +451,8 @@ export function createSourceEditorLanguageServiceSession({
     return (
       !disposed &&
       workspaceSessionGeneration === token.generation &&
-      initializedWorkspaceRootUri === token.rootUri
+      initializedWorkspaceRootUri === token.rootUri &&
+      requestedFeatures === token.featuresKey
     )
   }
 }
@@ -444,23 +482,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 interface WorkspaceSessionToken {
   generation: number
   rootUri: string
+  featuresKey: string
 }
 
 async function pinWorkspaceMainFile({
   client,
   workspace,
   pinnedMainFilePathRef,
+  isCurrent,
   signal
 }: {
   client: SourceEditorLanguageServiceClient
   workspace: WorkspaceState
+  isCurrent: () => boolean
   signal?: AbortSignal
   pinnedMainFilePathRef: {
     get(): string | null
     set(filePath: string): void
   }
 }): Promise<void> {
-  if (pinnedMainFilePathRef.get() === workspace.mainFilePath) {
+  if (!isCurrent() || pinnedMainFilePathRef.get() === workspace.mainFilePath) {
     return
   }
 
@@ -471,7 +512,7 @@ async function pinWorkspaceMainFile({
       filePath: workspace.mainFilePath
     })]
   })
-  pinnedMainFilePathRef.set(workspace.mainFilePath)
+  if (isCurrent()) pinnedMainFilePathRef.set(workspace.mainFilePath)
 }
 
 type ResourceContentsFingerprint = string | null
@@ -483,11 +524,13 @@ async function syncWorkspaceResources({
   client,
   workspace,
   syncedResourceContentsByUri,
+  isCurrent,
   signal
 }: {
   client: SourceEditorLanguageServiceClient
   workspace: WorkspaceState
   syncedResourceContentsByUri: SyncedResourceContentsByUri
+  isCurrent: () => boolean
   signal?: AbortSignal
 }): Promise<void> {
   const resources = createSourceEditorLanguageServiceWorkspace(workspace).resources
@@ -508,6 +551,7 @@ async function syncWorkspaceResources({
   if (inserts.length === 0 && removes.length === 0) {
     return
   }
+  if (!isCurrent()) return
 
   await client.requestFileSystemChange({
     signal,
@@ -518,6 +562,7 @@ async function syncWorkspaceResources({
       isMemory: true
     }
   })
+  if (!isCurrent()) return
   replaceSyncedResourceContents({
     syncedResourceContentsByUri,
     nextResourceContentsByUri
@@ -615,22 +660,26 @@ async function syncWorkspaceDocuments({
   workspace,
   activeDocument,
   activeContentChanges,
+  isCurrent,
   signal
 }: {
   client: SourceEditorLanguageServiceClient
   workspace: WorkspaceState
   activeDocument: SourceEditorDocument
   activeContentChanges?: SourceEditorTextDocumentContentChange[]
+  isCurrent: () => boolean
   signal?: AbortSignal
 }): Promise<void> {
   const documents = createWorkspaceSyncDocuments({ workspace, activeDocument })
 
   for (const document of documents) {
     signal?.throwIfAborted()
+    if (!isCurrent()) return
     await client.syncDocument({
       document,
       contentChanges: document.uri === activeDocument.uri ? activeContentChanges : undefined
     })
+    if (!isCurrent()) return
   }
 }
 
@@ -638,19 +687,23 @@ async function closeStaleWorkspaceDocuments({
   client,
   documents,
   protectedUris = new Set(),
+  isCurrent,
   signal
 }: {
   client: SourceEditorLanguageServiceClient
   documents: SourceEditorDocument[]
   protectedUris?: ReadonlySet<string>
+  isCurrent: () => boolean
   signal?: AbortSignal
 }): Promise<void> {
   const nextUris = new Set(documents.map((document) => document.uri))
 
   for (const uri of Object.keys(client.getState().openDocuments)) {
     signal?.throwIfAborted()
+    if (!isCurrent()) return
     if (!nextUris.has(uri) && !protectedUris.has(uri)) {
       await client.closeDocument({ document: { uri } })
+      if (!isCurrent()) return
     }
   }
 }

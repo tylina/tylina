@@ -3,6 +3,27 @@ import { startAgentApi } from './fixtures/agent-api'
 import { configureAgent } from './fixtures/agent-product-ui'
 import { chooseBrowserHarness, savedMain, savedWorkspace, webMenuAction } from './helpers'
 
+test('browser MCP guidance stays compact and built-in Skills remain available', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+  await page.goto('./')
+  await webMenuAction(page, 'File', 'Settings')
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true })
+  await settings.locator('[data-settings-category="integrations"]').click()
+
+  const note = settings.locator('[data-settings-item="mcp-servers"]')
+  await expect(note).toContainText('Built-in document tools and Skills')
+  await expect(settings.locator('[data-settings-item="built-in-skills"]')).toBeVisible()
+  const metrics = await note.evaluate((element) => {
+    const noteText = element.querySelector('p')!
+    const noteStyle = getComputedStyle(noteText)
+    const rowStyle = getComputedStyle(element)
+    return { fontSize: noteStyle.fontSize, padding: rowStyle.paddingInline }
+  })
+  expect(metrics.fontSize).toBe('9px')
+  expect(metrics.padding).toBe('12px')
+  await page.screenshot({ path: '../../.benchmarks/web-mcp-settings.png' })
+})
+
 test('removed model connections can recover their original conversations after reload', async ({ page }) => {
   test.setTimeout(90_000)
   const api = await startAgentApi()

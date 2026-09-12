@@ -30,8 +30,17 @@ export function useGitPanel(api: WorkspaceGitApi, rootPath: string) {
       version++; clearTimeout(timer)
       timer = setTimeout(() => { void read() }, 350)
     })
+    const refreshOnFocus = () => {
+      version++; clearTimeout(timer); void read()
+    }
+    window.addEventListener('focus', refreshOnFocus)
     void read()
-    return () => { generation.current++; clearTimeout(timer); stop() }
+    return () => {
+      generation.current++
+      clearTimeout(timer)
+      window.removeEventListener('focus', refreshOnFocus)
+      stop()
+    }
   }, [api, rootPath])
   const refresh = useCallback(() => { setError(''); refreshRef.current() }, [])
   const run = async (task: () => Promise<void>) => {

@@ -1,4 +1,8 @@
 import { useEditorHost } from '../../app/editor-host'
+import {
+  scaleSourceEditorLineHeight,
+  useEditorTypographyPreferences
+} from '../../app/typography'
 import { useContext, useEffect, useRef } from 'react'
 import { SourceLensInputHandoffContext } from '../input-handoff-context'
 import { acceptSourceHandoffInput } from './input-handoff'
@@ -85,6 +89,7 @@ export function SourceLensMonacoEditor({
   onRequestFinish
 }: SourceLensMonacoEditorProps): JSX.Element {
   const host = useEditorHost()
+  const { preferences: typography } = useEditorTypographyPreferences(host?.editorSettings)
   const handoffContext = useContext(SourceLensInputHandoffContext)
   const handoff = handoffContext?.handoff
   const inputPending = Boolean(handoffContext?.commandsPending || handoffContext?.compositionActive)
@@ -219,12 +224,15 @@ export function SourceLensMonacoEditor({
         editContext: false,
         fixedOverflowWidgets: true,
         folding: false,
-        fontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
-        fontSize: 13,
+        fontFamily: typography.sourceFontFamily,
+        fontSize: typography.sourceFontSize,
         glyphMargin: false,
         inlayHints: { enabled: 'off' },
         lineDecorationsWidth: 0,
-        lineHeight: SOURCE_LENS_EDITOR_LINE_HEIGHT_PX,
+        lineHeight: scaleSourceEditorLineHeight(
+          SOURCE_LENS_EDITOR_LINE_HEIGHT_PX,
+          typography.sourceFontSize
+        ),
         lineNumbers: 'off',
         lineNumbersMinChars: 0,
         minimap: { enabled: false },
@@ -444,6 +452,17 @@ export function SourceLensMonacoEditor({
       modelRef.current = null
     }
   }, [])
+
+  useEffect(() => {
+    editorRef.current?.updateOptions({
+      fontFamily: typography.sourceFontFamily,
+      fontSize: typography.sourceFontSize,
+      lineHeight: scaleSourceEditorLineHeight(
+        SOURCE_LENS_EDITOR_LINE_HEIGHT_PX,
+        typography.sourceFontSize
+      )
+    })
+  }, [typography.sourceFontFamily, typography.sourceFontSize])
 
   useEffect(() => {
     const editor = editorRef.current

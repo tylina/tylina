@@ -525,6 +525,7 @@ export interface TylinaApi {
   export: ExportApi
   workspacePersistence: WorkspacePersistenceApi
   workspaceHistory: WorkspaceHistoryApi
+  workspaceGit?: import('./workspace-git').WorkspaceGitApi
   workspaceTerminal: WorkspaceTerminalApi
   documentToolControl: import('./tylina-mcp-control').DocumentToolControlApi
   workspaceAgent: WorkspaceAgentApi

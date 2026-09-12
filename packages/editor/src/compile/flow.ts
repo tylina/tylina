@@ -1,4 +1,4 @@
-import type { WorkspaceState } from '@tylina/document-intelligence'
+import { compilerFeaturesKey, type WorkspaceState } from '@tylina/document-intelligence'
 
 import {
   createDocumentAnchorFrameProbe,
@@ -64,6 +64,7 @@ export function canMergeEditorIncrementalFrame(
   const requestWorkspace = request.workspace
 
   return (
+    compilerFeaturesKey(currentWorkspace.experimentalFeatures) === compilerFeaturesKey(requestWorkspace.experimentalFeatures) &&
     currentWorkspace.rootPath === requestWorkspace.rootPath &&
     currentWorkspace.mainFilePath === requestWorkspace.mainFilePath &&
     currentWorkspace.rootAccess === requestWorkspace.rootAccess &&

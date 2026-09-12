@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { ViewControlContext } from '../document-tools/use-view-control'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import IconClock from '@tabler/icons-react/dist/esm/icons/IconClock.mjs'
 import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
@@ -70,6 +71,7 @@ export function WorkspaceHistoryModal({
 }): JSX.Element {
   const { t, locale } = useI18n()
   const gitText = useGitLocale()
+  const viewControl = useContext(ViewControlContext)
   const [showFullSource, setShowFullSource] = useState(false)
   const [showAllVisualPages, setShowAllVisualPages] = useState(false)
   const [visitedGit, setVisitedGit] = useState(historyView === 'git')
@@ -140,7 +142,12 @@ export function WorkspaceHistoryModal({
             }}>{view === 'edits' ? gitText.editHistory : gitText.commitHistory}</button>)}
         </div> : null}
         {(visitedGit || historyView === 'git') && git?.history ? <GitHistoryView key={gitRootPath}
-          api={git.history} rootPath={gitRootPath} initialCommit={initialGitCommit} hidden={historyView !== 'git'} /> : null}
+          api={git.history} rootPath={gitRootPath} initialCommit={initialGitCommit} hidden={historyView !== 'git'}
+          onOpenGit={viewControl ? async () => {
+            await viewControl.set({ target: 'workspace', value: true }, undefined, gitRootPath)
+            await viewControl.set({ target: 'sidebarTool', value: 'git' }, undefined, gitRootPath)
+            onClose()
+          } : undefined} /> : null}
         {historyView !== 'git' || !git?.history ? <>
         <div className="workspaceHistoryBody">
           <aside className="workspaceHistoryVersions">

@@ -21,7 +21,7 @@ use tinymist_world::{
     CompileSignal, CompileSnapshot, ProjectInsId, WorldComputeGraph, vfs::mock::MockWorkspace,
 };
 use typst::{
-    World, WorldExt,
+    Features, World, WorldExt,
     diag::Severity,
     foundations::Bytes,
     syntax::{DiagSpan, FileId, Source},
@@ -40,6 +40,10 @@ pub struct TinymistSourceSession {
     workspace: MockWorkspace,
     universe: TylinaUniverse,
     workspace_root: PathBuf,
+    main_file: PathBuf,
+    allow_workspace_disk: bool,
+    environment: Option<crate::CompilerEnvironment>,
+    missing_files: Option<crate::world::WorkspaceFileRequests>,
     protocol_source_paths: HashMap<std::path::PathBuf, String>,
     latest_success_doc: Option<TypstDocument>,
 }
@@ -73,9 +77,18 @@ impl TinymistSourceMapper {
 
 impl TinymistSourceSession {
     pub fn new(workspace: MemoryWorkspace) -> Result<Self, SourceMappingError> {
+        Self::new_with_features(workspace, Features::default())
+    }
+
+    pub(crate) fn new_with_features(
+        workspace: MemoryWorkspace,
+        features: Features,
+    ) -> Result<Self, SourceMappingError> {
         let workspace_root = workspace.root_path.clone();
         let main_file = workspace.main_file.clone();
         let allow_workspace_disk = workspace.allow_workspace_disk;
+        let environment = workspace.environment.clone();
+        let missing_files = workspace.missing_files.clone();
         let mut builder = MockWorkspace::builder(workspace.root_path);
         let protocol_source_paths = workspace
             .files
@@ -94,17 +107,34 @@ impl TinymistSourceSession {
             &mock_workspace,
             &main_file,
             allow_workspace_disk,
-            workspace.environment.as_ref(),
-            workspace.missing_files,
+            environment.as_ref(),
+            missing_files.clone(),
+            features,
         )?;
 
         Ok(Self {
             workspace: mock_workspace,
             universe,
             workspace_root,
+            main_file,
+            allow_workspace_disk,
+            environment,
+            missing_files,
             protocol_source_paths,
             latest_success_doc: None,
         })
+    }
+
+    pub(crate) fn set_features(&mut self, features: Features) -> Result<(), SourceMappingError> {
+        self.universe = world::create_universe(
+            &self.workspace,
+            &self.main_file,
+            self.allow_workspace_disk,
+            self.environment.as_ref(),
+            self.missing_files.clone(),
+            features,
+        )?;
+        Ok(())
     }
 
     pub fn update_file(

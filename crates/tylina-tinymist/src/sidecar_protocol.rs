@@ -15,6 +15,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -48,9 +49,27 @@ pub(crate) struct WorkspaceInput {
     pub(crate) disk_revision: Option<String>,
     #[serde(default)]
     pub(crate) source_revision: usize,
+    #[serde(default)]
+    pub(crate) experimental_features: BTreeSet<TypstExperimentalFeature>,
     pub(crate) files: Vec<WorkspaceFileInput>,
     #[serde(default)]
     pub(crate) resources: Vec<WorkspaceResourceInput>,
+}
+
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Ord, PartialOrd, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum TypstExperimentalFeature {
+    Html,
+    A11yExtras,
+}
+
+impl TypstExperimentalFeature {
+    pub(crate) fn to_typst_feature(self) -> typst::Feature {
+        match self {
+            Self::Html => typst::Feature::Html,
+            Self::A11yExtras => typst::Feature::A11yExtras,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]

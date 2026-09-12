@@ -1,6 +1,8 @@
+import { COMPILER_SETTINGS_EN, COMPILER_SETTINGS_ZH } from './locale-compiler-settings'
 import { AGENT_MODELS_EN, AGENT_MODELS_ZH } from './locale-agent-models'
 export const SETTINGS_EN = {
   ...AGENT_MODELS_EN,
+  ...COMPILER_SETTINGS_EN,
   'menu.settings': 'Settings…',
   'settings.title': 'Settings',
   'settings.subtitle': 'Make Tylina work the way you write.',
@@ -32,6 +34,15 @@ export const SETTINGS_EN = {
     'Start a new paragraph by default, or insert a single source newline.',
   'settings.enter.paragraph': 'New paragraph',
   'settings.enter.line': 'One newline',
+  'settings.sourceFontFamily': 'Source font family',
+  'settings.sourceFontFamilyDescription':
+    'Font family shared by Source, Lens, preamble, and merge editors.',
+  'settings.sourceFontSize': 'Source font size',
+  'settings.sourceFontSizeDescription':
+    'Adjust source text in Source, Lens, preamble, and merge editors.',
+  'settings.aiFontSize': 'Agent message and prompt size',
+  'settings.aiFontSizeDescription':
+    'Adjust conversation messages and the prompt field without resizing controls.',
   'settings.blockControls': 'Block controls',
   'settings.blockControlsDescription':
     'Choose when contextual controls appear near document blocks.',
@@ -138,16 +149,14 @@ export const SETTINGS_EN = {
   'settings.mcpNoAdditionalServers':
     'No additional servers. Tylina document tools are already available.',
   'settings.mcpSessionSnapshotHint':
-    'Changes apply to new, restored, or reconnected conversations. Running conversations keep their current tools.',
-  'settings.advancedTitle': 'Safe defaults',
-  'settings.advancedDescription':
-    'Experimental and diagnostic options will appear here only when they have a stable recovery path.'
+    'Changes apply to new, restored, or reconnected conversations. Running conversations keep their current tools.'
 } as const
 
 export type SettingsTranslationKey = keyof typeof SETTINGS_EN
 
 export const SETTINGS_ZH: Record<SettingsTranslationKey, string> = {
   ...AGENT_MODELS_ZH,
+  ...COMPILER_SETTINGS_ZH,
   'menu.settings': '设置…',
   'settings.title': '设置',
   'settings.subtitle': '让 Tylina 更贴合你的写作方式。',
@@ -178,6 +187,12 @@ export const SETTINGS_ZH: Record<SettingsTranslationKey, string> = {
   'settings.enterBehaviorDescription': '默认开始新段落，或只插入一个源码换行。',
   'settings.enter.paragraph': '新段落',
   'settings.enter.line': '一个换行',
+  'settings.sourceFontFamily': '源码字体',
+  'settings.sourceFontFamilyDescription': '统一设置 Source、Lens、前言区和合并编辑器的字体。',
+  'settings.sourceFontSize': '源码字号',
+  'settings.sourceFontSizeDescription': '调整 Source、Lens、前言区和合并编辑器中的源码字号。',
+  'settings.aiFontSize': 'Agent 消息和输入字号',
+  'settings.aiFontSizeDescription': '调整对话消息和提示词输入框，不改变其它控件字号。',
   'settings.blockControls': '块控件',
   'settings.blockControlsDescription': '选择文档块附近何时显示上下文控件。',
   'settings.blockControls.off': '关闭',
@@ -268,6 +283,4 @@ export const SETTINGS_ZH: Record<SettingsTranslationKey, string> = {
   'settings.mcpNoAdditionalServers': '没有额外服务器；Tylina 文档工具已可使用。',
   'settings.mcpSessionSnapshotHint':
     '更改用于新建、恢复或重连的会话；运行中的会话继续使用当前工具。',
-  'settings.advancedTitle': '安全默认值',
-  'settings.advancedDescription': '只有具备稳定恢复路径的实验与诊断选项才会出现在这里。'
 }

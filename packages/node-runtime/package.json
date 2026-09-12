@@ -9,12 +9,14 @@
     "./embedding": "./src/embedding.ts",
     "./atomic-file": "./src/atomic-file.ts",
     "./workspace": "./src/workspace/index.ts",
+    "./git": "./src/git/index.ts",
     "./executables": "./src/executables.ts",
     "./tool-runtime": "./src/tool-runtime.ts",
     "./uv-installer": "./src/uv-installer.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests"
   },
   "dependencies": {
     "@tylina/editor-host": "workspace:*",
@@ -23,6 +25,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.1.0",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "4.1.9"
   }
 }

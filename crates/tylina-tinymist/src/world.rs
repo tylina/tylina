@@ -19,7 +19,7 @@ use tinymist_world::{
         mock::{MockPathAccess, MockWorkspace},
     },
 };
-use typst::{diag::FileResult, foundations::Bytes};
+use typst::{Features, diag::FileResult, foundations::Bytes};
 
 #[derive(Debug, Clone, Copy)]
 pub struct TylinaCompilerFeat;
@@ -93,6 +93,7 @@ pub(crate) fn create_universe(
     allow_workspace_disk: bool,
     environment: Option<&CompilerEnvironment>,
     missing_files: Option<WorkspaceFileRequests>,
+    features: Features,
 ) -> Result<TylinaUniverse, SourceMappingError> {
     if allow_workspace_disk && (environment.is_some() || cfg!(target_arch = "wasm32")) {
         return Err(SourceMappingError::new(
@@ -124,7 +125,7 @@ pub(crate) fn create_universe(
                 .map_err(|_| SourceMappingError::new("main file is outside the workspace"))?,
             ),
         ),
-        typst::Features::default(),
+        features,
         None,
         Vfs::new(resolver, access_model),
         registry,

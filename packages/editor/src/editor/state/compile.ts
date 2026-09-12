@@ -1,4 +1,5 @@
 import {
+  compilerFeaturesKey,
   createRenderedHitForSnapshot,
   type PagePoint,
   type RenderedHit,
@@ -114,6 +115,7 @@ export function createWorkspaceProviderInput(workspace: WorkspaceState): Workspa
     rootPath: workspace.rootPath,
     mainFilePath: workspace.mainFilePath,
     rootAccess: workspace.rootAccess,
+    ...(workspace.experimentalFeatures ? { experimentalFeatures: workspace.experimentalFeatures } : {}),
     ...(workspace.diskRevision ? { diskRevision: workspace.diskRevision } : {}),
     files: workspace.files,
     resources: readMemoryResourceOverlays(workspace.resources),
@@ -141,6 +143,7 @@ function readMemoryResourceOverlays(
 export function createEditorCompileRequestKey(state: EditorState): string {
   return JSON.stringify([
     'compile-input',
+    compilerFeaturesKey(state.workspace.experimentalFeatures),
     state.workspace.rootPath,
     state.workspace.rootAccess ?? null,
     state.workspace.sourceRevision,

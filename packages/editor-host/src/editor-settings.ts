@@ -8,6 +8,19 @@ export type MathConversionPreference = MathConversionMode
 export type DocumentBlockControlMode = 'caret' | 'hover' | 'hover-delayed' | 'off'
 export type DocumentEnterBehavior = 'paragraph-break' | 'line-break'
 export type ExternalEditAnimationMode = 'adaptive' | 'nodes' | 'off'
+export interface EditorTypographyPreferences {
+  sourceFontFamily: string
+  sourceFontSize: number
+  aiFontSize: number
+}
+
+export const DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES: EditorTypographyPreferences = {
+  sourceFontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
+  sourceFontSize: 13,
+  aiFontSize: 11
+}
+export const MIN_EDITOR_TYPOGRAPHY_FONT_SIZE = 9
+export const MAX_EDITOR_TYPOGRAPHY_FONT_SIZE = 28
 export type EditorSettingsSection =
   | 'general'
   | 'editing'
@@ -41,7 +54,9 @@ export const EDITOR_SETTINGS_CHANNELS = {
   setSmoothCaretAnimation: 'tylina:editor-settings:set-smooth-caret-animation',
   updateSmoothCaretAnimation: 'tylina:editor-settings:update-smooth-caret-animation',
   setExternalEditAnimationMode: 'tylina:editor-settings:set-external-edit-animation-mode',
-  updateExternalEditAnimationMode: 'tylina:editor-settings:update-external-edit-animation-mode'
+  updateExternalEditAnimationMode: 'tylina:editor-settings:update-external-edit-animation-mode',
+  setTypographyPreferences: 'tylina:editor-settings:set-typography-preferences',
+  updateTypographyPreferences: 'tylina:editor-settings:update-typography-preferences'
 } as const
 
 export interface EditorSettingsApi {
@@ -70,6 +85,10 @@ export interface EditorSettingsApi {
   updateExternalEditAnimationMode(mode: ExternalEditAnimationMode): Promise<void>
   onExternalEditAnimationModeChange(
     handler: (mode: ExternalEditAnimationMode) => void
+  ): () => void
+  updateTypographyPreferences(preferences: EditorTypographyPreferences): Promise<void>
+  onTypographyPreferencesChange(
+    handler: (preferences: EditorTypographyPreferences) => void
   ): () => void
 }
 
@@ -125,4 +144,43 @@ export function normalizeExternalEditAnimationMode(
   if (value === true) return 'adaptive'
   if (value === false) return 'off'
   return value === 'adaptive' || value === 'nodes' || value === 'off' ? value : null
+}
+
+export function normalizeEditorTypographyPreferences(
+  value: unknown
+): EditorTypographyPreferences | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const preferences = value as Record<string, unknown>
+  const sourceFontFamily = normalizeSourceFontFamily(preferences.sourceFontFamily)
+  const sourceFontSize = normalizeTypographyFontSize(preferences.sourceFontSize)
+  const aiFontSize = normalizeTypographyFontSize(preferences.aiFontSize)
+  if (sourceFontFamily === null || sourceFontSize === null || aiFontSize === null) {
+    return null
+  }
+  return { sourceFontFamily, sourceFontSize, aiFontSize }
+}
+
+function normalizeSourceFontFamily(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const family = value.trim()
+  if (
+    family.length === 0 ||
+    family.length > 256 ||
+    /[\u0000-\u001f\u007f]/u.test(family)
+  ) {
+    return null
+  }
+  return family
+}
+
+function normalizeTypographyFontSize(value: unknown): number | null {
+  if (
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    value < MIN_EDITOR_TYPOGRAPHY_FONT_SIZE ||
+    value > MAX_EDITOR_TYPOGRAPHY_FONT_SIZE
+  ) {
+    return null
+  }
+  return Math.round(value)
 }

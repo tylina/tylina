@@ -252,7 +252,7 @@
   outline: 0;
   color: var(--tylina-text);
   font: inherit;
-  font-size: 11px;
+  font-size: var(--workspace-agent-text-size, 11px);
   line-height: 1.45;
   background: transparent;
 }

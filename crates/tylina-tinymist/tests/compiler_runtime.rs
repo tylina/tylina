@@ -10,14 +10,28 @@ fn environment() -> CompilerEnvironment {
 }
 
 fn request(runtime: &mut CompilerRuntime, revision: usize, source: &str, query: Value) -> Value {
-    runtime.serve(&json!({
+    request_with_features(runtime, revision, source, None, query)
+}
+
+fn request_with_features(
+    runtime: &mut CompilerRuntime,
+    revision: usize,
+    source: &str,
+    experimental_features: Option<&[&str]>,
+    query: Value,
+) -> Value {
+    let mut request = json!({
         "id": revision,
         "workspace": {
             "rootPath": "/project", "mainFilePath": "/project/main.typ", "sourceRevision": revision,
             "files": [{ "path": "/project/main.typ", "contents": source }],
         },
         "query": query,
-    }).to_string())
+    });
+    if let Some(features) = experimental_features {
+        request["workspace"]["experimentalFeatures"] = json!(features);
+    }
+    runtime.serve(&request.to_string())
 }
 
 #[test]
@@ -55,6 +69,83 @@ fn memory_runtime_compiles_maps_and_recovers_after_an_invalid_revision() {
     );
     assert_eq!(valid["result"]["incrementalSvgFrame"]["sourceRevision"], 3);
     assert_eq!(valid["result"]["incrementalSvgFrame"]["pageCount"], 1);
+}
+
+#[test]
+fn experimental_typst_features_can_change_within_a_live_workspace_session() {
+    let mut runtime = CompilerRuntime::with_environment(environment());
+    let source =
+        "#let html_api = html\n#table(columns: 1, table.header(pdf.header-cell[Header]), [Value])";
+
+    let default_off = request(
+        &mut runtime,
+        1,
+        source,
+        json!({ "kind": "validateWorkspace" }),
+    );
+    assert_eq!(default_off["result"]["workspaceValidation"]["valid"], false);
+
+    let html_only = request_with_features(
+        &mut runtime,
+        1,
+        source,
+        Some(&["html"]),
+        json!({ "kind": "validateWorkspace" }),
+    );
+    assert_eq!(html_only["result"]["workspaceValidation"]["valid"], false);
+
+    let a11y_only = request_with_features(
+        &mut runtime,
+        1,
+        source,
+        Some(&["a11y-extras"]),
+        json!({ "kind": "validateWorkspace" }),
+    );
+    assert_eq!(a11y_only["result"]["workspaceValidation"]["valid"], false);
+
+    let both_on = request_with_features(
+        &mut runtime,
+        1,
+        source,
+        Some(&["html", "a11y-extras"]),
+        json!({ "kind": "compileToIncrementalSvgFrame", "full": true }),
+    );
+    assert!(both_on.get("error").is_none(), "{both_on}");
+    assert_eq!(both_on["result"]["incrementalSvgFrame"]["frameKind"], "new");
+
+    let both_on_delta = request_with_features(
+        &mut runtime,
+        1,
+        source,
+        Some(&["html", "a11y-extras"]),
+        json!({ "kind": "compileToIncrementalSvgFrame", "full": false }),
+    );
+    assert_eq!(
+        both_on_delta["result"]["incrementalSvgFrame"]["frameKind"],
+        "diff-v1"
+    );
+
+    let both_off = request_with_features(
+        &mut runtime,
+        1,
+        source,
+        Some(&[]),
+        json!({ "kind": "validateWorkspace" }),
+    );
+    assert_eq!(both_off["result"]["workspaceValidation"]["valid"], false);
+
+    let enabled_again = request_with_features(
+        &mut runtime,
+        1,
+        source,
+        Some(&["html", "a11y-extras"]),
+        json!({ "kind": "compileToIncrementalSvgFrame", "full": false }),
+    );
+    assert!(enabled_again.get("error").is_none(), "{enabled_again}");
+    assert_eq!(
+        enabled_again["result"]["incrementalSvgFrame"]["frameKind"],
+        "new"
+    );
 }
 
 #[test]

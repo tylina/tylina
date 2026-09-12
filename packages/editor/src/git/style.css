@@ -19,7 +19,10 @@
 .gitCommit label { display: grid; gap: 3px; }
 .gitAuthor { justify-content: center; width: 28px; color: var(--tylina-text-muted) !important; }
 .gitHint, .gitEmpty, .gitInitialize p { margin: 0; color: var(--tylina-text-muted); font-size: 11px; line-height: 1.6; }
+.gitRepositoryRoot { margin: 4px 10px; color: var(--tylina-text-muted); font-size: 10px; line-height: 1.5; overflow-wrap: anywhere; }
+.gitRepositoryRoot code { color: inherit; font: inherit; }
 .gitInitialize { padding: 14px 12px; display: grid; gap: 12px; }
+.gitInitializeHint { margin: 0; padding: 14px 12px; color: var(--tylina-text-muted); font-size: 11px; line-height: 1.6; }
 .gitChangeGroup { padding: 0 0 6px; }
 .gitChangeGroup header, .gitLocalCommits header { display: flex; align-items: center; gap: 7px; padding: 0 7px; font-size: 11px; font-weight: 550; }
 .gitChangeGroup .gitGroupToggle { flex: 1; min-width: 0; text-align: left; padding-block: 6px; }
@@ -97,6 +100,9 @@ li[data-kind='deleted'] .gitChangeKind { color: var(--tylina-danger, #bc4c4c); }
 .gitModal input, .gitModal select { min-width: 0; padding: 5px 7px; border: 1px solid var(--tylina-border); background: var(--tylina-surface); border-radius: 3px; }
 .editorToolWindow.gitBranches { width: min(420px, calc(100vw - 32px)); max-height: min(600px, calc(100dvh - 48px)); }
 .gitBranchSearch { display: grid; gap: 5px; padding: 12px 16px; }
+.gitBranchCreate { display: flex; align-items: end; gap: 8px; padding: 12px 16px 0; }
+.gitBranchCreate label { display: grid; flex: 1; min-width: 0; gap: 5px; }
+.gitBranchCreate > button { flex: none; }
 .gitBranches > .gitHint { margin: 0 16px 8px; }
 .gitBranches > ul { list-style: none; margin: 0; padding: 0 8px 10px; overflow: auto; }
 .gitBranches li button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: transparent; padding: 8px; }

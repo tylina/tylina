@@ -208,6 +208,15 @@ GitLab 工作副本复用相同的暂存、本地提交、差异、分支工作�
 GitLab 当前只提供匿名远程读取；宿主按工作区声明能力，隐藏未实现的账户、拉取与推送操作，
 并说明编辑和提交保存在当前浏览器。GitHub 的认证与同步行为保持独立。
 
+### 实验性编译配置
+
+`WorkspaceState.experimentalFeatures` 随编译请求传递 `html` 与 `a11y-extras`，缺省或空数组表示关闭。
+配置来自独立的应用偏好，不改变 canonical source、source revision 或编辑历史。
+配置参与编译请求身份与迟到帧校验；切换后使编译失效，并重置增量 SVG renderer。
+Native/WASM 保留运行时会话与最后成功文档，仅更新编译库配置。
+Source/Lens/导出使用同一份配置，经 LSP `workspace/didChangeConfiguration` 同步 Typst feature flags。
+实验性 HTML API 不改变 Document 的分页预览；HTML 导出仍由真实 Tinymist export 处理。
+
 ### Git 版本与同步
 
 Git HEAD、index、未推送提交和不可变 blob/tree/commit 独立于 canonical workspace。
@@ -215,6 +224,13 @@ Git HEAD、index、未推送提交和不可变 blob/tree/commit 独立于 canoni
 提交只推进本地 Git HEAD，不发送网络请求，也不重写正文或即时 Undo。
 文本保留 BOM 与换行，二进制资源和 executable mode 进入真实 Git tree；
 未跟踪文件遵守分层 `.gitignore`，已跟踪文件不因新规则消失。
+
+Electron 的本地 Git 由 `packages/node-runtime/src/git` 调用系统 Git，复用磁盘上的仓库与 worktree。
+主进程只接受当前已打开 workspace 文件夹的请求；Draft 和单文件显示打开文件夹的提示。
+打开仓库子目录时保留 workspace 身份，并单独显示实际仓库根目录。
+暂存与取消暂存校验状态快照并原子更新 index；提交使用真实 Git 对象与分支条件更新。
+本地分支切换要求工作区和暂存区干净，不隐式丢弃改动；界面仅提供已接入的本地能力。
+当前提交使用 Git plumbing，不执行 commit hooks 或签名；远程同步继续由各宿主显式提供。
 
 Browser 的 Git index 与对象放在 workspace IndexedDB 的独立 stores；
 状态和新对象在同一事务提交，以 revision 校验拒绝另一标签页的过期写入。

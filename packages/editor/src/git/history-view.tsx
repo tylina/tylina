@@ -5,15 +5,19 @@ import IconSearch from '@tabler/icons-react/dist/esm/icons/IconSearch.mjs'
 import type { WorkspaceGitHistoryApi } from '@tylina/editor-host/workspace-git'
 import { useI18n } from '../app/locale'
 import { useGitLocale } from './locale'
+import { useGitHistoryLocale } from './locale-history'
 import { useGitHistory } from './use-history'
 import { GitDiffContent } from './diff'
 import { GitFileLabel } from './file-label'
 import { GitCommitHeader } from './commit-header'
 import './history.css'
 
-export function GitHistoryView({ api, rootPath, initialCommit, hidden }: { api: WorkspaceGitHistoryApi; rootPath: string; initialCommit?: string | null; hidden?: boolean }) {
+export function GitHistoryView({ api, rootPath, initialCommit, hidden, onOpenGit }: { onOpenGit?(): Promise<void>; api: WorkspaceGitHistoryApi; rootPath: string; initialCommit?: string | null; hidden?: boolean }) {
   const t = useGitLocale(), { locale } = useI18n(), model = useGitHistory(api, rootPath, initialCommit)
+  const historyText = useGitHistoryLocale()
   const [query, setQuery] = useState('')
+  const [opening, setOpening] = useState(false)
+  const [navigationError, setNavigationError] = useState('')
   const listRef = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const list = listRef.current
@@ -27,6 +31,7 @@ export function GitHistoryView({ api, rootPath, initialCommit, hidden }: { api: 
   const matches = model.commits.filter((commit) => `${commit.message}\n${commit.author.name}\n${commit.oid}`.toLocaleLowerCase(locale).includes(query.toLocaleLowerCase(locale)))
   const date = (timestamp: number) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(timestamp * 1000))
   const detail = model.detail
+  const empty = !model.loading && !model.listError && model.commits.length === 0
   return <div className="gitHistory" role="tabpanel" aria-label={t.commitHistory} hidden={hidden}>
     <aside className="gitHistoryList" ref={listRef}>
       <div className="gitHistorySearch"><label><IconSearch size={14} aria-hidden="true" /><input type="search" aria-label={t.findCommit}
@@ -38,11 +43,22 @@ export function GitHistoryView({ api, rootPath, initialCommit, hidden }: { api: 
         <span><strong>{commit.message.split('\n')[0]}</strong><small><span>{commit.author.name}</span><time>{date(commit.timestamp)}</time></small>
           <span className="gitCommitIdentity"><code>{commit.oid.slice(0, 7)}</code>{commit.unpublished ? <small>{t.unpublished}</small> : null}</span></span>
       </button></li>)}</ol>
-      {model.loading ? <p className="gitEmpty" role="status">{t.loading}</p> : !model.commits.length && !model.listError ? <p className="gitEmpty">{t.historyEmpty}</p> : null}
+      {model.loading ? <p className="gitEmpty" role="status">{historyText.loadingHistory}</p> : empty ? <p className="gitEmpty">{historyText.emptyList}</p> : null}
+      {!model.loading && model.commits.length > 0 && matches.length === 0 ? <div className="gitHistoryNoMatches" role="status"><p>{historyText.noMatches}</p><button type="button" onClick={() => setQuery('')}>{historyText.clearSearch}</button></div> : null}
       {model.listError ? <p className="gitError" role="alert">{model.listError}</p> : null}
       {model.cursor ? <button className="gitHistoryMore" type="button" disabled={model.loading} onClick={() => model.load(model.cursor!)}>{t.moreHistory}</button> : null}
     </aside>
     <section className="gitHistoryDetail" aria-label={t.selectCommit}>
+      {empty ? <div className="gitHistoryEmptyState">
+        <IconGitCommit size={26} stroke={1.4} aria-hidden="true" />
+        <h3>{historyText.emptyTitle}</h3><p>{historyText.emptyDescription}</p>
+        {onOpenGit ? <button type="button" disabled={opening} onClick={() => {
+          setOpening(true); setNavigationError('')
+          void onOpenGit().catch(error => setNavigationError(error instanceof Error ? error.message : String(error)))
+            .finally(() => setOpening(false))
+        }}>{historyText.openGit}</button> : null}
+        {navigationError ? <p className="gitError" role="alert">{navigationError}</p> : null}
+      </div> : null}
       {model.reading ? <p className="gitEmpty" role="status">{t.loading}</p> : null}
       {detail ? <>
         <GitCommitHeader key={detail.commit.oid} detail={detail} parent={model.parent} onParentChange={model.setParent} onSelectCommit={model.select} />
@@ -53,7 +69,7 @@ export function GitHistoryView({ api, rootPath, initialCommit, hidden }: { api: 
           </li>)}</ul>{!detail.changes.length ? <p className="gitEmpty">{t.noFileChanges}</p> : null}</nav>
           {model.diff?.path === model.file && model.diff ? <GitDiffContent diff={model.diff} /> : <p className="gitEmpty">{model.file ? t.loading : t.selectFile}</p>}
         </div>
-      </> : !model.reading && !model.detailError ? <p className="gitEmpty">{t.selectCommit}</p> : null}
+      </> : !empty && !model.reading && !model.detailError ? <p className="gitEmpty">{t.selectCommit}</p> : null}
       {model.detailError ? <p className="gitError" role="alert">{model.detailError}</p> : null}
     </section>
   </div>

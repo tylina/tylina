@@ -79,16 +79,18 @@ export function WorkspaceLinks() {
       <header className="editorToolHeader"><span><IconLink size={18} stroke={1.7} /></span>
         <h2>{t(mode === 'open' ? 'links.openTitle' : 'links.shareTitle')}</h2>
         <button type="button" aria-label={t('common.close')} onClick={close}><IconX size={17} /></button></header>
-      {mode === 'open' ? <form className="workspaceLinksBody" onSubmit={(event) => { void submit(event) }}>
-        <p>{t('links.description')}</p>
-        <RepositoryFields busy={busy} onPlatform={setPlatform} />
-        {busy && <p role="status">{progress ? t('links.progress', progress) : t('links.opening')}</p>}
-        {error && <div className="workspaceRepositoryFailure"><p role="alert" className="workspaceLinksError">{error}</p>
-          {lastTarget.current && <button type="button" disabled={busy} onClick={() => { if (lastTarget.current) void open(lastTarget.current) }}>{t('links.retry')}</button>}
-        </div>}
-        {platform !== 'gitlab' && host.workspaceGit?.account && <RepositoryAccount api={host.workspaceGit} reveal={Boolean(error)} disabled={busy} />}
-        <footer><button type="button" onClick={close}>{t('links.cancel')}</button><button type="submit" disabled={busy}>{t('links.submit')}</button></footer>
-        <RepositoryExamples busy={busy} onOpen={(target) => { void open(target) }} />
+      {mode === 'open' ? <form className="workspaceLinksBody workspaceLinksOpenForm" onSubmit={(event) => { void submit(event) }}>
+        <div className="workspaceLinksScroll">
+          <p className="workspaceLinksIntro">{t('links.description')}</p>
+          <RepositoryFields busy={busy} onPlatform={setPlatform} />
+          {busy && <p className="workspaceRepositoryProgress" role="status">{progress ? t('links.progress', progress) : t('links.opening')}</p>}
+          {error && <div className="workspaceRepositoryFailure"><p role="alert" className="workspaceLinksError">{error}</p>
+            {lastTarget.current && <button type="button" disabled={busy} onClick={() => { if (lastTarget.current) void open(lastTarget.current) }}>{t('links.retry')}</button>}
+          </div>}
+          {platform !== 'gitlab' && host.workspaceGit?.account && <RepositoryAccount api={host.workspaceGit} reveal={Boolean(error)} disabled={busy} />}
+          <RepositoryExamples busy={busy} onOpen={(target) => { void open(target) }} />
+        </div>
+        <footer className="workspaceLinksActions"><button type="button" onClick={close}>{t('links.cancel')}</button><button type="submit" disabled={busy}>{t('links.submit')}</button></footer>
       </form> : <div className="workspaceLinksBody">{links && <>{link('local', links.local)}{links.remote && link('remote', links.remote)}</>}
         {error && <p role="alert" className="workspaceLinksError">{error}</p>}</div>}
     </section>

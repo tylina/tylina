@@ -10,6 +10,7 @@ import {
   useState
 } from 'react'
 import type {
+  CSSProperties,
   FormEvent,
   JSX,
   KeyboardEvent as ReactKeyboardEvent,
@@ -110,6 +111,8 @@ import {
 } from './use-automatic-context'
 import { WorkspaceAgentComposerContexts } from './composer-contexts'
 import { useWorkspaceAgentMessageFlushPolicy } from './use-message-flush-policy'
+import { useEditorHost } from '../app/editor-host'
+import { useEditorTypographyPreferences } from '../app/typography'
 
 const SCROLL_FOLLOW_THRESHOLD = 56
 
@@ -151,6 +154,8 @@ export function WorkspaceAgentSurface({
   headerActions?: ReactNode
 }): JSX.Element {
   const { t } = useI18n()
+  const host = useEditorHost()
+  const { preferences: typography } = useEditorTypographyPreferences(host?.editorSettings)
   const messageFlush = useWorkspaceAgentMessageFlushPolicy(
     isActive && isVisible
   )
@@ -652,6 +657,7 @@ export function WorkspaceAgentSurface({
   return (
     <div
       className="workspaceAgentSurface"
+      style={{ '--workspace-agent-text-size': `${typography.aiFontSize}px` } as CSSProperties}
       data-active={isActive ? 'true' : 'false'}
       data-attachment-picker={composerAttachment.isPickerOpen
         ? 'true'

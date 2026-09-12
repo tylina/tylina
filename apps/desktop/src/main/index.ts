@@ -1,4 +1,5 @@
 import { createDesktopEngineOperations } from './engine-operations'
+import { registerEditorTypographySettings } from './editor-typography'
 import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, shell } from 'electron'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -116,6 +117,7 @@ import {
 import { createWorkspaceHistoryService } from './workspace-history/service'
 import { readWorkspaceHistoryRecovery } from './workspace-history/recovery'
 import { registerWorkspaceHistoryIpc } from './workspace-history/ipc'
+import { setupWorkspaceGit } from './workspace-git'
 import { WORKSPACE_HISTORY_CHANNELS } from '@tylina/editor-host/workspace-history'
 import { CONTENT_IMPORT_CHANNELS } from '@tylina/editor-host/content-import'
 import {
@@ -452,10 +454,8 @@ const workspacePersistenceService = createWorkspacePersistenceService({
   moveAppWorkspaceData: (fromRootPath, toRootPath) =>
     workspaceHistoryService.moveWorkspace(fromRootPath, toRootPath)
 })
-registerWorkspacePersistenceIpc(
-  ipcMain,
-  workspacePersistenceService
-)
+const workspaceGitAccess = setupWorkspaceGit(ipcMain, workspacePersistenceService, getEditorWindow)
+registerWorkspacePersistenceIpc(ipcMain, workspaceGitAccess.service)
 registerWorkspaceHistoryIpc(ipcMain, workspaceHistoryService)
 registerWorkspaceTerminalIpc(ipcMain, workspaceTerminalService)
 registerWorkspaceAgentIpc(
@@ -584,6 +584,7 @@ ipcMain.handle(
     }
   }
 )
+registerEditorTypographySettings({ ipcMain, getEditorWindow })
 ipcMain.handle(CONTENT_IMPORT_CHANNELS.readClipboard, () => readEditorClipboardPayload(clipboard))
 ipcMain.handle(
   EDITOR_COMMAND_CHANNELS.showDocumentContextMenu,

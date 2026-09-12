@@ -11,23 +11,30 @@ import { GitBranches } from './branches'
 import { GitPull } from './pull'
 import { useGitLocale } from './locale'
 
-export function GitSync({ api, status, busy, run, refresh, connect, onHistory, headerActions }: {
+export function GitSync({ api, status, busy, run, refresh, connect, onHistory, prepareBranchSwitch, headerActions }: {
   api: WorkspaceGitApi; status: WorkspaceGitStatus | null; busy: boolean
   run(task: () => Promise<void>): Promise<boolean>; refresh(): void; connect(): void; onHistory?(): void
+  prepareBranchSwitch(rootPath: string): Promise<boolean>
   headerActions: HTMLElement | null
 }) {
   const t = useGitLocale()
   const [branches, setBranches] = useState<HTMLElement | null>(null)
   const [pull, setPull] = useState<{ preview: WorkspaceGitPullPreview; returnFocus: HTMLElement | null } | null>(null)
   const [notice, setNotice] = useState('')
+  const canOpenBranches = Boolean(
+    api.branches && api.openBranch &&
+    (api.localNative ? status?.repository : status?.remote)
+  )
+  const canViewHistory = Boolean(onHistory && status?.availability !== 'workspace-required')
+  const branchLabel = status?.branch ?? (status?.repository ? t.detachedHead : null)
   return <>
     {headerActions ? createPortal(<>
-      {onHistory ? <button type="button" className="workspaceSidebarViewSwitch" aria-label={t.history} title={t.history} onClick={onHistory}><IconHistory size={14} stroke={1.9} /></button> : null}
+      {canViewHistory ? <button type="button" className="workspaceSidebarViewSwitch" aria-label={t.history} title={t.history} onClick={onHistory}><IconHistory size={14} stroke={1.9} /></button> : null}
       <button type="button" className="workspaceSidebarViewSwitch" aria-label={t.refresh} title={t.refresh} onClick={refresh} disabled={busy}><IconRefresh size={14} stroke={1.9} /></button>
     </>, headerActions) : null}
     <div className="gitRepository"><IconGitBranch size={15} />
-      {status?.remote && api.branches && api.openBranch ? <button type="button" className="gitBranchName" title={status.remote} aria-label={`${t.branches}: ${status.branch}`}
-        disabled={busy} onClick={(event) => setBranches(event.currentTarget)}><span>{status.branch}</span><IconChevronDown size={12} /></button> : <span>{status?.branch ?? (status ? t.local : '')}</span>}
+      {canOpenBranches && status ? <button type="button" className="gitBranchName" title={status.remote ?? branchLabel ?? t.branches} aria-label={`${t.branches}: ${branchLabel ?? ''}`}
+        disabled={busy} onClick={(event) => setBranches(event.currentTarget)}><span>{branchLabel}</span><IconChevronDown size={12} /></button> : <span>{branchLabel ?? (status ? t.local : '')}</span>}
     {status?.remote ? <div className="gitSyncActions">
       {api.preparePull && status.remoteCapabilities?.pull !== false ? <button type="button" aria-label={t.pull} title={t.pull} disabled={busy} onClick={(event) => {
         const returnFocus = event.currentTarget
@@ -43,7 +50,8 @@ export function GitSync({ api, status, busy, run, refresh, connect, onHistory, h
     </div> : null}
     </div>
     {notice ? <p className="gitEmpty" role="status">{notice}</p> : null}
-    {branches && status ? <GitBranches api={api} rootPath={status.rootPath} current={status.branch} returnFocus={branches} onClose={() => setBranches(null)} /> : null}
+    {branches && status ? <GitBranches api={api} rootPath={status.rootPath} current={status.branch}
+      prepareBranchSwitch={prepareBranchSwitch} returnFocus={branches} onClose={() => setBranches(null)} /> : null}
     {pull ? <GitPull api={api} preview={pull.preview} returnFocus={pull.returnFocus} onClose={() => { api.dismissPull?.(pull.preview.id); setPull(null) }}
       onApplied={() => { setPull(null); refresh() }} /> : null}
   </>

@@ -1,4 +1,5 @@
 import { useEditorHost } from '../../app/editor-host'
+import { useEditorTypographyPreferences } from '../../app/typography'
 import { useEffect, useRef } from 'react'
 import type { JSX } from 'react'
 
@@ -76,6 +77,7 @@ export function MonacoSourceEditor({
   onInsertionApplied
 }: MonacoSourceEditorProps): JSX.Element {
   const host = useEditorHost()
+  const { preferences: typography } = useEditorTypographyPreferences(host?.editorSettings)
   const containerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
   const modelRef = useRef<monaco.editor.ITextModel | null>(null)
@@ -135,8 +137,8 @@ export function MonacoSourceEditor({
         ...TYLINA_MONACO_CARET_ANIMATION_OPTIONS,
         automaticLayout: true,
         fixedOverflowWidgets: true,
-        fontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
-        fontSize: 13,
+        fontFamily: typography.sourceFontFamily,
+        fontSize: typography.sourceFontSize,
         inlayHints: { enabled: 'off' },
         lineNumbers: 'on',
         minimap: { enabled: false },
@@ -302,6 +304,13 @@ export function MonacoSourceEditor({
       }
     }
   }, [model, sourceDocument.uri])
+
+  useEffect(() => {
+    editorRef.current?.updateOptions({
+      fontFamily: typography.sourceFontFamily,
+      fontSize: typography.sourceFontSize
+    })
+  }, [typography.sourceFontFamily, typography.sourceFontSize])
 
   useEffect(() => {
     const editor = editorRef.current

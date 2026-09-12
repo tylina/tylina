@@ -1,6 +1,11 @@
 import type {
   EditorSettingsApi, EditorSettingsSection, WhitespaceHintDisplay, ColorThemePreference,
-  MathConversionPreference, DocumentBlockControlMode, DocumentEnterBehavior, ExternalEditAnimationMode
+  MathConversionPreference, DocumentBlockControlMode, DocumentEnterBehavior, ExternalEditAnimationMode,
+  EditorTypographyPreferences
+} from '@tylina/editor-host/editor-settings'
+import {
+  DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES,
+  normalizeEditorTypographyPreferences
 } from '@tylina/editor-host/editor-settings'
 import type { LocalePreference } from '@tylina/editor-host/locale'
 import { createEvent } from './events'
@@ -15,12 +20,14 @@ export function createBrowserSettings() {
   const enter = createEvent<DocumentEnterBehavior>()
   const caret = createEvent<boolean>()
   const external = createEvent<ExternalEditAnimationMode>()
+  const typography = createEvent<EditorTypographyPreferences>()
   const change = createEvent()
   const state = {
     whitespace: 'off' as WhitespaceHintDisplay, theme: 'system' as ColorThemePreference,
     locale: 'system' as LocalePreference, math: 'native-typst' as MathConversionPreference,
     block: 'off' as DocumentBlockControlMode, enter: 'paragraph-break' as DocumentEnterBehavior,
-    caret: true, external: 'adaptive' as ExternalEditAnimationMode
+    caret: true, external: 'adaptive' as ExternalEditAnimationMode,
+    typography: { ...DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES }
   }
   const update = <K extends keyof typeof state>(key: K, value: (typeof state)[K]) => {
     if (state[key] === value) return
@@ -35,7 +42,17 @@ export function createBrowserSettings() {
     async updateDocumentBlockControlMode(value) { update('block', value); block.emit(value) }, onDocumentBlockControlModeChange: block.subscribe,
     async updateDocumentEnterBehavior(value) { update('enter', value); enter.emit(value) }, onDocumentEnterBehaviorChange: enter.subscribe,
     async updateSmoothCaretAnimation(value) { update('caret', value); caret.emit(value) }, onSmoothCaretAnimationChange: caret.subscribe,
-    async updateExternalEditAnimationMode(value) { update('external', value); external.emit(value) }, onExternalEditAnimationModeChange: external.subscribe
+    async updateExternalEditAnimationMode(value) { update('external', value); external.emit(value) }, onExternalEditAnimationModeChange: external.subscribe,
+    async updateTypographyPreferences(value) {
+      const preferences = normalizeEditorTypographyPreferences(value)
+      if (!preferences) throw new TypeError('Invalid editor typography preferences')
+      if (JSON.stringify(state.typography) !== JSON.stringify(preferences)) {
+        state.typography = preferences
+        change.emit()
+      }
+      typography.emit({ ...preferences })
+    },
+    onTypographyPreferencesChange: typography.subscribe
   }
-  return { api, getState: () => ({ ...state }), subscribe: change.subscribe, dispose() { [show, whitespace, theme, locale, math, block, enter, caret, external, change].forEach((event) => event.clear()) } }
+  return { api, getState: () => ({ ...state, typography: { ...state.typography } }), subscribe: change.subscribe, dispose() { [show, whitespace, theme, locale, math, block, enter, caret, external, typography, change].forEach((event) => event.clear()) } }
 }

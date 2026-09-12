@@ -74,6 +74,7 @@ export interface SourceEditorOpenDocument {
 }
 
 export type SourceEditorLanguageServiceNotification =
+  | { method: 'workspace/didChangeConfiguration'; params: { settings: { typstExtraArgs: string[] } } }
   | SourceEditorDidOpenNotification
   | SourceEditorDidChangeNotification
   | SourceEditorDidCloseNotification

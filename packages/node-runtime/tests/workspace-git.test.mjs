@@ -1,0 +1,346 @@
+import assert from 'node:assert/strict'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { access, chmod, mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { isAbsolute, join, resolve } from 'node:path'
+import { afterEach, test } from 'vitest'
+import { createNodeWorkspaceGitService } from '../src/git/index.ts'
+import { runPreparedGitTransaction } from '../src/git/process.ts'
+
+const temporaryRoots = []
+afterEach(async () => {
+  await Promise.all(temporaryRoots.splice(0).map((path) => rm(path, { recursive: true, force: true })))
+})
+
+function git(cwd, ...args) {
+  return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+}
+
+function gitBytes(cwd, ...args) {
+  return execFileSync('git', ['-C', cwd, ...args], { encoding: 'buffer', stdio: ['ignore', 'pipe', 'pipe'] })
+}
+
+async function temporaryDirectory() {
+  const root = await mkdtemp(join(tmpdir(), 'tylina-git-'))
+  temporaryRoots.push(root)
+  return root
+}
+
+async function setAuthor(root) {
+  git(root, 'config', 'user.name', 'Tylina Test')
+  git(root, 'config', 'user.email', 'test@example.invalid')
+}
+
+function gitMayFail(cwd, ...args) {
+  return spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+}
+
+test('local Git preserves reviewed bytes, executable modes, and real history objects', async () => {
+  const root = await temporaryDirectory()
+  const service = createNodeWorkspaceGitService()
+  const textBytes = Buffer.from('\ufeff#set page(width: 200pt)\r\nHello\r\n')
+  const binaryBytes = Buffer.from([0, 255, 16, 1, 0])
+  const executableBytes = Buffer.from('#!/bin/sh\r\nprintf ok\r\n')
+  const newlineName = 'line\nbreak.typ'
+  await writeFile(join(root, 'main.typ'), textBytes)
+  await writeFile(join(root, 'image.dat'), binaryBytes)
+  await writeFile(join(root, 'run.sh'), executableBytes)
+  await chmod(join(root, 'run.sh'), 0o755)
+  await symlink('main.typ', join(root, 'main-link.typ'))
+  await writeFile(join(root, newlineName), Buffer.from('newline path\r\n'))
+  const oddName = '-draft;$(touch nope).typ'
+  await writeFile(join(root, oddName), Buffer.from('literal path\r\n'))
+
+  let status = await service.status(root)
+  assert.equal(status.repository, false)
+  await service.initialize(root)
+  await setAuthor(root)
+  status = await service.status(root)
+  assert.equal(status.repository, true)
+  assert.equal(status.rootPath, await realpath(root))
+  assert.equal(status.repoRootPath, await realpath(root))
+  assert.ok(status.unstaged.some(({ path }) => path === oddName))
+
+  const oldRevision = status.revision
+  const oldChanges = status.unstaged
+  await writeFile(join(root, 'main.typ'), Buffer.from('\ufeffchanged\r\n'))
+  await assert.rejects(
+    service.stage({ rootPath: root, revision: oldRevision, changes: oldChanges }),
+    /Git changed while you were reviewing it/
+  )
+
+  status = await service.status(root)
+  const mainChange = status.unstaged.find(({ path }) => path === 'main.typ')
+  assert.ok(mainChange)
+  const previous = await service.diff({ rootPath: root, change: mainChange, area: 'unstaged' })
+  assert.equal(previous.before, null)
+  assert.equal(previous.after.text, '\ufeffchanged\r\n')
+  const selected = status.unstaged
+  await service.stage({ rootPath: root, revision: status.revision, changes: selected })
+
+  status = await service.status(root)
+  assert.equal(status.staged.length, selected.length)
+  assert.equal(status.unstaged.length, 0)
+  const binary = await service.diff({
+    rootPath: root,
+    change: status.staged.find(({ path }) => path === 'image.dat'),
+    area: 'staged'
+  })
+  assert.equal(binary.after.text, null)
+  assert.equal(binary.after.size, binaryBytes.length)
+
+  await service.unstage({ rootPath: root, revision: status.revision, paths: status.staged.map(({ path }) => path) })
+  status = await service.status(root)
+  assert.equal(status.staged.length, 0)
+  assert.equal(status.unstaged.length, selected.length)
+  assert.deepEqual(await readFile(join(root, 'main.typ')), Buffer.from('\ufeffchanged\r\n'))
+
+  await service.stage({ rootPath: root, revision: status.revision, changes: status.unstaged })
+  status = await service.status(root)
+  await service.commit({
+    rootPath: root,
+    revision: status.revision,
+    message: 'Keep exact workspace bytes',
+    author: { name: 'Tylina Test', email: 'test@example.invalid' }
+  })
+
+  const head = git(root, 'rev-parse', 'HEAD')
+  const mainOid = git(root, 'rev-parse', 'HEAD:main.typ')
+  assert.deepEqual(gitBytes(root, 'cat-file', 'blob', mainOid), Buffer.from('\ufeffchanged\r\n'))
+  assert.match(git(root, 'ls-tree', 'HEAD', '--', 'run.sh'), /^100755 blob /)
+  assert.match(git(root, 'ls-tree', 'HEAD', '--', 'main-link.typ'), /^120000 blob /)
+  assert.deepEqual(gitBytes(root, 'cat-file', 'blob', git(root, 'rev-parse', 'HEAD:main-link.typ')), Buffer.from('main.typ'))
+  assert.equal(service.author().name, 'Tylina Test')
+
+  const page = await service.history.list({ rootPath: root })
+  assert.equal(page.commits.length, 1)
+  assert.equal(page.commits[0].oid, head)
+  const detail = await service.history.read({ rootPath: root, oid: head })
+  assert.equal(detail.commit.message, 'Keep exact workspace bytes\n')
+  assert.deepEqual(new Set(detail.changes.map(({ path }) => path)), new Set(['main.typ', 'image.dat', 'run.sh', 'main-link.typ', newlineName, oddName]))
+  const historical = await service.history.diff({ rootPath: root, oid: head, path: 'main.typ' })
+  assert.equal(historical.after.text, '\ufeffchanged\r\n')
+  const historicalBinary = await service.history.diff({ rootPath: root, oid: head, path: 'image.dat' })
+  assert.equal(historicalBinary.after.text, null)
+
+  await rm(join(root, 'image.dat'))
+  status = await service.status(root)
+  const deleted = status.unstaged.find(({ path }) => path === 'image.dat')
+  assert.deepEqual(deleted, {
+    path: 'image.dat', kind: 'deleted', before: binary.after ? git(root, 'rev-parse', 'HEAD:image.dat') : null, after: null
+  })
+  const deletionDiff = await service.diff({ rootPath: root, change: deleted, area: 'unstaged' })
+  assert.equal(deletionDiff.before.text, null)
+  assert.equal(deletionDiff.before.size, binaryBytes.length)
+  assert.equal(deletionDiff.after, null)
+  await service.stage({ rootPath: root, revision: status.revision, changes: [deleted] })
+  status = await service.status(root)
+  await service.commit({ rootPath: root, revision: status.revision, message: 'Delete binary resource', author: { name: 'Tylina Test', email: 'test@example.invalid' } })
+  assert.equal(git(root, 'ls-tree', 'HEAD', '--', 'image.dat'), '')
+})
+
+test('an opened repository subfolder and a .git-file worktree keep their actual Git roots', async () => {
+  const root = await temporaryDirectory()
+  const service = createNodeWorkspaceGitService()
+  const repo = join(root, 'repo')
+  const nested = join(repo, 'nested')
+  const worktree = join(root, 'linked-worktree')
+  await mkdir(nested, { recursive: true })
+  git(repo, 'init', '--quiet')
+  await setAuthor(repo)
+  await writeFile(join(nested, 'main.typ'), 'base\n')
+  git(repo, 'add', '--', 'nested/main.typ')
+  git(repo, 'commit', '-m', 'base')
+  const baseHead = git(repo, 'rev-parse', 'HEAD')
+
+  const nestedStatus = await service.status(nested)
+  assert.equal(nestedStatus.rootPath, await realpath(nested))
+  assert.equal(nestedStatus.repoRootPath, await realpath(repo))
+  await service.initialize(nested)
+  assert.equal((await service.status(nested)).repoRootPath, await realpath(repo))
+  assert.equal(git(repo, 'rev-parse', '--show-toplevel'), await realpath(repo))
+
+  git(repo, 'worktree', 'add', '--quiet', '-b', 'linked', worktree)
+  assert.equal((await readFile(join(worktree, '.git'), 'utf8')).startsWith('gitdir:'), true)
+  await writeFile(join(worktree, 'nested/main.typ'), 'linked\r\n')
+  const worktreeStatus = await service.status(worktree)
+  assert.equal(worktreeStatus.repoRootPath, await realpath(worktree))
+  await service.stage({ rootPath: worktree, revision: worktreeStatus.revision, changes: worktreeStatus.unstaged })
+  const staged = await service.status(worktree)
+  await service.commit({ rootPath: worktree, revision: staged.revision, message: 'worktree edit', author: { name: 'T', email: 't@example.invalid' } })
+  assert.equal(git(worktree, 'rev-parse', '--show-toplevel'), await realpath(worktree))
+  assert.equal(git(repo, 'rev-parse', 'HEAD'), baseHead)
+})
+
+test('local branches paginate and only switch or create from a clean committed snapshot', async () => {
+  const root = await temporaryDirectory()
+  const service = createNodeWorkspaceGitService()
+  await writeFile(join(root, 'main.typ'), 'base\n')
+  await service.initialize(root)
+  await setAuthor(root)
+  let status = await service.status(root)
+  await service.stage({ rootPath: root, revision: status.revision, changes: status.unstaged })
+  status = await service.status(root)
+  await service.commit({ rootPath: root, revision: status.revision, message: 'base', author: { name: 'T', email: 't@example.invalid' } })
+
+  status = await service.status(root)
+  await service.createBranch({ rootPath: root, name: 'feature/new' })
+  assert.equal((await service.status(root)).branch, 'feature/new')
+  for (let index = 0; index < 26; index++) git(root, 'branch', `pagination/${index}`)
+  const firstPage = await service.branches(root, 1)
+  const secondPage = await service.branches(root, 2)
+  assert.equal(firstPage.names.length, 25)
+  assert.equal(firstPage.more, true)
+  assert.equal(secondPage.names.length, 3)
+  await service.openBranch(root, status.branch)
+  assert.equal((await service.status(root)).branch, status.branch)
+
+  status = await service.status(root)
+  await service.branches(root, 1)
+  await writeFile(join(root, 'main.typ'), 'dirty\n')
+  await assert.rejects(service.openBranch(root, 'feature/new'), /Commit your changes/)
+  status = await service.status(root)
+  const branches = await service.branches(root, 1)
+  assert.ok(branches.names.includes('feature/new'))
+  await assert.rejects(service.openBranch(root, 'feature/new'), /Commit your changes/)
+  await assert.rejects(service.createBranch({ rootPath: root, name: 'dirty-branch' }), /Commit your changes/)
+  assert.equal(git(root, 'branch', '--show-current'), status.branch)
+
+  await writeFile(join(root, 'main.typ'), 'base\n')
+  status = await service.status(root)
+  const branchName = status.branch
+  const branchHead = git(root, 'rev-parse', branchName)
+  git(root, 'switch', '--detach', branchHead)
+  await writeFile(join(root, 'main.typ'), 'detached edit\n')
+  status = await service.status(root)
+  await service.stage({ rootPath: root, revision: status.revision, changes: status.unstaged })
+  status = await service.status(root)
+  await service.commit({ rootPath: root, revision: status.revision, message: 'detached commit', author: { name: 'T', email: 't@example.invalid' } })
+  assert.equal((await service.status(root)).branch, null)
+  assert.equal(git(root, 'rev-parse', branchName), branchHead)
+  assert.notEqual(git(root, 'rev-parse', 'HEAD'), branchHead)
+})
+
+test('existing merge conflicts are reported without changing the real index', async () => {
+  const root = await temporaryDirectory()
+  const service = createNodeWorkspaceGitService()
+  await writeFile(join(root, 'main.typ'), 'base\n')
+  await service.initialize(root)
+  await setAuthor(root)
+  let status = await service.status(root)
+  await service.stage({ rootPath: root, revision: status.revision, changes: status.unstaged })
+  status = await service.status(root)
+  await service.commit({ rootPath: root, revision: status.revision, message: 'base', author: { name: 'T', email: 't@example.invalid' } })
+  const baseBranch = git(root, 'branch', '--show-current')
+  git(root, 'switch', '-c', 'side')
+  await writeFile(join(root, 'main.typ'), 'side\n')
+  git(root, 'commit', '-am', 'side')
+  git(root, 'switch', baseBranch)
+  await writeFile(join(root, 'main.typ'), 'main\n')
+  git(root, 'commit', '-am', 'main')
+  const merge = gitMayFail(root, 'merge', 'side')
+  assert.notEqual(merge.status, 0)
+  assert.match(merge.stdout + merge.stderr, /CONFLICT|conflict/)
+  const unmergedBefore = gitBytes(root, 'ls-files', '-u', '-z')
+  await assert.rejects(service.status(root), /Resolve existing Git conflicts/)
+  await assert.rejects(service.stage({ rootPath: root, revision: 0, changes: [] }), /Resolve existing Git conflicts/)
+  assert.deepEqual(gitBytes(root, 'ls-files', '-u', '-z'), unmergedBefore)
+})
+
+test('tracked submodules report child HEAD and reject dirty child staging without altering parent index', async () => {
+  const root = await temporaryDirectory()
+  const service = createNodeWorkspaceGitService()
+  const child = join(root, 'child-source')
+  const parent = join(root, 'parent')
+  await mkdir(child)
+  await mkdir(parent)
+  await writeFile(join(child, 'nested.typ'), 'base\n')
+  git(child, 'init', '--quiet')
+  await setAuthor(child)
+  git(child, 'add', '--', 'nested.typ')
+  git(child, 'commit', '-m', 'child base')
+  git(parent, 'init', '--quiet')
+  await setAuthor(parent)
+  execFileSync('git', ['-C', parent, '-c', 'protocol.file.allow=always', 'submodule', 'add', child, 'sub'], {
+    encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
+  })
+  git(parent, 'add', '--', '.gitmodules', 'sub')
+  git(parent, 'commit', '-m', 'add submodule')
+
+  const baseOid = git(child, 'rev-parse', 'HEAD')
+  let status = await service.status(parent)
+  assert.equal(status.unstaged.length, 0)
+  await writeFile(join(parent, 'sub', 'nested.typ'), 'dirty child\n')
+  status = await service.status(parent)
+  const dirtyLink = status.unstaged.find(({ path }) => path === 'sub')
+  assert.ok(dirtyLink, 'dirty child is visible as a modified gitlink, not a deletion')
+  assert.equal(dirtyLink.before, baseOid)
+  assert.equal(dirtyLink.after, baseOid)
+  const indexBefore = gitBytes(parent, 'ls-files', '-s', '-z', '--', 'sub')
+  await assert.rejects(
+    service.stage({ rootPath: parent, revision: status.revision, changes: [dirtyLink] }),
+    /submodule’s local changes/
+  )
+  assert.deepEqual(gitBytes(parent, 'ls-files', '-s', '-z', '--', 'sub'), indexBefore)
+
+  git(parent, 'submodule', 'update', '--checkout', '--', 'sub')
+  await writeFile(join(parent, 'sub', 'nested.typ'), 'new child commit\n')
+  git(join(parent, 'sub'), 'add', '--', 'nested.typ')
+  git(join(parent, 'sub'), 'commit', '-m', 'child update')
+  const nextOid = git(join(parent, 'sub'), 'rev-parse', 'HEAD')
+  status = await service.status(parent)
+  const pointerUpdate = status.unstaged.find(({ path }) => path === 'sub')
+  assert.ok(pointerUpdate)
+  assert.equal(pointerUpdate.after, nextOid)
+  await service.stage({ rootPath: parent, revision: status.revision, changes: [pointerUpdate] })
+  const parentIndexAfterStage = gitBytes(parent, 'ls-files', '-s', '-z', '--', 'sub')
+  assert.match(parentIndexAfterStage.toString('utf8'), /160000 /)
+  assert.match(parentIndexAfterStage.toString('utf8'), new RegExp(nextOid))
+  status = await service.status(parent)
+  await service.unstage({ rootPath: parent, revision: status.revision, paths: ['sub'] })
+  assert.deepEqual(gitBytes(parent, 'ls-files', '-s', '-z', '--', 'sub'), indexBefore)
+  assert.equal(git(join(parent, 'sub'), 'rev-parse', 'HEAD'), nextOid)
+})
+
+test('prepared ref transactions abort safely if snapshot validation fails', async () => {
+  const root = await temporaryDirectory()
+  const service = createNodeWorkspaceGitService()
+  await writeFile(join(root, 'main.typ'), 'base\n')
+  await service.initialize(root)
+  await setAuthor(root)
+  let status = await service.status(root)
+  await service.stage({ rootPath: root, revision: status.revision, changes: status.unstaged })
+  status = await service.status(root)
+  await service.commit({ rootPath: root, revision: status.revision, message: 'base', author: { name: 'T', email: 't@example.invalid' } })
+
+  const before = git(root, 'rev-parse', 'HEAD')
+  const ref = git(root, 'symbolic-ref', 'HEAD')
+  const tree = git(root, 'rev-parse', 'HEAD^{tree}')
+  const candidate = git(root, 'commit-tree', tree, '-p', before, '-m', 'candidate')
+  const gitPath = (name) => {
+    const path = git(root, 'rev-parse', '--git-path', name)
+    return isAbsolute(path) ? path : resolve(root, path)
+  }
+  const headPath = gitPath('HEAD')
+  const refPath = gitPath(ref)
+  const exists = async (path) => { try { await access(path); return true } catch { return false } }
+
+  await assert.rejects(runPreparedGitTransaction(
+    root,
+    ['update-ref', '--stdin'],
+    `start\nupdate ${ref} ${candidate} ${before}\n`,
+    async () => {
+      assert.equal(await exists(`${headPath}.lock`), true)
+      assert.equal(await exists(`${refPath}.lock`), true)
+      const switched = gitMayFail(root, 'switch', '-c', 'racing-branch')
+      assert.notEqual(switched.status, 0)
+      throw new Error('reject prepared reference update')
+    }
+  ), /reject prepared reference update/)
+
+  assert.equal(git(root, 'rev-parse', 'HEAD'), before)
+  assert.equal(git(root, 'symbolic-ref', 'HEAD'), ref)
+  assert.equal(await exists(`${headPath}.lock`), false)
+  assert.equal(await exists(`${refPath}.lock`), false)
+  assert.equal(git(root, 'status', '--porcelain'), '')
+})

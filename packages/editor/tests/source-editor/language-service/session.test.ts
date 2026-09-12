@@ -508,6 +508,64 @@ describe('source editor language service session', () => {
     ])
   })
 
+  test('only syncs the latest features after delayed configuration updates', async () => {
+    const api = createLanguageServiceApi()
+    vi.mocked(api.request).mockResolvedValue({ capabilities: {} })
+    const firstConfiguration = createDeferred<void>()
+    const secondConfiguration = createDeferred<void>()
+    const configurationSettings: string[][] = []
+    vi.mocked(api.notify).mockImplementation(async (message) => {
+      if (message.method !== 'workspace/didChangeConfiguration') return
+      const params = message.params as { settings: { typstExtraArgs: string[] } }
+      configurationSettings.push(params.settings.typstExtraArgs)
+      if (configurationSettings.length === 1) await firstConfiguration.promise
+      if (configurationSettings.length === 2) await secondConfiguration.promise
+    })
+    const workspace = createWorkspaceState({
+      rootPath: '/untitled',
+      mainFilePath: '/untitled/main.typ',
+      files: { '/untitled/main.typ': '= Stable source\n' }
+    })
+    const document = createSourceEditorDocument({ workspace, filePath: workspace.mainFilePath })
+    const session = createSourceEditorLanguageServiceSession({ api })
+
+    await session.syncDocument({ workspace, document })
+    await session.closeWorkspaceDocuments()
+    const start = vi.mocked(api.notify).mock.calls.length
+    const enabledWorkspace = { ...workspace, experimentalFeatures: ['html'] as 'html'[] }
+    const disabledWorkspace = { ...workspace, experimentalFeatures: [] as 'html'[] }
+    const enabledSync = session.syncDocument({
+      workspace: enabledWorkspace,
+      document: createSourceEditorDocument({ workspace: enabledWorkspace, filePath: workspace.mainFilePath })
+    })
+    await vi.waitFor(() => expect(configurationSettings).toHaveLength(1))
+
+    const disabledSync = session.syncDocument({
+      workspace: disabledWorkspace,
+      document: createSourceEditorDocument({ workspace: disabledWorkspace, filePath: workspace.mainFilePath })
+    })
+    firstConfiguration.resolve()
+    await vi.waitFor(() => expect(configurationSettings).toHaveLength(2))
+    await enabledSync
+
+    const pendingNotifications = vi.mocked(api.notify).mock.calls
+      .slice(start)
+      .map(([message]) => message)
+    expect(pendingNotifications.filter((message) => message.method === 'textDocument/didOpen')).toEqual([])
+    expect(configurationSettings).toEqual([
+      ['--features', 'html'],
+      []
+    ])
+
+    secondConfiguration.resolve()
+    await Promise.all([enabledSync, disabledSync])
+    const completedNotifications = vi.mocked(api.notify).mock.calls
+      .slice(start)
+      .map(([message]) => message)
+    expect(completedNotifications.filter((message) => message.method === 'textDocument/didOpen')).toHaveLength(1)
+    session.dispose()
+  })
+
   test('syncs workspace resources through Tinymist fsChange after initialize', async () => {
     const api = createLanguageServiceApi()
     vi.mocked(api.request).mockResolvedValue({ capabilities: {} })

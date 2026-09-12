@@ -32,6 +32,6 @@ describe('settings search model', () => {
       translate: (key) => translate('en', key)
     })
     expect(results[0]?.id).toBe('appearance')
-    expect(results.at(-1)?.id).toBe('advanced-summary')
+    expect(results.at(-1)?.id).toBe('compiler-a11y-extras')
   })
 })

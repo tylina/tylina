@@ -1,4 +1,21 @@
 /** Git is an explicit version boundary, separate from autosave and edit history. */
+export const WORKSPACE_GIT_CHANNELS = {
+  show: 'tylina:workspace-git:show',
+  changed: 'tylina:workspace-git:changed',
+  status: 'tylina:workspace-git:status',
+  initialize: 'tylina:workspace-git:initialize',
+  stage: 'tylina:workspace-git:stage',
+  unstage: 'tylina:workspace-git:unstage',
+  commit: 'tylina:workspace-git:commit',
+  diff: 'tylina:workspace-git:diff',
+  historyList: 'tylina:workspace-git:history-list',
+  historyRead: 'tylina:workspace-git:history-read',
+  historyDiff: 'tylina:workspace-git:history-diff',
+  branches: 'tylina:workspace-git:branches',
+  openBranch: 'tylina:workspace-git:open-branch',
+  createBranch: 'tylina:workspace-git:create-branch'
+} as const
+
 export interface WorkspaceGitAuthor { name: string; email: string }
 export interface WorkspaceGitChange {
   path: string
@@ -7,7 +24,11 @@ export interface WorkspaceGitChange {
   after: string | null
 }
 export interface WorkspaceGitStatus {
+  /** Authorized opened workspace; requests keep using this path. */
   rootPath: string
+  availability?: 'ready' | 'workspace-required'
+  /** Native Git may discover a repository above the opened folder. */
+  repoRootPath?: string
   revision: number
   repository: boolean
   branch: string | null
@@ -25,6 +46,8 @@ export interface WorkspaceGitDiff {
   after: { text: string | null; size: number } | null
 }
 export interface WorkspaceGitApi {
+  /** Set by native adapters whose repository and files live on the local filesystem. */
+  localNative?: boolean
   history?: WorkspaceGitHistoryApi
   onShow(handler: () => void): () => void
   onChange(handler: (rootPath: string) => void): () => void
@@ -47,6 +70,7 @@ export interface WorkspaceGitApi {
   dismissPull?(id: string): void
   branches?(rootPath: string, page: number): Promise<{ names: string[]; more: boolean }>
   openBranch?(rootPath: string, branch: string): Promise<void>
+  createBranch?(request: { rootPath: string; name: string }): Promise<void>
   cancel(): void
 }
 

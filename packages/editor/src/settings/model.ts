@@ -11,9 +11,14 @@ export type SettingsCategoryId =
   | 'advanced'
 
 export type SettingsItemId =
+  | 'compiler-html'
+  | 'compiler-a11y-extras'
   | 'appearance'
   | 'language'
   | 'enter-behavior'
+  | 'source-font-family'
+  | 'source-font-size'
+  | 'ai-font-size'
   | 'block-controls'
   | 'smooth-caret'
   | 'whitespace'
@@ -24,7 +29,6 @@ export type SettingsItemId =
   | 'agent-summary'
   | 'mcp-servers'
   | 'built-in-skills'
-  | 'advanced-summary'
 
 export interface SettingsCategory {
   id: SettingsCategoryId
@@ -67,6 +71,24 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     category: 'editing',
     labelKey: 'settings.enterBehavior',
     descriptionKey: 'settings.enterBehaviorDescription'
+  },
+  {
+    id: 'source-font-family',
+    category: 'editing',
+    labelKey: 'settings.sourceFontFamily',
+    descriptionKey: 'settings.sourceFontFamilyDescription'
+  },
+  {
+    id: 'source-font-size',
+    category: 'editing',
+    labelKey: 'settings.sourceFontSize',
+    descriptionKey: 'settings.sourceFontSizeDescription'
+  },
+  {
+    id: 'ai-font-size',
+    category: 'editing',
+    labelKey: 'settings.aiFontSize',
+    descriptionKey: 'settings.aiFontSizeDescription'
   },
   {
     id: 'block-controls',
@@ -128,12 +150,8 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     labelKey: 'settings.builtInSkills',
     descriptionKey: 'settings.builtInSkillsDescription'
   },
-  {
-    id: 'advanced-summary',
-    category: 'advanced',
-    labelKey: 'settings.advancedTitle',
-    descriptionKey: 'settings.advancedDescription'
-  }
+  { id: 'compiler-html', category: 'advanced', labelKey: 'settings.compilerHtml', descriptionKey: 'settings.compilerHtmlDescription' },
+  { id: 'compiler-a11y-extras', category: 'advanced', labelKey: 'settings.compilerAccessibility', descriptionKey: 'settings.compilerAccessibilityDescription' }
 ]
 
 export function filterSettingsSearchItems({

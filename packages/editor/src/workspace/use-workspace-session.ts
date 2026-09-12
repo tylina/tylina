@@ -192,6 +192,12 @@ export function useWorkspaceSession({
       workspaceRecentEntries
     ]
   )
+  const currentRecentEntryRef = useRef(currentRecentEntry)
+  currentRecentEntryRef.current = currentRecentEntry
+  const activeRecentEntryKindRef = useRef(activeRecentEntryKind)
+  activeRecentEntryKindRef.current = activeRecentEntryKind
+  const currentWorkspaceRootPathRef = useRef(currentWorkspaceRecord.rootPath)
+  currentWorkspaceRootPathRef.current = currentWorkspaceRecord.rootPath
   const applicationLifecycle = useEditorHost()?.applicationLifecycle
   useEffect(() => {
     if (hasLoadedWorkspaceSession) applicationLifecycle?.updateWorkspaceState?.(currentWorkspaceRecord)
@@ -423,6 +429,21 @@ export function useWorkspaceSession({
     workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow), [
     persistWorkspaceSessionNow, workspaceDurability.prepareWorkspaceSwitch
   ])
+  const prepareGitBranchSwitch = useCallback(async (rootPath: string): Promise<boolean> => {
+    const canSwitch = (): boolean => {
+      const state = editorStateRef.current
+      return currentRecentEntryRef.current?.kind === 'workspace' &&
+        activeRecentEntryKindRef.current === 'workspace' &&
+        currentWorkspaceRootPathRef.current === rootPath &&
+        !(state.sourceComposition || state.documentComposition || state.sourceLensPreview ||
+          state.preamblePreview || state.documentNodeDragPreview || state.documentInlineMarkupProjection)
+    }
+    if (!canSwitch()) return false
+    await workspaceWriteQueue.waitForIdle()
+    if (!canSwitch()) return false
+    const prepared = await workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow)
+    return prepared && canSwitch()
+  }, [editorStateRef, persistWorkspaceSessionNow, workspaceDurability.prepareWorkspaceSwitch, workspaceWriteQueue])
   const prepareApplicationClose = useCallback((): Promise<boolean> =>
     workspaceDurability.prepareApplicationClose(persistWorkspaceSessionNow), [
     persistWorkspaceSessionNow,
@@ -924,6 +945,7 @@ export function useWorkspaceSession({
     handleOpenPreparedWorkspace: opening.handleOpenPreparedWorkspace,
     prepareApplicationClose,
     prepareWorkspaceSave,
+    prepareGitBranchSwitch,
     handleOpenTypstPath,
     handleRequestOpenItem,
     handleSaveWorkspace: workspaceDurability.save,

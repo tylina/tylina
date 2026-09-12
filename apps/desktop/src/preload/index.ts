@@ -11,11 +11,13 @@ import {
   normalizeDocumentBlockControlMode,
   normalizeDocumentEnterBehavior,
   normalizeEditorSettingsSection,
+  normalizeEditorTypographyPreferences,
   normalizeMathConversionPreference,
   normalizeSmoothCaretAnimation,
   normalizeWhitespaceHintDisplay
 } from '@tylina/editor-host/editor-settings'
 import { createLanguageServicePreload } from './source-editor-language-service'
+import { createWorkspaceGitPreloadApi } from './workspace-git'
 import { EXPORT_CHANNELS } from '@tylina/editor-host/export'
 import { TEMPLATE_GALLERY_CHANNELS } from '@tylina/editor-host/template-gallery'
 import { SYMBOL_PALETTE_CHANNELS } from '@tylina/editor-host/symbol-palette'
@@ -506,6 +508,23 @@ const api: TylinaApi = {
         EDITOR_SETTINGS_CHANNELS.setExternalEditAnimationMode,
         listener
       )
+    },
+    updateTypographyPreferences(preferences) {
+      return ipcRenderer.invoke(
+        EDITOR_SETTINGS_CHANNELS.updateTypographyPreferences,
+        preferences
+      )
+    },
+    onTypographyPreferencesChange(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const preferences = normalizeEditorTypographyPreferences(value)
+        if (preferences) handler(preferences)
+      }
+      ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setTypographyPreferences, listener)
+      return () => ipcRenderer.removeListener(
+        EDITOR_SETTINGS_CHANNELS.setTypographyPreferences,
+        listener
+      )
     }
   },
   export: {
@@ -658,6 +677,7 @@ const api: TylinaApi = {
       return () => ipcRenderer.removeListener(WORKSPACE_HISTORY_CHANNELS.show, listener)
     }
   },
+  workspaceGit: createWorkspaceGitPreloadApi(ipcRenderer),
   workspaceTerminal: {
     create(request) {
       return ipcRenderer.invoke(WORKSPACE_TERMINAL_CHANNELS.create, request)

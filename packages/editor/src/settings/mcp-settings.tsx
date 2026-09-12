@@ -42,7 +42,9 @@ type McpConnectionTestState =
 export function McpSettingsItem({ settings }: { settings?: AppMcpSettings }): JSX.Element {
   const { t } = useI18n()
   return settings?.processes === false
-    ? <article className="appSettingsMcp" data-settings-item="mcp-servers"><p>{t('settings.modelsTools')}</p></article>
+    ? <article className="appSettingsMcp appSettingsMcpUnavailable" data-settings-item="mcp-servers">
+        <p>{t('settings.modelsTools')}</p>
+      </article>
     : <ProcessMcpSettingsItem settings={settings} />
 }
 

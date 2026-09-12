@@ -31,6 +31,13 @@ import {
   WHITESPACE_HINT_DISPLAY_STORAGE_KEY,
   WORKSPACE_SIDEBAR_COLLAPSED_STORAGE_KEY
 } from '../../src/app/preferences'
+import {
+  createInitialEditorTypographyPreferences,
+  EDITOR_TYPOGRAPHY_STORAGE_KEY,
+  persistEditorTypographyPreferences,
+  scaleSourceEditorLineHeight
+} from '../../src/app/typography'
+import { DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES } from '@tylina/editor-host/editor-settings'
 
 describe('app preferences', () => {
   beforeEach(() => {
@@ -39,6 +46,31 @@ describe('app preferences', () => {
 
   test('defaults the workspace sidebar to collapsed', () => {
     expect(createInitialWorkspaceSidebarCollapsedState()).toBe(true)
+  })
+
+  test('persists bounded Source and Agent typography independently of documents', () => {
+    expect(createInitialEditorTypographyPreferences()).toEqual(
+      DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES
+    )
+    const preferences = {
+      sourceFontFamily: 'Cascadia Mono, monospace',
+      sourceFontSize: 18,
+      aiFontSize: 16
+    }
+    persistEditorTypographyPreferences(preferences)
+    expect(window.localStorage.getItem(EDITOR_TYPOGRAPHY_STORAGE_KEY))
+      .toBe(JSON.stringify(preferences))
+    expect(createInitialEditorTypographyPreferences()).toEqual(preferences)
+
+    window.localStorage.setItem(EDITOR_TYPOGRAPHY_STORAGE_KEY, '{invalid')
+    expect(createInitialEditorTypographyPreferences()).toEqual(
+      DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES
+    )
+  })
+
+  test('scales fixed Source line heights without changing the default geometry', () => {
+    expect(scaleSourceEditorLineHeight(18, 13)).toBe(18)
+    expect(scaleSourceEditorLineHeight(18, 26)).toBe(36)
   })
 
   test('persists the workspace sidebar collapsed state', () => {

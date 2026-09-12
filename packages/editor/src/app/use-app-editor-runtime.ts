@@ -1,3 +1,4 @@
+import { applyCompilerFeatures, readCompilerFeatures, subscribeCompilerFeatures } from './compiler-features'
 import type { WorkspaceSourceProjection } from '../workspace/mainless-source-owner'
 import {
   useCallback,
@@ -46,18 +47,25 @@ export function useAppEditorRuntime({
   initialEditorState: EditorState
   editorSourceRuntime: EditorSourceRuntime
 }): AppEditorRuntime {
-  const [editorState, setRenderedEditorState] = useState<EditorState>(initialEditorState)
+  const compilerFeaturesRef = useRef<ReturnType<typeof readCompilerFeatures> | null>(null)
+  if (!compilerFeaturesRef.current) compilerFeaturesRef.current = readCompilerFeatures()
+  const [editorState, setRenderedEditorState] = useState<EditorState>(() => applyCompilerFeatures(initialEditorState, compilerFeaturesRef.current!))
   const editorStateRef = useRef(editorState)
   editorStateRef.current = editorState
   const editorSourceRuntimeRef = useRef(editorSourceRuntime)
   const workspaceSourceProjectionRef = useRef<WorkspaceSourceProjection | null>(null)
   const setEditorState = useCallback<Dispatch<SetStateAction<EditorState>>>((update) => {
-    const nextState = typeof update === 'function'
+    const nextState = applyCompilerFeatures(typeof update === 'function'
       ? update(editorStateRef.current)
-      : update
+      : update, compilerFeaturesRef.current!)
     editorStateRef.current = nextState
     setRenderedEditorState(nextState)
   }, [])
+
+  useEffect(() => subscribeCompilerFeatures(() => {
+    compilerFeaturesRef.current = readCompilerFeatures()
+    setEditorState(current => current)
+  }), [setEditorState])
 
   useEffect(() => {
     editorSourceRuntime.setChangeHandler((change) => {

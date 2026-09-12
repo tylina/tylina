@@ -4,7 +4,7 @@ use crate::incremental_svg_frame::{
 use crate::query_responses::*;
 use crate::sidecar_protocol::{
     IncrementalSvgFrame, QueryInput, ServeRequest, ServeResponse, SidecarRequest, SidecarResponse,
-    WorkspaceInput,
+    TypstExperimentalFeature, WorkspaceInput,
 };
 use crate::workspace_input::{create_memory_workspace, decode_resource_bytes, workspace_source};
 use crate::{
@@ -12,7 +12,11 @@ use crate::{
     WorkspaceValidation,
 };
 use reflexo_vec2svg::IncrSvgDocServer;
-use std::{collections::BTreeMap, error::Error};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    error::Error,
+};
+use typst::Features;
 
 pub(crate) fn run_request(request: SidecarRequest) -> Result<SidecarResponse, Box<dyn Error>> {
     let source_revision = request.workspace.source_revision;
@@ -353,6 +357,7 @@ pub(crate) struct ServeSession {
     resolve_workspace_files: bool,
     disk_revision: Option<String>,
     source_revision: usize,
+    experimental_features: BTreeSet<TypstExperimentalFeature>,
     files: BTreeMap<String, String>,
     resources: BTreeMap<String, String>,
     session: Option<TinymistSourceSession>,
@@ -489,6 +494,12 @@ impl ServeSession {
 
     fn sync_workspace(&mut self, workspace: WorkspaceInput) -> Result<(), Box<dyn Error>> {
         let source_revision = workspace.source_revision;
+        let experimental_features = workspace.experimental_features.clone();
+        let typst_features: Features = experimental_features
+            .iter()
+            .copied()
+            .map(TypstExperimentalFeature::to_typst_feature)
+            .collect();
         if self.root_path.as_deref() != Some(workspace.root_path.as_str())
             || self.main_file_path.as_deref() != Some(workspace.main_file_path.as_str())
             || self.allow_workspace_disk != workspace.allow_workspace_disk
@@ -502,6 +513,7 @@ impl ServeSession {
             self.resolve_workspace_files = workspace.resolve_workspace_files;
             self.disk_revision = workspace.disk_revision.clone();
             self.source_revision = source_revision;
+            self.experimental_features = experimental_features;
             self.files = workspace
                 .files
                 .iter()
@@ -512,9 +524,10 @@ impl ServeSession {
                 .iter()
                 .map(|resource| (resource.path.clone(), resource.contents_base64.clone()))
                 .collect();
-            self.session = Some(TinymistSourceSession::new(create_memory_workspace(
-                workspace,
-            )?)?);
+            self.session = Some(TinymistSourceSession::new_with_features(
+                create_memory_workspace(workspace)?,
+                typst_features,
+            )?);
             self.snapshot = None;
             self.incremental_svg_renderer = None;
             self.dirty = true;
@@ -531,6 +544,15 @@ impl ServeSession {
             .into_iter()
             .map(|resource| (resource.path, resource.contents_base64))
             .collect::<BTreeMap<_, _>>();
+        if self.experimental_features != experimental_features {
+            self.session
+                .as_mut()
+                .expect("session should exist")
+                .set_features(typst_features)?;
+            self.experimental_features = experimental_features;
+            self.incremental_svg_renderer = None;
+            self.dirty = true;
+        }
         let session = self.session.as_mut().expect("session should exist");
         let removed_paths = self
             .files

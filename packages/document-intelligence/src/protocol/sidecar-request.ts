@@ -249,6 +249,7 @@ export interface SidecarRequest {
   workspace: {
     rootPath: string
     mainFilePath: string
+    experimentalFeatures?: WorkspaceState['experimentalFeatures']
     allowWorkspaceDisk: boolean
     /** Opt in to structured dependency requests; the caller supplies file bytes and retries. */
     resolveWorkspaceFiles?: boolean
@@ -284,6 +285,7 @@ export function createSidecarRequest(
     workspace: {
       rootPath: workspace.rootPath,
       mainFilePath: workspace.mainFilePath,
+      ...(workspace.experimentalFeatures ? { experimentalFeatures: workspace.experimentalFeatures } : {}),
       allowWorkspaceDisk: workspace.rootAccess === 'filesystem',
       ...(workspace.diskRevision ? { diskRevision: workspace.diskRevision } : {}),
       sourceRevision: workspace.sourceRevision,

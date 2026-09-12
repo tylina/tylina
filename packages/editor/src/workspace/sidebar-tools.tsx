@@ -65,6 +65,7 @@ export interface WorkspaceSidebarTooling {
   bibliographyApi: Pick<TylinaApi['documentIntelligence'], 'bibliographyEntries'> | undefined
   documentNodesApi: Pick<TylinaApi['documentIntelligence'], 'documentNodes'> | undefined
   bibliographyInsertionState: BibliographyInsertionState
+  prepareGitBranchSwitch?(rootPath: string): Promise<boolean>
   selectedDocumentSourceRange: SourceRange | null
   documentNodeArgumentEditing?: DocumentNodeArgumentEditing
   onNavigate: (
@@ -401,7 +402,8 @@ export function WorkspaceSidebarTools({
             data-outline-view={activeTool === 'outline' ? resolvedOutlineView : undefined}
             data-slides-mode={showingSlideThumbnails ? 'true' : 'false'}
           >
-            {activeTool === 'git' && git ? <GitPanel key={workspaceRootPath} api={git} rootPath={workspaceRootPath} headerActions={gitHeaderActions} /> : null}
+            {activeTool === 'git' && git ? <GitPanel key={workspaceRootPath} api={git} rootPath={workspaceRootPath}
+              prepareBranchSwitch={tooling.prepareGitBranchSwitch ?? (async () => false)} headerActions={gitHeaderActions} /> : null}
             {showingSlideThumbnails && slides ? (
               <SlidesSidebar
                 model={slides}

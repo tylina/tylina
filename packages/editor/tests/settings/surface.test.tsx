@@ -357,6 +357,28 @@ describe('AppSettingsSurface', () => {
     expect(container.querySelector('[data-built-in-mcp="tylina"]'))
       .not.toBeNull()
   })
+
+  test('keeps the browser MCP explanation compact and preserves built-in Skills', async () => {
+    const fixture = createSettingsApi()
+    const agent = createAgentApiFixture()
+    agent.api.configuration = { agentProcesses: false, mcpProcesses: false }
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    act(() => root.render(
+      <AppSettingsSurface api={fixture.api} agentApi={agent.api} />
+    ))
+    await act(async () => fixture.show('integrations'))
+
+    const explanation = container.querySelector(
+      '[data-settings-item="mcp-servers"].appSettingsMcpUnavailable > p'
+    )
+    expect(explanation?.textContent).toContain('Built-in document tools and Skills')
+    expect(container.querySelector('[data-settings-item="built-in-skills"]'))
+      .not.toBeNull()
+  })
 })
 
 function createSettingsApi(): {
@@ -388,7 +410,9 @@ function createSettingsApi(): {
     updateSmoothCaretAnimation: vi.fn(async () => undefined),
     onSmoothCaretAnimationChange: noChange,
     updateExternalEditAnimationMode: vi.fn(async () => undefined),
-    onExternalEditAnimationModeChange: noChange
+    onExternalEditAnimationModeChange: noChange,
+    updateTypographyPreferences: vi.fn(async () => undefined),
+    onTypographyPreferencesChange: noChange
   }
   return { api, show: (section = 'general') => showHandler(section) }
 }

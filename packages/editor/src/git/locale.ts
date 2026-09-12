@@ -1,5 +1,9 @@
 import { useI18n } from '../app/locale'
 const en = {
+  localNativeCommitHint: 'Save this commit in the local repository.',
+  initializeNativeHint: 'Create a local Git repository for this workspace.',
+  workspaceRequiredHint: 'Open a local workspace folder to use Git.',
+  repositoryRoot: 'Git repository root',
   localCommitHint: 'Save this commit in the browser.',
   remoteReadOnly: 'GitLab sync is not available yet. Edits and commits stay in this browser.',
   resolution: 'Resolution', chooseResolution: 'Choose a version…',
@@ -15,6 +19,10 @@ const en = {
 
   pull: 'Pull…', reviewPull: 'Review remote changes', applyPull: 'Apply pull', applying: 'Applying…', upToDate: 'The remote branch is up to date.',
   branches: 'Open branch', findBranch: 'Find a branch', branchHint: 'Each branch keeps its own working copy, staged changes and local commits in this browser.',
+  branchHintNative: 'Switching branches requires a clean working tree. Commit or discard changes first.',
+  newBranch: 'New branch name', createBranch: 'Create and switch',
+  branchSwitchBlocked: 'Save or resolve workspace changes before switching branches.',
+  noMatchingBranches: 'No matching local branches.', detachedHead: 'Detached HEAD',
   moreBranches: 'Load more branches', currentBranch: 'Current branch', remoteChanges: 'Remote changes',
   pullHint: 'Review the incoming changes, then apply them to this workspace.',
   mergeCommit: 'Create a local merge commit', fastForward: 'Update the local version',
@@ -40,6 +48,10 @@ const en = {
   disconnected: 'Connect your account to push. You can edit and commit without signing in.'
 }
 const zh: typeof en = {
+  localNativeCommitHint: '将提交保存到本地 Git 仓库。',
+  initializeNativeHint: '为此工作区创建本地 Git 仓库。',
+  workspaceRequiredHint: '请先打开本地工作区文件夹，再使用 Git。',
+  repositoryRoot: 'Git 仓库根目录',
   remoteReadOnly: 'GitLab 暂未支持同步，编辑和提交仅保存在此浏览器中。',
   localCommitHint: '将提交保存在此浏览器中。',
   resolution: '解决方式', chooseResolution: '选择版本…',
@@ -55,6 +67,10 @@ const zh: typeof en = {
 
   pull: '拉取…', reviewPull: '审阅远端改动', applyPull: '应用拉取', applying: '正在应用…', upToDate: '远端分支已经是最新版本。',
   branches: '打开分支', findBranch: '查找分支', branchHint: '每个分支在此浏览器中保留独立的工作副本、暂存改动和本地提交。',
+  branchHintNative: '切换分支前工作区必须干净，请先提交或丢弃未提交的改动。',
+  newBranch: '新分支名称', createBranch: '创建并切换',
+  branchSwitchBlocked: '请先保存或解决工作区改动，再切换分支。',
+  noMatchingBranches: '没有匹配的本地分支。', detachedHead: '游离 HEAD',
   moreBranches: '加载更多分支', currentBranch: '当前分支', remoteChanges: '远端改动',
   pullHint: '确认后才会更新工作区文件。拉取前请先提交本地改动。',
   mergeCommit: '创建本地合并提交', fastForward: '更新本地版本',

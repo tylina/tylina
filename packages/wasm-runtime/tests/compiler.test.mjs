@@ -147,3 +147,23 @@ test('real Typst access discovers dynamic local dependencies without source infe
   assert.equal(result.pages.length, 1)
   assert.deepEqual(compiler.take_missing_files(), [])
 })
+
+test('experimental feature changes recompile the same source in one WASM session', (t) => {
+  const compiler = createCompiler(t)
+  const source = '#let html_api = html\n#let accessibility_api = pdf.header-cell\n= Feature gates'
+  const validate = (experimentalFeatures) => query(compiler, source, { kind: 'validateWorkspace' }, 1,
+    experimentalFeatures === undefined ? {} : { experimentalFeatures }).workspaceValidation.valid
+  assert.equal(validate(), false)
+  assert.equal(validate(['html']), false)
+  assert.equal(validate(['a11y-extras']), false)
+  assert.equal(validate(['html', 'a11y-extras']), true)
+  const first = query(compiler, source, { kind: 'compileToIncrementalSvgFrame', full: true }, 1,
+    { experimentalFeatures: ['html', 'a11y-extras'] })
+  assert.equal(first.incrementalSvgFrame.pageCount, 1)
+  assert.equal(validate([]), false)
+  assert.equal(validate(['html', 'a11y-extras']), true)
+  const recovered = query(compiler, source, { kind: 'compileToIncrementalSvgFrame', full: false }, 1,
+    { experimentalFeatures: ['html', 'a11y-extras'] })
+  assert.equal(recovered.incrementalSvgFrame.frameKind, 'new')
+  assert.equal(recovered.incrementalSvgFrame.sourceRevision, 1)
+})

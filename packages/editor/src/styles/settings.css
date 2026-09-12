@@ -178,7 +178,8 @@
 .appSettingsAgentState button:focus-visible,
 .appSettingsChoices button:focus-visible,
 .appSettingsSwitch:focus-visible,
-.appSettingsItemControl select:focus-visible {
+.appSettingsItemControl select:focus-visible,
+.appSettingsItemControl input:focus-visible {
   outline: 1px solid var(--tylina-border-focus);
   outline-offset: 1px;
 }
@@ -702,8 +703,22 @@
   background: var(--tylina-surface);
 }
 
+.appSettingsItemControl input {
+  box-sizing: border-box;
+  width: min(220px, 32vw);
+  height: 31px;
+  padding: 3px 8px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 7px;
+  color: var(--tylina-text);
+  font: inherit;
+  font-size: 10px;
+  background: var(--tylina-surface);
+}
+
 .appSettingsChoices button:disabled,
 .appSettingsItemControl select:disabled,
+.appSettingsItemControl input:disabled,
 .appSettingsSwitch:disabled {
   opacity: 0.55;
 }
@@ -840,6 +855,10 @@
   }
 
   .appSettingsItemControl select {
+    width: 100%;
+  }
+
+  .appSettingsItemControl input {
     width: 100%;
   }
 

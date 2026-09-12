@@ -6,11 +6,13 @@
 .gitHistory button { font: inherit; color: inherit; border: 0; background: transparent; border-radius: 4px; cursor: pointer; }
 .gitHistory button:hover, .gitHistory button[aria-current='true'] { background: var(--tylina-surface-hover); }
 .gitHistory button:disabled { opacity: .45; cursor: default; }
-.gitHistory :is(button, input, select):focus-visible, .workspaceHistoryTabs button:focus-visible { outline: 1px solid var(--tylina-border-focus); outline-offset: -1px; }
+.gitHistory :is(button, select):focus-visible, .workspaceHistoryTabs button:focus-visible { outline: 1px solid var(--tylina-border-focus); outline-offset: -1px; }
 .gitHistoryList { flex: 0 0 280px; min-width: 0; overflow: auto; border-right: 1px solid var(--tylina-border-subtle); padding: 10px 8px; background: var(--tylina-surface-subtle); }
 .gitHistorySearch { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; }
 .gitHistorySearch label { display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; padding: 0 7px; border: 1px solid var(--tylina-border); border-radius: 4px; color: var(--tylina-text-muted); background: var(--tylina-surface); }
-.gitHistorySearch input { width: 100%; min-width: 0; font: inherit; font-size: 11px; color: inherit; border: 0; background: transparent; padding: 6px 0; }
+.gitHistorySearch label:focus-within { border-color: var(--tylina-border-focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-accent) 9%, transparent); }
+.gitHistorySearch input:focus-visible { outline: none; }
+.gitHistorySearch input { outline: none; width: 100%; min-width: 0; font: inherit; font-size: 11px; color: inherit; border: 0; background: transparent; padding: 6px 0; }
 .gitHistorySearch > button { display: grid; place-items: center; padding: 5px; }
 .gitHistoryList ol, .gitCommitFiles ul { list-style: none; margin: 0; padding: 0; }
 .gitHistoryList li > button { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-width: 0; padding: 10px 7px; text-align: left; }
@@ -68,3 +70,11 @@
   .gitCommitFiles ul { display: flex; gap: 4px; }
   .gitCommitFiles li { flex: none; max-width: 220px; }
 }
+
+.gitHistoryNoMatches { padding: 10px 7px; color: var(--tylina-text-muted); font-size: 11px; line-height: 1.5; }
+.gitHistoryNoMatches p { margin: 0 0 8px; }
+.gitHistoryNoMatches button { padding: 5px 8px; border: 1px solid var(--tylina-border); }
+.gitHistoryEmptyState { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 10px; padding: clamp(20px, 5vw, 48px); color: var(--tylina-text-muted); }
+.gitHistoryEmptyState h3 { margin: 0; color: var(--tylina-text); font-size: 14px; font-weight: 600; }
+.gitHistoryEmptyState p { max-width: 38em; margin: 0; font-size: 12px; line-height: 1.7; }
+.gitHistoryEmptyState > button { margin-top: 4px; padding: 7px 12px; border: 1px solid var(--tylina-border); border-radius: 6px; background: var(--tylina-surface); color: var(--tylina-text); }

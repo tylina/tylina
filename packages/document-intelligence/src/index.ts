@@ -1,3 +1,5 @@
+import type { ExperimentalCompilerFeature } from './compiler-features'
+export { compilerFeaturesKey, normalizeExperimentalCompilerFeatures, EXPERIMENTAL_COMPILER_FEATURES, type ExperimentalCompilerFeature } from './compiler-features'
 export * from './document-input'
 export * from './document-inline-markup-break'
 
@@ -670,6 +672,8 @@ export interface WorkspaceResource {
 }
 
 export interface WorkspaceState {
+  /** Compiler configuration, separate from canonical source and its revision. */
+  experimentalFeatures?: ExperimentalCompilerFeature[]
   entryModes?: Record<string, number>
   folders?: string[]
   rootPath: string
