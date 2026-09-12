@@ -1,3 +1,4 @@
+import { applyInterfaceTextScale, createInitialEditorTypographyPreferences } from './app/typography'
 import {
   createInitialColorThemePreference
 } from './app/preferences'
@@ -10,3 +11,5 @@ import {
 applyColorTheme(
   resolveColorTheme(createInitialColorThemePreference(), readSystemPrefersDark())
 )
+
+applyInterfaceTextScale(createInitialEditorTypographyPreferences().uiScale)

@@ -7,34 +7,34 @@
 .packagePrefixCatalog button[data-active='true'] { border-color: color-mix(in srgb, var(--tylina-accent) 48%, var(--tylina-border)); box-shadow: inset 3px 0 color-mix(in srgb, var(--tylina-accent) 75%, transparent); }
 .packagePrefixCatalog button span { min-width: 0; }
 .packagePrefixCatalog strong, .packagePrefixCatalog small { display: block; }
-.packagePrefixCatalog strong { color: inherit; font-size: 13px; font-weight: 650; }
-.packagePrefixCatalog small { margin-top: 2px; overflow: hidden; color: var(--tylina-text-faint); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
-.packagePrefixCatalog i { color: var(--tylina-text-faint); font-size: 10px; font-style: normal; }
+.packagePrefixCatalog strong { color: inherit; font-size: calc(13px * var(--tylina-ui-scale, 1)); font-weight: 650; }
+.packagePrefixCatalog small { margin-top: 2px; overflow: hidden; color: var(--tylina-text-faint); font-size: calc(11px * var(--tylina-ui-scale, 1)); text-overflow: ellipsis; white-space: nowrap; }
+.packagePrefixCatalog i { color: var(--tylina-text-faint); font-size: calc(10px * var(--tylina-ui-scale, 1)); font-style: normal; }
 .packagePrefixConfiguration { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 16px; gap: 14px; }
 .packagePrefixConfigHeader { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.packagePrefixConfigHeader > span { color: var(--tylina-text); font-size: 18px; font-weight: 680; }
-.packagePrefixConfigHeader small { color: var(--tylina-text-faint); font-size: 11px; text-align: right; }
+.packagePrefixConfigHeader > span { color: var(--tylina-text); font-size: calc(18px * var(--tylina-ui-scale, 1)); font-weight: 680; }
+.packagePrefixConfigHeader small { color: var(--tylina-text-faint); font-size: calc(11px * var(--tylina-ui-scale, 1)); text-align: right; }
 .packagePrefixOptionGroup, .packagePrefixToggle, .packagePrefixNoOptions { padding: 12px; background: var(--tylina-surface-subtle); border: 1px solid var(--tylina-border-subtle); border-radius: 10px; }
-.packagePrefixOptionGroup > strong { display: block; margin-bottom: 9px; font-size: 12px; }
+.packagePrefixOptionGroup > strong { display: block; margin-bottom: 9px; font-size: calc(12px * var(--tylina-ui-scale, 1)); }
 .packageSegmented { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 5px; }
-.packageSegmented button { min-height: 34px; padding: 5px 8px; color: var(--tylina-text-muted); background: var(--tylina-surface); border: 1px solid var(--tylina-border-subtle); border-radius: 7px; font-size: 12px; }
+.packageSegmented button { min-height: 34px; padding: 5px 8px; color: var(--tylina-text-muted); background: var(--tylina-surface); border: 1px solid var(--tylina-border-subtle); border-radius: 7px; font-size: calc(12px * var(--tylina-ui-scale, 1)); }
 .packageSegmented button:hover, .packageSegmented button[data-active='true'] { color: var(--tylina-text); border-color: color-mix(in srgb, var(--tylina-accent) 55%, var(--tylina-border)); }
 .packageSegmented button[data-active='true'] { background: color-mix(in srgb, var(--tylina-accent) 12%, var(--tylina-surface)); }
 .packageSegmented .packageTheorionVariant { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .packageTheorionVariant svg { flex: 0 0 auto; color: var(--theorem-variant-color); }
 .packagePrefixToggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .packagePrefixToggle span, .packagePrefixToggle strong, .packagePrefixToggle small { display: block; }
-.packagePrefixToggle strong { font-size: 12px; }
-.packagePrefixToggle small { margin-top: 3px; color: var(--tylina-text-faint); font-size: 11px; }
+.packagePrefixToggle strong { font-size: calc(12px * var(--tylina-ui-scale, 1)); }
+.packagePrefixToggle small { margin-top: 3px; color: var(--tylina-text-faint); font-size: calc(11px * var(--tylina-ui-scale, 1)); }
 .packagePrefixToggle input { accent-color: var(--tylina-accent); }
-.packagePrefixNoOptions { margin: 0; color: var(--tylina-text-muted); font-size: 12px; }
+.packagePrefixNoOptions { margin: 0; color: var(--tylina-text-muted); font-size: calc(12px * var(--tylina-ui-scale, 1)); }
 .packagePrefixResult { flex: 1; min-height: 0; overflow: hidden; border: 1px solid var(--tylina-border-subtle); border-radius: 10px; }
-.packagePrefixSource { border: 0; font-size: 12px; }
-.packageToolCompileStatus { color: var(--tylina-text-faint); font-size: 10px; font-weight: 500; white-space: nowrap; }
+.packagePrefixSource { border: 0; font-size: calc(12px * var(--tylina-ui-scale, 1)); }
+.packageToolCompileStatus { color: var(--tylina-text-faint); font-size: calc(10px * var(--tylina-ui-scale, 1)); font-weight: 500; white-space: nowrap; }
 .packageToolCompileStatus[data-stage='ready'] { color: var(--tylina-success); }
 .packageToolCompileStatus[data-stage='error'] { color: var(--tylina-danger); }
 .packageToolFooter { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 14px; border-top: 1px solid var(--tylina-border-subtle); }
-.packageToolFooter p { flex: 1; margin: 0; color: var(--tylina-text-muted); font-size: 12px; }
+.packageToolFooter p { flex: 1; margin: 0; color: var(--tylina-text-muted); font-size: calc(12px * var(--tylina-ui-scale, 1)); }
 .packageToolFooter p[data-error='true'] { color: var(--tylina-danger); }
 .packageToolFooter .isPrimary { display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; color: var(--tylina-accent-contrast, white); background: var(--tylina-accent); border: 0; border-radius: 8px; }
 .packageToolFooter .isPrimary:disabled { opacity: 0.45; }
@@ -44,34 +44,34 @@
 .theoremKindPane { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--tylina-border-subtle); }
 .theoremKindSearch { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 7px; margin: 12px 12px 5px; padding: 7px 9px; color: var(--tylina-text-muted); background: var(--tylina-surface-subtle); border: 1px solid var(--tylina-border-subtle); border-radius: 8px; }
 .theoremKindSearch:focus-within { border-color: var(--tylina-border-focus); box-shadow: 0 0 0 2px color-mix(in srgb, var(--tylina-border-focus) 14%, transparent); }
-.theoremKindSearch input { min-width: 0; padding: 0; color: var(--tylina-text); background: transparent; border: 0; outline: 0; font: inherit; font-size: 12px; }
+.theoremKindSearch input { min-width: 0; padding: 0; color: var(--tylina-text); background: transparent; border: 0; outline: 0; font: inherit; font-size: calc(12px * var(--tylina-ui-scale, 1)); }
 .theoremKindCatalog { flex: 1; min-height: 0; padding: 4px 11px 12px; overflow: auto; }
 .theoremKindCatalog > section { padding: 7px 0 9px; border-bottom: 1px solid var(--tylina-border-subtle); }
 .theoremKindCatalog > section:last-child { border-bottom: 0; }
-.theoremKindCatalog h3 { margin: 0 4px 6px; color: var(--tylina-text-muted); font-size: 11px; font-weight: 650; }
+.theoremKindCatalog h3 { margin: 0 4px 6px; color: var(--tylina-text-muted); font-size: calc(11px * var(--tylina-ui-scale, 1)); font-weight: 650; }
 .theoremKindCatalog section > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
 .theoremKindCatalog button { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: 5px; min-width: 0; min-height: 34px; padding: 5px 7px; overflow: hidden; color: var(--tylina-text-muted); background: transparent; border: 1px solid transparent; border-radius: 7px; text-align: left; }
-.theoremKindCatalog button span { overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.theoremKindCatalog button span { overflow: hidden; font-size: calc(12px * var(--tylina-ui-scale, 1)); text-overflow: ellipsis; white-space: nowrap; }
 .theoremKindCatalog button:hover { color: var(--tylina-text); background: var(--tylina-surface-hover); }
 .theoremKindCatalog button[data-active='true'] { color: var(--tylina-text); background: color-mix(in srgb, var(--tylina-accent) 10%, var(--tylina-surface)); border-color: color-mix(in srgb, var(--tylina-accent) 42%, var(--tylina-border)); }
-.theoremKindCatalog > p { margin: 24px 8px; color: var(--tylina-text-muted); font-size: 12px; text-align: center; }
+.theoremKindCatalog > p { margin: 24px 8px; color: var(--tylina-text-muted); font-size: calc(12px * var(--tylina-ui-scale, 1)); text-align: center; }
 .theoremConfiguration { display: flex; flex-direction: column; min-width: 0; min-height: 0; gap: 10px; padding: 14px; background: var(--tylina-surface-subtle); }
 .theoremSelectionSummary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 37px; }
 .theoremSelectionSummary strong, .theoremSelectionSummary small { display: block; }
-.theoremSelectionSummary strong { color: var(--tylina-text); font-size: 16px; font-weight: 680; }
-.theoremSelectionSummary small { margin-top: 2px; color: var(--tylina-text-faint); font-size: 11px; }
+.theoremSelectionSummary strong { color: var(--tylina-text); font-size: calc(16px * var(--tylina-ui-scale, 1)); font-weight: 680; }
+.theoremSelectionSummary small { margin-top: 2px; color: var(--tylina-text-faint); font-size: calc(11px * var(--tylina-ui-scale, 1)); }
 .theoremCompactOption, .theoremStyleOption { padding: 10px 11px; background: var(--tylina-surface); border: 1px solid var(--tylina-border-subtle); border-radius: 9px; }
 .theoremCompactOption { display: grid; grid-template-columns: minmax(110px, auto) minmax(220px, 1fr); align-items: center; gap: 12px; }
-.theoremCompactOption > strong, .theoremStyleOption > strong { font-size: 12px; font-weight: 650; }
+.theoremCompactOption > strong, .theoremStyleOption > strong { font-size: calc(12px * var(--tylina-ui-scale, 1)); font-weight: 650; }
 .theoremStyleOption > strong { display: block; margin-bottom: 8px; }
 .theoremStyleOption > div { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
-.theoremStyleOption button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 5px 7px; color: var(--tylina-text-muted); background: var(--tylina-surface-subtle); border: 1px solid var(--tylina-border-subtle); border-radius: 7px; font-size: 11px; }
+.theoremStyleOption button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 5px 7px; color: var(--tylina-text-muted); background: var(--tylina-surface-subtle); border: 1px solid var(--tylina-border-subtle); border-radius: 7px; font-size: calc(11px * var(--tylina-ui-scale, 1)); }
 .theoremStyleOption button:hover, .theoremStyleOption button[data-active='true'] { color: var(--tylina-text); border-color: color-mix(in srgb, var(--tylina-accent) 55%, var(--tylina-border)); }
 .theoremStyleOption button[data-active='true'] { background: color-mix(in srgb, var(--tylina-accent) 9%, var(--tylina-surface)); }
 .theoremStyleOption button svg { flex: 0 0 auto; color: var(--theorem-variant-color); }
 .theoremPreview { display: grid; flex: 1; grid-template-rows: 40px minmax(0, 1fr); min-width: 0; min-height: 0; padding: 0; overflow: hidden; background: var(--tylina-surface); border: 1px solid var(--tylina-border-subtle); border-radius: 9px; }
 .theoremPreview .editorToolPreviewPages { min-height: 0; }
-.packageToolState { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; padding: 20px; color: var(--tylina-text-muted); font-size: 12px; text-align: center; }
+.packageToolState { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; padding: 20px; color: var(--tylina-text-muted); font-size: calc(12px * var(--tylina-ui-scale, 1)); text-align: center; }
 .packageToolState[data-error='true'] { color: var(--tylina-danger); }
 .theoremInsertionError { grid-column: 1 / -1; color: var(--tylina-danger); }
 @media (max-width: 780px) {

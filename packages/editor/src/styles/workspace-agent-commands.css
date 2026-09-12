@@ -66,13 +66,13 @@
 
 .workspaceAgentCommandPickerHeader strong {
   color: var(--tylina-text-secondary);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 620;
 }
 
 .workspaceAgentCommandPickerHeader small {
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentCommandResults {
@@ -117,7 +117,7 @@
   align-self: start;
   border-radius: 7px;
   color: var(--tylina-accent);
-  font-size: 14px;
+  font-size: calc(14px * var(--tylina-ui-scale, 1));
   background: color-mix(in srgb, var(--tylina-accent) 8%, transparent);
 }
 
@@ -138,18 +138,18 @@
 
 .workspaceAgentCommandText strong {
   color: var(--tylina-text);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 620;
 }
 
 .workspaceAgentCommandText small {
   color: var(--tylina-text-muted);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentCommandText em {
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   font-style: normal;
 }
 
@@ -160,6 +160,6 @@
   margin: 0;
   padding: 10px;
   color: var(--tylina-text-faint);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   text-align: center;
 }

@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useLayoutEffect, useSyncExternalStore } from 'react'
 
 import {
   DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES,
@@ -63,6 +63,25 @@ export function useEditorTypographyPreferences(
       getTypographyPreferences
     )
   }
+}
+
+/** Effective text sizes belong at the Monaco/Agent boundary, never in persisted preferences. */
+export function useEffectiveEditorTypography(editorSettings?: EditorSettingsApi) {
+  const { preferences } = useEditorTypographyPreferences(editorSettings)
+  return { preferences: {
+    ...preferences,
+    sourceFontSize: preferences.sourceFontSize * preferences.uiScale,
+    aiFontSize: preferences.aiFontSize * preferences.uiScale
+  } }
+}
+
+export function applyInterfaceTextScale(scale: number): void {
+  document.documentElement.style.setProperty('--tylina-ui-scale', String(scale))
+}
+
+export function useInterfaceTextScale(editorSettings?: EditorSettingsApi): void {
+  const { preferences } = useEditorTypographyPreferences(editorSettings)
+  useLayoutEffect(() => applyInterfaceTextScale(preferences.uiScale), [preferences.uiScale])
 }
 
 export function updateEditorTypographyPreferences(
@@ -146,7 +165,8 @@ function sameTypographyPreferences(
   left: EditorTypographyPreferences,
   right: EditorTypographyPreferences
 ): boolean {
-  return left.sourceFontFamily === right.sourceFontFamily &&
+  return left.uiScale === right.uiScale &&
+    left.sourceFontFamily === right.sourceFontFamily &&
     left.sourceFontSize === right.sourceFontSize &&
     left.aiFontSize === right.aiFontSize
 }

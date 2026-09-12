@@ -34,7 +34,7 @@
   justify-content: space-between;
   min-width: 0;
   color: var(--tylina-text-muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
 }
 
 .mathEditorPlacement {
@@ -86,7 +86,7 @@
   border: 0;
   color: var(--tylina-text);
   background: transparent;
-  font-size: 28px;
+  font-size: calc(28px * var(--tylina-ui-scale, 1));
   outline: 0;
   --caret-color: var(--tylina-accent);
   --selection-background-color: color-mix(in srgb, var(--tylina-accent) 24%, transparent);
@@ -103,7 +103,7 @@
   gap: 6px;
   min-height: 0;
   color: var(--tylina-text-muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 620;
 }
 
@@ -116,7 +116,7 @@
   border-radius: 7px;
   color: var(--tylina-text);
   background: var(--tylina-surface-subtle);
-  font: 11px/1.55 'SFMono-Regular', Consolas, monospace;
+  font: calc(11px * var(--tylina-ui-scale, 1))/1.55 'SFMono-Regular', Consolas, monospace;
   outline: 0;
 }
 
@@ -133,7 +133,7 @@
   min-height: 100%;
   padding: 20px;
   color: var(--tylina-text-muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   text-align: center;
 }
 
@@ -165,7 +165,7 @@
 .mathEditorIssue {
   overflow: hidden;
   margin: 0;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -181,7 +181,7 @@
   color: var(--tylina-accent-contrast, white);
   background: var(--tylina-accent);
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   cursor: default;
 }
 

@@ -31,13 +31,13 @@
 
 .appSettingsBuiltInSkills > header strong {
   color: var(--tylina-text);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   font-weight: 630;
 }
 
 .appSettingsBuiltInSkills > header small {
   color: var(--tylina-text-muted);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--tylina-ui-scale, 1));
   line-height: 1.4;
 }
 
@@ -46,7 +46,7 @@
   padding: 4px 7px;
   border-radius: 6px;
   color: var(--tylina-text-muted);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
   font-style: normal;
   background: var(--tylina-surface-active);
 }
@@ -96,19 +96,19 @@
 
 .appSettingsBuiltInSkills > div > div strong {
   color: var(--tylina-text-secondary);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--tylina-ui-scale, 1));
   font-weight: 600;
 }
 
 .appSettingsBuiltInSkills > div > div small {
   color: var(--tylina-text-faint);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
 }
 
 .appSettingsBuiltInSkills > footer {
   padding-top: 1px;
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   line-height: 1.45;
 }
 

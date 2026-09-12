@@ -1,5 +1,5 @@
 import { useEditorHost } from '../../app/editor-host'
-import { useEditorTypographyPreferences } from '../../app/typography'
+import { useEffectiveEditorTypography } from '../../app/typography'
 import { useEffect, useRef } from 'react'
 import type { JSX } from 'react'
 
@@ -77,7 +77,7 @@ export function MonacoSourceEditor({
   onInsertionApplied
 }: MonacoSourceEditorProps): JSX.Element {
   const host = useEditorHost()
-  const { preferences: typography } = useEditorTypographyPreferences(host?.editorSettings)
+  const { preferences: typography } = useEffectiveEditorTypography(host?.editorSettings)
   const containerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
   const modelRef = useRef<monaco.editor.ITextModel | null>(null)

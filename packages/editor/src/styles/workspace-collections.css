@@ -3,39 +3,39 @@
 .workspaceCollections .workspaceRecentButton { border-radius: 7px; padding: 10px 32px 10px 13px; color: var(--tylina-text); }
 .workspaceCollections .workspaceRecentButton:hover { background: var(--tylina-surface-hover); }
 .workspaceCollections .workspaceRecentItem[data-active='true'] .workspaceRecentButton { background: var(--tylina-surface-active); }
-.workspaceCollections .workspaceRecentTitle { font-size: 13px; font-weight: 600; }
+.workspaceCollections .workspaceRecentTitle { font-size: calc(13px * var(--tylina-ui-scale, 1)); font-weight: 600; }
 .workspaceCollections .workspaceRecentKind, .workspaceCollections .workspaceRecentPath { color: var(--tylina-text-muted); }
-.workspaceRecentMeta { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 11px; color: var(--tylina-text-muted); }
+.workspaceRecentMeta { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: calc(11px * var(--tylina-ui-scale, 1)); color: var(--tylina-text-muted); }
 .workspaceRecentMeta time { flex: 0 0 auto; }
 .workspaceRecentMeta .workspaceRecentPath { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: inherit; }
 .workspaceCollection { border-radius: 8px; margin-bottom: 8px; }
 .workspaceCollection[data-drop-target='true'] { outline: 2px solid var(--tylina-accent); outline-offset: -1px; background: color-mix(in srgb, var(--tylina-accent) 6%, transparent); }
 .workspaceCollectionHeader { display: flex; align-items: center; min-height: 34px; gap: 3px; padding-right: 5px; }
 .workspaceCollectionToggle { display: flex; align-items: center; gap: 7px; padding: 6px 3px; flex: 1; min-width: 0; background: transparent; border: 0; color: var(--tylina-text-muted); text-align: left; cursor: default; }
-.workspaceCollectionToggle > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+.workspaceCollectionToggle > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(12px * var(--tylina-ui-scale, 1)); font-weight: 600; }
 .workspaceCollectionToggle > svg { flex-shrink: 0; }
 .workspaceCollectionToggle > svg:first-child[data-expanded='false'] { transform: rotate(-90deg); }
 .workspaceCollectionAction { display: grid; place-items: center; width: 23px; height: 23px; border: 0; border-radius: 4px; color: var(--tylina-text-muted); background: transparent; opacity: 0; }
 .workspaceCollectionHeader:hover .workspaceCollectionAction, .workspaceCollectionHeader:focus-within .workspaceCollectionAction { opacity: 1; }
 .workspaceCollectionAction:hover { background: var(--tylina-surface-hover); }
-.workspaceCollectionDate { margin: 16px 13px 7px; font-size: 11px; line-height: 1.4; color: var(--tylina-text-muted); font-weight: 500; }
-.workspaceCollectionEmpty { margin: 6px 13px 12px; padding: 9px 0; color: var(--tylina-text-muted); font-size: 11px; }
+.workspaceCollectionDate { margin: 16px 13px 7px; font-size: calc(11px * var(--tylina-ui-scale, 1)); line-height: 1.4; color: var(--tylina-text-muted); font-weight: 500; }
+.workspaceCollectionEmpty { margin: 6px 13px 12px; padding: 9px 0; color: var(--tylina-text-muted); font-size: calc(11px * var(--tylina-ui-scale, 1)); }
 .workspaceCollectionMenu { position: fixed; z-index: 160; width: 190px; display: grid; padding: 5px; border-radius: 8px; background: var(--tylina-surface-raised); border: 1px solid var(--tylina-border-subtle); box-shadow: 0 6px 24px #0002; }
-.workspaceCollectionMenu > button { border: 0; border-radius: 4px; padding: 7px 9px; background: transparent; color: var(--tylina-text); font-size: 12px; text-align: left; }
+.workspaceCollectionMenu > button { border: 0; border-radius: 4px; padding: 7px 9px; background: transparent; color: var(--tylina-text); font-size: calc(12px * var(--tylina-ui-scale, 1)); text-align: left; }
 .workspaceCollectionMenu > button:hover, .workspaceCollectionMenu > button:focus-visible { background: var(--tylina-surface-hover); }
 .workspaceCollectionDialog { display: flex; flex-direction: column; gap: 14px; max-height: min(560px, calc(100dvh - 40px)); width: min(340px, calc(100vw - 32px)); }
-.workspaceCollectionDialogTitle { color: var(--tylina-text); font-size: 14px; font-weight: 600; }
-.workspaceCollectionDialogSubtitle { font-size: 12px; line-height: 1.6; margin: 0; color: var(--tylina-text-muted); overflow-wrap: anywhere; }
+.workspaceCollectionDialogTitle { color: var(--tylina-text); font-size: calc(14px * var(--tylina-ui-scale, 1)); font-weight: 600; }
+.workspaceCollectionDialogSubtitle { font-size: calc(12px * var(--tylina-ui-scale, 1)); line-height: 1.6; margin: 0; color: var(--tylina-text-muted); overflow-wrap: anywhere; }
 .workspaceCollectionChoices { display: grid; gap: 3px; overflow: auto; min-height: 0; max-height: 310px; }
-.workspaceCollectionChoices > button { display: flex; align-items: center; gap: 10px; padding: 10px; border: 0; border-radius: 6px; color: var(--tylina-text); background: transparent; text-align: left; font-size: 13px; }
+.workspaceCollectionChoices > button { display: flex; align-items: center; gap: 10px; padding: 10px; border: 0; border-radius: 6px; color: var(--tylina-text); background: transparent; text-align: left; font-size: calc(13px * var(--tylina-ui-scale, 1)); }
 .workspaceCollectionChoices > button > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workspaceCollectionChoices > button > svg { flex-shrink: 0; color: var(--tylina-text-muted); }
 .workspaceCollectionChoices > button:hover { background: var(--tylina-surface-hover); }
-.workspaceCollectionError { margin: 8px; color: var(--tylina-text-muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.workspaceCollectionError { margin: 8px; color: var(--tylina-text-muted); font-size: calc(12px * var(--tylina-ui-scale, 1)); line-height: 1.5; overflow-wrap: anywhere; }
 .workspaceCollections button:focus-visible, .workspaceCollectionChoices button:focus-visible { outline: 2px solid var(--tylina-accent); outline-offset: -2px; }
 @media (hover: none) { .workspaceCollectionAction, .workspaceCollections .workspaceRecentDeleteButton { opacity: 1; } }
 
 .workspaceCollectionMenu > button[data-destructive='true'] { color: var(--tylina-danger); }
-.workspaceCollectionDeleteOption { display: flex; align-items: flex-start; gap: 8px; color: var(--tylina-text); font-size: 12px; line-height: 1.5; }
+.workspaceCollectionDeleteOption { display: flex; align-items: flex-start; gap: 8px; color: var(--tylina-text); font-size: calc(12px * var(--tylina-ui-scale, 1)); line-height: 1.5; }
 .workspaceCollectionDeleteOption input { margin: 2px 0 0; accent-color: var(--tylina-danger); }
 .workspaceCollectionDialog .workspaceNameDialogButton[data-destructive='true'] { background: var(--tylina-danger); color: var(--tylina-surface-raised); border-color: transparent; }

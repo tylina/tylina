@@ -13,7 +13,7 @@
   gap: 8px;
   padding: 18px 18px 12px;
   color: #686f7c;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   font-weight: 680;
   letter-spacing: 0;
 }
@@ -39,7 +39,7 @@
   color: #4b515e;
   background: transparent;
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   text-align: left;
   cursor: default;
 }
@@ -53,7 +53,7 @@
 
 .templateGalleryCategoryList button span:last-child {
   color: #9aa1ac;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
 }
 
 .templateGalleryCategoryList button:hover {
@@ -70,7 +70,7 @@
   padding-top: 10px;
   border-top: 1px solid var(--tylina-border-subtle);
   color: #8c94a0;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 680;
   letter-spacing: 0.04em;
   text-transform: uppercase;

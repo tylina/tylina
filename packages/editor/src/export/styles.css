@@ -53,14 +53,14 @@
 }
 
 .exportToolHeader h2 {
-  font-size: 18px;
+  font-size: calc(18px * var(--tylina-ui-scale, 1));
   font-weight: 680;
 }
 
 .exportToolHeader span,
 .exportOptionsHeading span {
   color: var(--tylina-text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .exportToolIconButton {
@@ -150,7 +150,7 @@
 
 .exportPreviewHeading h3 {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px * var(--tylina-ui-scale, 1));
   font-weight: 670;
   letter-spacing: 0;
 }
@@ -172,7 +172,7 @@
   color: var(--tylina-text-muted);
   background: transparent;
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
 }
 
 .exportTextViewTabs button:hover:not(:disabled) {
@@ -191,7 +191,7 @@
 
 .exportPreviewHeading span {
   color: var(--tylina-text-muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
 }
 
 .exportPreviewContent {
@@ -247,7 +247,7 @@
 
 .exportPreviewPages figcaption {
   color: var(--tylina-text-muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
 }
 
 .exportTextPreview {
@@ -256,7 +256,7 @@
   overflow-wrap: anywhere;
   color: var(--tylina-text);
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   line-height: 1.55;
   white-space: pre-wrap;
 }
@@ -270,7 +270,7 @@
   justify-content: center;
   gap: 8px;
   color: var(--tylina-text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   text-align: center;
 }
 
@@ -301,7 +301,7 @@
 }
 
 .exportOptionsHeading h3 {
-  font-size: 16px;
+  font-size: calc(16px * var(--tylina-ui-scale, 1));
   font-weight: 670;
 }
 
@@ -324,7 +324,7 @@
 .exportField > span,
 .exportToggle > span {
   color: var(--tylina-text-muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--tylina-ui-scale, 1));
   font-weight: 550;
 }
 
@@ -348,7 +348,7 @@
   color: var(--tylina-text);
   background: var(--tylina-surface-raised);
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px * var(--tylina-ui-scale, 1));
   letter-spacing: 0;
 }
 
@@ -365,7 +365,7 @@
 .exportFieldControl small {
   flex: 0 0 auto;
   color: var(--tylina-text-muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
 }
 
 .exportField em {
@@ -373,7 +373,7 @@
   align-self: start;
   margin: -7px 0 7px;
   color: #a23d3d;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-style: normal;
 }
 
@@ -437,7 +437,7 @@
   border-top: 1px solid var(--tylina-border-subtle);
   border-bottom: 1px solid var(--tylina-border-subtle);
   color: var(--tylina-text-muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--tylina-ui-scale, 1));
 }
 
 .exportToolFooter {
@@ -461,7 +461,7 @@
 
 .exportDownloadDestination {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   color: var(--tylina-text-muted);
 }
 
@@ -492,7 +492,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--tylina-text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -510,7 +510,7 @@
   align-items: center;
   gap: 7px;
   color: var(--tylina-text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   white-space: nowrap;
 }
 
@@ -550,7 +550,7 @@
   align-items: center;
   gap: 5px;
   overflow: hidden;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -600,7 +600,7 @@
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .quickExportNotice.isError {

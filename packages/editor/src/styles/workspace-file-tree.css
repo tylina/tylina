@@ -8,7 +8,7 @@
   border-radius: 6px;
   color: var(--tylina-text);
   background: var(--tylina-surface-raised);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   line-height: 1.45;
 }
 .workspaceEntryNotice > svg { flex: 0 0 auto; margin-top: 2px; color: var(--tylina-danger, #b24b4b); }
@@ -113,7 +113,7 @@
   color: var(--tylina-text);
   background: color-mix(in srgb, var(--tylina-surface-raised) 96%, transparent);
   box-shadow: var(--tylina-shadow-raised);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   line-height: 1.4;
   transform: translateX(-50%);
 }
@@ -143,7 +143,8 @@
 
 .workspaceTreeInlineEditor input {
   min-width: 0;
-  height: 23px;
+  min-height: 23px;
+  height: auto;
   padding: 2px 5px;
   border: 1px solid color-mix(in srgb, var(--tylina-accent) 65%, var(--tylina-border));
   border-radius: 4px;
@@ -151,7 +152,7 @@
   color: var(--tylina-text);
   background: var(--tylina-surface-raised);
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--tylina-accent) 12%, transparent);
 }
 
@@ -172,13 +173,13 @@
 }
 
 .workspaceTransferDialog strong {
-  font-size: 13px;
+  font-size: calc(13px * var(--tylina-ui-scale, 1));
   font-weight: 650;
 }
 
 .workspaceTransferDialog p {
   margin: 0 0 5px;
   color: var(--tylina-text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   line-height: 1.45;
 }

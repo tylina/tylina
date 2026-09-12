@@ -50,7 +50,7 @@
 }
 
 .appSettingsHeader h1 {
-  font-size: 14px;
+  font-size: calc(14px * var(--tylina-ui-scale, 1));
   font-weight: 660;
   line-height: 1.25;
 }
@@ -59,7 +59,7 @@
   margin-top: 2px;
   overflow: hidden;
   color: var(--tylina-text-muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -91,7 +91,7 @@
   outline: 0;
   color: var(--tylina-text);
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   background: transparent;
 }
 
@@ -191,10 +191,10 @@
 
 .appSettingsNavigation > button > span:nth-child(2) {
   overflow: hidden;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-weight: 520;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 .appSettingsNavigationArrow {
@@ -219,13 +219,13 @@
   gap: 7px;
   margin: 0 0 15px;
   color: var(--tylina-text);
-  font-size: 14px;
+  font-size: calc(14px * var(--tylina-ui-scale, 1));
   font-weight: 650;
 }
 
 .appSettingsContentHeading small {
   color: var(--tylina-text-faint);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 500;
 }
 
@@ -236,7 +236,7 @@
 .appSettingsSection > h2 {
   margin: 0 0 7px 2px;
   color: var(--tylina-text-muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 620;
   letter-spacing: 0.02em;
 }
@@ -282,14 +282,14 @@
 }
 
 .appSettingsItemText strong {
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-weight: 620;
 }
 
 .appSettingsItemText small {
   max-width: 510px;
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   line-height: 1.45;
 }
 
@@ -426,7 +426,7 @@
 
 .appSettingsAgentChoiceText strong {
   overflow: hidden;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 620;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -437,7 +437,7 @@
   padding: 1px 5px;
   border-radius: 999px;
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   background: var(--tylina-surface-subtle);
 }
 
@@ -445,7 +445,7 @@
   overflow: hidden;
   color: var(--tylina-text-muted);
   font-family: var(--tylina-font-ui);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -457,7 +457,7 @@
   justify-content: flex-end;
   gap: 4px;
   color: var(--tylina-accent);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
 }
 
 .appSettingsAgentChoice[data-unavailable='true'] .appSettingsAgentChoiceState {
@@ -498,7 +498,7 @@
   gap: 4px;
   margin: -3px 8px 5px 49px;
   color: var(--tylina-text-muted);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .appSettingsAgentConnectionStatus[data-status='success'] {
@@ -518,7 +518,7 @@
   padding: 6px 7px 6px 10px;
   border-radius: 7px;
   color: var(--tylina-text-muted);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
   background: color-mix(in srgb, var(--tylina-danger) 6%, transparent);
 }
 
@@ -549,7 +549,7 @@
   padding: 7px 11px;
   border-top: 0.5px solid var(--tylina-border-subtle);
   color: var(--tylina-danger);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
   background: color-mix(in srgb, var(--tylina-danger) 6%, transparent);
 }
 
@@ -582,7 +582,7 @@
   padding: 12px;
   border-top: 0.5px solid var(--tylina-border-subtle);
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
 }
 
 .appSettingsAgentState > span[aria-hidden='true'] {
@@ -602,7 +602,7 @@
 
 .appSettingsAgentState strong {
   color: var(--tylina-text);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--tylina-ui-scale, 1));
 }
 
 .appSettingsAgentState small {
@@ -630,7 +630,7 @@
   padding: 7px 12px;
   border-top: 0.5px solid var(--tylina-border-subtle);
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .appSettingsAgentFooter > span {
@@ -675,7 +675,7 @@
   border-radius: 5px;
   color: var(--tylina-text-muted);
   font: inherit;
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   white-space: nowrap;
   background: transparent;
 }
@@ -693,26 +693,28 @@
 
 .appSettingsItemControl select {
   width: min(190px, 32vw);
-  height: 31px;
+  min-height: 31px;
+  height: auto;
   padding: 3px 28px 3px 9px;
   border: 0.5px solid var(--tylina-border);
   border-radius: 7px;
   color: var(--tylina-text);
   font: inherit;
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   background: var(--tylina-surface);
 }
 
 .appSettingsItemControl input {
   box-sizing: border-box;
   width: min(220px, 32vw);
-  height: 31px;
+  min-height: 31px;
+  height: auto;
   padding: 3px 8px;
   border: 0.5px solid var(--tylina-border);
   border-radius: 7px;
   color: var(--tylina-text);
   font: inherit;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   background: var(--tylina-surface);
 }
 
@@ -756,7 +758,7 @@
   padding: 8px 10px;
   border-radius: 7px;
   color: var(--tylina-danger);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   background: color-mix(in srgb, var(--tylina-danger) 8%, transparent);
 }
 
@@ -767,7 +769,7 @@
   align-content: center;
   gap: 9px;
   color: var(--tylina-text-faint);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
 }
 
 .appSettingsFooter {
@@ -779,7 +781,7 @@
   padding: 7px 14px;
   border-top: 0.5px solid var(--tylina-border-subtle);
   color: var(--tylina-text-faint);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
 }
 
 @media (max-width: 760px) {
@@ -821,8 +823,10 @@
 
   .appSettingsNavigation > button {
     width: auto;
-    min-width: max-content;
-    grid-template-columns: 18px auto;
+    min-width: 0;
+    max-width: 128px;
+    flex: 0 0 auto;
+    grid-template-columns: 18px minmax(0, 1fr);
     padding-right: 10px;
   }
 

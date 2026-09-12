@@ -32,8 +32,8 @@
   .templateGalleryFilters { padding-inline: 12px; }
   .templateGalleryResultsHeader, .templateGalleryList { padding-inline: 12px; }
   .templateGalleryHeader { padding-inline: 16px 8px; }
-  .templateGalleryHeader h1 { font-size: 16px; }
-  .templateGalleryHeader p { font-size: 11px; }
+  .templateGalleryHeader h1 { font-size: calc(16px * var(--tylina-ui-scale, 1)); }
+  .templateGalleryHeader p { font-size: calc(11px * var(--tylina-ui-scale, 1)); }
   .templateGalleryFooter { display: grid; padding: 10px 12px; gap: 8px; }
   .templateGalleryActions { display: flex; justify-content: flex-end; flex-wrap: wrap; }
   .templateGalleryActions button { flex: 1; }

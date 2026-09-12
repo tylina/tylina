@@ -97,7 +97,7 @@
   background: color-mix(in srgb, var(--tylina-surface-raised) 94%, transparent);
   box-shadow: 0 3px 12px rgba(15, 23, 42, 0.1);
   font-family: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   line-height: 1;
   outline: none;
 }
@@ -199,6 +199,7 @@
   min-height: 100%;
   margin: 0 auto;
   padding: 82px 0 96px;
+  font-size: 16px;
 }
 
 .page h1 {
@@ -237,7 +238,7 @@
 
 .previewLoading strong,
 .previewFirstRenderError strong {
-  font-size: 15px;
+  font-size: calc(15px * var(--tylina-ui-scale, 1));
   font-weight: 600;
   text-align: center;
 }
@@ -246,7 +247,7 @@
   max-width: min(560px, calc(100vw - 80px));
   overflow: hidden;
   color: #7a2431;
-  font-size: 13px;
+  font-size: calc(13px * var(--tylina-ui-scale, 1));
   line-height: 1.5;
   text-align: center;
   text-overflow: ellipsis;
@@ -287,14 +288,14 @@
   gap: 7px;
   max-width: min(420px, calc(100vw - 80px));
   color: var(--tylina-text-faint);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   line-height: 1.5;
   text-align: center;
 }
 
 .workspaceEmptyState strong {
   color: var(--tylina-text-muted);
-  font-size: 14px;
+  font-size: calc(14px * var(--tylina-ui-scale, 1));
   font-weight: 600;
 }
 

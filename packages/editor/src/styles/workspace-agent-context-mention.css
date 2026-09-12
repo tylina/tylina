@@ -53,13 +53,13 @@
 
 .workspaceAgentContextMention > header strong {
   color: var(--tylina-text-secondary);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 620;
 }
 
 .workspaceAgentContextMention > header small {
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentContextMention > header kbd {
@@ -68,7 +68,7 @@
   border-radius: 5px;
   color: var(--tylina-text-faint);
   font: inherit;
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   white-space: nowrap;
   background: var(--tylina-surface);
 }
@@ -137,13 +137,13 @@
 
 .workspaceAgentContextMentionText strong {
   color: var(--tylina-text);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--tylina-ui-scale, 1));
   font-weight: 590;
 }
 
 .workspaceAgentContextMentionText small {
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentContextMentionResults > p {
@@ -153,6 +153,6 @@
   margin: 0;
   padding: 10px;
   color: var(--tylina-text-faint);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   text-align: center;
 }

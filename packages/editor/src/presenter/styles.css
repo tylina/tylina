@@ -26,14 +26,14 @@
 
 .presenterPreparing strong {
   margin-top: 8px;
-  font-size: 19px;
+  font-size: calc(19px * var(--tylina-ui-scale, 1));
   font-weight: 650;
 }
 
 .presenterPreparing span {
   max-width: 440px;
   color: #9ba4b1;
-  font-size: 13px;
+  font-size: calc(13px * var(--tylina-ui-scale, 1));
 }
 
 .presenterErrorActions {
@@ -85,7 +85,7 @@
 
 .presenterSpeakerHeader strong {
   overflow: hidden;
-  font-size: 14px;
+  font-size: calc(14px * var(--tylina-ui-scale, 1));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -93,7 +93,7 @@
 .presenterSpeakerStatus {
   justify-content: center;
   color: #abb4c0;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .presenterSpeakerStatus span + span::before {
@@ -180,7 +180,7 @@
   margin: 0;
   padding: 12px 14px 0;
   color: #9ea8b5;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-weight: 650;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -199,7 +199,7 @@
   min-height: 150px;
   place-items: center;
   color: #707986;
-  font-size: 13px;
+  font-size: calc(13px * var(--tylina-ui-scale, 1));
 }
 
 .presenterNotes > div {
@@ -207,7 +207,7 @@
   overflow: auto;
   padding: 4px 14px 16px;
   color: #e4e9f0;
-  font-size: clamp(14px, 1.2vw, 18px);
+  font-size: calc(clamp(14px, 1.2vw, 18px) * var(--tylina-ui-scale, 1));
   line-height: 1.55;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -220,7 +220,7 @@
 .presenterKeyHint {
   margin: 0;
   color: #68717d;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   text-align: center;
 }
 
@@ -250,7 +250,7 @@
 }
 
 .presenterAudienceMessage {
-  font-size: 14px;
+  font-size: calc(14px * var(--tylina-ui-scale, 1));
 }
 
 .presenterPageJumpBackdrop {
@@ -277,7 +277,7 @@
 }
 
 .presenterPageJump label {
-  font-size: 13px;
+  font-size: calc(13px * var(--tylina-ui-scale, 1));
   font-weight: 650;
 }
 

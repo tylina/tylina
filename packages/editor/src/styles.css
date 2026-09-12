@@ -13,6 +13,7 @@
 @import './styles/document-preamble.css';
 @import './styles/source-lens.css';
 @import './styles/document-context-chrome.css';
+@import './styles/document-link-editor.css';
 @import './styles/content-import.css';
 @import './styles/content-import-tool.css';
 @import './styles/source-editor.css';

@@ -29,6 +29,7 @@
   color: var(--tylina-text);
   background: var(--tylina-surface);
   font-family: var(--tylina-font-ui);
+  font-size: calc(16px * var(--tylina-ui-scale, 1));
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

@@ -1,7 +1,7 @@
 import { useEditorHost } from '../../app/editor-host'
 import {
   scaleSourceEditorLineHeight,
-  useEditorTypographyPreferences
+  useEffectiveEditorTypography
 } from '../../app/typography'
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
@@ -79,7 +79,7 @@ export function DocumentPreambleArea({
   onExitToDocument(direction: 'right' | 'down'): void
 }): JSX.Element {
   const host = useEditorHost()
-  const { preferences: typography } = useEditorTypographyPreferences(host?.editorSettings)
+  const { preferences: typography } = useEffectiveEditorTypography(host?.editorSettings)
   const handoffContext = useContext(SourceLensInputHandoffContext)
   const handoff = handoffContext?.handoff
   const inputPending = Boolean(handoffContext?.compositionActive ||

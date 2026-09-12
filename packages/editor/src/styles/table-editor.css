@@ -80,7 +80,7 @@
 .tableEditorSourceStyleHint {
   margin: -4px 2px 0;
   color: var(--tylina-text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   line-height: 1.45;
 }
 
@@ -99,7 +99,7 @@
   align-items: center;
   gap: 7px;
   color: var(--tylina-text-muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--tylina-ui-scale, 1));
 }
 
 .tableEditorCaptionField {
@@ -108,7 +108,7 @@
   align-items: start;
   gap: 8px;
   color: var(--tylina-text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .tableEditorCaptionField > span { padding-top: 7px; font-weight: 600; }
@@ -130,7 +130,7 @@
 .tableEditorFigureOptions > p {
   margin: 0 0 0 6.3rem;
   color: var(--tylina-text-muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
 }
 
 .tableEditorGridSurface {
@@ -152,7 +152,7 @@
   align-items: center;
   gap: 7px;
   color: var(--tylina-text-muted);
-  font-size: 13px;
+  font-size: calc(13px * var(--tylina-ui-scale, 1));
 }
 
 .tableEditorGridActions { display: flex; gap: 8px; }
@@ -180,7 +180,7 @@
   gap: 4px;
   padding: 0 8px;
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .tableEditorCellEditor {
@@ -205,7 +205,7 @@
   border-radius: 0;
   outline: 0;
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .tableEditorCellMode:focus-visible {
@@ -220,7 +220,7 @@
   color: var(--tylina-text);
   background: var(--tylina-surface-subtle);
   border-right: 1px solid var(--tylina-border-subtle);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
@@ -249,7 +249,7 @@
   gap: 7px;
   padding: 0 9px;
   border-left: 1px solid var(--tylina-border-subtle);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   white-space: nowrap;
 }
 
@@ -263,7 +263,7 @@
   min-height: 16px;
   margin: 0;
   color: var(--tylina-text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 .tableEditorSelectionHint[data-issue='true'] {
   color: var(--tylina-text);
@@ -296,7 +296,7 @@
   border: 0;
   border-radius: 0;
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-variant-numeric: tabular-nums;
 }
 
@@ -355,7 +355,7 @@
 .tableEditorGrid textarea[data-content-mode='script'],
 .tableEditorGrid textarea[data-content-mode='math'] {
   font-family: var(--tylina-font-mono);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .tableEditorGrid textarea[data-header='true'] { font-weight: 600; background: var(--tylina-surface-subtle); }
@@ -407,7 +407,7 @@
   border: 0;
   border-radius: 6px;
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   text-align: left;
 }
 
@@ -430,7 +430,7 @@
 .tableEditorContextMenu kbd {
   color: var(--tylina-text-muted);
   font: inherit;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
 }
 
 .tableEditorContextMenuGrid {
@@ -463,7 +463,7 @@
 .tableEditorToolState { flex: 1; min-height: 130px; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 20px; color: var(--tylina-text-muted); text-align: center; }
 .tableEditorToolState[data-error='true'], .tableEditorIssue { color: var(--tylina-danger); }
 .tableEditorFooter { display: flex; align-items: center; justify-content: flex-end; gap: 12px; min-height: 58px; padding: 10px 14px; border-top: 1px solid var(--tylina-border-subtle); }
-.tableEditorIssue { flex: 1; margin: 0; font-size: 12px; }
+.tableEditorIssue { flex: 1; margin: 0; font-size: calc(12px * var(--tylina-ui-scale, 1)); }
 .tableEditorFooter .isPrimary { display: inline-flex; align-items: center; gap: 6px; padding: 8px 13px; color: var(--tylina-accent-contrast, white); background: var(--tylina-accent); border: 0; border-radius: 8px; }
 .tableEditorFooter .isPrimary:disabled { opacity: 0.45; }
 

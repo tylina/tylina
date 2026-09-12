@@ -118,6 +118,8 @@ function ConnectedAppSettingsModal({
         return api.updateExternalEditAnimationMode(update.value)
       case 'math-conversion':
         return api.updateMathConversion(update.value)
+      case 'ui-scale':
+        return updateEditorTypographyPreferences(api, { uiScale: update.value })
       case 'source-font-family':
         return updateEditorTypographyPreferences(api, {
           sourceFontFamily: update.value
@@ -135,6 +137,7 @@ function ConnectedAppSettingsModal({
     <AppSettingsModal
       initialCategory={initialCategory}
       values={{
+        uiScale: typography.uiScale,
         colorTheme,
         locale,
         whitespaceHintDisplay,

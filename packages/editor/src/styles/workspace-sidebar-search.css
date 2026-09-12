@@ -29,7 +29,7 @@
   color: var(--tylina-text);
   background: transparent;
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceSidebarSearchInput::placeholder,

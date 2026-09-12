@@ -31,7 +31,7 @@ describe('settings search model', () => {
       query: '  ',
       translate: (key) => translate('en', key)
     })
-    expect(results[0]?.id).toBe('appearance')
+    expect(results[0]?.id).toBe('ui-scale')
     expect(results.at(-1)?.id).toBe('compiler-a11y-extras')
   })
 })

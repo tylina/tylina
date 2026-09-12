@@ -11,7 +11,7 @@
   overflow: auto;
   padding: 18px 22px 20px;
   color: var(--tylina-text);
-  font-size: 13px;
+  font-size: calc(13px * var(--tylina-ui-scale, 1));
   scrollbar-color: var(--tylina-border) transparent;
   scrollbar-width: thin;
 }
@@ -26,7 +26,7 @@
   display: grid;
   min-width: 0;
   gap: 6px;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-weight: 550;
 }
 
@@ -93,7 +93,7 @@
 }
 
 .workspaceLinksIntro {
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceRepositoryPrimary {
@@ -118,14 +118,14 @@
 }
 
 .workspaceLinksBody .workspaceRepositoryAddress {
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   font-weight: 620;
 }
 
 .workspaceRepositoryAddress input {
   min-height: 42px;
   padding: 8px 11px;
-  font-size: 14px;
+  font-size: calc(14px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceRepositoryLoadMode {
@@ -139,7 +139,7 @@
   align-items: center;
   gap: 8px;
   color: var(--tylina-text);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-weight: 550;
   line-height: 1.45;
 }
@@ -157,7 +157,7 @@
 .workspaceRepositoryLoadMode .workspaceLinksHint,
 .workspaceLinksBody .workspaceLinksHint {
   color: var(--tylina-text-muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   line-height: 1.5;
 }
 
@@ -174,7 +174,7 @@
   width: fit-content;
   padding: 3px 0;
   color: var(--tylina-text-muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   cursor: pointer;
 }
 
@@ -228,7 +228,7 @@
   padding: 8px 10px;
   border-radius: 6px;
   color: var(--tylina-text-muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   background: var(--tylina-surface-subtle);
 }
 
@@ -247,7 +247,7 @@
 .workspaceRepositoryFailure > button {
   justify-self: start;
   padding: 5px 9px;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceLinkCard {
@@ -256,11 +256,11 @@
 }
 
 .workspaceLinkCard > label {
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceLinkCard p {
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceLinkCard > div {
@@ -290,7 +290,7 @@
   color: var(--tylina-text);
   background: var(--tylina-surface-raised);
   box-shadow: var(--tylina-shadow-raised);
-  font-size: 13px;
+  font-size: calc(13px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceLinkProgress button {
@@ -317,7 +317,7 @@
   color: var(--tylina-text);
   text-align: left;
   background: transparent;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceRepositoryAccountToggle span {
@@ -341,11 +341,11 @@
 }
 
 .workspaceRepositoryAccountBody p {
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceRepositoryAccountBody .workspaceRepositoryTokenHint {
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceRepositoryAccountActions {
@@ -358,7 +358,7 @@
 
 .workspaceRepositoryAccountActions a {
   color: var(--tylina-accent);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   text-underline-offset: 3px;
 }
 
@@ -374,7 +374,7 @@
   grid-column: 1 / -1;
   margin: 0 0 2px;
   color: var(--tylina-text-muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-weight: 550;
 }
 
@@ -404,7 +404,7 @@
 
 .workspaceRepositoryExamples strong {
   overflow: hidden;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-weight: 550;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -413,7 +413,7 @@
 .workspaceRepositoryExamples small {
   overflow: hidden;
   color: var(--tylina-text-muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   text-overflow: ellipsis;
   white-space: nowrap;
 }

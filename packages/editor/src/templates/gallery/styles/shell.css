@@ -40,7 +40,7 @@
 
 .templateGalleryHeader h1 {
   margin: 0;
-  font-size: 18px;
+  font-size: calc(18px * var(--tylina-ui-scale, 1));
   font-weight: 700;
   letter-spacing: 0;
 }
@@ -48,7 +48,7 @@
 .templateGalleryHeader p {
   margin: 3px 0 0;
   color: #7a818e;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   letter-spacing: 0;
 }
 

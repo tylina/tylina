@@ -26,7 +26,7 @@
   color: var(--tylina-text);
   background: color-mix(in srgb, var(--tylina-surface-raised) 97%, transparent);
   box-shadow: 0 9px 28px rgba(29, 42, 64, 0.13);
-  font: 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: calc(12px * var(--tylina-ui-scale, 1)) ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 .suggestionNotice > svg {

@@ -24,7 +24,7 @@
   border-radius: 6px;
   color: var(--tylina-text-muted);
   font: inherit;
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   background: transparent;
   cursor: pointer;
 }
@@ -113,13 +113,13 @@
 }
 
 .workspaceAgentSessionConfigPopover > header strong {
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-weight: 630;
 }
 
 .workspaceAgentSessionConfigPopover > header small {
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentSessionConfigPopover > header > button {
@@ -192,13 +192,13 @@
 
 .workspaceAgentSessionConfigText strong {
   color: var(--tylina-text-secondary);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   font-weight: 590;
 }
 
 .workspaceAgentSessionConfigText small {
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentSessionConfigItem select {
@@ -213,7 +213,7 @@
   color: var(--tylina-text-secondary);
   text-overflow: ellipsis;
   font: inherit;
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   background: var(--tylina-surface);
   cursor: pointer;
 }

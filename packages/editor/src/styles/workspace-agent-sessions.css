@@ -73,13 +73,13 @@
 }
 
 .workspaceAgentIdentity strong {
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   font-weight: 640;
 }
 
 .workspaceAgentIdentity small {
   color: var(--tylina-text-faint);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentSessionChevron {
@@ -98,7 +98,7 @@
   align-items: center;
   gap: 5px;
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentHeaderMeta {
@@ -139,7 +139,7 @@
   min-height: 26px;
   padding: 2px 7px 5px;
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentSessionMenuTitle strong {
@@ -211,13 +211,13 @@
 }
 
 .workspaceAgentSessionSelect strong {
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 610;
 }
 
 .workspaceAgentSessionSelect small {
   color: var(--tylina-text-faint);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentSessionStatusDot {
@@ -274,7 +274,7 @@
   gap: 8px;
   padding: 5px 10px;
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentSessionPending > span {
@@ -290,7 +290,7 @@
   margin: 0;
   padding: 10px;
   color: var(--tylina-text-faint);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   text-align: center;
 }
 
@@ -306,7 +306,7 @@
   border-radius: 0 0 7px 7px;
   color: var(--tylina-text-secondary);
   font: inherit;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   background: transparent;
   cursor: pointer;
 }
@@ -336,7 +336,7 @@
 }
 
 .workspaceAgentNoConversation strong {
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   font-weight: 620;
 }
 
@@ -347,7 +347,7 @@
   border-radius: 8px;
   color: var(--tylina-text-secondary);
   font: inherit;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   background: var(--tylina-surface-raised);
   cursor: pointer;
 }

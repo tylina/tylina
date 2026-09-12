@@ -81,7 +81,7 @@
 .workspaceAgentWelcome strong {
   margin-bottom: 6px;
   color: var(--tylina-text);
-  font-size: 14px;
+  font-size: calc(14px * var(--tylina-ui-scale, 1));
   font-weight: 640;
 }
 
@@ -89,7 +89,7 @@
   max-width: 430px;
   margin: 0;
   color: var(--tylina-text-muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   line-height: 1.55;
 }
 
@@ -112,7 +112,7 @@
   border-radius: 8px;
   color: var(--tylina-text-secondary);
   font: inherit;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   text-align: left;
   background: color-mix(in srgb, var(--tylina-surface-raised) 78%, transparent);
   cursor: pointer;
@@ -147,13 +147,13 @@
 
 .workspaceAgentPromptStarters > button strong {
   color: inherit;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 560;
 }
 
 .workspaceAgentPromptStarters > button small {
   color: var(--tylina-text-subtle);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentPromptStarters > button:hover:not(:disabled) {
@@ -181,7 +181,7 @@
   margin-bottom: 10px;
   padding: 9px 10px;
   border-radius: 8px;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   line-height: 1.4;
 }
 
@@ -259,14 +259,14 @@
 
 .workspaceAgentDisconnectedBody > strong {
   display: block;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-weight: 620;
 }
 
 .workspaceAgentDisconnectedBody > p {
   margin: 3px 0 0;
   color: var(--tylina-text-muted);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--tylina-ui-scale, 1));
   line-height: 1.45;
 }
 
@@ -275,7 +275,7 @@
   margin-top: 5px;
   overflow: hidden;
   color: var(--tylina-text-subtle);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   line-height: 1.35;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -299,7 +299,7 @@
   border-radius: 7px;
   color: var(--tylina-text);
   font: inherit;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   background: var(--tylina-surface);
   cursor: pointer;
 }
@@ -339,13 +339,13 @@
 }
 
 .workspaceAgentAuthentication > strong {
-  font-size: 13px;
+  font-size: calc(13px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentAuthentication > p {
   margin: 4px 0 13px;
   color: var(--tylina-text-muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   line-height: 1.45;
 }
 
@@ -365,7 +365,7 @@
   color: var(--tylina-text);
   text-align: left;
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   background: var(--tylina-surface);
   cursor: pointer;
 }
@@ -377,7 +377,7 @@
 
 .workspaceAgentAuthentication button small {
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentMessage {
@@ -391,7 +391,7 @@
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   line-height: 1.55;
 }
 
@@ -417,7 +417,7 @@
   padding: 6px 9px;
   border-top: 0.5px solid var(--tylina-border-subtle);
   color: var(--tylina-text-muted);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentMessageContext > span {
@@ -502,7 +502,7 @@
   gap: 6px;
   padding: 8px 9px;
   list-style: none;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   cursor: pointer;
 }
 
@@ -526,7 +526,7 @@ details:not([open]) > summary .workspaceAgentDisclosure {
 .workspaceAgentThought p {
   padding: 0 10px 10px 30px;
   color: var(--tylina-text-muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentPlan ol {
@@ -552,7 +552,7 @@ details:not([open]) > summary .workspaceAgentDisclosure {
   height: 17px;
   border-radius: 999px;
   color: var(--tylina-text-muted);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   background: var(--tylina-surface-active);
 }
 
@@ -567,7 +567,7 @@ details:not([open]) > summary .workspaceAgentDisclosure {
 
 .workspaceAgentPlan li p {
   margin: 1px 0 0;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   line-height: 1.45;
 }
 
@@ -655,13 +655,13 @@ details:not([open]) > summary .workspaceAgentDisclosure {
 }
 
 .workspaceAgentToolText strong {
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 570;
 }
 
 .workspaceAgentToolText small {
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentToolReview {
@@ -674,7 +674,7 @@ details:not([open]) > summary .workspaceAgentDisclosure {
   border-radius: 6px;
   color: var(--tylina-accent);
   font: inherit;
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   background: color-mix(in srgb, var(--tylina-accent) 8%, transparent);
   cursor: pointer;
 }
@@ -725,7 +725,7 @@ details:not([open]) > summary .workspaceAgentDisclosure {
 
 .workspaceAgentToolDetail > strong {
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   font-weight: 560;
 }
 
@@ -734,7 +734,7 @@ details:not([open]) > summary .workspaceAgentDisclosure {
   margin: 0;
   overflow: auto;
   color: var(--tylina-text-secondary);
-  font: 8px/1.45 var(--tylina-mono-font, ui-monospace, monospace);
+  font: calc(8px * var(--tylina-ui-scale, 1))/1.45 var(--tylina-mono-font, ui-monospace, monospace);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   user-select: text;
@@ -768,12 +768,12 @@ details:not([open]) > summary .workspaceAgentDisclosure {
 
 .workspaceAgentPermissionTitle small {
   color: var(--tylina-text-muted);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentPermissionTitle strong {
   overflow-wrap: anywhere;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 590;
 }
 
@@ -792,7 +792,7 @@ details:not([open]) > summary .workspaceAgentDisclosure {
   border-radius: 7px;
   color: var(--tylina-text-secondary);
   font: inherit;
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   background: var(--tylina-surface);
   cursor: pointer;
 }
@@ -813,7 +813,7 @@ details:not([open]) > summary .workspaceAgentDisclosure {
   gap: 4px;
   margin: 8px 0 0 24px;
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentWorking {

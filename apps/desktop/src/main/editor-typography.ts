@@ -33,7 +33,8 @@ function samePreferences(
   left: EditorTypographyPreferences,
   right: EditorTypographyPreferences
 ): boolean {
-  return left.sourceFontFamily === right.sourceFontFamily &&
+  return left.uiScale === right.uiScale &&
+    left.sourceFontFamily === right.sourceFontFamily &&
     left.sourceFontSize === right.sourceFontSize &&
     left.aiFontSize === right.aiFontSize
 }

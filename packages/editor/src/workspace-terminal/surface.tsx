@@ -3,6 +3,8 @@ import { Terminal, type ITheme } from '@xterm/xterm'
 import { useEffect, useRef, type JSX } from 'react'
 import '@xterm/xterm/css/xterm.css'
 
+import { useEditorHost } from '../app/editor-host'
+import { useEditorTypographyPreferences } from '../app/typography'
 import type { WorkspaceTerminalApi } from '@tylina/editor-host/workspace-terminal'
 import type { WorkspaceTerminalSessionView } from './model'
 
@@ -26,6 +28,10 @@ export function WorkspaceTerminalSurface({
   ) => () => void
   onTitleChange: (sessionId: string, title: string) => void
 }): JSX.Element {
+  const { preferences: typography } = useEditorTypographyPreferences(useEditorHost()?.editorSettings)
+  const fontSize = 13 * typography.uiScale
+  const initialFontSize = useRef(fontSize)
+  initialFontSize.current = fontSize
   const hostRef = useRef<HTMLDivElement>(null)
   const terminalRef = useRef<Terminal | null>(null)
   const fitAddonRef = useRef<FitAddon | null>(null)
@@ -42,7 +48,7 @@ export function WorkspaceTerminalSurface({
       cursorStyle: 'bar',
       fontFamily:
         '"SFMono-Regular", "SF Mono", Menlo, Monaco, Consolas, monospace',
-      fontSize: 13,
+      fontSize: initialFontSize.current,
       lineHeight: 1.24,
       macOptionIsMeta: true,
       rightClickSelectsWord: true,
@@ -104,6 +110,14 @@ export function WorkspaceTerminalSurface({
       fitAddonRef.current = null
     }
   }, [api, onTitleChange, registerOutputSink, session.id])
+
+  useEffect(() => {
+    const terminal = terminalRef.current
+    const fitAddon = fitAddonRef.current
+    if (!terminal || !fitAddon) return
+    terminal.options.fontSize = fontSize
+    if (isActive && isVisible) fitTerminal(terminal, fitAddon)
+  }, [fontSize, isActive, isVisible])
 
   useEffect(() => {
     const terminal = terminalRef.current

@@ -50,7 +50,7 @@
   border-radius: 8px;
   color: var(--tylina-text-muted);
   background: var(--tylina-surface-raised);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-weight: 650;
 }
 
@@ -83,7 +83,7 @@
   border-radius: 6px;
   color: var(--tylina-text-muted);
   background: transparent;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .mermaidEditorInputTabs button[data-active='true'] {
@@ -103,7 +103,7 @@
   border-radius: 7px;
   color: var(--tylina-text-muted);
   background: transparent;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
 }
 
 .mermaidEditorPreviewToggle:hover {
@@ -120,7 +120,7 @@
 
 .mermaidEditorSourceEditor > span {
   color: var(--tylina-text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   font-weight: 600;
 }
 
@@ -135,7 +135,7 @@
   outline: none;
   color: var(--tylina-text);
   background: var(--tylina-surface-subtle);
-  font: 12px/1.62 'SFMono-Regular', Consolas, monospace;
+  font: calc(12px * var(--tylina-ui-scale, 1))/1.62 'SFMono-Regular', Consolas, monospace;
   tab-size: 2;
 }
 
@@ -180,13 +180,13 @@
 
 .openFlowKitCanvasHeader strong {
   color: var(--tylina-text);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   font-weight: 700;
 }
 
 .openFlowKitCanvasHeader > div span {
   color: var(--tylina-text-muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
 }
 
 .openFlowKitCanvasHeader label {
@@ -194,7 +194,7 @@
   align-items: center;
   gap: 7px;
   color: var(--tylina-text-muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 650;
 }
 
@@ -206,7 +206,7 @@
   outline: none;
   color: var(--tylina-text);
   background: var(--tylina-surface-raised);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
 }
 
 .openFlowKitStudio {
@@ -256,7 +256,7 @@
   box-shadow:
     0 7px 18px color-mix(in srgb, var(--tylina-shadow) 10%, transparent),
     0 1px 2px color-mix(in srgb, var(--tylina-shadow) 12%, transparent);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   line-height: 1.32;
   text-align: center;
   overflow-wrap: anywhere;
@@ -269,7 +269,7 @@
 
 .openFlowKitNode small {
   color: var(--tylina-text-muted);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   font-weight: 700;
   letter-spacing: 0.055em;
   text-transform: uppercase;
@@ -278,14 +278,14 @@
 .openFlowKitNode strong {
   max-width: 100%;
   margin-top: 2px;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   font-weight: 670;
 }
 
 .openFlowKitNode > span {
   margin-top: 2px;
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
 }
 
 .openFlowKitNode ul {
@@ -295,7 +295,7 @@
   border-top: 1px solid var(--tylina-border-subtle);
   list-style: none;
   color: var(--tylina-text-muted);
-  font: 9px/1.35 'SFMono-Regular', Consolas, monospace;
+  font: calc(9px * var(--tylina-ui-scale, 1))/1.35 'SFMono-Regular', Consolas, monospace;
   text-align: left;
 }
 
@@ -354,7 +354,7 @@
   right: 7px;
   color: var(--tylina-text-muted);
   content: '•';
-  font-size: 13px;
+  font-size: calc(13px * var(--tylina-ui-scale, 1));
 }
 
 .openFlowKitNode .react-flow__handle {
@@ -464,7 +464,7 @@
   width: 34px;
   padding: 1px 0 2px;
   color: var(--tylina-text-muted);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -491,14 +491,14 @@
 
 .openFlowKitInspector > header strong {
   color: var(--tylina-text);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   font-weight: 700;
 }
 
 .openFlowKitInspector > header span {
   overflow: hidden;
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -517,7 +517,7 @@
 .openFlowKitNodeNavigator p {
   margin: 0;
   color: var(--tylina-text-muted);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   line-height: 1.5;
 }
 
@@ -525,7 +525,7 @@
 .openFlowKitPropertySection h3 {
   margin: 0;
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   font-weight: 750;
   letter-spacing: 0.055em;
   text-transform: uppercase;
@@ -548,7 +548,7 @@
   border-radius: 7px;
   color: var(--tylina-text);
   background: var(--tylina-surface-subtle);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   text-align: left;
 }
 
@@ -566,7 +566,7 @@
 .openFlowKitNodeNavigator button small {
   flex: 0 0 auto;
   color: var(--tylina-text-muted);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .openFlowKitPropertySection {
@@ -579,7 +579,7 @@
   display: grid;
   gap: 4px;
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   font-weight: 650;
 }
 
@@ -589,21 +589,22 @@
 .openFlowKitErField input {
   width: 100%;
   min-width: 0;
-  height: 31px;
+  min-height: 31px;
+  height: auto;
   padding: 5px 7px;
   border: 1px solid var(--tylina-border-subtle);
   border-radius: 6px;
   outline: none;
   color: var(--tylina-text);
   background: var(--tylina-surface);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-weight: 450;
 }
 
 .openFlowKitField textarea {
   height: 70px;
   resize: vertical;
-  font: 10px/1.45 'SFMono-Regular', Consolas, monospace;
+  font: calc(10px * var(--tylina-ui-scale, 1))/1.45 'SFMono-Regular', Consolas, monospace;
 }
 
 .openFlowKitField input:focus,
@@ -634,7 +635,7 @@
   border-radius: 7px;
   color: var(--tylina-text-muted);
   background: var(--tylina-surface);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
 }
 
 .openFlowKitPropertyActions button:hover:not(:disabled),
@@ -680,7 +681,7 @@
   align-items: center;
   justify-content: space-between;
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   font-weight: 650;
 }
 
@@ -701,7 +702,8 @@
 
 .openFlowKitErField input {
   grid-column: span 2;
-  height: 27px;
+  min-height: 27px;
+  height: auto;
 }
 
 .openFlowKitErField label {
@@ -709,7 +711,7 @@
   align-items: center;
   gap: 2px;
   color: var(--tylina-text-muted);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .openFlowKitErField label input {
@@ -753,7 +755,7 @@
   border-radius: 6px;
   color: var(--tylina-text);
   background: transparent;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   text-align: left;
 }
 
@@ -782,7 +784,7 @@
 .openFlowKitContextMenuLabel {
   padding: 5px 8px 3px;
   color: var(--tylina-text-muted);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   font-weight: 750;
   letter-spacing: 0.055em;
   text-transform: uppercase;
@@ -821,7 +823,7 @@
 
 .mermaidEditorImportNotice strong { color: var(--tylina-text); }
 .mermaidEditorImportNotice p,
-.mermaidEditorImportNotice ul { margin: 0; font-size: 12px; line-height: 1.5; }
+.mermaidEditorImportNotice ul { margin: 0; font-size: calc(12px * var(--tylina-ui-scale, 1)); line-height: 1.5; }
 .mermaidEditorImportNotice ul { max-height: 104px; overflow: auto; padding-left: 20px; }
 .mermaidEditorImportNotice > div { display: flex; justify-content: flex-end; gap: 7px; }
 
@@ -870,7 +872,7 @@
   border-top: 1px solid var(--tylina-border-subtle);
 }
 
-.mermaidEditorIssue { flex: 1; margin: 0; font-size: 12px; }
+.mermaidEditorIssue { flex: 1; margin: 0; font-size: calc(12px * var(--tylina-ui-scale, 1)); }
 
 .mermaidEditorFooter .isPrimary {
   display: inline-flex;

@@ -26,13 +26,13 @@
   place-items: center;
   color: #fff;
   background: var(--tylina-danger);
-  font-size: 22px;
+  font-size: calc(22px * var(--tylina-ui-scale, 1));
   font-weight: 700;
 }
 
 .rootErrorRecovery h1 {
   margin: 0;
-  font-size: 22px;
+  font-size: calc(22px * var(--tylina-ui-scale, 1));
 }
 
 .rootErrorRecovery p {
@@ -54,7 +54,7 @@
 .rootErrorRecovery details {
   margin-top: 20px;
   color: var(--tylina-text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .rootErrorRecovery summary {
@@ -69,7 +69,7 @@
   border-radius: 7px;
   background: var(--tylina-surface-subtle);
   color: var(--tylina-text);
-  font: 12px/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font: calc(12px * var(--tylina-ui-scale, 1))/1.5 ui-monospace, 'Cascadia Mono', Consolas, monospace;
   white-space: pre-wrap;
   word-break: break-word;
   user-select: text;

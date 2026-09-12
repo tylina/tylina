@@ -25,7 +25,8 @@ describe('desktop editor typography IPC', () => {
     const next: EditorTypographyPreferences = {
       sourceFontFamily: 'Cascadia Mono, monospace',
       sourceFontSize: 18,
-      aiFontSize: 17
+      aiFontSize: 17,
+      uiScale: 1.25
     }
     update?.({}, DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES)
     update?.({}, next)

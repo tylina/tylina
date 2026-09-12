@@ -39,6 +39,24 @@ try {
   await settings.locator('.appSettingsClose').click()
   await expectTypography(page, prompt, '18px', '17px')
 
+  await application.evaluate(({ Menu, BrowserWindow }) => {
+    const flatten = (items) => items.flatMap((item) => [item, ...(item.submenu ? flatten(item.submenu.items) : [])])
+    const item = flatten(Menu.getApplicationMenu().items).find((candidate) => candidate.label === 'New Terminal')
+    if (!item) throw new Error('New Terminal menu item missing')
+    item.click(item, BrowserWindow.getFocusedWindow(), {})
+  })
+  const terminal = page.locator('.workspaceTerminalSurface[data-active="true"] .xterm')
+  await expect(terminal).toBeVisible()
+  const terminalHandle = await terminal.elementHandle()
+  await openSettings(page, application, 'General')
+  const scaleSettings = page.getByRole('dialog', { name: 'Settings', exact: true })
+  await scaleSettings.getByLabel('Interface text size', { exact: true }).selectOption('1.25')
+  await expect(scaleSettings.locator('.appSettingsSearch input')).toHaveCSS('font-size', `${parseFloat(settingsFontSize) * 1.25}px`)
+  await scaleSettings.locator('.appSettingsClose').click()
+  await expectTypography(page, prompt, '22.5px', '21.25px')
+  expect(await terminalHandle.evaluate((node) => node.isConnected)).toBe(true)
+  await expect(terminal.locator('.xterm-char-measure-element').first()).toHaveCSS('font-size', '16.25px')
+
   await openSettings(page, application, 'Advanced')
   const advancedSettings = page.getByRole('dialog', { name: 'Settings', exact: true })
   const html = advancedSettings.getByRole('switch', { name: 'HTML export (experimental)', exact: true })
@@ -67,7 +85,7 @@ try {
   await expect(page.locator('.typst-doc')).toBeVisible()
   await ensureSplitView(page)
   const reloadedPrompt = await ensureAgentPrompt(page, application)
-  await expectTypography(page, reloadedPrompt, '18px', '17px')
+  await expectTypography(page, reloadedPrompt, '22.5px', '21.25px')
 
   await openSettings(page, application, 'Advanced')
   const reloadedAdvanced = page.getByRole('dialog', { name: 'Settings', exact: true })

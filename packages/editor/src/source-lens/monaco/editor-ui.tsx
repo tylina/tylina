@@ -1,7 +1,7 @@
 import { useEditorHost } from '../../app/editor-host'
 import {
   scaleSourceEditorLineHeight,
-  useEditorTypographyPreferences
+  useEffectiveEditorTypography
 } from '../../app/typography'
 import { useContext, useEffect, useRef } from 'react'
 import { SourceLensInputHandoffContext } from '../input-handoff-context'
@@ -89,7 +89,7 @@ export function SourceLensMonacoEditor({
   onRequestFinish
 }: SourceLensMonacoEditorProps): JSX.Element {
   const host = useEditorHost()
-  const { preferences: typography } = useEditorTypographyPreferences(host?.editorSettings)
+  const { preferences: typography } = useEffectiveEditorTypography(host?.editorSettings)
   const handoffContext = useContext(SourceLensInputHandoffContext)
   const handoff = handoffContext?.handoff
   const inputPending = Boolean(handoffContext?.commandsPending || handoffContext?.compositionActive)

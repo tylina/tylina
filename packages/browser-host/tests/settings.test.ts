@@ -13,7 +13,8 @@ describe('browser editor settings', () => {
     const preferences = {
       sourceFontFamily: 'Cascadia Mono, monospace',
       sourceFontSize: 17,
-      aiFontSize: 15
+      aiFontSize: 15,
+      uiScale: 1.25
     }
 
     await settings.api.updateTypographyPreferences(preferences)
@@ -44,6 +45,10 @@ describe('browser editor settings', () => {
     await expect(settings.api.updateTypographyPreferences({
       ...DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES,
       sourceFontSize: 100
+    })).rejects.toThrow('Invalid editor typography preferences')
+    await expect(settings.api.updateTypographyPreferences({
+      ...DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES,
+      uiScale: 1.51
     })).rejects.toThrow('Invalid editor typography preferences')
     settings.dispose()
   })

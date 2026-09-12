@@ -9,7 +9,7 @@
 .workspaceAgentRecentSessions > strong {
   padding: 2px 7px 3px;
   color: var(--tylina-text-muted);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
   font-weight: 620;
 }
 
@@ -68,13 +68,13 @@
 }
 
 .workspaceAgentRecentSessions > button strong {
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--tylina-ui-scale, 1));
   font-weight: 590;
 }
 
 .workspaceAgentRecentSessions > button small {
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentRecentSessions .tabler-icon-loader-2 {
@@ -115,7 +115,7 @@
   border-radius: 7px;
   color: var(--tylina-text-secondary);
   font: inherit;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   text-align: left;
   background: transparent;
   cursor: pointer;
@@ -197,13 +197,13 @@
 }
 
 .workspaceAgentSessionHistory > header strong {
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-weight: 640;
 }
 
 .workspaceAgentSessionHistory > header small {
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentSessionHistorySearch {
@@ -233,7 +233,7 @@
   outline: 0;
   color: var(--tylina-text);
   font: inherit;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   background: transparent;
 }
 
@@ -246,7 +246,7 @@
   padding: 6px 8px;
   border-radius: 7px;
   color: var(--tylina-text-muted);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
   line-height: 1.35;
   background: var(--tylina-surface-hover);
 }
@@ -332,13 +332,13 @@
 }
 
 .workspaceAgentSessionHistoryText strong {
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 610;
 }
 
 .workspaceAgentSessionHistoryText small {
   color: var(--tylina-text-faint);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentSessionHistoryRow > svg:last-child {
@@ -349,7 +349,7 @@
   padding: 2px 5px;
   border-radius: 999px;
   color: var(--tylina-accent);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   background: color-mix(in srgb, var(--tylina-accent) 9%, transparent);
 }
 
@@ -447,7 +447,7 @@
 .workspaceAgentSessionHistoryError p {
   max-width: 230px;
   margin: 0;
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   line-height: 1.4;
 }
 
@@ -459,7 +459,7 @@
   border-radius: 7px;
   color: var(--tylina-text-secondary);
   font: inherit;
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   background: var(--tylina-surface-hover);
   cursor: pointer;
 }
@@ -498,7 +498,7 @@
   border: 0.5px solid var(--tylina-border-subtle);
   border-radius: 8px;
   color: var(--tylina-text-muted);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
   line-height: 1.35;
   background: var(--tylina-surface-hover);
 }

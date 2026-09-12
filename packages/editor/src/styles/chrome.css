@@ -160,7 +160,7 @@ html[data-theme='dark'] .providerNotice {
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   line-height: 1.35;
   transform: translateX(-50%);
 }
@@ -193,7 +193,7 @@ html[data-theme='dark'] .providerNotice {
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   line-height: 1.35;
   transform: translateX(-50%);
 }

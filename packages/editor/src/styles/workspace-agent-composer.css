@@ -44,7 +44,7 @@
   border-bottom: 0.5px solid
     color-mix(in srgb, var(--tylina-accent) 22%, transparent);
   color: var(--tylina-accent);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   font-weight: 560;
 }
 
@@ -128,7 +128,7 @@
 .workspaceAgentComposerContextText strong {
   min-width: 0;
   color: var(--tylina-text-secondary);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   font-weight: 590;
 }
 
@@ -136,7 +136,7 @@
 .workspaceAgentComposerContextText small {
   flex: 0 1 auto;
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentDocumentContextEntry > button,
@@ -186,7 +186,7 @@
   border-radius: 8px;
   color: var(--tylina-accent);
   font: inherit;
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   background: color-mix(in srgb, var(--tylina-accent) 7%, transparent);
   cursor: pointer;
 }
@@ -232,13 +232,13 @@
 }
 
 .workspaceAgentDocumentContextIssue strong {
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   font-weight: 590;
 }
 
 .workspaceAgentDocumentContextIssue small {
   color: color-mix(in srgb, var(--tylina-danger) 70%, var(--tylina-text-faint));
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentComposer textarea {

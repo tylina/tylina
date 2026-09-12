@@ -70,6 +70,29 @@ describe('AppSettingsSurface', () => {
     )?.getAttribute('data-active')).toBeNull()
   })
 
+  test('routes the interface text size choice through persisted typography settings', async () => {
+    const fixture = createSettingsApi()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    act(() => root.render(<AppSettingsSurface api={fixture.api} />))
+    await act(async () => fixture.show('general'))
+
+    const scale = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Interface text size"]'
+    )
+    expect(scale?.value).toBe('1')
+    await act(async () => setSelectValue(scale, '1.25'))
+    expect(fixture.api.updateTypographyPreferences).toHaveBeenCalledWith({
+      sourceFontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
+      sourceFontSize: 13,
+      aiFontSize: 11,
+      uiScale: 1.25
+    })
+  })
+
   test('shows discovered Agents and changes the default for new sessions', async () => {
     const fixture = createSettingsApi()
     const agent = createAgentApiFixture()
@@ -436,4 +459,14 @@ function setControlValue(
   const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set
   setter?.call(control, value)
   control.dispatchEvent(new Event('input', { bubbles: true }))
+}
+
+function setSelectValue(select: HTMLSelectElement | null, value: string): void {
+  if (!select) throw new Error('Select not found')
+  const setter = Object.getOwnPropertyDescriptor(
+    HTMLSelectElement.prototype,
+    'value'
+  )?.set
+  setter?.call(select, value)
+  select.dispatchEvent(new Event('change', { bubbles: true }))
 }

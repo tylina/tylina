@@ -13,6 +13,7 @@ export type SettingsCategoryId =
 export type SettingsItemId =
   | 'compiler-html'
   | 'compiler-a11y-extras'
+  | 'ui-scale'
   | 'appearance'
   | 'language'
   | 'enter-behavior'
@@ -54,6 +55,12 @@ export const SETTINGS_CATEGORIES: SettingsCategory[] = [
 ]
 
 export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
+  {
+    id: 'ui-scale',
+    category: 'general',
+    labelKey: 'settings.uiScale',
+    descriptionKey: 'settings.uiScaleDescription'
+  },
   {
     id: 'appearance',
     category: 'general',

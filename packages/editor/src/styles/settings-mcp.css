@@ -13,7 +13,7 @@
   max-width: 560px;
   margin: 0;
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   line-height: 1.5;
 }
 
@@ -102,7 +102,7 @@
 .appSettingsMcpBuiltIn strong,
 .appSettingsMcpRowText strong {
   overflow: hidden;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 620;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -111,14 +111,14 @@
 .appSettingsMcpBuiltIn small,
 .appSettingsMcpRowText small {
   color: var(--tylina-text-muted);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
 }
 
 .appSettingsMcpBuiltIn em {
   padding: 3px 6px;
   border-radius: 999px;
   color: var(--tylina-accent);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   font-style: normal;
   background: color-mix(in srgb, var(--tylina-accent) 9%, transparent);
 }
@@ -203,7 +203,7 @@
   overflow: hidden;
   color: var(--tylina-text-muted);
   font-family: var(--tylina-font-ui);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -222,7 +222,7 @@
   gap: 4px;
   margin: -2px 0 4px;
   color: var(--tylina-text-muted);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .appSettingsMcpConnectionStatus[data-status='success'] {
@@ -242,7 +242,7 @@
   padding: 6px 7px 6px 10px;
   border-radius: 7px;
   color: var(--tylina-text-muted);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
   background: color-mix(in srgb, var(--tylina-danger) 6%, transparent);
 }
 
@@ -275,7 +275,7 @@
   padding: 10px 12px;
   border-top: 0.5px solid var(--tylina-border-subtle);
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
 }
 
 .appSettingsMcpState > span[aria-hidden='true'] {
@@ -295,12 +295,12 @@
 
 .appSettingsMcpState strong {
   color: var(--tylina-text);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--tylina-ui-scale, 1));
 }
 
 .appSettingsMcpState small {
   color: var(--tylina-text-muted);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .appSettingsMcpState button {
@@ -320,7 +320,7 @@
   padding: 7px 11px;
   border-top: 0.5px solid var(--tylina-border-subtle);
   color: var(--tylina-danger);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
   background: color-mix(in srgb, var(--tylina-danger) 6%, transparent);
 }
 
@@ -338,7 +338,7 @@
   padding: 8px 12px;
   border-top: 0.5px solid var(--tylina-border-subtle);
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   line-height: 1.4;
 }
 
@@ -378,13 +378,13 @@
 }
 
 .appSettingsMcpEditor > header strong {
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 640;
 }
 
 .appSettingsMcpEditor > header small {
   color: var(--tylina-text-muted);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
 }
 
 .appSettingsMcpEditor > header button {
@@ -415,7 +415,7 @@
   min-width: 0;
   gap: 5px;
   color: var(--tylina-text-muted);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
   font-weight: 580;
 }
 
@@ -428,13 +428,14 @@
   outline: 0;
   color: var(--tylina-text);
   font-family: var(--tylina-font-ui);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--tylina-ui-scale, 1));
   line-height: 1.4;
   background: var(--tylina-surface);
 }
 
 .appSettingsMcpEditorFields input {
-  height: 32px;
+  min-height: 32px;
+  height: auto;
 }
 
 .appSettingsMcpEditorFields textarea {
@@ -454,7 +455,7 @@
 
 .appSettingsMcpEditorArguments small {
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   font-weight: 450;
 }
 
@@ -463,7 +464,7 @@
   padding: 6px 8px;
   border-radius: 6px;
   color: var(--tylina-danger);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
   background: color-mix(in srgb, var(--tylina-danger) 7%, transparent);
 }
 
@@ -481,7 +482,7 @@
   gap: 6px;
   margin-right: auto;
   color: var(--tylina-text-muted);
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
 }
 
 .appSettingsMcpEditorEnabled input {
@@ -498,7 +499,7 @@
   border-radius: 6px;
   color: var(--tylina-text-muted);
   font: inherit;
-  font-size: 8.5px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
   background: var(--tylina-surface);
 }
 

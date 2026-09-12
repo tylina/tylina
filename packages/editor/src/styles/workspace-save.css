@@ -14,7 +14,7 @@
   color: #963c3c;
   background: color-mix(in srgb, var(--tylina-surface-raised) 97%, transparent);
   box-shadow: 0 7px 22px rgba(29, 34, 42, 0.12);
-  font: 12px ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font: calc(12px * var(--tylina-ui-scale, 1)) ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 .workspaceSaveNotice > span {

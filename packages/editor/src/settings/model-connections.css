@@ -1,8 +1,8 @@
-.modelConnections { color: var(--tylina-text); font-size: 11px; }
+.modelConnections { color: var(--tylina-text); font-size: calc(11px * var(--tylina-ui-scale, 1)); }
 .modelConnections > header { display: flex; align-items: start; gap: 16px; padding: 15px; }
 .modelConnections > header > div { flex: 1; min-width: 0; }
-.modelConnections p { color: var(--tylina-text-muted); font-size: 10px; line-height: 1.65; margin: 5px 0 0; }
-.modelConnections strong { font-size: 11px; font-weight: 600; }
+.modelConnections p { color: var(--tylina-text-muted); font-size: calc(10px * var(--tylina-ui-scale, 1)); line-height: 1.65; margin: 5px 0 0; }
+.modelConnections strong { font-size: calc(11px * var(--tylina-ui-scale, 1)); font-weight: 600; }
 .modelConnections button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 28px; padding: 5px 8px; border: 1px solid var(--tylina-border-subtle); border-radius: 6px; background: var(--tylina-surface); color: inherit; font: inherit; cursor: pointer; }
 .modelConnections button:hover:not(:disabled) { background: var(--tylina-surface-hover); }
 .modelConnections button:disabled { opacity: .5; cursor: default; }

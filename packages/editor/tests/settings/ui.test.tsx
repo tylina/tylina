@@ -29,6 +29,7 @@ describe('AppSettingsModal', () => {
 
     expect(text(container)).toContain('Appearance')
     expect(text(container)).toContain('Language')
+    expect(text(container)).toContain('Interface text size')
     expect(text(container)).not.toContain('Smooth caret animation')
 
     await act(async () => {
@@ -74,6 +75,20 @@ describe('AppSettingsModal', () => {
     )
     await act(async () => setInputValue(aiSize, '15'))
     expect(onUpdate).toHaveBeenCalledWith({ id: 'ai-font-size', value: 15 })
+  })
+
+  test('updates interface text scale from the General settings category', async () => {
+    const { container, onUpdate } = renderSettings()
+    const select = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="Interface text size"]'
+    )
+    expect(select?.value).toBe('1')
+    expect([...select!.options].map((option) => option.value)).toEqual([
+      '1', '1.1', '1.25', '1.5'
+    ])
+
+    await act(async () => setSelectValue(select, '1.25'))
+    expect(onUpdate).toHaveBeenCalledWith({ id: 'ui-scale', value: 1.25 })
   })
 
   test('searches across categories and clears search before closing', async () => {
@@ -191,11 +206,22 @@ function setInputValue(input: HTMLInputElement | null, value: string): void {
   input.dispatchEvent(new Event('change', { bubbles: true }))
 }
 
+function setSelectValue(select: HTMLSelectElement | null, value: string): void {
+  if (!select) throw new Error('Expected settings select')
+  const setter = Object.getOwnPropertyDescriptor(
+    HTMLSelectElement.prototype,
+    'value'
+  )?.set
+  setter?.call(select, value)
+  select.dispatchEvent(new Event('change', { bubbles: true }))
+}
+
 function text(container: HTMLElement): string {
   return container.textContent?.replace(/\s+/g, ' ') ?? ''
 }
 
 const values: AppSettingsValues = {
+  uiScale: 1,
   colorTheme: 'system',
   locale: 'system',
   whitespaceHintDisplay: 'symbol',

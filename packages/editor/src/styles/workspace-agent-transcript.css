@@ -54,13 +54,13 @@
 
 .workspaceAgentActivitySummary strong {
   color: var(--tylina-text-secondary);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   font-weight: 580;
 }
 
 .workspaceAgentActivitySummary small {
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentActivityStatus {
@@ -111,7 +111,7 @@
 
 .workspaceAgentActivityThoughtSummary {
   overflow: hidden;
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   font-weight: 500;
   line-height: 1.4;
   text-overflow: ellipsis;
@@ -130,7 +130,7 @@
   padding: 0 3px 7px 24px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   line-height: 1.4;
 }
 
@@ -164,7 +164,7 @@
 .workspaceAgentActivity
   .workspaceAgentToolCall[data-compact='true']
   .workspaceAgentToolText strong {
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentActivity
@@ -359,7 +359,7 @@
 .workspaceAgentLinkPopoverHeader strong {
   min-width: 0;
   overflow: hidden;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-weight: 620;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -374,7 +374,7 @@
   color: var(--tylina-text-secondary);
   background: var(--tylina-surface-subtle);
   font-family: var(--tylina-mono-font, ui-monospace, monospace);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   line-height: 1.45;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -382,7 +382,7 @@
 
 .workspaceAgentLinkPopover > small {
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   line-height: 1.45;
 }
 
@@ -403,7 +403,7 @@
   color: var(--tylina-text-secondary);
   background: var(--tylina-surface-raised);
   font: inherit;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   cursor: default;
 }
 

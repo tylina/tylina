@@ -44,14 +44,14 @@
 
 .contentImportHeader h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: calc(16px * var(--tylina-ui-scale, 1));
   font-weight: 650;
 }
 
 .contentImportHeader p {
   margin: 4px 0 0;
   color: var(--tylina-text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
 }
 
 .contentImportIconButton {
@@ -97,7 +97,7 @@
   padding: 0 8px 0 12px;
   border-bottom: 0.5px solid var(--tylina-border-subtle);
   color: var(--tylina-text-muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-weight: 620;
 }
 
@@ -157,7 +157,7 @@
   color: var(--tylina-text-muted);
   background: transparent;
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   text-align: left;
 }
 
@@ -205,7 +205,7 @@
   padding: 0 12px;
   border-bottom: 0.5px solid var(--tylina-border-subtle);
   color: var(--tylina-text-muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
 }
 
 .contentImportChooseFile {
@@ -235,7 +235,7 @@
   color: var(--tylina-text);
   background: transparent;
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   transition: background-color 100ms ease;
 }
 
@@ -263,7 +263,7 @@
   color: var(--tylina-text);
   background: var(--tylina-surface-raised);
   font: inherit;
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
 }
 
 .contentImportChooseFile input {
@@ -281,7 +281,7 @@
   outline: 0;
   color: var(--tylina-text);
   background: var(--tylina-surface-raised);
-  font: 12px/1.65 'SFMono-Regular', 'Cascadia Code', 'Fira Code', Menlo, monospace;
+  font: calc(12px * var(--tylina-ui-scale, 1))/1.65 'SFMono-Regular', 'Cascadia Code', 'Fira Code', Menlo, monospace;
 }
 
 .contentImportConvertedSource {
@@ -299,7 +299,7 @@
     'Fira Code',
     Menlo,
     monospace;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   line-height: 1.65;
   white-space: pre-wrap;
   word-break: break-word;
@@ -324,7 +324,7 @@
   place-items: center;
   padding: 24px;
   color: var(--tylina-text-muted);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   line-height: 1.55;
   text-align: center;
 }
@@ -337,7 +337,7 @@
   grid-row: 2;
   padding: 8px 12px;
   color: var(--tylina-danger);
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   line-height: 1.5;
 }
 
@@ -347,7 +347,7 @@
   padding: 0 18px;
   border-top: 0.5px solid var(--tylina-border-subtle);
   color: var(--tylina-text-muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
 }
 
 .contentImportFooter > div {
@@ -365,7 +365,7 @@
   border: 0.5px solid var(--tylina-border);
   border-radius: 6px;
   font: inherit;
-  font-size: 12px;
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
   transition: color 100ms ease, background-color 100ms ease, border-color 100ms ease;
 }
 
@@ -442,7 +442,7 @@
   .contentImportBackdrop { padding: 8px; }
   .contentImportTool { height: min(860px, calc(100dvh - 16px)); }
   .contentImportHeader { padding: 12px; gap: 8px; }
-  .contentImportHeader p { font-size: 11px; }
+  .contentImportHeader p { font-size: calc(11px * var(--tylina-ui-scale, 1)); }
   .contentImportIconButton { flex-shrink: 0; }
   .contentImportBody {
     grid-template-columns: minmax(0, 1fr);

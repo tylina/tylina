@@ -58,6 +58,7 @@ import {
 } from './model'
 
 export interface AppSettingsValues {
+  uiScale: number
   colorTheme: ColorThemePreference
   locale: LocalePreference
   whitespaceHintDisplay: WhitespaceHintDisplay
@@ -81,7 +82,7 @@ export type AppSettingsUpdate =
   | { id: 'external-edits'; value: ExternalEditAnimationMode }
   | { id: 'math-conversion'; value: MathConversionPreference }
   | { id: 'source-font-family'; value: string }
-  | { id: 'source-font-size' | 'ai-font-size'; value: number }
+  | { id: 'source-font-size' | 'ai-font-size' | 'ui-scale'; value: number }
 
 export function AppSettingsModal({
   initialCategory = 'general',
@@ -357,6 +358,15 @@ function createSettingControl({
   onUpdate(update: AppSettingsUpdate): Promise<void>
   t(key: TranslationKey): string
 }): ReactNode {
+  if (id === 'ui-scale') {
+    return <SettingsSelect
+      value={String(values.uiScale)}
+      disabled={disabled}
+      label={t('settings.uiScale')}
+      options={[['1', '100%'], ['1.1', '110%'], ['1.25', '125%'], ['1.5', '150%']]}
+      onChange={(value) => onUpdate({ id: 'ui-scale', value: Number(value) })}
+    />
+  }
   if (id === 'appearance') {
     return <SettingsChoices
       value={values.colorTheme}
@@ -672,6 +682,7 @@ function getItemIcon(item: SettingsItemId): JSX.Element {
     case 'appearance': return <IconPalette {...props} />
     case 'language': return <IconLanguage {...props} />
     case 'enter-behavior': return <IconTypography {...props} />
+    case 'ui-scale':
     case 'source-font-family': return <IconTypography {...props} />
     case 'source-font-size': return <IconCode {...props} />
     case 'ai-font-size': return <IconSparkles {...props} />

@@ -9,7 +9,7 @@
   background: var(--tylina-surface-raised);
   color: var(--tylina-text-muted);
   box-shadow: var(--tylina-shadow-raised);
-  font: 12px/1.4 var(--tylina-font-ui);
+  font: calc(12px * var(--tylina-ui-scale, 1))/1.4 var(--tylina-font-ui);
 }
 .engineOperationRow { display: flex; align-items: center; gap: 8px; padding: 6px 7px 6px 11px; }
 .engineOperationRow span { flex: 1; }

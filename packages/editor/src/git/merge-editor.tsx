@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 import { useEditorHost } from '../app/editor-host'
-import { useEditorTypographyPreferences } from '../app/typography'
+import { useEffectiveEditorTypography } from '../app/typography'
 import { MonacoWorkspaceTextModelFactory } from '../editor/source-repository/monaco-text-model'
 import { configureMonaco, getTylinaMonacoTheme } from '../source-editor/monaco/typst-config'
 
@@ -10,7 +10,7 @@ export default function MergeEditor({ initial, label, onChange, disabled }: {
   initial: string; label: string; onChange(text: string): void; disabled: boolean
 }) {
   const host = useEditorHost()
-  const { preferences: typography } = useEditorTypographyPreferences(host?.editorSettings)
+  const { preferences: typography } = useEffectiveEditorTypography(host?.editorSettings)
   const container = useRef<HTMLDivElement>(null), editor = useRef<monaco.editor.IStandaloneCodeEditor | null>(null)
   const initialRef = useRef(initial), change = useRef(onChange)
   change.current = onChange

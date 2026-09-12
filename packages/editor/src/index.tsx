@@ -5,6 +5,8 @@ import React from 'react'
 import { createRoot } from 'react-dom/client'
 import type { EditorHost } from '@tylina/editor-host'
 import { useAppViewModel } from './App'
+import { useEditorHost } from './app/editor-host'
+import { useInterfaceTextScale } from './app/typography'
 import { AppSurface } from './app/app-surface'
 import { EditorHostProvider } from './app/editor-host'
 import { LocaleProvider } from './app/locale'
@@ -18,6 +20,7 @@ import './symbols/styles.css'
 import './images/styles.css'
 
 function EditorApplication(props: Parameters<typeof useAppViewModel>[0]) {
+  useInterfaceTextScale(useEditorHost()?.editorSettings)
   return <AppSurface {...useAppViewModel(props)} />
 }
 

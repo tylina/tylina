@@ -47,7 +47,7 @@
   outline: 0;
   color: var(--tylina-text);
   font: inherit;
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   background: transparent;
 }
 
@@ -61,7 +61,7 @@
   border-radius: 5px;
   color: var(--tylina-text-faint);
   font: inherit;
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   background: var(--tylina-surface-raised);
 }
 
@@ -76,13 +76,13 @@
 
 .workspaceAgentAttachmentPickerHeading strong {
   color: var(--tylina-text-secondary);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   font-weight: 620;
 }
 
 .workspaceAgentAttachmentPickerHeading span {
   overflow: hidden;
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -145,13 +145,13 @@
 }
 
 .workspaceAgentAttachmentResultText strong {
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   font-weight: 580;
 }
 
 .workspaceAgentAttachmentResultText small {
   color: var(--tylina-text-faint);
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentAttachmentResultCheck {
@@ -164,7 +164,7 @@
   place-items: center;
   padding: 10px;
   color: var(--tylina-text-faint);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   text-align: center;
 }
 

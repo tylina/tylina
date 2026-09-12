@@ -55,17 +55,36 @@ describe('app preferences', () => {
     const preferences = {
       sourceFontFamily: 'Cascadia Mono, monospace',
       sourceFontSize: 18,
-      aiFontSize: 16
+      aiFontSize: 16,
+      uiScale: 1
     }
     persistEditorTypographyPreferences(preferences)
-    expect(window.localStorage.getItem(EDITOR_TYPOGRAPHY_STORAGE_KEY))
-      .toBe(JSON.stringify(preferences))
+    expect(JSON.parse(window.localStorage.getItem(EDITOR_TYPOGRAPHY_STORAGE_KEY)!))
+      .toEqual(preferences)
     expect(createInitialEditorTypographyPreferences()).toEqual(preferences)
 
     window.localStorage.setItem(EDITOR_TYPOGRAPHY_STORAGE_KEY, '{invalid')
     expect(createInitialEditorTypographyPreferences()).toEqual(
       DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES
     )
+  })
+
+  test('upgrades stored typography without a UI scale when the preference is next saved', () => {
+    const legacy = {
+      sourceFontFamily: 'Cascadia Mono, monospace',
+      sourceFontSize: 18,
+      aiFontSize: 16
+    }
+    window.localStorage.setItem(EDITOR_TYPOGRAPHY_STORAGE_KEY, JSON.stringify(legacy))
+
+    const loaded = createInitialEditorTypographyPreferences()
+    expect(loaded).toEqual({ ...legacy, uiScale: 1 })
+
+    const scaled = { ...loaded, uiScale: 1.25 }
+    persistEditorTypographyPreferences(scaled)
+    expect(JSON.parse(window.localStorage.getItem(EDITOR_TYPOGRAPHY_STORAGE_KEY)!))
+      .toEqual(scaled)
+    expect(createInitialEditorTypographyPreferences()).toEqual(scaled)
   })
 
   test('scales fixed Source line heights without changing the default geometry', () => {

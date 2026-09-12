@@ -112,7 +112,7 @@ import {
 import { WorkspaceAgentComposerContexts } from './composer-contexts'
 import { useWorkspaceAgentMessageFlushPolicy } from './use-message-flush-policy'
 import { useEditorHost } from '../app/editor-host'
-import { useEditorTypographyPreferences } from '../app/typography'
+import { useEffectiveEditorTypography } from '../app/typography'
 
 const SCROLL_FOLLOW_THRESHOLD = 56
 
@@ -155,7 +155,7 @@ export function WorkspaceAgentSurface({
 }): JSX.Element {
   const { t } = useI18n()
   const host = useEditorHost()
-  const { preferences: typography } = useEditorTypographyPreferences(host?.editorSettings)
+  const { preferences: typography } = useEffectiveEditorTypography(host?.editorSettings)
   const messageFlush = useWorkspaceAgentMessageFlushPolicy(
     isActive && isVisible
   )
@@ -409,7 +409,7 @@ export function WorkspaceAgentSurface({
     if (!textarea || !isActive || !isVisible) return
     textarea.style.height = '0px'
     textarea.style.height = `${Math.min(144, Math.max(38, textarea.scrollHeight))}px`
-  }, [isActive, isVisible, prompt])
+  }, [isActive, isVisible, prompt, typography.aiFontSize])
 
   const authenticate = useCallback(async (methodId: string) => {
     const sessionId = activeSessionId

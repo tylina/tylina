@@ -9,12 +9,14 @@ export type DocumentBlockControlMode = 'caret' | 'hover' | 'hover-delayed' | 'of
 export type DocumentEnterBehavior = 'paragraph-break' | 'line-break'
 export type ExternalEditAnimationMode = 'adaptive' | 'nodes' | 'off'
 export interface EditorTypographyPreferences {
+  uiScale: number
   sourceFontFamily: string
   sourceFontSize: number
   aiFontSize: number
 }
 
 export const DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES: EditorTypographyPreferences = {
+  uiScale: 1,
   sourceFontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
   sourceFontSize: 13,
   aiFontSize: 11
@@ -151,13 +153,15 @@ export function normalizeEditorTypographyPreferences(
 ): EditorTypographyPreferences | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null
   const preferences = value as Record<string, unknown>
+  const uiScale = preferences.uiScale === undefined ? 1 : preferences.uiScale
+  if (typeof uiScale !== 'number' || !Number.isFinite(uiScale) || uiScale < 1 || uiScale > 1.5) return null
   const sourceFontFamily = normalizeSourceFontFamily(preferences.sourceFontFamily)
   const sourceFontSize = normalizeTypographyFontSize(preferences.sourceFontSize)
   const aiFontSize = normalizeTypographyFontSize(preferences.aiFontSize)
   if (sourceFontFamily === null || sourceFontSize === null || aiFontSize === null) {
     return null
   }
-  return { sourceFontFamily, sourceFontSize, aiFontSize }
+  return { uiScale, sourceFontFamily, sourceFontSize, aiFontSize }
 }
 
 function normalizeSourceFontFamily(value: unknown): string | null {

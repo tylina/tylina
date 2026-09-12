@@ -28,7 +28,7 @@
   border-radius: 6px;
   color: var(--tylina-text-muted);
   font: inherit;
-  font-size: 8px;
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
   background: transparent;
   cursor: pointer;
 }
@@ -56,7 +56,7 @@
   margin: 0;
   padding: 0 14px 14px;
   color: var(--tylina-text-muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   line-height: 1.5;
 }
 
@@ -119,7 +119,7 @@
 }
 
 .workspaceAgentUsagePopover > header strong {
-  font-size: 11px;
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
   font-weight: 630;
 }
 
@@ -157,14 +157,14 @@
 
 .workspaceAgentUsageContext strong {
   color: var(--tylina-text-secondary);
-  font-size: 10px;
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
   font-weight: 600;
 }
 
 .workspaceAgentUsageContext small {
   overflow: hidden;
   color: var(--tylina-text-muted);
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -216,7 +216,7 @@
 .workspaceAgentUsagePopover dt,
 .workspaceAgentUsagePopover dd {
   margin: 0;
-  font-size: 9px;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceAgentUsagePopover dt {

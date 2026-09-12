@@ -11,7 +11,8 @@ describe('editor typography preferences', () => {
   test('keeps the current source and Agent font defaults', () => {
     expect(DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES).toMatchObject({
       sourceFontSize: 13,
-      aiFontSize: 11
+      aiFontSize: 11,
+      uiScale: 1
     })
   })
 
@@ -23,7 +24,21 @@ describe('editor typography preferences', () => {
     })).toEqual({
       sourceFontFamily: 'Cascadia Mono, monospace',
       sourceFontSize: 16,
-      aiFontSize: 16
+      aiFontSize: 16,
+      uiScale: 1
+    })
+  })
+
+  test('migrates stored preferences without a UI scale to the 100% default', () => {
+    expect(normalizeEditorTypographyPreferences({
+      sourceFontFamily: 'Cascadia Mono, monospace',
+      sourceFontSize: 18,
+      aiFontSize: 17
+    })).toEqual({
+      sourceFontFamily: 'Cascadia Mono, monospace',
+      sourceFontSize: 18,
+      aiFontSize: 17,
+      uiScale: 1
     })
   })
 
@@ -49,5 +64,21 @@ describe('editor typography preferences', () => {
       ...valid,
       sourceFontSize: Number.NaN
     })).toBeNull()
+    expect(normalizeEditorTypographyPreferences({
+      ...valid,
+      uiScale: 0.99
+    })).toBeNull()
+    expect(normalizeEditorTypographyPreferences({
+      ...valid,
+      uiScale: 1.51
+    })).toBeNull()
+    expect(normalizeEditorTypographyPreferences({
+      ...valid,
+      uiScale: Number.NaN
+    })).toBeNull()
+    expect(normalizeEditorTypographyPreferences({
+      ...valid,
+      uiScale: 1.5
+    })).toMatchObject({ uiScale: 1.5 })
   })
 })
