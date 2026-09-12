@@ -7,6 +7,7 @@ export function createAppHostServices(api: EditorHost | undefined) {
     documentIntelligence: createDocumentIntelligenceProviderApi(
       api?.documentIntelligence
     ),
+    sourceNavigation: api?.sourceNavigation,
     sourceEditorLanguageService: api?.sourceEditorLanguageService,
     editorSettings: api?.editorSettings,
     workspacePersistence: api?.workspacePersistence,

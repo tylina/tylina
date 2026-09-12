@@ -103,6 +103,7 @@ import { readActiveMonacoCommandSelection, hasPendingMonacoComposition } from '.
 import { useDocumentToolControl } from './document-tools/use-control'
 import { AppSettingsSurface } from './settings/surface'
 import { createAppHostServices } from './app/host-services'
+import { createHostSourceSurfaceResolver } from './app/host-source-navigation'
 import { useEditorHost } from './app/editor-host'
 import type { QuickInsertInvocation } from './quick-insert/model'
 import { createAppWorkspaceSidebarTooling } from './app/workspace-sidebar-tooling'
@@ -115,7 +116,7 @@ import {
 } from './workspace/slides-mode-suggestion'
 export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { initialEditorState: EditorState; editorSourceRuntime: EditorSourceRuntime }) {
   const {
-    applicationUpdate, documentIntelligence, sourceEditorLanguageService, editorSettings,
+    applicationUpdate, documentIntelligence, sourceEditorLanguageService, sourceNavigation, editorSettings,
     workspacePersistence, workspaceHistory, templateGallery, exportApi,
     symbolPalette, editorTools, workspaceTerminal, workspaceAgent, documentToolControl,
     applicationMenu, applicationLifecycle, presenterApi, contentImportApi, helpDocuments, editorCommands
@@ -406,7 +407,9 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
       syncedSourceEditorDocument.version === sourceLensLanguageContext.document.version
   )
   toggleDocumentPreambleAreaRef.current = documentPreambleArea.toggle
-  documentTargetSourceSurfaceResolverRef.current = documentPreambleArea.openForSourceEdit
+  documentTargetSourceSurfaceResolverRef.current = createHostSourceSurfaceResolver(
+    sourceNavigation, documentPreambleArea.openForSourceEdit
+  )
   const insertQueuedSourceSurfaceText = (text: string): boolean =>
     documentPreambleArea.hasSession() && !sourceLensInputHandoff.isActive()
       ? documentPreambleArea.insertText(text)
