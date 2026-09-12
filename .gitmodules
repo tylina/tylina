@@ -8,3 +8,6 @@
 [submodule "integrations/tylina-skill"]
 	path = integrations/tylina-skill
 	url = https://github.com/tylina/tylina-skill.git
+[submodule "integrations/website"]
+	path = integrations/website
+	url = https://github.com/tylina/tylina.github.io.git

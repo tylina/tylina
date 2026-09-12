@@ -26,7 +26,7 @@ fn maps_a_touying_reference_source_range_to_its_rendered_label() {
 #[test]
 fn maps_the_touying_complex_reference_source_range_to_rendered_output() {
     let source =
-        include_str!("../../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+        include_str!("../../../../tests/fixtures/performance/touying-complex.typ");
     let start = source
         .find("@cor_largest_prime")
         .expect("fixture has reference");
@@ -50,7 +50,7 @@ fn maps_the_touying_complex_reference_source_range_to_rendered_output() {
 #[test]
 fn keeps_touying_animation_controls_presentable_during_document_navigation() {
     let source =
-        include_str!("../../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+        include_str!("../../../../tests/fixtures/performance/touying-complex.typ");
     let math_start = source
         .find("$\n  f(x) &= pause")
         .expect("fixture has animated math");
@@ -111,7 +111,7 @@ fn keeps_touying_animation_controls_presentable_during_document_navigation() {
 #[test]
 fn keeps_non_rendered_touying_content_invisible_during_document_navigation() {
     let source =
-        include_str!("../../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+        include_str!("../../../../tests/fixtures/performance/touying-complex.typ");
     let speaker_start = source
         .find("#speaker-note[")
         .expect("fixture has a speaker note");

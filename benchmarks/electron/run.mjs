@@ -956,7 +956,7 @@ function seedPerformanceAgent(userDataPath) {
       command: process.execPath,
       args: [resolve(
         repoRootPath,
-        'apps/desktop/tests/fixtures/acp-performance-agent.mjs'
+        'tests/fixtures/acp-performance-agent.mjs'
       )]
     }]
   }, null, 2)}\n`)

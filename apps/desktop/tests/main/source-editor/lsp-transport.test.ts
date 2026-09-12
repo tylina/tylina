@@ -310,7 +310,7 @@ describe('source editor LSP transport', () => {
   test('uses the prepared remote Tinymist binary during development', () => {
     const rootPath = mkdtempSync(join(tmpdir(), 'tylina-tinymist-prepared-'))
     const executable = process.platform === 'win32' ? 'tinymist.exe' : 'tinymist'
-    const binaryPath = join(rootPath, 'apps/desktop/resources/runtime', executable)
+    const binaryPath = join(rootPath, 'artifacts/native', executable)
     mkdirSync(dirname(binaryPath), { recursive: true })
     writeFileSync(join(rootPath, 'Cargo.toml'), '[workspace]\n')
     writeFileSync(binaryPath, '')

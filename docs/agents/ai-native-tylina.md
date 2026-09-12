@@ -260,7 +260,7 @@ Agent 可以根据当前文档推荐 Skill，
 
 用户自定义、团队共享、在线安装和复杂 Skill dependencies 属于后续能力。
 第一阶段先保证内置 Skills 可发现、可理解、可运行。
-可复用领域能力是 `apps/desktop/resources/skills` 下的真实 Skill 包；
+可复用领域能力是 `integrations/tylina-skill/skills` 下的真实 Skill 包；
 顶层包统一命名为 `typst-<domain>`，并包含 `SKILL.md` 与 `agents/openai.yaml`。
 内置 MCP server 在 session 初始化时加载一次唯一的 `typst-authoring` core，
 即使用户没有显式选择 Skill，Agent 也必须遵守 canonical source、真实验证与
@@ -384,7 +384,7 @@ ACP 报告 `.typ` source edit 后，本轮必须在最后一次 edit 之后取�
 Agent 过早结束时，Tylina 可以在同一任务中发起有界 verifier continuation。
 纠偏后仍没有当前回执，本轮进入 error，不能用自然语言“编译成功”替代真实工具结果。
 
-内置 Skill 的详细内容位于 `apps/desktop/resources/skills`，
+内置 Skill 的详细内容位于 `integrations/tylina-skill/skills`，
 main process 只向 prompt 注入 catalog allowlist 生成的短路由，
 不能把完整 Skill 正文缓存后重复注入每条用户消息。
 renderer 只拥有可发现的 catalog 与本地化展示，

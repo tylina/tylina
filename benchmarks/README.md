@@ -25,7 +25,7 @@ structure edits, selections, partial copy and exact cross-page drag endpoints. T
 continuously through the fixture's nested blocks, grid, table, caption and generated theorem body:
 
 ```sh
-TYLINA_BENCH_FIXTURE=apps/desktop/tests/fixtures/performance/document-interaction-matrix.typ \
+TYLINA_BENCH_FIXTURE=tests/fixtures/performance/document-interaction-matrix.typ \
 TYLINA_BENCH_EDIT_MARKER='Matrix paragraph alpha' \
 TYLINA_BENCH_END_MARKER='Cross page focus omega' \
 node benchmarks/electron/document-navigation-traversal-smoke.mjs
@@ -683,7 +683,7 @@ Before updating a baseline:
 
 ## Fixtures
 
-Fixtures live in `apps/desktop/tests/fixtures/performance` and are catalogued in
+Fixtures live in `tests/fixtures/performance` and are catalogued in
 `benchmarks/fixtures.json`. They cover:
 
 - a small document and a compact multi-page document;

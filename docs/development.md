@@ -35,22 +35,31 @@ pnpm test:web:browser    # Real browser writing and workspace checks
 ## Repository layout
 
 ```text
-apps/desktop/                   Electron main, preload, window entries, tests, and resources
-apps/web/                       Standalone browser application and static build
-packages/editor/                Shared editor UI, source models, rendering, and static assets
-packages/editor-host/           Typed host capabilities and shared data contracts
-packages/browser-host/          Browser storage, file workflows, menus, and lifecycle
-packages/repository/            Portable GitHub client and verified repository downloads
-packages/node-runtime/          Shared native compiler/LSP sessions outside Electron
-packages/embed/                 Lightweight editor embedding SDK
-integrations/dsh-tylina/          Independent dsh-tylina submodule (native and WASM bundles)
-packages/document-intelligence/ TypeScript provider contracts and editing boundary
-crates/tylina-tinymist/           Native Typst/Tinymist sidecar
-packages/wasm-runtime/          Browser WASM build and real-runtime tests
-vendor/tinymist/                Pinned Tinymist submodule shared by native and Web builds
-scripts/                        Runtime preparation and benchmarks
-docs/agents/                    Product, architecture, roadmap, and acceptance contracts
-local/                          Optional local reference checkouts (not runtime dependencies)
+apps/desktop/                   Electron adapters, window entries and host tests
+apps/web/                       Browser entrypoints and host tests
+packages/editor/                Shared editor UI, source models, rendering and tests
+packages/editor-host/           Host capabilities and shared contracts
+packages/browser-host/          Browser storage, files, Agent and lifecycle
+packages/node-runtime/          Native compiler/LSP and filesystem adapters
+packages/wasm-runtime/          Browser Worker, WASM and runtime tests
+packages/document-intelligence/ Provider contracts and editing semantics
+packages/agent-tools/           Shared Agent commands and tool execution
+packages/templates/             Template discovery and materialization rules
+packages/repository/            Git objects, state and remote providers
+packages/embed/                 Embedding protocol and client
+packages/sdk/                   Public SDK and CLI implementation
+integrations/npm-sdk/           Compiled npm distribution assembly
+integrations/github-pages/      Web artifact packaging
+integrations/dsh-tylina/         Independent DSH submodule
+integrations/tylina-skill/       Independent Skills, authoring and template content
+integrations/website/           Independent public website submodule
+crates/tylina-tinymist/          Shared Native/WASM Rust compiler
+vendor/tinymist/                Pinned Tylina Tinymist fork
+resources/help/                Shared product Help documents
+tests/                         Shared fixtures and cross-package checks
+benchmarks/                    Performance suites
+artifacts/native/              Generated native binaries, ignored by Git
+local/                         Disposable reference checkouts, never build inputs
 ```
 
 DeepSeek Harness integration is maintained in [tylina/dsh-tylina](https://github.com/tylina/dsh-tylina).
@@ -58,7 +67,12 @@ It has its own lockfile, tests, and release artifacts. Its standalone build cons
 Tylina npm dependencies; it does not clone or compile the core repository. From this repository, `pnpm build:dsh` prepares and builds that checkout;
 `pnpm pack:dsh` creates its two bundle archives. See its README for installation and npm distribution.
 
-The bundled Help menu documents live in `apps/desktop/resources/help/`. They are ordinary localized `.typ` workspaces and are packaged beside the native runtime resources.
+Submodules are for independently maintained repositories: our Tinymist fork, Skills, DSH and website.
+Shared editor/runtime code stays in the pnpm/Rust workspaces so changes can be verified together.
+The parent pins exact submodule commits; publish child commits before advancing parent pointers.
+The website consumes pinned compiled Web artifacts, not private editor source, and keeps its own lockfile.
+
+The bundled Help menu documents live in `resources/help/`. They are ordinary localized `.typ` workspaces and are packaged beside the native runtime resources.
 
 ## Project contracts
 

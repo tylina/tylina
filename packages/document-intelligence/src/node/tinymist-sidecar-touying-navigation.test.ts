@@ -8,7 +8,7 @@ import { createTinymistSidecarClient } from './tinymist-sidecar-provider'
 
 const repoRootPath = fileURLToPath(new URL('../../../../', import.meta.url))
 const fixturePath = fileURLToPath(new URL(
-  '../../../../apps/desktop/tests/fixtures/performance/touying-complex.typ',
+  '../../../../tests/fixtures/performance/touying-complex.typ',
   import.meta.url
 ))
 const mainFilePath = '/workspace/main.typ'

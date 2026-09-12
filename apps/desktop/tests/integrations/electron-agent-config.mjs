@@ -12,7 +12,7 @@ const userData = join(directory, 'app-data')
 await mkdir(join(userData, 'v1'), { recursive: true })
 await writeFile(join(userData, 'v1/agents.json'), JSON.stringify({ version: 1, agents: [{
   id: 'configured-layout', name: 'Config Fixture', command: process.execPath,
-  args: [join(root, 'apps/desktop/tests/fixtures/acp-config-agent.mjs')]
+  args: [join(root, 'tests/fixtures/acp-config-agent.mjs')]
 }] }))
 const env = { ...process.env, TYLINA_USER_DATA_DIR: userData,
   TYLINA_TINYMIST_SIDECAR: join(root, 'target/release', process.platform === 'win32' ? 'tylina-tinymist.exe' : 'tylina-tinymist') }

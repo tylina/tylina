@@ -39,7 +39,7 @@ export function resolveBundledSlideThemePreviewRootPath({
 }): string {
   return isPackaged
     ? join(appPath, 'out', 'renderer', 'template-previews', 'slides')
-    : join(appPath, '..', '..', 'packages', 'editor', 'public', 'template-previews', 'slides')
+    : join(appPath, '..', '..', 'integrations', 'tylina-skill', 'resources', 'template-previews', 'slides')
 }
 
 export function createBundledSlideThemeCatalogLoader({

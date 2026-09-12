@@ -1,1 +1,1 @@
-{ "extends": "../editor-host/tsconfig.json", "include": ["src/**/*.ts"] }
+{ "extends": "../editor-host/tsconfig.json", "compilerOptions": { "types": ["node"] }, "include": ["src/**/*.ts", "tests/**/*.ts"] }

@@ -1,18 +1,10 @@
 {
   "name": "@tylina/sdk-build",
-  "version": "0.4.0",
+  "version": "0.15.0-alpha.1",
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@modelcontextprotocol/client": "2.0.0",
-    "@modelcontextprotocol/server": "2.0.0",
-    "@tylina/agent-tools": "workspace:*",
-    "@tylina/document-intelligence": "workspace:*",
-    "@tylina/editor-host": "workspace:*",
-    "@tylina/embed": "workspace:*",
-    "@tylina/node-runtime": "workspace:*",
-    "@tylina/templates": "workspace:*",
-    "@types/node": "^26.1.0",
+    "@tylina/sdk": "workspace:*",
     "dts-bundle-generator": "9.5.1",
     "esbuild": "0.28.1",
     "typescript": "^6.0.3"

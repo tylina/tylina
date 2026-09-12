@@ -1,0 +1,21 @@
+{
+  "extends": "../../packages/sdk/tsconfig.json",
+  "compilerOptions": {
+    "typeRoots": ["../../packages/sdk/node_modules/@types"],
+    "paths": {
+      "@tylina/agent-tools/*": ["../../packages/agent-tools/src/*.ts"],
+      "@tylina/document-intelligence": ["../../packages/document-intelligence/src/index.ts"],
+      "@tylina/document-intelligence/node": ["../../packages/document-intelligence/src/node/index.ts"],
+      "@tylina/document-intelligence/protocol": ["../../packages/document-intelligence/src/protocol/index.ts"],
+      "@tylina/editor-host": ["../../packages/editor-host/src/index.ts"],
+      "@tylina/editor-host/*.json": ["../../packages/editor-host/src/*.json"],
+      "@tylina/editor-host/*": ["../../packages/editor-host/src/*.ts"],
+      "@tylina/embed": ["../../packages/embed/src/index.ts"],
+      "@tylina/embed/types": ["../../packages/embed/src/types.ts"],
+      "@tylina/embed/websocket-runtime": ["../../packages/embed/src/websocket-runtime.ts"],
+      "@tylina/node-runtime/*": ["../../packages/node-runtime/src/*.ts"],
+      "@tylina/node-runtime/workspace": ["../../packages/node-runtime/src/workspace/index.ts"],
+      "@tylina/templates/*": ["../../packages/templates/src/*.ts"]
+    }
+  }
+}

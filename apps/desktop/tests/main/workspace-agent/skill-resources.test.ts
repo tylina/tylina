@@ -16,7 +16,7 @@ import {
 } from '@tylina/editor-host/workspace-agent-skills'
 
 const skillsRootPath = fileURLToPath(
-  new URL('../../../resources/skills', import.meta.url)
+  new URL('../../../../../integrations/tylina-skill/skills/', import.meta.url)
 )
 
 describe('workspace Agent bundled Skill resources', () => {
@@ -25,7 +25,7 @@ describe('workspace Agent bundled Skill resources', () => {
       isPackaged: false,
       appPath: '/repo/apps/desktop',
       resourcesPath: '/Applications/Tylina.app/Contents/Resources'
-    })).toBe('/repo/apps/desktop/resources/skills')
+    })).toBe('/repo/integrations/tylina-skill/skills')
     expect(resolveBuiltInSkillsRootPath({
       isPackaged: true,
       appPath: '/Applications/Tylina.app/Contents/Resources/app.asar',
@@ -70,9 +70,9 @@ describe('workspace Agent bundled Skill resources', () => {
     }])
   })
 
-  test('keeps every checked-in Skill package aligned with the resource catalog', async () => {
+  test('keeps the domain catalog aligned and the external harness entrypoint separate', async () => {
     const catalog = JSON.parse(
-      await readFile(new URL('../../../../../packages/editor-host/resources/skills/catalog.json', import.meta.url), 'utf8')
+      await readFile(new URL('../../../../../integrations/tylina-skill/skills/catalog.json', import.meta.url), 'utf8')
     ) as {
       skills: Array<{
         id: string
@@ -92,8 +92,10 @@ describe('workspace Agent bundled Skill resources', () => {
       .sort()
     const catalogIds = catalog.skills.map((skill) => skill.id)
 
-    expect([...catalogIds].sort()).toEqual(packageIds)
-    expect([...WORKSPACE_AGENT_SKILL_RESOURCE_IDS].sort()).toEqual(packageIds)
+    expect([...catalogIds, 'tylina'].sort()).toEqual(packageIds)
+    expect([...WORKSPACE_AGENT_SKILL_RESOURCE_IDS].sort()).toEqual(
+      [...catalogIds].sort()
+    )
     expect(catalog.entrypoints.map((entrypoint) => entrypoint.id).sort()).toEqual(
       [...WORKSPACE_AGENT_SKILL_IDS].sort()
     )

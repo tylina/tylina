@@ -1,6 +1,6 @@
 {
   "name": "@tylina/editor",
-  "version": "0.4.5",
+  "version": "0.15.0-alpha.1",
   "private": true,
   "type": "module",
   "exports": {
@@ -9,7 +9,9 @@
     "./presenter": "./src/presenter/index.tsx"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests",
+    "test:document-stress": "vitest run tests/document/document-deletion-queue.test.tsx tests/document/use-document-target-resolution.test.tsx tests/source-lens/use-source-lens-controller.test.tsx tests/compile/use-compile-queue.test.tsx tests/preview/incremental-svg-dom-renderer-empty-document.test.ts tests/preview/incremental-svg-dom-renderer-lifecycle.test.ts tests/preview/incremental-svg-dom-renderer-stress.test.ts tests/preview/incremental-svg-dom-renderer.test.ts"
   },
   "dependencies": {
     "@myriaddreamin/typst-ts-renderer": "0.8.0-rc3",
@@ -44,11 +46,14 @@
     "@tylina/agent-tools": "workspace:*"
   },
   "devDependencies": {
+    "@types/node": "^26.1.0",
     "@types/hast": "3.0.4",
     "@types/mdast": "4.0.4",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
+    "happy-dom": "^20.0.11",
     "typescript": "^6.0.3",
-    "vite": "^7.3.6"
+    "vite": "^7.3.6",
+    "vitest": "4.1.9"
   }
 }

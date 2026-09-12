@@ -9,8 +9,9 @@ This private build directory publishes only the SDK API and compiled product art
   Browser fetches remain lazy; installing a dsh bundle installs its complete resource dependencies.
 - `tylina-native-<os>-<arch>`: platform-specific compiler and language-server executables. Linux builds target glibc (Ubuntu 22.04 baseline).
 
-Published npm versions are tracked independently in `versions.json`; unchanged font packages are reused
-when shipping a Web or native runtime patch. Prepare the Web and native runtime, then run:
+All generated first-party packages use the root `package.json` version. Local releases use
+`<next-stable>-alpha.N` on npm's `alpha` channel; stable releases require the full platform CI matrix.
+Run `pnpm release:version <version>` and `pnpm verify:version` before building.
 
 ```sh
 pnpm build:npm-sdk

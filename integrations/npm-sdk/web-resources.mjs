@@ -4,14 +4,16 @@ import { fileURLToPath } from 'node:url'
 
 export async function packageWebResources() {
   const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, 'release/npm')
-  const { web: version, fonts: fontVersion } = JSON.parse(await readFile(join(root, 'integrations/npm-sdk/versions.json'), 'utf8'))
-  const metadata = { version, type: 'module', license: 'UNLICENSED', publishConfig: { access: 'public' },
+  const { version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+  const fontVersion = version
+  const metadata = { version, type: 'module', license: 'UNLICENSED',
+    publishConfig: { access: 'public', tag: version.includes('-alpha.') ? 'alpha' : 'latest' },
     homepage: 'https://tylina.github.io/', bugs: { url: 'https://github.com/tylina/tylina-issues/issues' } }
   for (const name of await readdir(output)) if (name.startsWith('font-assets-')) await rm(join(output, name), { recursive: true, force: true })
   const web = join(output, 'web-assets')
   await rm(web, { recursive: true, force: true }); await mkdir(join(web, 'licenses'), { recursive: true })
   await cp(join(root, 'apps/web/dist'), join(web, 'web'), { recursive: true })
-  await cp(join(root, 'apps/desktop/resources/skills'), join(web, 'skills'), { recursive: true })
+  await cp(join(root, 'integrations/tylina-skill/skills'), join(web, 'skills'), { recursive: true })
   await cp(join(root, 'packages/editor/assets/brand/app.svg'), join(web, 'web/favicon.svg'))
   await cp(join(root, 'vendor/tinymist/LICENSE'), join(web, 'licenses/tinymist.txt'))
   const groups = []; let current = [], bytes = 0

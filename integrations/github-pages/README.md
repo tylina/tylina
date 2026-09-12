@@ -5,7 +5,7 @@ lives at `/app/`, including its presenter, embedding SDK, templates and Skills.
 The same Web artifact can be hosted at another directory because its asset paths
 are relative. Local and remote workspace links use query parameters.
 
-The public website repository is checked out at `local/tylina.github.io`.
+The public website is pinned as the `integrations/website` submodule.
 Application source stays in this repository. Publish the compiled browser files
 as a separate preview release in `tylina/tylina-issues`; the website pins that
 artifact's revision, byte count and SHA-256 in `web-app.json`.

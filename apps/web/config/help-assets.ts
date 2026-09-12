@@ -11,7 +11,7 @@ export async function buildHelpAssets() {
   for (const locale of ['en', 'zh-CN'] as const) {
     const files: Record<string, string> = {}
     for (const document of HELP_DOCUMENTS) {
-      const url = new URL(`../../desktop/resources/help/${locale}/${document.fileName}`, import.meta.url)
+      const url = new URL(`../../../resources/help/${locale}/${document.fileName}`, import.meta.url)
       files[document.fileName] = await readFile(url, 'utf8')
     }
     const bytes = new TextEncoder().encode(JSON.stringify({ version: 1, locale, files }))
@@ -32,7 +32,7 @@ export function bundledHelpAssets(): Plugin {
     async load(id) {
       if (id !== `\0${moduleId}`) return
       for (const locale of ['en', 'zh-CN']) for (const document of HELP_DOCUMENTS) {
-        this.addWatchFile(fileURLToPath(new URL(`../../desktop/resources/help/${locale}/${document.fileName}`, import.meta.url)))
+        this.addWatchFile(fileURLToPath(new URL(`../../../resources/help/${locale}/${document.fileName}`, import.meta.url)))
       }
       return `export default ${JSON.stringify((await load()).catalog)}`
     },

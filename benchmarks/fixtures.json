@@ -2,7 +2,7 @@
   {
     "id": "small",
     "name": "Small document",
-    "path": "apps/desktop/tests/fixtures/performance/small.typ",
+    "path": "tests/fixtures/performance/small.typ",
     "editMarker": "Small document edit target",
     "minimumPages": 1,
     "mappingKind": "unique"
@@ -10,7 +10,7 @@
   {
     "id": "inline-markup",
     "name": "Inline markup editing",
-    "path": "apps/desktop/tests/fixtures/performance/inline-markup.typ",
+    "path": "tests/fixtures/performance/inline-markup.typ",
     "editMarker": "Strong editable target",
     "selectionLadder": {
       "marker": " 简洁",
@@ -39,7 +39,7 @@
   {
     "id": "multipage",
     "name": "Compact multipage document",
-    "path": "apps/desktop/tests/fixtures/performance/multipage.typ",
+    "path": "tests/fixtures/performance/multipage.typ",
     "editMarker": "Multipage edit target",
     "minimumPages": 12,
     "mappingKind": "unique"
@@ -47,7 +47,7 @@
   {
     "id": "paper",
     "name": "Linear paper document",
-    "path": "apps/desktop/tests/fixtures/performance/paper.typ",
+    "path": "tests/fixtures/performance/paper.typ",
     "editMarker": "per performance fixture",
     "selectionStressMarker": "#lorem(91)",
     "minimumPages": 15,
@@ -56,7 +56,7 @@
   {
     "id": "paper-generated",
     "name": "Generated source-mapping stress document",
-    "path": "apps/desktop/tests/fixtures/performance/paper-generated.typ",
+    "path": "tests/fixtures/performance/paper-generated.typ",
     "editMarker": "Performance paper edit target",
     "minimumPages": 15,
     "mappingKind": "repeated-generated-content"
@@ -64,7 +64,7 @@
   {
     "id": "touying",
     "name": "Touying deck",
-    "path": "apps/desktop/tests/fixtures/performance/touying.typ",
+    "path": "tests/fixtures/performance/touying.typ",
     "editMarker": "Touying deck edit target",
     "minimumPages": 12,
     "mappingKind": "repeated-generated-content"
@@ -72,7 +72,7 @@
   {
     "id": "lilaq",
     "name": "Lilaq chart document",
-    "path": "apps/desktop/tests/fixtures/performance/lilaq.typ",
+    "path": "tests/fixtures/performance/lilaq.typ",
     "editMarker": "Lilaq edit target",
     "minimumPages": 4,
     "mappingKind": "unique"
@@ -80,7 +80,7 @@
   {
     "id": "generated-semantics",
     "name": "Generated semantic interaction",
-    "path": "apps/desktop/tests/fixtures/performance/generated-semantics.typ",
+    "path": "tests/fixtures/performance/generated-semantics.typ",
     "editMarker": "Generated semantics edit target",
     "semanticHitStartMarker": "#mitex(",
     "semanticHitEndMarker": "\n\n  #v(0.25em)",
@@ -151,7 +151,7 @@
   {
     "id": "custom-table-wrapper",
     "name": "Custom table wrapper",
-    "path": "apps/desktop/tests/fixtures/performance/custom-table-wrapper.typ",
+    "path": "tests/fixtures/performance/custom-table-wrapper.typ",
     "editMarker": "Custom table wrapper edit target",
     "customTableCellMarker": "75%",
     "customTableCellReplacement": "80%",
@@ -166,7 +166,7 @@
   {
     "id": "jacow-table",
     "name": "JACoW package table",
-    "path": "apps/desktop/tests/fixtures/performance/jacow-table.typ",
+    "path": "tests/fixtures/performance/jacow-table.typ",
     "editMarker": "JACoW table edit target",
     "customTableCellMarker": "2.5",
     "customTableCellReplacement": "2.75",
@@ -185,7 +185,7 @@
   {
     "id": "fletcher",
     "name": "Fletcher diagram document",
-    "path": "apps/desktop/tests/fixtures/performance/fletcher.typ",
+    "path": "tests/fixtures/performance/fletcher.typ",
     "editMarker": "Fletcher edit target",
     "minimumPages": 4,
     "mappingKind": "unique"

@@ -14,10 +14,20 @@ pnpm package
 `pnpm package` builds the current platform. The explicit variants are `package:mac`, `package:win`, and `package:linux`; `package:dir` produces an unpacked application for a faster local smoke check. Artifacts are written to `release/`.
 
 Before building, initialize dependencies with `git submodule update --init --recursive`.
-`prepare:desktop-runtime` builds the release sidecar and LSP from the pinned `vendor/tinymist`
-submodule, then stages both native binaries under Electron resources. A packaged app must never
+`prepare:native-runtime` builds the release sidecar and LSP from the pinned `vendor/tinymist`
+submodule, then stages both native binaries under `artifacts/native` for Desktop and npm packaging. A packaged app must never
 require Cargo or a `local/` checkout. Commit and push submodule changes before updating the parent
 repository pointer so clean CI checkouts can reproduce the build.
+
+## Version preparation
+
+Use `pnpm release:version 0.15.0-alpha.1` and `pnpm verify:version`. Root `package.json` is the
+version source for all core packages and generated npm artifacts; initialized DSH manifests are synchronized too.
+Major/minor follow Typst/Tinymist; patch counts formal cross-platform releases. Local updates advance
+`alpha.N` for the next stable version and use npm's `alpha` channel. After `0.15.2`, develop
+`0.15.3-alpha.1`, then `alpha.2`, until the full CI matrix verifies `0.15.3`.
+DSH dependency pins and website download manifests keep identifying actual published artifacts;
+update them after the corresponding packages and downloads exist.
 
 ## CI and tagged releases
 
@@ -45,7 +55,7 @@ Desktop builds typecheck production entrypoints with `apps/desktop/tsconfig.buil
 compiling native runtimes. The full `pnpm typecheck` command still checks tests; browser fixtures
 require prepared WASM assets and are not prerequisites for producing a desktop installer.
 The release workflow bundles Electron directly, then prepares and stages the native runtime once.
-The independent DSH and compiled npm packages have their own release versions.
+DSH and generated npm packages follow the same release version as the core.
 
 Each native matrix job audits package size and runs packaged terminal and real-window MCP smoke tests against
 its bundled runtime before uploading installers. The MCP check verifies external Agent authorization,
@@ -58,9 +68,8 @@ The matrix follows Tinymist's multi-architecture release layout, but only includ
 
 A tag must exactly match the root package, all core workspace packages (Desktop, Web and shared modules),
 and the sidecar crate version. Run `node scripts/verify-release-version.mjs` before packaging;
-for example, version `0.4.0` is released by tag `v0.4.0`. The tag's commit must be part of `main`; a tag created
-from another branch is rejected before any native build starts. Pushing the tag is the only event
-that publishes or replaces GitHub Releases. The workflow first publishes the source repository
+for example, version `0.15.0` is released by tag `v0.15.0`. The tag's commit must be part of `main`; a tag created
+from another branch is rejected before any native build starts. Pushing a stable tag starts the full build-and-release workflow; prerelease tags do not trigger it. The workflow first publishes the source repository
 Release, then mirrors the same installers and checksums to the public
 `tylina/tylina-issues` Release used by the website.
 

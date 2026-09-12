@@ -33,7 +33,7 @@ try {
   await page.evaluate(async ({ directory, executable, fixture }) => {
     const agent = await window.tylina.workspaceAgent.saveConfiguredAgent({ id: null, name: 'Local MCP verification', command: executable, args: [fixture] })
     await window.tylina.workspaceAgent.create({ workspaceRootPath: directory, agentId: agent.id, mainFileRelativePath: 'main.typ' })
-  }, { directory, executable: process.execPath, fixture: join(root, 'apps/desktop/tests/fixtures/acp-mcp-agent.mjs') })
+  }, { directory, executable: process.execPath, fixture: join(root, 'tests/fixtures/acp-mcp-agent.mjs') })
   const definitions = (await readFile(capture, 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
   const definition = definitions.find((entry) => entry.method === 'session/new').params.mcpServers.find((server) => server.name === 'Tylina')
   assert.ok(definition)

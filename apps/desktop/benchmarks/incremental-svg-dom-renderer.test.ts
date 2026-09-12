@@ -28,7 +28,7 @@ import type {
 import {
   readMissingLocalSvgReferenceIds
 } from '../../../packages/editor/src/preview/typst-svg-dom'
-import { findRepoRootPath } from '../tests/repo-root'
+import { findRepoRootPath } from '../../../tests/repo-root'
 
 interface BenchmarkFixture {
   id: string

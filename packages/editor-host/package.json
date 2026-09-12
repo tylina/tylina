@@ -1,6 +1,6 @@
 {
   "name": "@tylina/editor-host",
-  "version": "0.4.5",
+  "version": "0.15.0-alpha.1",
   "private": true,
   "type": "module",
   "exports": {
@@ -9,13 +9,15 @@
     "./*": "./src/*.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests"
   },
   "dependencies": {
     "@tylina/document-intelligence": "workspace:*",
     "vscode-uri": "3.1.0"
   },
   "devDependencies": {
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "4.1.9"
   }
 }

@@ -43,7 +43,7 @@ const FAILURE_PREFIX = 'TYLINA_DOCUMENT_STRESS_FAILURE '
 const repoRootPath = getBenchmarkRepoRootPath()
 const fixturePath = resolve(
   repoRootPath,
-  'apps/desktop/tests/fixtures/performance/document-wysiwyg-stress.typ'
+  'tests/fixtures/performance/document-wysiwyg-stress.typ'
 )
 const fixtureSource = await readFile(fixturePath, 'utf8')
 const bootstrapMarker = 'Stress click target'

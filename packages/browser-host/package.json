@@ -1,6 +1,6 @@
 {
   "name": "@tylina/browser-host",
-  "version": "0.4.5",
+  "version": "0.15.0-alpha.1",
   "private": true,
   "type": "module",
   "exports": {
@@ -10,7 +10,8 @@
     "./remote-runtime": "./src/remote-runtime.ts"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests"
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "0.85.1",
@@ -29,7 +30,10 @@
     "zod": "4.4.3"
   },
   "devDependencies": {
+    "@types/node": "^26.1.0",
+    "happy-dom": "^20.0.11",
     "typescript": "^6.0.3",
-    "vite": "^7.3.6"
+    "vite": "^7.3.6",
+    "vitest": "4.1.9"
   }
 }

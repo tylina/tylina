@@ -38,7 +38,7 @@ jobs:
             target/tinymist-lsp
           key: npm-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Cargo.lock', 'crates/**/*.rs', 'scripts/runtime-build-profile.mjs') }}
           restore-keys: npm-native-${{ runner.os }}-${{ runner.arch }}-
-      - run: node scripts/prepare-desktop-runtime.mjs
+      - run: node scripts/prepare-native-runtime.mjs
       - run: node integrations/npm-sdk/native.mjs
       - run: node integrations/npm-sdk/smoke-native.mjs
       - run: pnpm --dir release/npm/native-${{ matrix.platform }}-${{ matrix.arch }} pack --pack-destination ..

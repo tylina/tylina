@@ -30,6 +30,11 @@ jobs:
         with:
           ref: ${{ inputs.tag }}
           persist-credentials: false
+          submodules: recursive
+      - name: Verify stable release version
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: node scripts/verify-release-version.mjs "$RELEASE_TAG" --stable
       - name: Verify both runs and all six packaged checks
         env:
           GH_TOKEN: ${{ github.token }}

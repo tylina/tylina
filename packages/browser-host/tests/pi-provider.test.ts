@@ -1,0 +1,97 @@
+import { expect, test, vi } from 'vitest'
+import { createBrowserPiProvider } from '../src/agent/pi/provider'
+import { piRequestMessages, piUserMessage } from '../src/agent/pi/messages'
+import { createModelHttp } from '../src/agent/http'
+import { chunk, connection, stream } from './fixtures/agent-http'
+
+type Options = Parameters<typeof createBrowserPiProvider>[0]
+const model: Options['model'] = { id: 'fixture', name: 'Fixture', provider: 'tylina-fixture', api: 'tylina-browser',
+  baseUrl: connection.baseUrl, reasoning: true, input: ['text', 'image'], contextWindow: 10_000, maxTokens: 1000,
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }
+const call = { index: 0, id: 'write-1', type: 'function', function: { name: 'write', arguments: '{"text":"新内容"}' } }
+function setup(response: () => Response | Promise<Response>) {
+  const request = vi.fn<typeof fetch>(async () => response()), usage = vi.fn<Options['onUsage']>(), controller = new AbortController()
+  const provider = createBrowserPiProvider({ http: createModelHttp(request), connection, model,
+    request: { model: 'fixture', thinking: { type: 'enabled' }, reasoning_effort: 'max' },
+    images: true, signal: controller.signal, onUsage: usage })
+  const run = async () => {
+    const output = provider.streamSimple(model, { messages: [piUserMessage('Edit the document')] })
+    const events = []
+    for await (const event of output) events.push(structuredClone(event))
+    return { events, message: await output.result() }
+  }
+  return { run, request, usage, controller, provider }
+}
+
+test('Pi receives exact reasoning, complete tool identities and reported usage through bounded SSE', async () => {
+  const options = setup(() => stream([chunk({ reasoning_content: '先检查。' }), chunk({ tool_calls: [call] }, 'tool_calls'),
+    { choices: [], usage: { prompt_tokens: 18, completion_tokens: 7, total_tokens: 25 } }]))
+  const result = await options.run()
+  expect(result.message.stopReason).toBe('toolUse')
+  expect(result.message.content).toEqual([{ type: 'thinking', thinking: '先检查。' },
+    { type: 'toolCall', id: 'write-1', name: 'write', arguments: { text: '新内容' } }])
+  expect(result.events.filter((event) => event.type === 'toolcall_end')).toHaveLength(1)
+  expect(options.usage).toHaveBeenCalledWith({ input: 18, output: 7, total: 25 })
+  expect(result.message.usage.totalTokens).toBe(25)
+  expect(JSON.parse(String(options.request.mock.calls[0][1]?.body))).toMatchObject({
+    model: 'fixture', thinking: { type: 'enabled' }, reasoning_effort: 'max', stream: true
+  })
+  expect(piRequestMessages({ systemPrompt: 'System', messages: [result.message] }, true)[1]).toMatchObject({
+    role: 'assistant', reasoning_content: '先检查。', tool_calls: [{ id: 'write-1', function: { arguments: '{"text":"新内容"}' } }]
+  })
+})
+
+test('empty reasoning survives Pi checkpoints and content event indexes do not change', async () => {
+  const { message, events } = await setup(() => stream([chunk({ reasoning_content: '', content: 'Done' }, 'stop')])).run()
+  expect(piRequestMessages({ messages: [message] }, false)).toEqual([{ role: 'assistant', content: 'Done', reasoning_content: '' }])
+  expect(events.find((event) => event.type === 'text_end')).toMatchObject({ contentIndex: 0, content: 'Done' })
+  expect(message.content[0]).toEqual({ type: 'text', text: 'Done' })
+})
+
+test.each([
+  ['missing completion marker', () => stream([chunk({ tool_calls: [call] }, 'tool_calls')], false)],
+  ['truncated output', () => stream([chunk({ tool_calls: [call] }, 'length')])],
+  ['invalid arguments', () => stream([chunk({ tool_calls: [{ ...call, function: { ...call.function, arguments: '{' } }] }, 'tool_calls')])],
+  ['non-object arguments', () => stream([chunk({ tool_calls: [{ ...call, function: { ...call.function, arguments: '[]' } }] }, 'tool_calls')])],
+  ['HTTP rejection', () => new Response(null, { status: 401 })]
+])('%s never publishes an executable Pi tool call', async (_, response) => {
+  const options = setup(response)
+  const result = await options.run()
+  expect(result.message.stopReason).toBe('error')
+  expect(result.message.errorMessage).toBeTruthy()
+  expect(result.events.filter((event) => event.type.startsWith('toolcall_'))).toEqual([])
+  expect(options.usage).toHaveBeenCalledWith(null)
+})
+
+test('a cancelled turn does not contact the model and yields a terminal Pi response', async () => {
+  const options = setup(() => stream([chunk({ content: 'must not run' }, 'stop')]))
+  options.controller.abort()
+  expect((await options.run()).message.stopReason).toBe('aborted')
+  expect(options.request).not.toHaveBeenCalled()
+})
+
+test('batched image receipts follow all tool answers and remain intact when images are disabled', async () => {
+  const first = { role: 'toolResult' as const, toolCallId: 'a', toolName: 'render', isError: false, timestamp: 1,
+    content: [{ type: 'text' as const, text: 'page' }, { type: 'image' as const, mimeType: 'image/png', data: 'AA==' }] }
+  const second = { ...first, toolCallId: 'b' }
+  const context = { messages: [first, second] }
+  expect(piRequestMessages(context, true).map((message) => message.role)).toEqual(['tool', 'tool', 'user'])
+  const textOnly = piRequestMessages(context, false)
+  expect(JSON.stringify(textOnly)).not.toContain('AA==')
+  expect(JSON.stringify(textOnly)).toContain('has not seen these images')
+  expect(first.content[1]).toHaveProperty('data', 'AA==')
+  expect(piRequestMessages({ messages: [piUserMessage([{ type: 'image_url', image_url: { url: 'data:image/png;base64,AA==' } }])] }, false))
+    .toEqual([{ role: 'user', content: [{ type: 'text', text: expect.stringContaining('not available') }] }])
+})
+
+test('a text-only Pi model cannot receive retained images even when the connection allows vision', async () => {
+  const options = setup(() => stream([chunk({ content: 'Text-only response' }, 'stop')]))
+  const user = piUserMessage([{ type: 'image_url', image_url: { url: 'data:image/png;base64,AA==' } }])
+  const output = options.provider.streamSimple({ ...model, input: ['text'] }, { messages: [user] })
+  for await (const _event of output) { /* consume the real provider stream */ }
+  expect((await output.result()).stopReason).toBe('stop')
+  const request = JSON.parse(String(options.request.mock.calls[0][1]?.body))
+  expect(JSON.stringify(request.messages)).not.toContain('image_url')
+  expect(JSON.stringify(request.messages)).toContain('not available')
+  expect(user.content).toEqual([{ type: 'image', mimeType: 'image/png', data: 'AA==' }])
+})

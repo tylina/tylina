@@ -1,7 +1,7 @@
 {
   "name": "tylina",
-  "version": "0.4.5",
-  "description": "A document-first desktop editor for Typst.",
+  "version": "0.15.0-alpha.1",
+  "description": "A document-first Typst editor for desktop and the Web.",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.9.0",
@@ -11,9 +11,9 @@
     "build": "pnpm -r --if-present build",
     "typecheck": "pnpm -r --if-present typecheck",
     "pretest": "cargo build --locked -p tylina-tinymist",
-    "test": "pnpm -r --if-present test",
+    "test": "pnpm test:release && pnpm -r --if-present test",
     "pretest:document-stress": "cargo build --locked -p tylina-tinymist",
-    "test:document-stress": "pnpm --filter @tylina/desktop test:document-stress",
+    "test:document-stress": "pnpm --filter @tylina/editor test:document-stress",
     "test:benchmarks": "node --test benchmarks/lib/*.test.mjs benchmarks/electron/*.test.mjs",
     "prebench": "cargo build --locked --release -p tylina-tinymist",
     "bench": "node benchmarks/run.mjs",
@@ -59,7 +59,7 @@
     "bench:sidecar-incremental": "node benchmarks/run.mjs --suites=sidecar",
     "test:lsp-smoke": "pnpm --filter @tylina/desktop test:lsp-smoke",
     "prepare:tinymist": "node scripts/prepare-tinymist-lsp.mjs",
-    "prepare:desktop-runtime": "node scripts/prepare-desktop-runtime.mjs",
+    "prepare:desktop-runtime": "pnpm prepare:native-runtime",
     "audit:desktop-package": "node scripts/audit-desktop-package-size.mjs",
     "package": "pnpm --filter @tylina/desktop package",
     "package:dir": "pnpm --filter @tylina/desktop package:dir",
@@ -84,7 +84,11 @@
     "test:web:live-git": "node apps/desktop/tests/integrations/web-live-git.mjs",
     "prepare:dsh": "pnpm --dir integrations/dsh-tylina install --frozen-lockfile",
     "build:npm-sdk": "node integrations/npm-sdk/build.mjs",
-    "verify:npm-sdk": "node integrations/npm-sdk/verify.mjs"
+    "verify:npm-sdk": "node integrations/npm-sdk/verify.mjs",
+    "release:version": "node scripts/set-release-version.mjs",
+    "verify:version": "node scripts/verify-release-version.mjs",
+    "test:release": "node --test tests/release/*.test.mjs",
+    "prepare:native-runtime": "node scripts/prepare-native-runtime.mjs"
   },
   "devDependencies": {
     "@electron/asar": "3.4.1",

@@ -344,7 +344,7 @@ mod tests {
     #[test]
     fn complete_touying_source_outranks_its_nested_list_markup() {
         let source =
-            include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+            include_str!("../../../tests/fixtures/performance/touying-complex.typ");
         assert_eq!(
             detect_content_input_format(source),
             ContentInputFormat::Typst

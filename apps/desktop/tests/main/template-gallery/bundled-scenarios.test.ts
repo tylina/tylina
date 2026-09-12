@@ -15,14 +15,28 @@ import {
 } from '../../../src/main/template-gallery/materializer'
 
 const desktopRootPath = fileURLToPath(new URL('../../../', import.meta.url))
-const skillsRootPath = join(desktopRootPath, 'resources', 'skills')
-const publicRootPath = join(desktopRootPath, '..', '..', 'packages', 'editor', 'public')
-const previewRootPath = join(publicRootPath, 'template-previews', 'scenarios')
+const resourceRootPath = join(
+  desktopRootPath,
+  '..',
+  '..',
+  'integrations',
+  'tylina-skill',
+  'resources'
+)
+const skillsRootPath = join(
+  desktopRootPath,
+  '..',
+  '..',
+  'integrations',
+  'tylina-skill',
+  'skills'
+)
+const previewRootPath = join(resourceRootPath, 'template-previews', 'scenarios')
 
 describe('bundled scenario templates', () => {
   test('ships a rendered preview and one scenario category for every template', async () => {
     const catalog = await loadBundledScenarioCatalog({ skillsRootPath, previewRootPath })
-    const publicRootUrl = pathToFileURL(`${publicRootPath}${sep}`)
+    const publicRootUrl = pathToFileURL(`${resourceRootPath}${sep}`)
 
     expect(catalog).toHaveLength(23)
     expect(new Set(catalog.map((template) => template.source))).toEqual(

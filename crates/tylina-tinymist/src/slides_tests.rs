@@ -64,7 +64,7 @@ Beta], 3)
 
 #[test]
 fn finds_reorderable_owners_in_the_real_touying_performance_deck() {
-    let source = include_str!("../../../apps/desktop/tests/fixtures/performance/touying.typ");
+    let source = include_str!("../../../tests/fixtures/performance/touying.typ");
     let snapshot = compile(source);
     let inspection = snapshot
         .inspect_slide_deck(MAIN_FILE)
@@ -122,7 +122,7 @@ fn finds_reorderable_owners_in_the_real_touying_performance_deck() {
 
 #[test]
 fn discovers_a_custom_constructor_at_real_touying_insertion_boundaries() {
-    let source = include_str!("../../../apps/desktop/tests/fixtures/performance/touying.typ");
+    let source = include_str!("../../../tests/fixtures/performance/touying.typ");
     let snapshot = compile(source);
     let inspection = snapshot
         .inspect_slide_deck(MAIN_FILE)
@@ -170,7 +170,7 @@ fn discovers_a_custom_constructor_at_real_touying_insertion_boundaries() {
 
 #[test]
 fn discovers_real_touying_slide_completions_as_a_batch() {
-    let source = include_str!("../../../apps/desktop/tests/fixtures/performance/touying.typ");
+    let source = include_str!("../../../tests/fixtures/performance/touying.typ");
     let inspection = compile(source)
         .inspect_slide_deck(MAIN_FILE)
         .expect("real Touying deck inspection");
@@ -320,7 +320,7 @@ Second step.
 #[test]
 fn separates_animation_subslides_from_overflow_in_the_complex_touying_example() {
     let source =
-        include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+        include_str!("../../../tests/fixtures/performance/touying-complex.typ");
     let inspection = compile(source)
         .inspect_slide_deck(MAIN_FILE)
         .expect("complex Touying inspection should run");
@@ -844,7 +844,7 @@ fn discovers_and_inserts_a_zero_argument_slide_constructor() {
 #[test]
 fn discovers_the_zero_argument_title_slide_in_the_complex_touying_example() {
     let source =
-        include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+        include_str!("../../../tests/fixtures/performance/touying-complex.typ");
     let candidate = SlideConstructorCandidate {
         label: "title-slide".to_owned(),
         insert_text: "title-slide(${1:})".to_owned(),

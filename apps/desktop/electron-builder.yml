@@ -23,21 +23,18 @@ extraResources:
       - dist/index.js
       - LICENSE
       - package.json
-  - from: resources/runtime
+  - from: ../../artifacts/native
     to: runtime
     filter:
       - "**/*"
-  - from: resources/help
+  - from: ../../resources/help
     to: help
     filter:
       - "**/*"
-  - from: resources/skills
+  - from: ../../integrations/tylina-skill/skills
     to: skills
     filter:
       - "**/*"
-  - from: ../../packages/editor-host/resources/skills/catalog.json
-    to: skills/catalog.json
-
 asarUnpack:
   - node_modules/node-pty/**/*
 

@@ -43,7 +43,7 @@ try {
   // below travel through the production stdio MCP service and renderer control channel.
   await page.evaluate(async ({ executable, fixture }) => {
     await window.tylina.workspaceAgent.saveConfiguredAgent({ id: null, name: 'Live selection acceptance', command: executable, args: [fixture] })
-  }, { executable: process.execPath, fixture: join(root, 'apps/desktop/tests/fixtures/acp-mcp-agent.mjs') })
+  }, { executable: process.execPath, fixture: join(root, 'tests/fixtures/acp-mcp-agent.mjs') })
   const bounds = await page.locator('.documentChromeSurface').boundingBox()
   await page.mouse.move(bounds.x + bounds.width - 10, bounds.y + 12)
   await page.locator('.agentButton').click()

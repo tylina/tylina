@@ -9,7 +9,7 @@ import { createNativeEmbeddingRuntime } from '@tylina/node-runtime/embedding'
 
 const root = fileURLToPath(new URL('../../../../../', import.meta.url))
 const runtime = () => {
-  const executable = (name: string) => join(root, 'apps/desktop/resources/runtime', name + (process.platform === 'win32' ? '.exe' : ''))
+  const executable = (name: string) => join(root, 'artifacts/native', name + (process.platform === 'win32' ? '.exe' : ''))
   return createNativeEmbeddingRuntime({
     sidecar: { command: executable('tylina-tinymist'), args: ['--serve'] },
     languageServer: { command: executable('tinymist'), args: ['lsp'] }

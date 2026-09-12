@@ -6,7 +6,10 @@ import { fileURLToPath } from 'node:url'
 const desktopRootPath = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const scenariosRootPath = join(
   desktopRootPath,
-  'resources',
+  '..',
+  '..',
+  'integrations',
+  'tylina-skill',
   'skills',
   '_shared',
   'scenarios'
@@ -15,9 +18,9 @@ const previewRootPath = join(
   desktopRootPath,
   '..',
   '..',
-  'packages',
-  'editor',
-  'public',
+  'integrations',
+  'tylina-skill',
+  'resources',
   'template-previews',
   'scenarios'
 )

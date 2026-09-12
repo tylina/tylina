@@ -62,12 +62,24 @@ const cleanPaper: TemplateCatalogPackage = {
 describe('template workspace materializer', () => {
   test('materializes the real packaged Amber Glass theme beside an existing main', async () => {
     const desktopRootPath = fileURLToPath(new URL('../../../', import.meta.url))
-    const skillsRootPath = join(desktopRootPath, 'resources', 'skills')
-    const previewRootPath = join(
+    const skillsRootPath = join(
       desktopRootPath,
-      'src',
-      'renderer',
-      'public',
+      '..',
+      '..',
+      'integrations',
+      'tylina-skill',
+      'skills'
+    )
+    const resourceRootPath = join(
+      desktopRootPath,
+      '..',
+      '..',
+      'integrations',
+      'tylina-skill',
+      'resources'
+    )
+    const previewRootPath = join(
+      resourceRootPath,
       'template-previews',
       'slides'
     )

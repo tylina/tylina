@@ -1,4 +1,4 @@
-import bundledSkillsCatalog from '../resources/skills/catalog.json' with { type: 'json' }
+import bundledSkillsCatalog from '../../../integrations/tylina-skill/skills/catalog.json' with { type: 'json' }
 
 export const WORKSPACE_AGENT_SKILL_IDS = [
   'continue-writing',

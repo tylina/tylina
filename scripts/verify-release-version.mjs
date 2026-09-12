@@ -1,50 +1,36 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { readFileSync, existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseReleaseVersion, assertUpstreamTrain, coreManifestPaths, dshManifestPaths } from './release-version.mjs'
 
-const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)))
-const rootPackage = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8'))
-const desktopPackage = JSON.parse(
-  readFileSync(join(repoRoot, 'apps/desktop/package.json'), 'utf8')
-)
-const sidecarManifest = readFileSync(
-  join(repoRoot, 'crates/tylina-tinymist/Cargo.toml'),
-  'utf8'
-)
-const sidecarVersion = sidecarManifest.match(/^version\s*=\s*"([^"]+)"/mu)?.[1]
-const argument = process.argv[2]?.trim()
-
-if (rootPackage.version !== desktopPackage.version) {
-  throw new Error(
-    `Package versions differ: root=${rootPackage.version}, desktop=${desktopPackage.version}`
-  )
+const root = fileURLToPath(new URL('../', import.meta.url))
+const release = parseReleaseVersion(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version)
+assertUpstreamTrain(root, release)
+for (const path of coreManifestPaths(root)) {
+  const manifest = JSON.parse(readFileSync(join(root, path), 'utf8'))
+  if (manifest.version !== release.version) throw new Error(`Version mismatch: ${path}=${manifest.version}, expected ${release.version}`)
 }
-for (const directory of ['apps', 'packages']) {
-  for (const entry of readdirSync(join(repoRoot, directory), { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue
-    const manifestPath = join(repoRoot, directory, entry.name, 'package.json')
-    if (!existsSync(manifestPath)) continue
-    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-    if (manifest.version !== rootPackage.version) {
-      throw new Error(
-        `Package versions differ: root=${rootPackage.version}, ${manifest.name}=${manifest.version}`
-      )
-    }
-  }
+for (const [path, pattern] of [
+  ['crates/tylina-tinymist/Cargo.toml', /^version\s*=\s*"([^"]+)"/mu],
+  ['Cargo.lock', /^name = "tylina-tinymist"\nversion = "([^"]+)"/mu]
+]) {
+  const version = readFileSync(join(root, path), 'utf8').match(pattern)?.[1]
+  if (version !== release.version) throw new Error(`Version mismatch: ${path}=${version}, expected ${release.version}`)
 }
-if (sidecarVersion !== desktopPackage.version) {
-  throw new Error(
-    `Package versions differ: desktop=${desktopPackage.version}, sidecar=${sidecarVersion ?? 'missing'}`
-  )
+// Independent integrations need not be initialized to build the core.
+for (const path of dshManifestPaths) {
+  const full = join(root, 'integrations/dsh-tylina', path)
+  if (!existsSync(full)) continue
+  const version = JSON.parse(readFileSync(full, 'utf8')).version
+  if (version !== release.version) throw new Error(`DSH version mismatch: ${path}=${version}, expected ${release.version}`)
 }
-
-const expectedTag = `v${desktopPackage.version}`
-if (argument === '--print-tag') {
-  process.stdout.write(`${expectedTag}\n`)
-  process.exit(0)
+const args = process.argv.slice(2)
+const flags = new Set(['--print-tag', '--print-channel', '--stable'])
+for (const arg of args) {
+  if (arg.startsWith('--') && !flags.has(arg)) throw new Error(`Unknown option: ${arg}`)
+  if (!arg.startsWith('--') && arg !== `v${release.version}`) throw new Error(`Release tag ${arg} does not match v${release.version}`)
 }
-if (argument && argument !== expectedTag) {
-  throw new Error(`Release tag ${argument} does not match package version ${expectedTag}`)
-}
-
-process.stdout.write(`Release version ${expectedTag} is consistent.\n`)
+if (args.includes('--stable') && release.prerelease) throw new Error('A formal cross-platform release requires a stable version')
+process.stdout.write(args.includes('--print-tag') ? `v${release.version}\n`
+  : args.includes('--print-channel') ? `${release.channel}\n`
+    : `Release version v${release.version} is consistent (${release.channel}).\n`)

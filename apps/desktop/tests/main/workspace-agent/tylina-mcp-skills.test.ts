@@ -14,7 +14,7 @@ import { MAX_MCP_SKILL_RESOURCE_BYTES } from '@tylina/agent-tools/skills'
 describe('Tylina MCP packaged Skill resources', () => {
   test('loads the Typst core once for MCP session instructions', async () => {
     const skillsRootPath = fileURLToPath(
-      new URL('../../../resources/skills', import.meta.url)
+      new URL('../../../../../integrations/tylina-skill/skills/', import.meta.url)
     )
 
     const instructions = await loadTylinaMcpCoreSkillInstructions({
@@ -39,7 +39,7 @@ describe('Tylina MCP packaged Skill resources', () => {
 
   test('reads shipped progressive indexes and every advertised docs route', async () => {
     const skillsRootPath = fileURLToPath(
-      new URL('../../../resources/skills', import.meta.url)
+      new URL('../../../../../integrations/tylina-skill/skills/', import.meta.url)
     )
     const readSkillResource = createTylinaMcpSkillResourceReader({ skillsRootPath })
 

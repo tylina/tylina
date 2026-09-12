@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*"
+      - "!v*-*"
   workflow_dispatch:
     inputs:
       platform:
@@ -104,7 +105,7 @@ jobs:
               echo "Release tag $tag does not point to a commit on main." >&2
               exit 1
             }
-            node scripts/verify-release-version.mjs "$tag"
+            node scripts/verify-release-version.mjs "$tag" --stable
             publish=true
           fi
 
@@ -172,7 +173,7 @@ jobs:
             ~/.cargo/git
             target/release
             target/tinymist-lsp
-          key: ${{ runner.os }}-${{ runner.arch }}-native-runtime-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('crates/tylina-tinymist/**/*.rs', 'crates/tylina-tinymist/Cargo.toml', 'scripts/prepare-tinymist-lsp.mjs', 'scripts/prepare-desktop-runtime.mjs') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-native-runtime-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('crates/tylina-tinymist/**/*.rs', 'crates/tylina-tinymist/Cargo.toml', 'scripts/prepare-tinymist-lsp.mjs', 'scripts/prepare-native-runtime.mjs') }}
           restore-keys: |
             ${{ runner.os }}-${{ runner.arch }}-native-runtime-${{ hashFiles('Cargo.lock') }}-
             npm-native-${{ runner.os }}-${{ runner.arch }}-

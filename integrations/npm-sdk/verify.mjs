@@ -4,11 +4,14 @@ import { join, relative, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 const root = fileURLToPath(new URL('../../release/npm/', import.meta.url))
+const { version } = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'))
 const native = process.argv.includes('--web-only') ? [] : [`native-${process.platform}-${process.arch}`]
 for (const name of ['sdk', 'web-assets', ...native, ...(await readdir(root)).filter((name) => name.startsWith('font-assets-'))]) {
   const directory = join(root, name), manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
   assert.ok(!manifest.private)
   assert.equal(manifest.publishConfig.access, 'public')
+  assert.equal(manifest.version, version, `Version drift: ${manifest.name}`)
+  assert.equal(manifest.publishConfig.tag, version.includes('-alpha.') ? 'alpha' : 'latest')
   let count = 0
   const roots = new Set([...manifest.files, 'package.json', 'README.md'])
   async function inspect(path) {

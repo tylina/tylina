@@ -93,6 +93,8 @@ end/cancel 与 undo/redo 分组完全遵循 pinned Monaco characterization，不
 ### Renderer
 
 `packages/editor` 拥有共享 React renderer、Monaco 与静态编辑资源。
+Skills、文档镜像、主题和预览图由 `integrations/tylina-skill` 独立维护，Help 正文位于根 `resources/help`。
+Desktop、Web 和 npm 只消费同一份源内容，构建保持各宿主已有的资源 URL 和打包目标路径。
 Monaco 常驻 context-view 服务的隐藏容器挂在所属 document body，不能保留已卸载的编辑器 DOM。
 显示菜单时使用当前请求的定位容器，关闭后释放该容器引用；Source、Lens 与 Preamble 共用此生命周期。
 `packages/editor-host` 拥有 typed host capabilities 与跨宿主数据契约；
@@ -316,6 +318,7 @@ SDK 的可选 `onOpenAgent` 由宿主显式接管 Agent 图标、菜单和快捷
 ### Node 运行时
 
 `packages/node-runtime` 拥有原生 Tinymist LSP transport、初始化会话与服务端请求处理。
+原生二进制统一暂存于 `artifacts/native`，Desktop 和 npm 从这里打包，不把 app 目录当作构建输入。
 宿主提供明确的 executable、argv 和 cwd，并拥有实例生命周期；
 运行时不发现 Electron resources、不注册 IPC，也不访问全局应用对象。
 Electron 的 main adapter 只负责 binary discovery、窗口转发与 IPC。
@@ -342,12 +345,14 @@ Electron 只注入其网络和路径适配，宿主销毁必须等待自己启�
 以两个 profile bundle 分发相同 Web 应用。
 集成仓库拥有自己的 lockfile、测试和打包流程，只依赖固定版本的已编译 npm SDK、Web 资源和平台二进制，
 可独立 clone 和构建，不拉取私有核心源码，不依赖父仓库目录、Rust 工具链或 CI 源码访问凭据。
-核心仓库的 `integrations/npm-sdk` 只发布压缩后的 JS、公开 API 类型声明、WASM、资源和平台二进制；
+`packages/sdk` 拥有公共 SDK、CLI 和连接实现；`integrations/npm-sdk` 负责分发组装，
+只发布压缩后的 JS、公开 API 类型声明、WASM、资源和平台二进制；
 发布检查拒绝原始 TS/Rust、source map、私有 metadata 和超出允许列表的文件。
-Tylina 主仓库不再把集成包纳入自己的 pnpm workspace 或版本一致性检查；
-其 npm 发布和 native 平台分发由集成仓库单独管理。
-WASM 和 native 插件使用同一发行版本，统一升版、打包校验并发布；
-SDK、Web 资源、字体和平台二进制保留独立版本，只在各自产物变化时更新。
+DSH 保持独立 pnpm workspace 和发布流程，但跟随核心的统一发行版本。
+Electron、Web/WASM、SDK、字体资源、Native 与 DSH 使用同一版本号，
+主次版本对齐 Typst/Tinymist，patch 对应完整跨平台 CI 验收后的正式发布。
+本地更新使用下一正式版本的 `alpha.N`；当前从 `0.15.0-alpha.1` 开始。
+根 `package.json` 是核心版本源；集成依赖仍锁定真实发布产物，新产物发布后再更新依赖和锁文件。
 字体拆为带上游许可证的有界 npm 资源包；两种插件通过共享资源目录提供同一组惰性字体 URL，
 不在插件产物内重复复制编辑器、字体或 Skills。npm 安装包含完整资源，浏览器仍按需加载。
 WASM bundle 使用浏览器 Worker；native bundle 按 OS 和架构解析可选的 Tinymist binary 包，

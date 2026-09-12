@@ -1,8 +1,0 @@
-{
-  "label": "Package Integration",
-  "position": 4,
-  "link": {
-    "type": "generated-index",
-    "description": "Discover how to integrate third-party Typst packages with Touying for enhanced functionality."
-  }
-}

@@ -27,7 +27,7 @@ import { seedElectronWorkspaceSession } from './workspace-session-fixture.mjs'
 const repoRootPath = getBenchmarkRepoRootPath()
 const fixturePath = resolve(
   repoRootPath,
-  'apps/desktop/tests/fixtures/performance/document-interaction-matrix.typ'
+  'tests/fixtures/performance/document-interaction-matrix.typ'
 )
 const fixtureSource = await readFile(fixturePath, 'utf8')
 const sidecarPath = process.env.TYLINA_TINYMIST_SIDECAR?.trim() || resolve(

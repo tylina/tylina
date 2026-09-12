@@ -1,0 +1,39 @@
+{
+  "name": "@tylina/sdk",
+  "version": "0.15.0-alpha.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": "./src/entries/client.ts",
+    "./node": "./src/entries/node.ts",
+    "./tools": "./src/entries/tools.ts",
+    "./protocol": "./src/entries/protocol.ts",
+    "./commands": "./src/entries/commands.ts",
+    "./local": "./src/entries/local.ts",
+    "./connection-file": "./src/connection-file.ts",
+    "./local-template-files": "./src/local-template-files.ts",
+    "./local-templates": "./src/local-templates.ts",
+    "./local-export": "./src/local-export.ts",
+    "./stdio": "./src/stdio.ts",
+    "./cli": "./src/cli.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.0.0",
+    "@modelcontextprotocol/server": "2.0.0",
+    "@tylina/agent-tools": "workspace:*",
+    "@tylina/document-intelligence": "workspace:*",
+    "@tylina/editor-host": "workspace:*",
+    "@tylina/embed": "workspace:*",
+    "@tylina/node-runtime": "workspace:*",
+    "@tylina/templates": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.0",
+    "typescript": "^6.0.3",
+    "vitest": "4.1.9"
+  }
+}

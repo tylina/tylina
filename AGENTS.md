@@ -62,10 +62,21 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
   workspace persistence, and templates separate.
 - Source and test files stay below 1000 lines.
   When touching an oversized file, extract a focused module instead of extending mixed responsibility.
-- Versioned third-party source snapshots mirrored under `resources` are exempt from the 1000-line limit.
+- Versioned third-party snapshots in resource directories or the Skill content repository are exempt from the 1000-line limit.
   Keep upstream helpers intact instead of splitting them solely for repository style; Tylina-owned adapters,
   forks, and newly authored resource scripts remain subject to the limit.
-- Tests live under the matching domain in `apps/desktop/tests` or the relevant Rust crate test tree.
+- Tests follow their owning package or app; shared fixtures and cross-host tests live in root `tests`.
+  Rust tests stay in their crates; performance suites stay in `benchmarks`.
+- Shared assets have one source owner. Skills and authoring resources live in `integrations/tylina-skill`;
+  apps consume or package them without maintaining copies.
+
+## Release Versions
+
+- Electron, Web/WASM, SDK, Native and DSH share one version; major/minor follow Typst/Tinymist (`0.15.x`).
+- Patch numbers advance with formal releases verified by complete cross-platform CI, starting at `0.15.0`.
+- Development starts at `0.15.0-alpha.1`. After `0.15.2`, local updates use `0.15.3-alpha.N` until formal `0.15.3`.
+- Root `package.json` owns the version. Use `pnpm release:version <version>` and `pnpm verify:version`.
+  Prereleases use `alpha`, never stable `latest`.
 
 ## Agent Documents
 
@@ -82,6 +93,6 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
 
 ## References
 
-- Core: `local/tinymist`, `local/typst`, `local/typst.ts`, `local/monaco-editor`.
+- Core: `vendor/tinymist`; research references: `local/typst`, `local/typst.ts`, `local/monaco-editor`.
 - Product: `local/typesetter`, `local/hilbert-editor`.
 - Fixtures: `local/github/compiled`.

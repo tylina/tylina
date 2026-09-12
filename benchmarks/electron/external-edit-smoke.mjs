@@ -323,7 +323,7 @@ async function waitForClipboardPlainText(client, expected, description) {
 async function verifyWebTypstPaste(client, physicalMainFilePath) {
   const source = await readFile(join(
     repoRootPath,
-    'apps/desktop/tests/fixtures/performance/touying-complex.typ'
+    'tests/fixtures/performance/touying-complex.typ'
   ), 'utf8')
   const highlighted = escapeHtml(source).replaceAll(
     '#',

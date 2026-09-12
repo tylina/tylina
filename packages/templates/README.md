@@ -2,7 +2,7 @@
 
 Shared template catalogs, library state, and trusted native template directory resolution.
 Desktop and the Web build use the same bundled Slides and scenario definitions in
-`apps/desktop/resources/skills`. The Web build packages complete template directories as
+`integrations/tylina-skill/skills`. The Web build packages complete template directories as
 individual, content-addressed ZIP assets; the browser downloads only the selected template.
 
 Catalog and state modules are browser-safe. Filesystem discovery and copying live under

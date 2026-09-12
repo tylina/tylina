@@ -570,10 +570,10 @@ mod tests {
     #[test]
     fn aurora_selection_does_not_build_workspace_semantic_indexes() {
         let original = include_str!(
-            "../../../apps/desktop/resources/skills/_shared/slides/themes/custom-canvas/aurora-borealis/demo.typ"
+            "../../../integrations/tylina-skill/skills/_shared/slides/themes/custom-canvas/aurora-borealis/demo.typ"
         );
         let template = include_str!(
-            "../../../apps/desktop/resources/skills/_shared/slides/themes/custom-canvas/aurora-borealis/template.typ"
+            "../../../integrations/tylina-skill/skills/_shared/slides/themes/custom-canvas/aurora-borealis/template.typ"
         );
         let selected = "nates from interactions between\n      the solar wind -- a contin";
         let start = original.find(selected).unwrap();

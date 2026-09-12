@@ -81,7 +81,7 @@ describe('help document service', () => {
       appPath: join('repo', 'apps', 'desktop'),
       resourcesPath: join('Tylina.app', 'Contents', 'Resources'),
       locale: 'en'
-    })).toBe(join('repo', 'apps', 'desktop', 'resources', 'help', 'en'))
+    })).toBe(join('repo', 'resources', 'help', 'en'))
 
     expect(resolveHelpDocumentsRootPath({
       isPackaged: true,
@@ -117,7 +117,7 @@ describe('help document service', () => {
 
   test.each(['en', 'zh-CN'])('ships detailed linked credits for %s', async (locale) => {
     const source = await readFile(
-      new URL(`../../../resources/help/${locale}/07-credits.typ`, import.meta.url),
+      new URL(`../../../../../resources/help/${locale}/07-credits.typ`, import.meta.url),
       'utf8'
     )
 

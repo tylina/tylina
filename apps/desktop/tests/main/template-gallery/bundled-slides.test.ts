@@ -15,15 +15,29 @@ import type { TemplateCatalogPackage } from '@tylina/editor-host/template-galler
 describe('bundled slide themes', () => {
   test('ships a rendered preview for every complete built-in theme', async () => {
     const desktopRootPath = resolve(process.cwd())
-    const publicRootPath = join(desktopRootPath, '..', '..', 'packages', 'editor', 'public')
+    const resourceRootPath = join(
+      desktopRootPath,
+      '..',
+      '..',
+      'integrations',
+      'tylina-skill',
+      'resources'
+    )
     const previewRootPath = join(
-      publicRootPath,
+      resourceRootPath,
       'template-previews',
       'slides'
     )
-    const publicRootUrl = pathToFileURL(`${publicRootPath}${sep}`)
+    const publicRootUrl = pathToFileURL(`${resourceRootPath}${sep}`)
     const catalog = await loadBundledSlideThemeCatalog({
-      skillsRootPath: join(desktopRootPath, 'resources', 'skills'),
+      skillsRootPath: join(
+        desktopRootPath,
+        '..',
+        '..',
+        'integrations',
+        'tylina-skill',
+        'skills'
+      ),
       previewRootPath
     })
 

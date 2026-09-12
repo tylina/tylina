@@ -149,13 +149,13 @@ Electron 的 Agent 侧栏已提供直接导出／撤销连接入口，不要求�
 
 当前视图覆盖由下列检查分别承担；它们不能替代尚未实现的全应用能力验收：
 
-- `apps/desktop/tests/renderer/workspace-agent/view-control.test.ts`：观察回执、作用域、取消及替代请求。
+- `packages/editor/tests/workspace-agent/view-control.test.ts`：观察回执、作用域、取消及替代请求。
 - `apps/desktop/tests/main/workspace-agent/tylina-mcp-view-control.test.ts`：认证通道和独立于文档操作的视图请求。
-- `apps/desktop/tests/browser/agent-context.pw.ts`：真实 WASM、选区、精确修改，以及 Document/Source 原生 IME。
-- `apps/desktop/tests/browser/agent-views.pw.ts`：浏览器 Agent 循环切换侧栏、历史与缩放，源码不变。
-- `apps/desktop/tests/renderer/export/cancellation.test.ts`：初始化、资源同步、main 绑定和备注查询取消；共享需求和立即重试。
+- `apps/web/tests/browser/agent-context.pw.ts`：真实 WASM、选区、精确修改，以及 Document/Source 原生 IME。
+- `apps/web/tests/browser/agent-views.pw.ts`：浏览器 Agent 循环切换侧栏、历史与缩放，源码不变。
+- `packages/editor/tests/export/cancellation.test.ts`：初始化、资源同步、main 绑定和备注查询取消；共享需求和立即重试。
 - `apps/desktop/tests/main/source-editor/real-tinymist-lsp/presenter-notes.smoke.test.ts`：真实普通文档、Touying 备注和无效记录的分类。
-- `apps/desktop/tests/browser/presenter.pw.ts`：真实放映、备注和双窗口；页面或备注 Worker 静默失联后的取消、重启与编辑。
+- `apps/web/tests/browser/presenter.pw.ts`：真实放映、备注和双窗口；页面或备注 Worker 静默失联后的取消、重启与编辑。
 - `apps/desktop/tests/integrations/electron-presenter-cancellation.mjs`：暂停测试实例的真实 LSP 后，通过 Presenter 取消并恢复放映和编辑。
 - `apps/desktop/tests/integrations/electron-view-control.mjs`：真实 Electron 侧栏、缩放、编辑历史与焦点恢复；拒绝缺失的 Git adapter。
 

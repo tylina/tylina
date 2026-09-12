@@ -39,7 +39,7 @@ export function resolveBundledScenarioPreviewRootPath({
 }): string {
   return isPackaged
     ? join(appPath, 'out', 'renderer', 'template-previews', 'scenarios')
-    : join(appPath, '..', '..', 'packages', 'editor', 'public', 'template-previews', 'scenarios')
+    : join(appPath, '..', '..', 'integrations', 'tylina-skill', 'resources', 'template-previews', 'scenarios')
 }
 
 export function createBundledScenarioCatalogLoader({

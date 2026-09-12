@@ -20,7 +20,7 @@ import {
   initializeSmokeLanguageServer,
   requestWithTimeout
 } from './helpers'
-import { findRepoRootPath } from '../../../repo-root'
+import { findRepoRootPath } from '../../../../../../tests/repo-root'
 
 const shouldRunRealSmoke = process.env.TYLINA_REAL_TINYMIST_LSP_SMOKE === '1'
 const smoke = shouldRunRealSmoke ? describe : describe.skip

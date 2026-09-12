@@ -11,5 +11,5 @@ export function resolveBuiltInSkillsRootPath({
 }): string {
   return isPackaged
     ? join(resourcesPath, 'skills')
-    : join(appPath, 'resources', 'skills')
+    : join(appPath, '..', '..', 'integrations', 'tylina-skill', 'skills')
 }

@@ -10,7 +10,7 @@ import { createTinymistSidecarClient } from './tinymist-sidecar-provider'
 
 const repoRootPath = fileURLToPath(new URL('../../../../', import.meta.url))
 const fixturePath = fileURLToPath(new URL(
-  '../../../../apps/desktop/tests/fixtures/performance/document-wysiwyg-stress.typ',
+  '../../../../tests/fixtures/performance/document-wysiwyg-stress.typ',
   import.meta.url
 ))
 const mainFilePath = '/workspace/main.typ'

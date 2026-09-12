@@ -28,7 +28,7 @@ const cacheRoot = join(
   revision
 )
 const cachedBinary = join(cacheRoot, 'bin', executable)
-const runtimeRoot = join(repoRoot, 'apps/desktop/resources/runtime')
+const runtimeRoot = join(repoRoot, 'artifacts/native')
 const runtimeBinary = join(runtimeRoot, executable)
 const revisionFile = join(runtimeRoot, 'tinymist-revision.txt')
 const preparedBuildIdentity = `${revision}:${DESKTOP_RUNTIME_BUILD_REVISION}`

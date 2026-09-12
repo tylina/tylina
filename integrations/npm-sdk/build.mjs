@@ -7,23 +7,25 @@ import { build } from 'esbuild'
 import { generateDtsBundle } from 'dts-bundle-generator'
 import { copyBundledLicenses } from './licenses.mjs'
 const base = dirname(fileURLToPath(import.meta.url)), root = join(base, '../..')
+const source = join(root, 'packages/sdk/src')
 const output = join(root, 'release/npm')
-const { sdk: version } = JSON.parse(await readFile(join(base, 'versions.json'), 'utf8'))
-const metadata = { version, type: 'module', license: 'UNLICENSED', publishConfig: { access: 'public' },
+const { version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+const metadata = { version, type: 'module', license: 'UNLICENSED',
+  publishConfig: { access: 'public', tag: version.includes('-alpha.') ? 'alpha' : 'latest' },
   homepage: 'https://tylina.github.io/', bugs: { url: 'https://github.com/tylina/tylina-issues/issues' } }
 await mkdir(output, { recursive: true })
 const sdk = join(output, 'sdk')
 await rm(sdk, { recursive: true, force: true }); await mkdir(join(sdk, 'dist'), { recursive: true })
 const entries = ['node', 'tools', 'client', 'protocol', 'commands', 'local']
 const inlinedLibraries = (await readdir(join(root, 'packages'))).map((name) => `@tylina/${name}`)
-const declarations = generateDtsBundle(entries.map((name) => ({ filePath: join(base, `entries/${name}.ts`),
+const declarations = generateDtsBundle(entries.map((name) => ({ filePath: join(source, `entries/${name}.ts`),
   libraries: { inlinedLibraries }, output: { noBanner: true, exportReferencedTypes: false } })),
-  { preferredConfigPath: join(base, 'tsconfig.json') })
+  { preferredConfigPath: join(base, 'dts-tsconfig.json') })
 for (const [index, name] of entries.entries()) {
   await writeFile(join(sdk, `dist/${name}.d.ts`), declarations[index])
 }
 await mkdir(join(sdk, 'licenses'), { recursive: true })
-const result = await build({ entryPoints: { ...Object.fromEntries(entries.map((name) => [name, join(base, `entries/${name}.ts`)])), cli: join(base, 'cli.ts') },
+const result = await build({ entryPoints: { ...Object.fromEntries(entries.map((name) => [name, join(source, `entries/${name}.ts`)])), cli: join(source, 'cli.ts') },
   outdir: join(sdk, 'dist'), bundle: true, splitting: true, format: 'esm', platform: 'node', target: 'es2022',
   // MCP stdio uses cross-spawn's CommonJS platform helpers; Node must load them as CommonJS.
   // A global require banner would also contaminate the browser-consumable client entry.

@@ -14,8 +14,8 @@ coverage/
 *.log
 *.local
 
-apps/desktop/resources/runtime/
-release/
+artifacts/
+/release/
 packages/wasm-runtime/generated/
 
 integrations/deepseek-harness/bundle-native/runtime/

@@ -65,5 +65,5 @@ export function resolveHelpDocumentsRootPath({
 }): string {
   return isPackaged
     ? join(resourcesPath, 'help', locale)
-    : join(appPath, 'resources', 'help', locale)
+    : join(appPath, '..', '..', 'resources', 'help', locale)
 }

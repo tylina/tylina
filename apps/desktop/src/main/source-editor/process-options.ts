@@ -26,7 +26,7 @@ export function createDefaultTinymistLspProcessOptions(
   const resourcesPath = runtime.resourcesPath ?? readElectronResourcesPath()
   const binaryCandidates = [
     resourcesPath ? join(resourcesPath, 'runtime', executable) : null,
-    join(rootPath, 'apps/desktop/resources/runtime', executable)
+    join(rootPath, 'artifacts/native', executable)
   ]
 
   for (const binaryPath of binaryCandidates) {

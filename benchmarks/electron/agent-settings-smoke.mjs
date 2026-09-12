@@ -36,7 +36,7 @@ if (!existsSync(sidecarPath)) {
 
 const fixturePath = resolve(
   repoRootPath,
-  'apps/desktop/tests/fixtures/acp-resume-agent.mjs'
+  'tests/fixtures/acp-resume-agent.mjs'
 )
 const temporaryRootPath = await mkdtemp(
   join(tmpdir(), 'tylina-agent-settings-smoke-')

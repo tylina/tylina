@@ -30,7 +30,7 @@ const connect = async (page, workspaceRootPath) => {
     const agentId = configuredAgentId ?? (await window.tylina.workspaceAgent.saveConfiguredAgent({ id: null, name: 'Draft MCP verification', command, args: [fixture] })).id
     await window.tylina.workspaceAgent.create({ workspaceRootPath, agentId, mainFileRelativePath: 'main.typ' })
     return agentId
-  }, { workspaceRootPath, configuredAgentId, command: process.execPath, fixture: join(root, 'apps/desktop/tests/fixtures/acp-mcp-agent.mjs') })
+  }, { workspaceRootPath, configuredAgentId, command: process.execPath, fixture: join(root, 'tests/fixtures/acp-mcp-agent.mjs') })
   const request = (await readFile(capture, 'utf8')).trim().split('\n').map(JSON.parse).filter(item => item.method === 'session/new').at(-1).params
   const definition = request.mcpServers.find(server => server.name === 'Tylina')
   client = new Client({ name: 'draft-acceptance', version: '1.0.0' })

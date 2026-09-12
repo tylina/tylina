@@ -14,8 +14,8 @@ const root = fileURLToPath(new URL('../../../', import.meta.url))
 /** Package the same trusted directories that Desktop copies. Source assets are
  * fetched only after selection; neither catalog browsing nor startup loads ZIPs. */
 export async function buildBundledTemplateAssets() {
-  const skillsRootPath = join(root, 'apps/desktop/resources/skills')
-  const preview = join(root, 'packages/editor/public/template-previews')
+  const skillsRootPath = join(root, 'integrations/tylina-skill/skills')
+  const preview = join(root, 'integrations/tylina-skill/resources/template-previews')
   const [slides, scenarios] = await Promise.all([
     loadBundledSlideThemeCatalog({ skillsRootPath, previewRootPath: join(preview, 'slides') }),
     loadBundledScenarioCatalog({ skillsRootPath, previewRootPath: join(preview, 'scenarios') })

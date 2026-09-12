@@ -6,7 +6,7 @@ const MAIN_FILE: &str = "/workspace/main.typ";
 #[test]
 fn touying_divided_slides_keep_separate_owners_under_one_subsection() {
     let source =
-        include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+        include_str!("../../../tests/fixtures/performance/touying-complex.typ");
     let snapshot = compile(source);
     let inspection = snapshot
         .inspect_slide_deck(MAIN_FILE)
@@ -135,7 +135,7 @@ fn touying_divided_slides_keep_separate_owners_under_one_subsection() {
 #[test]
 fn touying_horizontal_rule_division_uses_the_same_source_slot_model() {
     let fixture =
-        include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+        include_str!("../../../tests/fixtures/performance/touying-complex.typ");
     let source = fixture.replacen("#pagebreak(weak: true)", "---", 1);
     let snapshot = compile(&source);
     let inspection = snapshot
@@ -172,7 +172,7 @@ fn touying_horizontal_rule_division_uses_the_same_source_slot_model() {
 #[test]
 fn trailing_touying_divisions_keep_structure_actions() {
     let fixture =
-        include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+        include_str!("../../../tests/fixtures/performance/touying-complex.typ");
 
     for boundary in ["---", "#pagebreak()", "#pagebreak(weak: true)"] {
         let source = format!("{fixture}\n\n{boundary}\n\nSlide content\n");
@@ -272,7 +272,7 @@ fn trailing_touying_divisions_keep_structure_actions() {
 #[test]
 fn appended_touying_empty_slide_keeps_all_structure_actions() {
     let fixture =
-        include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+        include_str!("../../../tests/fixtures/performance/touying-complex.typ");
     let source = format!("{fixture}\n\n#empty-slide[Slide content]\n");
     let snapshot = compile(&source);
     let inspection = snapshot
@@ -328,7 +328,7 @@ fn appended_touying_empty_slide_keeps_all_structure_actions() {
 #[test]
 fn empty_touying_content_block_entry_caret_stays_between_the_brackets() {
     let fixture =
-        include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+        include_str!("../../../tests/fixtures/performance/touying-complex.typ");
     let source = format!("{fixture}\n\n#empty-slide[]\n");
     let snapshot = compile(&source);
     let inspection = snapshot

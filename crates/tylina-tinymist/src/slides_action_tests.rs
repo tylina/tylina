@@ -16,7 +16,7 @@ fn duplicates_every_source_owned_slide_in_the_touying_skill_fixture() {
 #[test]
 fn duplicates_every_source_owned_slide_in_the_real_touying_performance_deck() {
     assert_every_owned_slide_duplicates(
-        include_str!("../../../apps/desktop/tests/fixtures/performance/touying.typ"),
+        include_str!("../../../tests/fixtures/performance/touying.typ"),
         "Touying performance fixture",
     );
 }
@@ -24,14 +24,14 @@ fn duplicates_every_source_owned_slide_in_the_real_touying_performance_deck() {
 #[test]
 fn duplicates_every_source_owned_slide_in_the_complex_touying_example() {
     let source =
-        include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+        include_str!("../../../tests/fixtures/performance/touying-complex.typ");
     assert_every_owned_slide_duplicates(source, "Touying complex official example fixture");
 }
 
 #[test]
 fn safely_deletes_and_reorders_every_owned_slide_in_the_complex_touying_example() {
     let source =
-        include_str!("../../../apps/desktop/tests/fixtures/performance/touying-complex.typ");
+        include_str!("../../../tests/fixtures/performance/touying-complex.typ");
     assert_every_owned_slide_deletes(source, "Touying complex official example fixture");
     assert_every_adjacent_owned_slide_moves(source, "Touying complex official example fixture");
 }
