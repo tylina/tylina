@@ -7,6 +7,7 @@ export type EditorHost = Partial<TylinaApi> & {
   /** Optional host conversation entry point, separate from the embedded Agent runtime. */
   agentNavigation?: { open(): void }
   sourceNavigation?: import('./source-navigation').SourceNavigationApi
+  sourceHistory?: { run(direction: 'undo' | 'redo', filePath?: string): void }
   workspaceLinks?: WorkspaceLinksApi
   workspaceGit?: WorkspaceGitApi
   /** Renderer-owned document controls can be placed in the host's toolbar. */

@@ -49,7 +49,14 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
               }
               return options.onSave(workspace, { signal, revision: hostRevision, removals: hostRemovals })
             }
+            if (method === 'saveRequest' && options.onSaveRequest) return options.onSaveRequest()
+            if (method === 'history' && options.onHistory) {
+              const history = params as { direction: 'undo' | 'redo'; filePath?: string }
+              if (history.direction !== 'undo' && history.direction !== 'redo') throw new Error('Invalid history direction')
+              return options.onHistory(history.direction, history.filePath)
+            }
             if (method === 'openAgent' && options.onOpenAgent) return options.onOpenAgent()
+            if (method === 'openSource' && options.onOpenSource) return options.onOpenSource(params as import('@tylina/editor-host/source-navigation').SourceNavigationRequest)
             if (method === 'readFile' && options.fileSystem) {
               if (typeof params !== 'string') throw new Error('Invalid workspace file path')
               return options.fileSystem.readFile(params, signal)
@@ -77,7 +84,7 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
     })
     await peer!.request('initialize', { workspace: options.workspace, workspaceRevision: options.workspaceRevision, runtime: runtime ? 'remote' : 'wasm',
       fileSystem: Boolean(options.fileSystem), directoryReader: Boolean(options.fileSystem?.readDirectory),
-      agent: options.onOpenAgent ? 'host' : undefined, toolbar: options.toolbar, theme: options.theme, locale: options.locale, tools: options.tools } satisfies EmbeddingInitialization)
+      agent: options.onOpenAgent ? 'host' : undefined, sourceEditor: options.onOpenSource ? 'host' : undefined, history: options.onHistory ? 'host' : undefined, save: options.onSaveRequest ? 'host' : undefined, toolbar: options.toolbar, theme: options.theme, locale: options.locale, tools: options.tools } satisfies EmbeddingInitialization)
     frame.addEventListener('load', () => { if (!disposed) peer?.close(new Error('The Tylina editor page navigated away')) }, { once: true })
     return {
       element: frame,

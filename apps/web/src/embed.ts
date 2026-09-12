@@ -1,3 +1,4 @@
+import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
 import { createBrowserHost } from '@tylina/browser-host'
 import { createCallbackWorkspaceDatabase, createEmbeddedWorkspaceFiles, embeddedWorkspaceChangedPaths, readEmbeddedWorkspace, writeEmbeddedWorkspace } from '@tylina/browser-host/embedding'
 import { mountEditorWindow } from '@tylina/editor'
@@ -57,6 +58,16 @@ async function openWorkspace(workspace: EmbeddedWorkspace, revision?: string) {
   remote = config!.runtime === 'remote' ? createEmbeddedRemoteRuntime(peer!, files?.read) : undefined
   const next = await createBrowserHost({ database: nextDatabase, storageName: `tylina-embed-${crypto.randomUUID()}`, workspaceNavigation: false, runtime: remote, helpAssets, onError: report, resolveFiles: files?.read,
     resolveDirectory: files?.discover,
+    sourceHistory: config!.history === 'host' ? { run: (direction, path) => {
+      const filePath = path === undefined ? undefined : createWorkspacePathRelative({ rootPath: initial.workspace.rootPath, path })
+      if (filePath === null) { report(new Error('History target leaves the embedded workspace')); return }
+      void peer!.request('history', { direction, filePath }).catch(report)
+    } } : undefined,
+    sourceNavigation: config!.sourceEditor === 'host' ? { open: (request) => {
+      const filePath = request.filePath === undefined ? undefined : createWorkspacePathRelative({ rootPath: initial.workspace.rootPath, path: request.filePath })
+      if (filePath === null) { report(new Error('Source navigation leaves the embedded workspace')); return }
+      void peer!.request('openSource', { ...request, filePath }).catch(report)
+    } } : undefined,
     agentNavigation: config!.agent === 'host' ? { open: () => { void peer!.request('openAgent').catch(report) } } : undefined })
   if (stopped) { next.dispose(); throw new Error('The embedding was disposed') }
   browser = next
@@ -71,6 +82,15 @@ async function openWorkspace(workspace: EmbeddedWorkspace, revision?: string) {
     }
   }))
   editor = mountEditorWindow(root, next.host)
+  if (config!.save === 'host') {
+    const save = (event: KeyboardEvent) => {
+      if (event.code !== 'KeyS' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey || event.isComposing) return
+      event.preventDefault(); event.stopImmediatePropagation()
+      void next.lifecycle.save().then((saved) => { if (saved) return peer!.request('saveRequest') }).catch(report)
+    }
+    window.addEventListener('keydown', save, true)
+    disposers.push(() => window.removeEventListener('keydown', save, true))
+  }
   await new Promise<void>((resolve, reject) => {
     const timeout = setTimeout(() => { unsubscribe(); reject(new Error('The embedded workspace did not open')) }, 60_000)
     const unsubscribe = next.lifecycle.subscribe(() => {

@@ -1,3 +1,4 @@
+import { useEditorHost } from '../app/editor-host'
 import { useCallback, useEffect, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 
@@ -26,8 +27,9 @@ export function useWorkspaceViewCommands({
   showNodes: () => void
   toggleWorkspaceSidebar: () => void
 } {
+  const sourceNavigation = useEditorHost()?.sourceNavigation
   const [isWorkspaceSidebarCollapsed, setIsWorkspaceSidebarCollapsed] = useState(
-    createInitialWorkspaceSidebarCollapsedState
+    () => sourceNavigation ? true : createInitialWorkspaceSidebarCollapsedState()
   )
   const [isSlidesModeEnabled, setIsSlidesModeEnabled] = useState(false)
   const [nodesOpenRequestId, setNodesOpenRequestId] = useState(0)
@@ -47,8 +49,9 @@ export function useWorkspaceViewCommands({
     if (isSlidesModeEnabled) setWorkspaceSidebarCollapsed(false)
   }, [isSlidesModeEnabled, setWorkspaceSidebarCollapsed])
   const openSplitViewForRecovery = useCallback(() => {
+    if (sourceNavigation) { sourceNavigation.open({}); return }
     setEditorState((currentState) => setEditorMode(currentState, 'split'))
-  }, [setEditorState])
+  }, [setEditorState, sourceNavigation])
   const toggleWorkspaceSidebar = useCallback(() => {
     setIsWorkspaceSidebarCollapsed((isCollapsed) => {
       const nextIsCollapsed = !isCollapsed
@@ -64,6 +67,7 @@ export function useWorkspaceViewCommands({
   useEffect(() => {
     if (!applicationMenu) return
     const disposeSplitView = applicationMenu.onSetSplitView((visible) => {
+      if (visible && sourceNavigation) { sourceNavigation.open({}); return }
       setEditorState((currentState) => setEditorMode(
         currentState,
         visible ? 'split' : 'document'
@@ -80,7 +84,7 @@ export function useWorkspaceViewCommands({
       disposeSidebar()
       disposeShowNodes()
     }
-  }, [applicationMenu, setEditorState, setSlidesModeEnabled, setWorkspaceSidebarCollapsed, showNodes])
+  }, [sourceNavigation, applicationMenu, setEditorState, setSlidesModeEnabled, setWorkspaceSidebarCollapsed, showNodes])
 
   return {
     isWorkspaceSidebarCollapsed,

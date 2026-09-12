@@ -35,6 +35,10 @@ export interface EmbeddingOptions {
   onError?(error: Error): void
   /** The host owns the Agent UI. Opening it does not send a prompt or start inference. */
   onOpenAgent?(): void | Promise<void>
+  onOpenSource?(request: import('@tylina/editor-host/source-navigation').SourceNavigationRequest): void | Promise<void>
+  /** Explicit Save shortcut after pending editor changes have reached onSave. */
+  onSaveRequest?(): void | Promise<void>
+  onHistory?(direction: 'undo' | 'redo', filePath?: string): void | Promise<void>
   createRuntime?(): EmbeddedRuntime
   /** Explicitly grant this host access to the current document tools and canonical edits. */
   tools?: boolean
@@ -63,6 +67,9 @@ export interface TylinaEditor {
 export type EmbeddingInitialization = Pick<EmbeddingOptions, 'workspace' | 'workspaceRevision' | 'toolbar' | 'theme' | 'locale' | 'tools'> & {
   runtime: 'wasm' | 'remote'
   agent?: 'host'
+  sourceEditor?: 'host'
+  history?: 'host'
+  save?: 'host'
   fileSystem?: boolean
   directoryReader?: boolean
 }

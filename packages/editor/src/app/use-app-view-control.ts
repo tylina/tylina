@@ -1,5 +1,6 @@
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import type { TylinaViewState } from '@tylina/editor-host/view-control'
+import { useEditorHost } from './editor-host'
 import { useViewControl } from '../document-tools/use-view-control'
 import { setEditorMode, type EditorState } from '../editor/state'
 
@@ -14,6 +15,7 @@ export function useAppViewControl(options: {
   setIsTemplateGalleryOpen(value: boolean): void
   setTemplateGalleryInitialSelectedSpec(value: string | null): void
 }) {
+  const sourceNavigation = useEditorHost()?.sourceNavigation
   const control = useViewControl({ scope: options.scope, state: options.state, apply(change) {
     if (change.target === 'mode' || change.target === 'slides' ||
       (change.target === 'history' && change.value !== 'closed') ||
@@ -26,7 +28,9 @@ export function useAppViewControl(options: {
       }
     }
     switch (change.target) {
-      case 'mode': options.setEditorState((state) => setEditorMode(state, change.value)); break
+      case 'mode':
+        if (change.value === 'split' && sourceNavigation) { sourceNavigation.open({}); break }
+        options.setEditorState((state) => setEditorMode(state, change.value)); break
       case 'slides': options.setSlidesModeEnabled(change.value); break
       case 'workspace': options.setWorkspaceSidebarCollapsed(!change.value); break
       case 'templates':

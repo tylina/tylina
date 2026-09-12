@@ -52,6 +52,8 @@ export interface BrowserHostOptions {
   workspaceSurface?: BrowserWorkspaceSurface
   workspaceNavigation?: false
   agentNavigation?: EditorHost['agentNavigation']
+  sourceNavigation?: EditorHost['sourceNavigation']
+  sourceHistory?: EditorHost['sourceHistory']
   onError?(error: Error, context?: 'workspace-persistence'): void
 }
 
@@ -135,6 +137,8 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     engineOperations: engineOperations.api,
     workspaceAgent: options.agentNavigation ? undefined : agent.api,
     agentNavigation: options.agentNavigation,
+    sourceNavigation: options.sourceNavigation,
+    sourceHistory: options.sourceHistory,
     documentToolControl: agent.documentToolControl,
     workspaceNavigation: options.workspaceNavigation,
     workspaceLinks: links?.api,

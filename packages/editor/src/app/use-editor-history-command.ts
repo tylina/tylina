@@ -1,3 +1,4 @@
+import { useEditorHost } from './editor-host'
 import { isRedoShortcut, isUndoShortcut } from '../document/keyboard-shortcuts'
 import { useCallback, useEffect, type MutableRefObject } from 'react'
 
@@ -32,6 +33,7 @@ export function useEditorHistoryCommand({
   editorStateRef: MutableRefObject<EditorState>
   editorSourceRuntimeRef: MutableRefObject<EditorSourceRuntime>
 }): (direction: EditorHistoryDirection) => void {
+  const sourceHistory = useEditorHost()?.sourceHistory
   const runHistory = useCallback((direction: EditorHistoryDirection): void => {
     const browsingTarget = getMainlessHistoryTarget?.()
     if (browsingTarget) {
@@ -62,8 +64,10 @@ export function useEditorHistoryCommand({
     const filePath = state.activeEditingSurface === 'source'
       ? createSourcePaneState(state).filePath
       : state.selectedSourceRange?.filePath
+    if (sourceHistory) { sourceHistory.run(direction, filePath ?? state.workspace.mainFilePath ?? undefined); return }
     void repository[direction](filePath ?? state.workspace.mainFilePath)
   }, [
+    sourceHistory,
     editorSourceRuntimeRef,
     getMainlessHistoryTarget,
     editorStateRef,

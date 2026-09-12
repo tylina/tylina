@@ -74,6 +74,15 @@ changes. Use `loadWorkspace(next, { revision })` when intentionally switching
 to a different document session. Unversioned save-only hosts keep the simpler
 callback API and cannot request an external refresh.
 
+Hosts with a native source editor can provide `onOpenSource({ filePath, range })`.
+The file is workspace-relative and the optional range uses UTF-16 offsets.
+Split and explicit source navigation then open the host's editor alongside Document.
+Provide `onHistory(direction, filePath)` when the host owns canonical Undo/Redo;
+temporary Lens and tool drafts retain their local history until committed.
+`onSaveRequest()` handles the explicit Save shortcut after pending changes reach
+`onSave`, allowing visual edits to update unsaved host buffers while Cmd/Ctrl+S
+performs a host disk save. These capabilities are optional.
+
 Enable `tools: true` at initialization to let your application's Agent use
 `editor.listTools()` and `editor.callTool(name, input, { signal })`. These are
 the same single `tylina` command tool used by Tylina's Agent. Call it with
