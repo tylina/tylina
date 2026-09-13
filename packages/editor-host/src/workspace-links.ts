@@ -10,7 +10,13 @@ export interface WorkspaceLinkOpenRequest {
   main?: string | null
   view?: WorkspaceView
 }
+export const WORKSPACE_LINK_CHANNELS = {
+  show: 'tylina:workspace-links:show', open: 'tylina:workspace-links:open',
+  cancel: 'tylina:workspace-links:cancel', view: 'tylina:workspace-links:view'
+} as const
+
 export interface WorkspaceLinksApi {
+  storage?: 'browser' | 'filesystem'
   show(mode: 'open' | 'share'): void
   onShow(handler: (mode: 'open' | 'share') => void): () => void
   onProgress(handler: (progress: { id: string; completed: number; total: number; finished?: boolean }) => void): () => void

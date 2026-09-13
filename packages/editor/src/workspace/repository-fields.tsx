@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { RepositoryInputPlatform } from '@tylina/editor-host/repository-input'
 import { useI18n } from '../app/locale'
 
-export function RepositoryFields({ busy, onPlatform }: { busy: boolean; onPlatform(platform: RepositoryInputPlatform): void }) {
+export function RepositoryFields({ busy, onPlatform, storage }: { storage?: 'browser' | 'filesystem'; busy: boolean; onPlatform(platform: RepositoryInputPlatform): void }) {
   const { t } = useI18n()
   const [platform, setPlatform] = useState<RepositoryInputPlatform>('link')
   const [dependenciesOnly, setDependenciesOnly] = useState(true)
@@ -28,9 +28,9 @@ export function RepositoryFields({ busy, onPlatform }: { busy: boolean; onPlatfo
       </div>
     </div>
     <div className="workspaceRepositoryLoadMode">
-      <label className="workspaceRepositoryDependencyOption"><input type="checkbox" name="dependenciesOnly" checked={dependenciesOnly}
-        disabled={busy} onChange={(event) => setDependenciesOnly(event.currentTarget.checked)} />{t('links.dependenciesOnly')}</label>
-      <p className="workspaceLinksHint">{t(dependenciesOnly || directory ? 'links.lightweightHint' : 'links.completeHint')}</p>
+      {storage !== 'filesystem' && <label className="workspaceRepositoryDependencyOption"><input type="checkbox" name="dependenciesOnly" checked={dependenciesOnly}
+        disabled={busy} onChange={(event) => setDependenciesOnly(event.currentTarget.checked)} />{t('links.dependenciesOnly')}</label>}
+      <p className="workspaceLinksHint">{t(storage === 'filesystem' ? 'links.desktopHint' : dependenciesOnly || directory ? 'links.lightweightHint' : 'links.completeHint')}</p>
     </div>
     <details className="workspaceRepositoryOptions"><summary>{t('links.options')}</summary><div>
     <label>{t('links.directory')}<input name="directory" value={directory} onChange={(event) => setDirectory(event.currentTarget.value)}

@@ -1,6 +1,6 @@
 import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
 import type { WorkspaceOpenRequest } from '@tylina/editor-host/workspace-navigation'
-import type { ApplicationLifecycleApi, WorkspaceOpenLoader } from '@tylina/editor-host/application-lifecycle'
+import type { ApplicationLifecycleApi, WorkspaceOpenLoader, WorkspaceOpenHandler } from '@tylina/editor-host/application-lifecycle'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { conflictingPaths } from './workspace/model'
 import { createEvent } from './events'
@@ -8,7 +8,7 @@ import { createEvent } from './events'
 export function createBrowserLifecycle(onError: (error: Error) => void) {
   let readWorkspace: (() => PersistedWorkspaceRecord | null) | null = null
   let canChangeWorkspace: (() => boolean) | null = null
-  let openWorkspace: ((request: WorkspaceOpenRequest, load?: WorkspaceOpenLoader) => Promise<boolean>) | null = null
+  let openWorkspace: WorkspaceOpenHandler | null = null
   let cancelWorkspaceOpen: (() => void) | null = null
   let prepare: (() => Promise<boolean>) | null = null
   let save: (() => Promise<boolean>) | null = null

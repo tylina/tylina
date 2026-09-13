@@ -13,8 +13,8 @@ export function useWorkspaceOpening(options: WorkspaceOpeningOptions & {
   latest.current = options
   const [opening] = useState(() => createWorkspaceOpening(() => latest.current))
   useEffect(() => () => { opening.invalidate() }, [opening])
-  useEffect(() => options.lifecycle?.onOpenWorkspace?.((request, load) =>
-    opening.open(load ?? (() => latest.current.persistence?.openRecentEntry(request.entry) ?? null), request)
+  useEffect(() => options.lifecycle?.onOpenWorkspace?.((request, load = undefined) =>
+    opening.open(load ?? (() => 'entry' in request ? latest.current.persistence?.openRecentEntry(request.entry) ?? null : null), request)
   ), [options.lifecycle, opening])
   useEffect(() => options.lifecycle?.onCancelWorkspaceOpen?.(opening.invalidate), [options.lifecycle, opening])
   useEffect(() => options.lifecycle?.onCanChangeWorkspace?.(() => latest.current.canNavigate()), [options.lifecycle])

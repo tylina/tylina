@@ -10,10 +10,16 @@ export const APPLICATION_LIFECYCLE_CHANNELS = {
 
 export type WorkspaceOpenLoader = () => Promise<PersistedWorkspaceOpenResult | null>
 
+/** A loader may discover workspace identity (for example after choosing a clone destination). */
+export type WorkspaceOpenHandler = (...args:
+  | [request: WorkspaceOpenRequest, load?: WorkspaceOpenLoader]
+  | [request: Pick<WorkspaceOpenRequest, 'main' | 'file'>, load: WorkspaceOpenLoader]
+) => Promise<boolean>
+
 export interface ApplicationLifecycleApi {
   onReadWorkspace?(handler: () => PersistedWorkspaceRecord | null): () => void
   onCanChangeWorkspace?(handler: () => boolean): () => void
-  onOpenWorkspace?(handler: (request: WorkspaceOpenRequest, load?: WorkspaceOpenLoader) => Promise<boolean>): () => void
+  onOpenWorkspace?(handler: WorkspaceOpenHandler): () => void
   onCancelWorkspaceOpen?(handler: () => void): () => void
   onSave?(handler: () => Promise<boolean>): () => void
   onBeforeClose(handler: () => Promise<boolean>): () => void

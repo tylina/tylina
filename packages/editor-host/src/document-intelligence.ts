@@ -418,6 +418,7 @@ export interface DocumentLinkTargetForHitRequest {
 }
 
 export interface TylinaApi {
+  workspaceLinks?: import('./workspace-links').WorkspaceLinksApi
   engineOperations?: import('./engine-operations').EngineOperationsApi
   platform: string
   applicationUpdate: ApplicationUpdateApi

@@ -1,3 +1,4 @@
+import { createWorkspaceLinksPreload } from './workspace-links'
 import { invokeWorkspaceOperation } from './workspace-operation'
 import { EXTERNAL_AGENT_CONNECTION_CHANNEL } from '@tylina/editor-host/external-agent-connection'
 import { createEngineOperationsPreload } from './engine-operations'
@@ -68,6 +69,8 @@ import {
 } from '@tylina/editor-host/application-update'
 import { createDocumentIntelligencePreloadApi } from './document-intelligence'
 
+const workspaceLinks = createWorkspaceLinksPreload(ipcRenderer)
+
 const api: TylinaApi = {
   platform: process.platform,
   applicationUpdate: {
@@ -93,7 +96,9 @@ const api: TylinaApi = {
       )
     }
   },
+  workspaceLinks: workspaceLinks.api,
   applicationLifecycle: {
+    ...workspaceLinks.lifecycle,
     onBeforeClose(handler) {
       const listener = (_event: IpcRendererEvent, requestId: unknown): void => {
         if (typeof requestId !== 'number') return

@@ -1,3 +1,5 @@
+import { registerWorkspaceLinksIpc } from './workspace-links'
+import { WORKSPACE_LINK_CHANNELS } from '@tylina/editor-host/workspace-links'
 import { createDesktopEngineOperations } from './engine-operations'
 import { registerEditorTypographySettings } from './editor-typography'
 import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, shell } from 'electron'
@@ -456,6 +458,7 @@ const workspacePersistenceService = createWorkspacePersistenceService({
 })
 const workspaceGitAccess = setupWorkspaceGit(ipcMain, workspacePersistenceService, getEditorWindow)
 registerWorkspacePersistenceIpc(ipcMain, workspaceGitAccess.service)
+registerWorkspaceLinksIpc(ipcMain, workspaceGitAccess.service, getEditorWindow, () => resolveAppLocale(localePreference, app.getLocale()))
 registerWorkspaceHistoryIpc(ipcMain, workspaceHistoryService)
 registerWorkspaceTerminalIpc(ipcMain, workspaceTerminalService)
 registerWorkspaceAgentIpc(
@@ -764,6 +767,7 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenExportTool: () => showExportAction(EXPORT_CHANNELS.showTool),
         onOpenImportTool: () => showRendererAction(CONTENT_IMPORT_CHANNELS.showTool),
         onNewDraft: () => showRendererAction(APPLICATION_MENU_CHANNELS.newDraft),
+        onOpenRepository: () => showRendererAction(WORKSPACE_LINK_CHANNELS.show),
         onOpenWorkspaceItem: (kind) => showRendererAction(
           APPLICATION_MENU_CHANNELS.openWorkspaceItem,
           kind

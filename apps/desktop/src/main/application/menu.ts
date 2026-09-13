@@ -86,6 +86,7 @@ export function createApplicationMenuTemplate({
   onOpenImportTool,
   onNewDraft,
   onOpenWorkspaceItem,
+  onOpenRepository,
   onOpenRecentEntry,
   onSaveWorkspace,
   onSaveWorkspaceAs,
@@ -163,6 +164,7 @@ export function createApplicationMenuTemplate({
   onOpenExportTool: () => void
   onOpenImportTool: () => void
   onNewDraft: () => void
+  onOpenRepository?: () => void
   onOpenWorkspaceItem: (kind: 'file' | 'workspace') => void
   onOpenRecentEntry: (entry: PersistedRecentEntry) => void
   onSaveWorkspace: () => void
@@ -281,6 +283,7 @@ export function createApplicationMenuTemplate({
           label: translate(locale, 'menu.openFolder'),
           click: () => onOpenWorkspaceItem('workspace')
         },
+        ...(onOpenRepository ? [{ label: translate(locale, 'links.open'), click: onOpenRepository }] : []),
         {
           label: translate(locale, 'menu.openRecent'),
           submenu: createOpenRecentSubmenu({

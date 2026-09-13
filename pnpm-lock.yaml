@@ -549,6 +549,9 @@ importers:
       '@tylina/embed':
         specifier: workspace:*
         version: link:../embed
+      '@tylina/repository':
+        specifier: workspace:*
+        version: link:../repository
     devDependencies:
       '@types/node':
         specifier: ^26.1.0

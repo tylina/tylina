@@ -81,8 +81,8 @@ export function WorkspaceLinks() {
         <button type="button" aria-label={t('common.close')} onClick={close}><IconX size={17} /></button></header>
       {mode === 'open' ? <form className="workspaceLinksBody workspaceLinksOpenForm" onSubmit={(event) => { void submit(event) }}>
         <div className="workspaceLinksScroll">
-          <p className="workspaceLinksIntro">{t('links.description')}</p>
-          <RepositoryFields busy={busy} onPlatform={setPlatform} />
+          <p className="workspaceLinksIntro">{t(api.storage === 'filesystem' ? 'links.desktopDescription' : 'links.description')}</p>
+          <RepositoryFields storage={api.storage} busy={busy} onPlatform={setPlatform} />
           {busy && <p className="workspaceRepositoryProgress" role="status">{progress ? t('links.progress', progress) : t('links.opening')}</p>}
           {error && <div className="workspaceRepositoryFailure"><p role="alert" className="workspaceLinksError">{error}</p>
             {lastTarget.current && <button type="button" disabled={busy} onClick={() => { if (lastTarget.current) void open(lastTarget.current) }}>{t('links.retry')}</button>}

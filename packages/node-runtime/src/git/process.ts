@@ -17,8 +17,10 @@ export async function runGit(
   cwd: string,
   args: readonly string[],
   input?: Buffer,
-  extraEnv: NodeJS.ProcessEnv = {}
+  extraEnv: NodeJS.ProcessEnv = {},
+  signal?: AbortSignal
 ): Promise<Buffer> {
+  signal?.throwIfAborted()
   const env = gitEnvironment(extraEnv)
   const commandArgs = ['-c', 'core.fsmonitor=false', ...args]
   return new Promise((resolveOutput, reject) => {
@@ -28,6 +30,9 @@ export async function runGit(
       windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe']
     })
+    const abort = () => { child.kill('SIGKILL') }
+    signal?.addEventListener('abort', abort, { once: true })
+    if (signal?.aborted) abort()
     const stdout: Buffer[] = [], stderr: Buffer[] = []
     let stdoutBytes = 0, stderrBytes = 0, spawnError: Error | undefined, overflow = false
     const collect = (parts: Buffer[], bytes: number, chunk: Buffer) => {
@@ -45,6 +50,8 @@ export async function runGit(
     child.stdin.on('error', () => {})
     child.on('error', (error) => { spawnError = error })
     child.on('close', (code) => {
+      signal?.removeEventListener('abort', abort)
+      if (signal?.aborted) { reject(signal.reason); return }
       if (spawnError) { reject(normalizeSpawnError(spawnError)); return }
       if (overflow) { reject(new Error('Git command output exceeded the safety limit')); return }
       const errorOutput = Buffer.concat(stderr)

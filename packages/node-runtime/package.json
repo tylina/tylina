@@ -12,7 +12,8 @@
     "./git": "./src/git/index.ts",
     "./executables": "./src/executables.ts",
     "./tool-runtime": "./src/tool-runtime.ts",
-    "./uv-installer": "./src/uv-installer.ts"
+    "./uv-installer": "./src/uv-installer.ts",
+    "./repository-clone": "./src/git/repository-clone.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -21,7 +22,8 @@
   "dependencies": {
     "@tylina/editor-host": "workspace:*",
     "@tylina/document-intelligence": "workspace:*",
-    "@tylina/embed": "workspace:*"
+    "@tylina/embed": "workspace:*",
+    "@tylina/repository": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^26.1.0",
