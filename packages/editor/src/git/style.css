@@ -98,6 +98,12 @@ li[data-kind='deleted'] .gitChangeKind { color: var(--tylina-danger, #bc4c4c); }
 .gitModal > footer { display: flex; align-items: center; flex: none; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--tylina-border); }
 .gitModal > footer > span { flex: 1; color: var(--tylina-text-muted); font-size: calc(11px * var(--tylina-ui-scale, 1)); }
 .gitModal input, .gitModal select { min-width: 0; padding: 5px 7px; border: 1px solid var(--tylina-border); background: var(--tylina-surface); border-radius: 3px; }
+.editorToolWindow.gitPullPreparing { width: min(420px, calc(100vw - 32px)); }
+.gitPullPreparingBody { display: flex; align-items: center; gap: 12px; padding: 22px 16px; color: var(--tylina-text-muted); }
+.gitPullPreparingBody .gitProgress { flex: none; transform-origin: left; animation: gitPullProgress 850ms ease-in-out infinite alternate; }
+.gitPullPreparingBody p { margin: 0; }
+@keyframes gitPullProgress { from { opacity: .45; transform: scaleX(.3); } to { opacity: 1; transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .gitPullPreparingBody .gitProgress { animation: none; } }
 .editorToolWindow.gitBranches { width: min(420px, calc(100vw - 32px)); max-height: min(600px, calc(100dvh - 48px)); }
 .gitBranchSearch { display: grid; gap: 5px; padding: 12px 16px; }
 .gitBranchCreate { display: flex; align-items: end; gap: 8px; padding: 12px 16px 0; }

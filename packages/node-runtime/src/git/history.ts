@@ -113,7 +113,7 @@ async function summary(rootPath: string, commit: ParsedCommit) {
   }
 }
 
-async function readDiffSide(rootPath: string, entry: GitFileEntry | undefined, path: string) {
+export async function readDiffSide(rootPath: string, entry: GitFileEntry | undefined, path: string) {
   if (!entry) return null
   if (entry.mode === '160000') return { text: null, size: 0 }
   const type = (await runGit(rootPath, ['cat-file', '-t', entry.oid])).toString('ascii').trim()
@@ -126,7 +126,7 @@ async function readDiffSide(rootPath: string, entry: GitFileEntry | undefined, p
   return { text: decodeEditableUtf8Text(bytes, path), size }
 }
 
-function diffTrees(before: Map<string, GitFileEntry>, after: Map<string, GitFileEntry>): WorkspaceGitChange[] {
+export function diffTrees(before: Map<string, GitFileEntry>, after: Map<string, GitFileEntry>): WorkspaceGitChange[] {
   const changes: WorkspaceGitChange[] = []
   for (const path of new Set([...before.keys(), ...after.keys()])) {
     const left = before.get(path), right = after.get(path)

@@ -14,6 +14,7 @@ export interface GitTrackedUpstream {
   remote: string
   remoteRef: string
   oid: string
+  fetchUrl: string | null
   pushUrl: string | null
 }
 
@@ -24,7 +25,6 @@ export interface GitStatusSnapshot {
   head: string | null
   headRef: string | null
   branch: string | null
-  remote: string | null
   coreFileMode: boolean
   indexPath: string
   indexBytes: Buffer | null
@@ -60,12 +60,11 @@ export async function readGitStatus(input: string): Promise<GitStatusSnapshot | 
   ])
   const indexPath = resolveIndexPathFromOutput(rootPath, indexPathBytes)
   const indexBefore = await readOptionalFile(indexPath)
-  const [statusBytes, branchBytes, formatBytes, coreFileModeBytes, remoteBytes] = await Promise.all([
+  const [statusBytes, branchBytes, formatBytes, coreFileModeBytes] = await Promise.all([
     runGit(rootPath, ['status', '--porcelain=v2', '-z', '--untracked-files=all', '--no-renames']),
     optionalGit(rootPath, ['symbolic-ref', '--quiet', '--short', 'HEAD']),
     runGit(rootPath, ['rev-parse', '--show-object-format']),
-    optionalGit(rootPath, ['config', '--bool', '--get', 'core.filemode']),
-    readRemote(rootPath)
+    optionalGit(rootPath, ['config', '--bool', '--get', 'core.filemode'])
   ])
   const [indexAfter, headAfter, headRefAfter] = await Promise.all([
     readOptionalFile(indexPath),
@@ -142,7 +141,6 @@ export async function readGitStatus(input: string): Promise<GitStatusSnapshot | 
     head: headBefore?.toString('ascii').trim() || null,
     headRef: headRefBefore?.toString('utf8').trim() || null,
     branch: branchBytes?.toString('utf8').trim() || null,
-    remote: remoteBytes,
     coreFileMode,
     indexPath,
     indexBytes: indexBefore,
@@ -163,7 +161,9 @@ export async function gitStatus(input: string): Promise<{
     }, upstream: null }
   }
   const { commits, upstream } = await readUnpublishedState(snapshot)
-  const remote = upstream?.pushUrl ? sanitizeRemoteUrl(upstream.pushUrl) : snapshot.remote
+  const remote = upstream?.fetchUrl
+    ? sanitizeRemoteUrl(upstream.fetchUrl)
+    : await readRemote(snapshot.location.rootPath)
   return { status: {
     rootPath: snapshot.location.workspaceRoot,
     repoRootPath: snapshot.location.rootPath,
@@ -411,20 +411,36 @@ export async function readTrackedUpstream(
   const oid = await optionalGit(rootPath, ['rev-parse', '--verify', `${trackingRef}^{commit}`])
   const value = oid?.toString('ascii').trim()
   if (!value) return null
-  const pushUrl = remote === '.' || remote.startsWith('-')
-    ? null
-    : await readSinglePushUrl(rootPath, remote)
-  return { trackingRef, remote, remoteRef, oid: value, pushUrl }
+  const [fetchUrl, pushUrl] = remote === '.' || remote.startsWith('-')
+    ? [null, null]
+    : await Promise.all([
+      readSingleRemoteUrl(rootPath, remote),
+      readSinglePushUrl(rootPath, remote)
+    ])
+  return { trackingRef, remote, remoteRef, oid: value, fetchUrl, pushUrl }
+}
+
+async function readSingleRemoteUrl(rootPath: string, remote: string): Promise<string | null> {
+  const output = await optionalRemoteUrl(rootPath, ['remote', 'get-url', remote])
+  if (!output) return null
+  const value = output.toString('utf8').replace(/\r?\n$/, '')
+  return value && !/[\r\n\0]/.test(value) ? value : null
 }
 
 async function readSinglePushUrl(rootPath: string, remote: string): Promise<string | null> {
-  const names = (await optionalGit(rootPath, ['remote']))?.toString('utf8').trim().split(/\r?\n/).filter(Boolean) ?? []
-  if (!names.includes(remote)) return null
-  const output = await optionalGit(rootPath, ['remote', 'get-url', '--push', '--all', remote])
+  const output = await optionalRemoteUrl(rootPath, ['remote', 'get-url', '--push', '--all', remote])
   if (!output) return null
   const lines = output.toString('utf8').replace(/\r?\n$/, '').split(/\r?\n/)
   if (lines.length !== 1 || !lines[0] || /[\r\n\0]/.test(lines[0])) return null
   return lines[0]
+}
+
+async function optionalRemoteUrl(rootPath: string, args: string[]): Promise<Buffer | null> {
+  try { return await runGit(rootPath, args) }
+  catch (error) {
+    if (error instanceof GitCommandError && error.exitCode === 2) return null
+    throw error
+  }
 }
 
 function sanitizeRemoteUrl(value: string): string {

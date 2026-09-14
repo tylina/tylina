@@ -2,6 +2,7 @@ import type {
   WorkspaceGitApi,
   WorkspaceGitAuthor,
   WorkspaceGitDiff,
+  WorkspaceGitPullPreview,
   WorkspaceGitStatus
 } from '@tylina/editor-host/workspace-git'
 import { WORKSPACE_GIT_CHANNELS } from '@tylina/editor-host/workspace-git'
@@ -78,7 +79,24 @@ export function createWorkspaceGitPreloadApi(
       return invokeWorkspaceOperation<void>(WORKSPACE_GIT_CHANNELS.commit, request, ipcRenderer)
     },
     push(rootPath) {
-      return invokeWorkspaceOperation<void>(WORKSPACE_GIT_CHANNELS.push, { rootPath }, ipcRenderer)
+      return invokeCancellable(WORKSPACE_GIT_CHANNELS.push, { rootPath }, ipcRenderer)
+    },
+    async preparePull(rootPath) {
+      const response = await invokeWorkspaceOperation<{
+        completed: boolean
+        preview: WorkspaceGitPullPreview | null
+      }>(WORKSPACE_GIT_CHANNELS.preparePull, { rootPath }, ipcRenderer)
+      if (!response.completed) throw createAbortError()
+      return response.preview
+    },
+    pullDiff(request) {
+      return invokeWorkspaceOperation(WORKSPACE_GIT_CHANNELS.pullDiff, request, ipcRenderer)
+    },
+    applyPull(request) {
+      return invokeCancellable(WORKSPACE_GIT_CHANNELS.applyPull, request, ipcRenderer)
+    },
+    dismissPull(request) {
+      void ipcRenderer.invoke(WORKSPACE_GIT_CHANNELS.dismissPull, request).catch(() => undefined)
     },
     diff(request) {
       return invokeWorkspaceOperation<WorkspaceGitDiff>(WORKSPACE_GIT_CHANNELS.diff, request, ipcRenderer)
@@ -111,4 +129,13 @@ function createAbortError(): Error {
   const error = new Error('The operation was aborted')
   error.name = 'AbortError'
   return error
+}
+
+async function invokeCancellable(
+  channel: string,
+  request: unknown,
+  ipcRenderer: Pick<IpcRenderer, 'invoke'>
+): Promise<void> {
+  const completed = await invokeWorkspaceOperation<boolean>(channel, request, ipcRenderer)
+  if (!completed) throw createAbortError()
 }

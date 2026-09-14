@@ -10,6 +10,7 @@ import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-conte
 import { createNodeGitHistory } from './history'
 import { indexInfoRecord, updateIndexAtomically, updateIndexInfo, zeroOid } from './index-transaction'
 import { canonicalDirectory, locateRepository, runGit, runPreparedGitTransaction } from './process'
+import { createNodeGitPull } from './pull'
 import {
   assertGitlinkClean,
   gitBlobOid,
@@ -22,14 +23,16 @@ import {
   requireStatus,
   sameChange,
   validateGitPath,
-  type GitStatusSnapshot
+  type GitStatusSnapshot,
+  type GitTrackedUpstream
 } from './status'
 
 const BRANCH_PAGE_SIZE = 25
 const MAX_DIFF_TEXT_BYTES = 2 * 1024 * 1024
 
 export interface NodeWorkspaceGitService extends Required<Pick<WorkspaceGitApi,
-  'status' | 'initialize' | 'stage' | 'unstage' | 'commit' | 'diff' | 'author' | 'push' | 'branches' | 'openBranch'>> {
+  'status' | 'initialize' | 'stage' | 'unstage' | 'commit' | 'diff' | 'author' | 'push' |
+  'preparePull' | 'pullDiff' | 'applyPull' | 'dismissPull' | 'branches' | 'openBranch'>> {
   history: WorkspaceGitHistoryApi
   createBranch(request: { rootPath: string; name: string }): Promise<void>
   cancel(): void
@@ -40,7 +43,7 @@ interface LastStatus {
   revision: number
   head: string | null
   branch: string | null
-  upstream?: { remote: string; remoteRef: string; oid: string; pushUrl: string | null } | null
+  upstream?: GitTrackedUpstream | null
 }
 
 interface BranchView extends LastStatus {
@@ -52,11 +55,30 @@ export function createNodeWorkspaceGitService(): NodeWorkspaceGitService {
   const lastStatus = new Map<string, LastStatus>()
   const branchViews = new Map<string, BranchView>()
   const history = createNodeGitHistory()
-  let remoteOperation: AbortController | null = null
+  let activeOperation: AbortController | null = null
+  const operate = async <T>(task: (signal: AbortSignal) => Promise<T>): Promise<T> => {
+    if (activeOperation) throw new Error('Wait for the current Git operation to finish')
+    const operation = new AbortController()
+    activeOperation = operation
+    try { return await task(operation.signal) }
+    finally { if (activeOperation === operation) activeOperation = null }
+  }
+  const invalidate = (rootPath: string): void => {
+    lastStatus.delete(rootPath)
+    branchViews.delete(rootPath)
+  }
+  const pull = createNodeGitPull({
+    operate,
+    reviewed: (rootPath) => lastStatus.get(rootPath),
+    invalidate,
+    updateHead,
+    setAuthor: (author) => { cachedAuthor = { ...author } }
+  })
 
   return {
     localNative: true,
     history,
+    ...pull,
 
     async status(rootPath): Promise<WorkspaceGitStatus> {
       const { status, upstream } = await gitStatus(rootPath)
@@ -76,12 +98,7 @@ export function createNodeWorkspaceGitService(): NodeWorkspaceGitService {
         revision: status.revision,
         head: status.head,
         branch: status.branch,
-        upstream: upstream ? {
-          remote: upstream.remote,
-          remoteRef: upstream.remoteRef,
-          oid: upstream.oid,
-          pushUrl: upstream.pushUrl
-        } : null
+        upstream: upstream ? { ...upstream } : null
       })
       return status
     },
@@ -225,46 +242,50 @@ export function createNodeWorkspaceGitService(): NodeWorkspaceGitService {
 
     author() { return cachedAuthor ? { ...cachedAuthor } : null },
 
-    async push(rootPath) {
-      if (remoteOperation) throw new Error('Wait for the current Git network operation to finish')
-      const snapshot = await requireStatus(rootPath)
-      const key = snapshot.location.workspaceRoot
-      const reviewed = lastStatus.get(key)
-      assertStatusFresh(snapshot, reviewed)
-      if (!snapshot.head || !snapshot.headRef?.startsWith('refs/heads/')) {
-        throw new Error('Push requires a local branch with a tracked upstream')
-      }
-      const upstream = await readTrackedUpstream(snapshot.location.rootPath, snapshot.headRef)
-      if (!samePushTarget(reviewed.upstream, upstream)) {
-        throw new Error('The tracked upstream changed while you were reviewing it. Refresh and try again.')
-      }
-      if (!upstream || !upstream.pushUrl || upstream.remote === '.' || upstream.remote.startsWith('-') ||
-        !upstream.remoteRef.startsWith('refs/heads/')) {
-        throw new Error('Set one push destination for the tracked remote branch before pushing')
-      }
-      const unpublished = (await runGit(snapshot.location.rootPath, [
-        'rev-list', '--max-count=1', `${upstream.oid}..${snapshot.head}`
-      ])).toString('ascii').trim()
-      if (!unpublished) throw new Error('No local commits are ready to push')
+    push(rootPath) {
+      return operate(async (signal) => {
+        const snapshot = await requireStatus(rootPath)
+        const key = snapshot.location.workspaceRoot
+        const reviewed = lastStatus.get(key)
+        assertStatusFresh(snapshot, reviewed)
+        if (!snapshot.head || !snapshot.headRef?.startsWith('refs/heads/')) {
+          throw new Error('Push requires a local branch with a tracked upstream')
+        }
+        const upstream = await readTrackedUpstream(snapshot.location.rootPath, snapshot.headRef)
+        if (!samePushTarget(reviewed.upstream, upstream)) {
+          throw new Error('The tracked upstream changed while you were reviewing it. Refresh and try again.')
+        }
+        if (!upstream || !upstream.pushUrl || upstream.remote === '.' || upstream.remote.startsWith('-') ||
+          !upstream.remoteRef.startsWith('refs/heads/')) {
+          throw new Error('Set one push destination for the tracked remote branch before pushing')
+        }
+        const unpublished = (await runGit(snapshot.location.rootPath, [
+          'rev-list', '--max-count=1', `${upstream.oid}..${snapshot.head}`
+        ])).toString('ascii').trim()
+        if (!unpublished) throw new Error('No local commits are ready to push')
 
-      const operation = new AbortController()
-      remoteOperation = operation
-      try {
         await runGit(snapshot.location.rootPath, [
+          `--config-env=remote.${upstream.remote}.mirror=TYLINA_GIT_REMOTE_MIRROR`,
+          '-c', 'push.pushOption=',
           'push',
           '--porcelain',
           '--no-verify',
+          '--no-force',
+          '--no-mirror',
+          '--no-tags',
+          '--no-follow-tags',
+          '--no-prune',
+          '--no-signed',
+          '--recurse-submodules=no',
           upstream.remote,
           `${snapshot.headRef}:${upstream.remoteRef}`
-        ], undefined, {}, operation.signal)
-        lastStatus.delete(key)
-      } finally {
-        if (remoteOperation === operation) remoteOperation = null
-      }
+        ], undefined, { TYLINA_GIT_REMOTE_MIRROR: 'false' }, signal)
+        invalidate(key)
+      })
     },
 
     cancel() {
-      remoteOperation?.abort()
+      activeOperation?.abort()
     },
 
     async branches(rootPath, page) {
@@ -409,7 +430,7 @@ function sameRefs(left: Map<string, string>, right: Map<string, string>): boolea
 
 function samePushTarget(
   expected: LastStatus['upstream'],
-  current: { remote: string; remoteRef: string; oid: string; pushUrl: string | null } | null
+  current: GitTrackedUpstream | null
 ): boolean {
   if (!expected || !current) return expected === null && current === null
   return expected.remote === current.remote && expected.remoteRef === current.remoteRef &&
@@ -422,7 +443,13 @@ async function validateBranchName(rootPath: string, name: string): Promise<void>
   if (checked !== name) throw new Error('Enter a valid local branch name')
 }
 
-async function updateHead(snapshot: GitStatusSnapshot, nextOid: string, message: string): Promise<void> {
+async function updateHead(
+  snapshot: GitStatusSnapshot,
+  nextOid: string,
+  message: string,
+  validate?: () => Promise<void>,
+  verify?: { ref: string; oid: string }
+): Promise<void> {
   const rootPath = snapshot.location.rootPath
   let transaction: string
   if (!snapshot.headRef) {
@@ -433,6 +460,13 @@ async function updateHead(snapshot: GitStatusSnapshot, nextOid: string, message:
   } else {
     transaction = `start\nupdate ${snapshot.headRef} ${nextOid} ${snapshot.head ?? zeroOid(snapshot.objectFormat)}\n`
   }
+  if (verify) {
+    if (!verify.ref.startsWith('refs/') || /[\s\0]/.test(verify.ref) ||
+      !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(verify.oid)) {
+      throw new Error('Git returned an invalid reference verification target')
+    }
+    transaction += `verify ${verify.ref} ${verify.oid}\n`
+  }
   await runPreparedGitTransaction(rootPath, ['update-ref', '-m', message, '--stdin'], transaction, async () => {
     const [head, headRef] = await Promise.all([
       optionalGit(rootPath, ['rev-parse', '--verify', 'HEAD']),
@@ -442,6 +476,7 @@ async function updateHead(snapshot: GitStatusSnapshot, nextOid: string, message:
       || (headRef?.toString('utf8').trim() || null) !== snapshot.headRef) {
       throw new Error('Git branch or HEAD changed while the commit was being prepared. Refresh and try again.')
     }
+    await validate?.()
   })
 }
 

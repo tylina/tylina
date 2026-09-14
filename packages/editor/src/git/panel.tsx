@@ -87,7 +87,7 @@ export function GitPanel({ api, rootPath, prepareMutation, headerActions }: {
   }
   return <div className="gitPanel" ref={panel} aria-busy={busy}>
     <GitSync api={api} status={status} busy={busy} run={run} refresh={refresh} connect={() => setAccountOpen(true)}
-      prepareBranchSwitch={prepareMutation}
+      prepareMutation={prepareMutation}
       headerActions={headerActions}
       onHistory={api.history && openHistory ? () => openHistory(rootPath) : undefined} />
     {error ? <p className="gitError" role="alert">{error}</p> : null}

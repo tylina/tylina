@@ -285,8 +285,9 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       未支持或超过预算时明确返回错误，私有仓库路径纳入认证流程验收。
 - [ ] 完成 GitLab 账户与认证同步，保留精确本地 Git 历史并在应用远端修改前供用户审阅；
       各 provider 独立验收，尚未支持的账户、pull、push 由 host capability 隐藏。
-- [ ] 为 Electron 接入新仓库发布与审阅式拉取；
-      用实际 GitHub 仓库验收已有 upstream 推送的系统凭据、取消与失败恢复，HTTP fixture 不代替线上验收。
+- [ ] 为 Electron 接入新仓库发布；
+      用实际 GitHub 仓库验收已有 upstream 推送与审阅式拉取的系统凭据、取消和失败恢复，
+      覆盖支持的系统 Git 版本、changed submodule 与多 merge base 提示；HTTP fixture 不代替线上验收。
 - [ ] 完成离线缓存升级与未版本化静态资源的命名空间策略；
       验收跨部署更新和离线复用期间按需加载的工具与资源。
 

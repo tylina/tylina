@@ -151,7 +151,7 @@ export function createGitPull(context: {
         ...(current.mainFilePath !== workspace.mainFilePath ? { mainFilePath: workspace.mainFilePath } : {}) })
       changed(rootPath)
     }) },
-    dismissPull(id) { if (prepared?.id === id) prepared = null }
+    dismissPull({ id }) { if (prepared?.id === id) prepared = null }
   }
   return { api, reset() { prepared = null } }
 }

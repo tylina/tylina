@@ -85,6 +85,129 @@ describe('native Git panel', () => {
     })
     expect(api.cancel).toHaveBeenCalledOnce()
   })
+
+  test('persists the canonical workspace before a native pull review', async () => {
+    const current = status(3, [])
+    current.remote = 'https://example.test/repository.git'
+    const api = createApi(current)
+    api.preparePull = vi.fn(async () => null)
+    const prepare = vi.fn(async () => false)
+    await render(api, prepare)
+
+    await act(async () => {
+      button('Pull…').click()
+      await flushPromises()
+    })
+
+    expect(prepare).toHaveBeenCalledWith('/workspace')
+    expect(api.preparePull).not.toHaveBeenCalled()
+    expect(container?.textContent).toContain('Save or resolve the current workspace before using Git.')
+  })
+
+  test('reviews the refreshed Git snapshot after canonical pull persistence', async () => {
+    const current = status(4, [])
+    current.remote = 'https://example.test/repository.git'
+    const api = createApi(current)
+    api.preparePull = vi.fn(async () => null)
+    const prepare = vi.fn(async () => true)
+    await render(api, prepare)
+
+    await act(async () => {
+      button('Pull…').click()
+      await flushPromises()
+    })
+
+    const prepareOrder = vi.mocked(api.preparePull).mock.invocationCallOrder[0]!
+    expect(vi.mocked(api.status).mock.invocationCallOrder.filter((order) => order < prepareOrder).length)
+      .toBeGreaterThanOrEqual(2)
+  })
+
+  test('blocks document focus while preparing a pull and cancels the active fetch', async () => {
+    const current = status(5, [])
+    current.remote = 'https://example.test/repository.git'
+    const api = createApi(current)
+    let finishPull!: (preview: null) => void
+    api.preparePull = vi.fn(() => new Promise<null>((resolve) => { finishPull = resolve }))
+    await render(api, vi.fn(async () => true))
+
+    await act(async () => {
+      button('Pull…').click()
+      await flushPromises()
+    })
+
+    const dialog = document.body.querySelector<HTMLElement>('[aria-modal="true"]')
+    expect(dialog?.textContent).toContain('Preparing remote changes…')
+    expect(dialog?.contains(document.activeElement)).toBe(true)
+
+    await act(async () => {
+      dialogButton('Cancel').click()
+      finishPull(null)
+      await flushPromises()
+    })
+
+    expect(api.cancel).toHaveBeenCalledOnce()
+    expect(document.body.querySelector('[aria-modal="true"]')).toBeNull()
+    expect(container?.textContent).not.toContain('The remote branch is up to date.')
+  })
+
+  test('does not mistake a prototype-shaped conflict filename for a resolution', async () => {
+    const current = status(6, [])
+    current.remote = 'https://example.test/repository.git'
+    const api = createApi(current)
+    api.preparePull = vi.fn(async () => ({
+      id: 'pull-prototype-path',
+      rootPath: '/workspace',
+      remoteCommit: 'b'.repeat(40),
+      mergeCommit: true,
+      changes: [],
+      conflicts: [{
+        path: 'toString',
+        kind: 'content' as const,
+        base: ['toString'],
+        local: ['toString'],
+        remote: ['toString']
+      }]
+    }))
+    api.pullDiff = vi.fn(async () => ({
+      path: 'toString',
+      before: { text: 'local\n', size: 6 },
+      after: { text: 'remote\n', size: 7 },
+      suggestion: 'local\nremote\n'
+    }))
+    api.applyPull = vi.fn(async () => undefined)
+    await render(api, vi.fn(async () => true))
+
+    await act(async () => {
+      button('Pull…').click()
+      await flushPromises()
+    })
+
+    const review = document.body.querySelector<HTMLElement>('[aria-label="Review remote changes"]')
+    const apply = Array.from(review!.querySelectorAll('button')).find((item) => item.textContent === 'Apply pull')!
+    expect(review?.textContent).toContain('1 unresolved')
+    expect(apply.disabled).toBe(true)
+  })
+
+  test('a cancelled persistence step never starts the native fetch', async () => {
+    const current = status(7, [])
+    current.remote = 'https://example.test/repository.git'
+    const api = createApi(current)
+    api.preparePull = vi.fn(async () => null)
+    let finishSave!: (saved: boolean) => void
+    const prepare = vi.fn(() => new Promise<boolean>((resolve) => { finishSave = resolve }))
+    await render(api, prepare)
+
+    await act(async () => {
+      button('Pull…').click()
+      await flushPromises()
+      dialogButton('Cancel').click()
+      finishSave(true)
+      await flushPromises()
+    })
+
+    expect(api.cancel).toHaveBeenCalledOnce()
+    expect(api.preparePull).not.toHaveBeenCalled()
+  })
 })
 
 async function render(
@@ -145,6 +268,11 @@ function change(after: string): WorkspaceGitChange {
 function button(name: string): HTMLButtonElement {
   return Array.from(container!.querySelectorAll('button'))
     .find((item) => item.getAttribute('aria-label') === name || item.textContent === name)!
+}
+
+function dialogButton(name: string): HTMLButtonElement {
+  return Array.from(document.body.querySelectorAll('button'))
+    .find((item) => item.closest('[aria-modal="true"]') && item.textContent === name)!
 }
 
 async function flushPromises(): Promise<void> {

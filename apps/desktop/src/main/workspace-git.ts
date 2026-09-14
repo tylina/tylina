@@ -6,6 +6,8 @@ import {
   type WorkspaceGitChange,
   type WorkspaceGitDiff,
   type WorkspaceGitHistoryCursor,
+  type WorkspaceGitMergeChoice,
+  type WorkspaceGitPullPreview,
   type WorkspaceGitStatus
 } from '@tylina/editor-host/workspace-git'
 import { createNodeWorkspaceGitService, type NodeWorkspaceGitService } from '@tylina/node-runtime/git'
@@ -111,8 +113,64 @@ export function registerWorkspaceGitIpc(
       await access.runMutation(root, () => service.push(root.realRootPath))
     } catch (error) {
       if (!isAbortError(error)) throw error
+      notifyChanged(event, root.workspaceRootPath)
+      return false
     }
     notifyChanged(event, root.workspaceRootPath)
+    return true
+  })
+  ipcMain.handle(WORKSPACE_GIT_CHANNELS.preparePull, async (event, input: unknown) => {
+    const request = asObject(input)
+    const root = await authorized(event, request.rootPath)
+    try {
+      const preview = await access.runMutation(root, () => service.preparePull(root.realRootPath))
+      notifyChanged(event, root.workspaceRootPath)
+      return {
+        completed: true,
+        preview: preview ? { ...preview, rootPath: root.workspaceRootPath } : null
+      } satisfies { completed: true; preview: WorkspaceGitPullPreview | null }
+    } catch (error) {
+      if (!isAbortError(error)) throw error
+      notifyChanged(event, root.workspaceRootPath)
+      return { completed: false, preview: null }
+    }
+  })
+  ipcMain.handle(WORKSPACE_GIT_CHANNELS.pullDiff, async (event, input: unknown) => {
+    const request = asObject(input)
+    const root = await authorized(event, request.rootPath)
+    const id = asNonEmptyString(request.id, 'pull preview')
+    const path = asRawNonEmptyString(request.path, 'pull path')
+    const side = request.side === undefined || request.side === 'local' || request.side === 'remote' || request.side === 'base'
+      ? request.side
+      : invalid('pull side')
+    return service.pullDiff({ id, rootPath: root.realRootPath, path, ...(side ? { side } : {}) })
+  })
+  ipcMain.handle(WORKSPACE_GIT_CHANNELS.applyPull, async (event, input: unknown) => {
+    const request = asObject(input)
+    const root = await authorized(event, request.rootPath)
+    const id = asNonEmptyString(request.id, 'pull preview')
+    const choices = asPullChoices(request.choices)
+    const author = asAuthorShape(request.author)
+    try {
+      await access.runMutation(root, () => service.applyPull({
+        id, rootPath: root.realRootPath, choices, author
+      }))
+    } catch (error) {
+      if (!isAbortError(error)) throw error
+      notifyChanged(event, root.workspaceRootPath)
+      return false
+    }
+    notifyChanged(event, root.workspaceRootPath)
+    notifyWorkspaceFilesChanged(event, root.workspaceRootPath)
+    return true
+  })
+  ipcMain.handle(WORKSPACE_GIT_CHANNELS.dismissPull, async (event, input: unknown) => {
+    const request = asObject(input)
+    const root = await authorized(event, request.rootPath)
+    service.dismissPull({
+      id: asNonEmptyString(request.id, 'pull preview'),
+      rootPath: root.realRootPath
+    })
   })
   ipcMain.handle(WORKSPACE_GIT_CHANNELS.cancel, async (event) => {
     assertTrustedMainFrame(event, getEditorWindow)
@@ -145,7 +203,7 @@ export function registerWorkspaceGitIpc(
     const request = asObject(input)
     const root = await authorized(event, request.rootPath)
     const oid = asNonEmptyString(request.oid, 'commit ID')
-    const path = asNonEmptyString(request.path, 'file path')
+    const path = asRawNonEmptyString(request.path, 'file path')
     return service.history.diff({ rootPath: root.realRootPath, oid, path, ...asParent(request.parent) })
   })
   ipcMain.handle(WORKSPACE_GIT_CHANNELS.branches, async (event, input: unknown) => {
@@ -267,9 +325,39 @@ function asAuthor(value: unknown): WorkspaceGitAuthor {
   return { name: author.name.trim(), email: author.email.trim() }
 }
 
+function asAuthorShape(value: unknown): WorkspaceGitAuthor {
+  const author = asObject(value)
+  if (typeof author.name !== 'string' || typeof author.email !== 'string') return invalid('author')
+  return { name: author.name, email: author.email }
+}
+
+function asPullChoices(value: unknown): Record<string, WorkspaceGitMergeChoice> {
+  const input = asObject(value)
+  const entries = Object.entries(input)
+  if (entries.length > 100_000) return invalid('pull choices')
+  const choices = Object.create(null) as Record<string, WorkspaceGitMergeChoice>
+  for (const [path, choice] of entries) {
+    if (!path) return invalid('pull choice path')
+    if (choice === 'local' || choice === 'remote' || choice === 'base') choices[path] = choice
+    else {
+      const manual = asObject(choice)
+      if (typeof manual.text !== 'string' || Buffer.byteLength(manual.text) > 2 * 1024 * 1024) {
+        return invalid('pull choice')
+      }
+      choices[path] = { text: manual.text }
+    }
+  }
+  return choices
+}
+
 function asNonEmptyString(value: unknown, name: string): string {
   if (typeof value !== 'string' || !value.trim()) return invalid(name)
   return value.trim()
+}
+
+function asRawNonEmptyString(value: unknown, name: string): string {
+  if (typeof value !== 'string' || !value) return invalid(name)
+  return value
 }
 
 function isHistoryCursor(value: unknown): value is WorkspaceGitHistoryCursor {

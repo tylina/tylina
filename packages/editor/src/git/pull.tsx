@@ -17,34 +17,37 @@ export function GitPull({ api, preview, returnFocus, onClose, onApplied }: {
   const t = useGitLocale(), ref = useRef<HTMLElement>(null)
   const items = [...preview.conflicts.map((conflict) => ({ path: conflict.path, conflict })), ...preview.changes.map(({ path }) => ({ path, conflict: null }))]
   const [selected, setSelected] = useState(items[0]?.path ?? ''), [file, setFile] = useState(selected)
-  const [side, setSide] = useState<'remote' | 'base'>('remote'), [choices, setChoices] = useState<Record<string, WorkspaceGitMergeChoice>>({})
+  const [side, setSide] = useState<'remote' | 'base'>('remote')
+  const [choices, setChoices] = useState<Record<string, WorkspaceGitMergeChoice>>(emptyRecord)
   const [diff, setDiff] = useState<(WorkspaceGitDiff & { suggestion?: string }) | null>(null)
-  const [drafts, setDrafts] = useState<Record<string, string>>({}), [editing, setEditing] = useState(false)
+  const [drafts, setDrafts] = useState<Record<string, string>>(emptyRecord), [editing, setEditing] = useState(false)
   const [busy, setBusy] = useState(false), [loading, setLoading] = useState(false), [error, setError] = useState('')
   const [author, setAuthor] = useState(() => api.author() ?? { name: '', email: '' })
   const [editingAuthor, setEditingAuthor] = useState(() => !api.author())
   useDialogFocus(true, ref, () => { if (busy) api.cancel(); else onClose() }, returnFocus)
   const conflict = items.find(({ path }) => path === selected)?.conflict
-  const unresolved = preview.conflicts.filter(({ path }) => !choices[path]).length
+  const selectedChoice = ownValue(choices, selected)
+  const selectedDraft = ownValue(drafts, selected)
+  const unresolved = preview.conflicts.filter(({ path }) => !hasOwn(choices, path)).length
   useEffect(() => {
     if (!file) return
     let live = true
-    setLoading(true); setDiff(null)
-    void api.pullDiff!({ id: preview.id, path: file, side }).then((result) => { if (live) setDiff(result) })
+    setLoading(true); setDiff(null); setError('')
+    void api.pullDiff!({ id: preview.id, rootPath: preview.rootPath, path: file, side }).then((result) => { if (live) setDiff(result) })
       .catch((error: unknown) => { if (live) setError(error instanceof Error ? error.message : String(error)) })
       .finally(() => { if (live) setLoading(false) })
     return () => { live = false }
   }, [api, preview.id, file, side])
-  const choose = (choice: WorkspaceGitMergeChoice) => setChoices((old) => ({ ...old, [selected]: choice }))
+  const choose = (choice: WorkspaceGitMergeChoice) => setChoices((old) => withValue(old, selected, choice))
   const edit = () => {
     if (diff?.suggestion === undefined) return
-    setDrafts((old) => ({ ...old, [selected]: old[selected] ?? diff.suggestion! }))
-    setChoices((old) => { const next = { ...old }; delete next[selected]; return next })
+    setDrafts((old) => hasOwn(old, selected) ? old : withValue(old, selected, diff.suggestion!))
+    setChoices((old) => withoutValue(old, selected))
     setEditing(true)
   }
   const apply = async () => {
     setBusy(true); setError('')
-    try { await api.applyPull!({ id: preview.id, choices, author }); onApplied() }
+    try { await api.applyPull!({ id: preview.id, rootPath: preview.rootPath, choices, author }); onApplied() }
     catch (error) { if (!(error instanceof Error && error.name === 'AbortError')) setError(error instanceof Error ? error.message : String(error)) }
     finally { setBusy(false) }
   }
@@ -58,12 +61,12 @@ export function GitPull({ api, preview, returnFocus, onClose, onApplied }: {
       <div className="gitPullBody">
         <nav aria-label={t.remoteChanges}><ul>{items.map(({ path, conflict }) => <li key={path}>
           <button type="button" aria-current={selected === path ? 'true' : undefined} disabled={busy} onClick={() => { setSelected(path); setFile(path); setEditing(false) }}>
-            <span>{path}</span>{conflict ? choices[path] ? <IconCheck size={14} aria-label={t.resolved} /> : <small>{t.conflict}</small> : null}
+            <span>{path}</span>{conflict ? hasOwn(choices, path) ? <IconCheck size={14} aria-label={t.resolved} /> : <small>{t.conflict}</small> : null}
           </button></li>)}</ul></nav>
         <div className="gitPullDetail">
           {conflict ? <div className="gitConflictActions">
             <div className="gitConflictToolbar"><label>{t.resolution}<select aria-label={t.resolution} disabled={busy}
-              value={editing || typeof choices[selected] === 'object' ? 'manual' : choices[selected] as string ?? ''}
+              value={editing || typeof selectedChoice === 'object' ? 'manual' : selectedChoice ?? ''}
               onChange={(event) => { const value = event.currentTarget.value; if (value === 'manual') edit(); else { choose(value as 'local' | 'remote' | 'base'); setEditing(false) } }}>
               <option value="" disabled>{t.chooseResolution}</option>
               {(['local', 'remote', 'base'] as const).map((choice) => <option key={choice} value={choice}>{t[`use_${choice}`]}</option>)}
@@ -74,18 +77,19 @@ export function GitPull({ api, preview, returnFocus, onClose, onApplied }: {
                 {editing ? <IconArrowsDiff size={16} /> : <IconCode size={16} />}</button> : null}
             </div>
             <p>{t[conflict.kind]}</p>
-            {conflict.kind === 'file-directory' ? <label>{t.compareFile}<select value={file} onChange={(event) => setFile(event.currentTarget.value)}>
+            {conflict.kind === 'file-directory' || conflict.kind === 'rename' ? <label>{t.compareFile}<select value={file} disabled={busy} onChange={(event) => setFile(event.currentTarget.value)}>
               {[...new Set([conflict.path, ...conflict.local, ...conflict.remote, ...conflict.base])].map((path) => <option key={path}>{path}</option>)}</select></label> : null}
             {!editing ? <div><label>{t.compareWith}<select value={side} disabled={busy} onChange={(event) => { setSide(event.currentTarget.value as typeof side); setEditing(false) }}>
               <option value="remote">{t.remoteVersion}</option><option value="base">{t.baseVersion}</option></select></label>
               </div> : null}
           </div> : null}
           {editing ? <><p className="gitMergeHint">{t.editHint}</p>
-            <Suspense fallback={<p className="gitEmpty">{t.loading}</p>}><MergeEditor key={selected} label={t.mergeDraft} initial={drafts[selected]} disabled={busy} onChange={(text) => {
-              setDrafts((old) => ({ ...old, [selected]: text }))
-              setChoices((old) => { const next = { ...old }; delete next[selected]; return next })
+            <Suspense fallback={<p className="gitEmpty">{t.loading}</p>}><MergeEditor key={selected} path={selected}
+              label={t.mergeDraft} initial={selectedDraft ?? ''} disabled={busy} onChange={(text) => {
+              setDrafts((old) => withValue(old, selected, text))
+              setChoices((old) => withoutValue(old, selected))
             }} /></Suspense>
-            <button className="gitUseEdited" type="button" disabled={busy} aria-pressed={typeof choices[selected] === 'object'} onClick={() => choose({ text: drafts[selected] })}>{t.useEdited}</button>
+            <button className="gitUseEdited" type="button" disabled={busy} aria-pressed={typeof selectedChoice === 'object'} onClick={() => choose({ text: selectedDraft ?? '' })}>{t.useEdited}</button>
           </> : loading ? <p className="gitEmpty" role="status">{t.loading}</p> : diff ? <><p className="gitMergeHint">{t.localVersion} → {side === 'base' ? t.baseVersion : t.remoteVersion}</p><GitDiffContent diff={diff} /></> : <p className="gitEmpty">{t.noFileChanges}</p>}
         </div>
       </div>
@@ -99,4 +103,29 @@ export function GitPull({ api, preview, returnFocus, onClose, onApplied }: {
           onClick={() => void apply()}>{busy ? t.applying : t.applyPull}</button></footer>
     </section>
   </div>, document.body)
+}
+
+function emptyRecord<T>(): Record<string, T> {
+  return Object.create(null) as Record<string, T>
+}
+
+function hasOwn<T>(record: Record<string, T>, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(record, key)
+}
+
+function ownValue<T>(record: Record<string, T>, key: string): T | undefined {
+  return hasOwn(record, key) ? record[key] : undefined
+}
+
+function withValue<T>(record: Record<string, T>, key: string, value: T): Record<string, T> {
+  const next = Object.assign(emptyRecord<T>(), record)
+  next[key] = value
+  return next
+}
+
+function withoutValue<T>(record: Record<string, T>, key: string): Record<string, T> {
+  if (!hasOwn(record, key)) return record
+  const next = Object.assign(emptyRecord<T>(), record)
+  delete next[key]
+  return next
 }

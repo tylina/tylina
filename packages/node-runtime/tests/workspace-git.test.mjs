@@ -180,6 +180,7 @@ test('native status and push follow the configured upstream without forcing dive
   const remote = join(temporary, 'remote.git')
   const decoy = join(temporary, 'decoy.git')
   const root = join(temporary, 'repo')
+  const trackedRemote = 'publish=target'
   await mkdir(root)
   git(temporary, 'init', '--quiet', '--bare', remote)
   git(temporary, 'init', '--quiet', '--bare', decoy)
@@ -189,8 +190,8 @@ test('native status and push follow the configured upstream without forcing dive
   git(root, 'add', '--', 'main.typ')
   git(root, 'commit', '-m', 'published')
   git(root, 'remote', 'add', 'origin', decoy)
-  git(root, 'remote', 'add', 'publish', remote)
-  git(root, 'push', '--quiet', '--set-upstream', 'publish', 'main')
+  git(root, 'remote', 'add', trackedRemote, remote)
+  git(root, 'push', '--quiet', '--set-upstream', trackedRemote, 'main')
   git(root, 'push', '--quiet', 'origin', 'main')
 
   const service = createNodeWorkspaceGitService()
@@ -202,39 +203,46 @@ test('native status and push follow the configured upstream without forcing dive
 
   await writeFile(join(root, 'main.typ'), 'local\n')
   git(root, 'commit', '-am', 'local')
+  git(root, 'tag', '-a', 'local-only-tag', '-m', 'local only')
+  git(root, 'branch', 'private-only-branch')
+  git(root, 'config', 'push.followTags', 'true')
+  git(root, 'config', 'push.pushOption', 'unexpected-server-action')
+  git(root, 'config', `remote.${trackedRemote}.mirror`, 'true')
   status = await service.status(root)
   assert.deepEqual(status.commits.map(({ message }) => message), ['local\n'])
   assert.equal(status.outgoing, true)
   assert.equal((await service.history.read({ rootPath: root, oid: status.head })).commit.unpublished, true)
 
-  git(root, 'remote', 'set-url', 'publish', decoy)
+  git(root, 'remote', 'set-url', trackedRemote, decoy)
   await assert.rejects(service.push(root), /tracked upstream changed/)
-  git(root, 'remote', 'set-url', 'publish', remote)
+  git(root, 'remote', 'set-url', trackedRemote, remote)
   status = await service.status(root)
 
-  git(root, 'remote', 'set-url', '--add', '--push', 'publish', remote)
-  git(root, 'remote', 'set-url', '--add', '--push', 'publish', decoy)
+  git(root, 'remote', 'set-url', '--add', '--push', trackedRemote, remote)
+  git(root, 'remote', 'set-url', '--add', '--push', trackedRemote, decoy)
   status = await service.status(root)
   assert.equal(status.outgoing, false)
   await assert.rejects(service.push(root), /one push destination/)
-  git(root, 'config', '--unset-all', 'remote.publish.pushurl')
+  git(root, 'config', '--unset-all', `remote.${trackedRemote}.pushurl`)
   status = await service.status(root)
 
   git(root, 'branch', '--set-upstream-to', 'origin/main')
   await assert.rejects(service.push(root), /tracked upstream changed/)
-  git(root, 'branch', '--set-upstream-to', 'publish/main')
+  git(root, 'branch', '--set-upstream-to', `${trackedRemote}/main`)
   status = await service.status(root)
 
-  git(root, 'update-ref', 'refs/remotes/publish/main', status.head)
+  git(root, 'update-ref', `refs/remotes/${trackedRemote}/main`, status.head)
   await assert.rejects(service.push(root), /tracked upstream changed/)
-  git(root, 'update-ref', 'refs/remotes/publish/main', published)
+  git(root, 'update-ref', `refs/remotes/${trackedRemote}/main`, published)
   status = await service.status(root)
 
-  const trackingBeforeLostAcknowledgment = git(root, 'rev-parse', 'refs/remotes/publish/main')
-  git(root, 'push', '--quiet', remote, 'HEAD:refs/heads/main')
-  assert.equal(git(root, 'rev-parse', 'refs/remotes/publish/main'), trackingBeforeLostAcknowledgment)
+  const trackingBeforeLostAcknowledgment = git(root, 'rev-parse', `refs/remotes/${trackedRemote}/main`)
+  git(root, '-c', 'push.pushOption=', 'push', '--quiet', '--no-follow-tags', remote, 'HEAD:refs/heads/main')
+  assert.equal(git(root, 'rev-parse', `refs/remotes/${trackedRemote}/main`), trackingBeforeLostAcknowledgment)
   await service.push(root)
   assert.equal(git(remote, 'rev-parse', 'refs/heads/main'), status.head)
+  assert.notEqual(gitMayFail(remote, 'show-ref', '--verify', 'refs/tags/local-only-tag').status, 0)
+  assert.notEqual(gitMayFail(remote, 'show-ref', '--verify', 'refs/heads/private-only-branch').status, 0)
   status = await service.status(root)
   assert.equal(status.outgoing, false)
   assert.deepEqual(status.commits, [])
@@ -260,6 +268,390 @@ test('native status and push follow the configured upstream without forcing dive
   await assert.rejects(service.push(root), /fetch first|non-fast-forward|rejected/i)
   assert.equal(git(remote, 'rev-parse', 'refs/heads/main'), remoteHead)
   assert.equal(git(root, 'rev-parse', 'HEAD'), localHead)
+})
+
+test('native pull reviews a fast-forward before applying it and preserves obstructing ignored files', async () => {
+  const temporary = await temporaryDirectory()
+  const remote = join(temporary, 'remote.git')
+  const root = join(temporary, 'repo')
+  const other = join(temporary, 'other')
+  await mkdir(root)
+  git(temporary, 'init', '--quiet', '--bare', remote)
+  git(root, 'init', '--quiet', '-b', 'main')
+  await setAuthor(root)
+  await writeFile(join(root, '.gitignore'), 'build/\n')
+  await writeFile(join(root, 'main.typ'), 'base\n')
+  git(root, 'add', '--', '.gitignore', 'main.typ')
+  git(root, 'commit', '-m', 'base')
+  git(root, 'remote', 'add', 'origin', remote)
+  git(root, 'push', '--quiet', '--set-upstream', 'origin', 'main')
+  git(temporary, 'clone', '--quiet', '--branch', 'main', remote, other)
+  await setAuthor(other)
+  await writeFile(join(other, 'main.typ'), Buffer.from('\ufeffremote\r\n'))
+  await writeFile(join(other, 'notes.typ'), 'incoming\n')
+  git(other, 'add', '--', 'main.typ', 'notes.typ')
+  git(other, 'commit', '-m', 'remote update')
+  git(other, 'push', '--quiet')
+
+  const service = createNodeWorkspaceGitService()
+  await service.status(root)
+  git(root, 'remote', 'set-url', 'origin', other)
+  await assert.rejects(service.preparePull(root), /tracked upstream changed/)
+  git(root, 'remote', 'set-url', 'origin', remote)
+  await service.status(root)
+  const localHead = git(root, 'rev-parse', 'HEAD')
+  git(root, 'tag', 'keep-local-tag', localHead)
+  git(root, 'config', 'fetch.prune', 'true')
+  git(root, 'config', 'fetch.pruneTags', 'true')
+  const preview = await service.preparePull(root)
+  assert.ok(preview)
+  assert.equal(preview.mergeCommit, false)
+  assert.deepEqual(preview.changes.map(({ path }) => path), ['main.typ', 'notes.typ'])
+  assert.deepEqual(preview.conflicts, [])
+  assert.equal(git(root, 'rev-parse', 'HEAD'), localHead)
+  assert.equal(git(root, 'rev-parse', 'refs/tags/keep-local-tag'), localHead)
+  assert.deepEqual(await readFile(join(root, 'main.typ')), Buffer.from('base\n'))
+  const comparison = await service.pullDiff({
+    id: preview.id, rootPath: root, path: 'main.typ', side: 'remote'
+  })
+  assert.equal(comparison.before.text, 'base\n')
+  assert.equal(comparison.after.text, '\ufeffremote\r\n')
+
+  service.dismissPull({ id: preview.id, rootPath: root })
+  await assert.rejects(service.pullDiff({
+    id: preview.id, rootPath: root, path: 'main.typ', side: 'remote'
+  }), /preview expired/)
+  await service.status(root)
+  const next = await service.preparePull(root)
+  assert.ok(next)
+  await service.applyPull({
+    id: next.id,
+    rootPath: root,
+    choices: {},
+    author: { name: '', email: '' }
+  })
+  assert.equal(git(root, 'rev-parse', 'HEAD'), git(remote, 'rev-parse', 'refs/heads/main'))
+  assert.deepEqual(await readFile(join(root, 'main.typ')), Buffer.from('\ufeffremote\r\n'))
+  assert.equal(git(root, 'status', '--porcelain'), '')
+
+  await mkdir(join(root, 'build'))
+  await writeFile(join(root, 'build/cache.typ'), 'keep local ignored bytes\n')
+  git(other, 'pull', '--quiet', '--ff-only')
+  await mkdir(join(other, 'build'))
+  await writeFile(join(other, 'build/cache.typ'), 'remote tracked bytes\n')
+  git(other, 'add', '--force', '--', 'build/cache.typ')
+  git(other, 'commit', '-m', 'track ignored path')
+  git(other, 'push', '--quiet')
+  await service.status(root)
+  await assert.rejects(service.preparePull(root), /ignored file.*build\/cache\.typ/i)
+  assert.equal(await readFile(join(root, 'build/cache.typ'), 'utf8'), 'keep local ignored bytes\n')
+})
+
+test('native pull never overwrites a tracked edit hidden by index flags', async () => {
+  const temporary = await temporaryDirectory()
+  for (const flag of ['--assume-unchanged', '--skip-worktree']) {
+    const name = flag.slice(2)
+    const remote = join(temporary, `${name}-remote.git`)
+    const root = join(temporary, `${name}-repo`)
+    const other = join(temporary, `${name}-other`)
+    await mkdir(root)
+    git(temporary, 'init', '--quiet', '--bare', remote)
+    git(root, 'init', '--quiet', '-b', 'main')
+    await setAuthor(root)
+    await writeFile(join(root, 'main.typ'), 'base\n')
+    git(root, 'add', '--', 'main.typ')
+    git(root, 'commit', '-m', 'base')
+    git(root, 'remote', 'add', 'origin', remote)
+    git(root, 'push', '--quiet', '--set-upstream', 'origin', 'main')
+    git(temporary, 'clone', '--quiet', '--branch', 'main', remote, other)
+    await setAuthor(other)
+    await writeFile(join(other, 'main.typ'), 'remote\n')
+    git(other, 'commit', '-am', 'remote update')
+    git(other, 'push', '--quiet')
+
+    git(root, 'update-index', flag, '--', 'main.typ')
+    await writeFile(join(root, 'main.typ'), 'hidden local edit\n')
+    assert.equal(git(root, 'status', '--porcelain'), '')
+    const localHead = git(root, 'rev-parse', 'HEAD')
+    const service = createNodeWorkspaceGitService()
+    await service.status(root)
+    const preview = await service.preparePull(root)
+    assert.ok(preview)
+
+    await assert.rejects(service.applyPull({
+      id: preview.id,
+      rootPath: root,
+      choices: {},
+      author: { name: '', email: '' }
+    }))
+    assert.equal(git(root, 'rev-parse', 'HEAD'), localHead)
+    assert.equal(await readFile(join(root, 'main.typ'), 'utf8'), 'hidden local edit\n')
+  }
+})
+
+test('native pull keeps divergent conflicts outside the worktree until one reviewed result is applied', async () => {
+  const temporary = await temporaryDirectory()
+  const remote = join(temporary, 'remote.git')
+  const root = join(temporary, 'repo')
+  const other = join(temporary, 'other')
+  const baseText = 'top\nbase conflict\nmiddle one\nmiddle two\nbase tail\nend\n'
+  const localText = 'top\nlocal conflict\nmiddle one\nmiddle two\nbase tail\nend\n'
+  const remoteText = 'top\nremote conflict\nmiddle one\nmiddle two\nremote tail\nend\n'
+  const suggestedText = 'top\nlocal conflict\nmiddle one\nmiddle two\nremote tail\nend\n'
+  await mkdir(root)
+  git(temporary, 'init', '--quiet', '--bare', remote)
+  git(root, 'init', '--quiet', '-b', 'main')
+  await setAuthor(root)
+  await writeFile(join(root, 'main.typ'), baseText)
+  git(root, 'add', '--', 'main.typ')
+  git(root, 'commit', '-m', 'base')
+  git(root, 'remote', 'add', 'origin', remote)
+  git(root, 'push', '--quiet', '--set-upstream', 'origin', 'main')
+  git(temporary, 'clone', '--quiet', '--branch', 'main', remote, other)
+  await setAuthor(other)
+
+  await writeFile(join(root, 'main.typ'), localText)
+  await writeFile(join(root, 'local.typ'), 'keep local\n')
+  git(root, 'add', '--', 'main.typ', 'local.typ')
+  git(root, 'commit', '-m', 'local update')
+  const localHead = git(root, 'rev-parse', 'HEAD')
+
+  await writeFile(join(other, 'main.typ'), remoteText)
+  await writeFile(join(other, 'remote.typ'), 'keep remote\n')
+  git(other, 'add', '--', 'main.typ', 'remote.typ')
+  git(other, 'commit', '-m', 'remote update')
+  git(other, 'push', '--quiet')
+  const remoteHead = git(remote, 'rev-parse', 'refs/heads/main')
+
+  const service = createNodeWorkspaceGitService()
+  await service.status(root)
+  const preview = await service.preparePull(root)
+  assert.ok(preview)
+  assert.equal(preview.mergeCommit, true)
+  assert.deepEqual(preview.conflicts.map(({ path, kind }) => ({ path, kind })), [
+    { path: 'main.typ', kind: 'content' }
+  ])
+  assert.deepEqual(preview.changes.map(({ path }) => path), ['remote.typ'])
+  assert.equal(git(root, 'rev-parse', 'HEAD'), localHead)
+  assert.equal(await readFile(join(root, 'main.typ'), 'utf8'), localText)
+
+  const conflict = await service.pullDiff({
+    id: preview.id, rootPath: root, path: 'main.typ', side: 'remote'
+  })
+  assert.equal(conflict.before.text, localText)
+  assert.equal(conflict.after.text, remoteText)
+  assert.equal(conflict.suggestion, suggestedText)
+
+  const cancelled = service.applyPull({
+    id: preview.id,
+    rootPath: root,
+    choices: { 'main.typ': 'remote' },
+    author: { name: 'Merge Author', email: 'merge@example.invalid' }
+  })
+  service.cancel()
+  await assert.rejects(cancelled, (error) => error?.name === 'AbortError')
+  assert.equal(git(root, 'rev-parse', 'HEAD'), localHead)
+  assert.equal(await readFile(join(root, 'main.typ'), 'utf8'), localText)
+
+  git(root, 'update-ref', 'refs/remotes/origin/main', localHead)
+  await assert.rejects(service.applyPull({
+    id: preview.id,
+    rootPath: root,
+    choices: { 'main.typ': 'remote' },
+    author: { name: 'Merge Author', email: 'merge@example.invalid' }
+  }), /tracked upstream changed after this preview/)
+  git(root, 'update-ref', 'refs/remotes/origin/main', remoteHead)
+
+  await writeFile(join(root, 'main.typ'), 'late external edit\n')
+  await assert.rejects(service.applyPull({
+    id: preview.id,
+    rootPath: root,
+    choices: { 'main.typ': 'remote' },
+    author: { name: 'Merge Author', email: 'merge@example.invalid' }
+  }), /changed after this preview/)
+  assert.equal(await readFile(join(root, 'main.typ'), 'utf8'), 'late external edit\n')
+  assert.equal(git(root, 'rev-parse', 'HEAD'), localHead)
+  await writeFile(join(root, 'main.typ'), localText)
+
+  await assert.rejects(service.applyPull({
+    id: preview.id,
+    rootPath: root,
+    choices: {},
+    author: { name: 'Merge Author', email: 'merge@example.invalid' }
+  }), /Resolve the conflict in main\.typ/)
+  await service.applyPull({
+    id: preview.id,
+    rootPath: root,
+    choices: { 'main.typ': { text: '\ufeffresolved\r\n' } },
+    author: { name: 'Merge Author', email: 'merge@example.invalid' }
+  })
+  const merged = git(root, 'rev-parse', 'HEAD')
+  assert.deepEqual(git(root, 'rev-list', '--parents', '-n', '1', merged).split(' '), [merged, localHead, remoteHead])
+  assert.deepEqual(await readFile(join(root, 'main.typ')), Buffer.from('\ufeffresolved\r\n'))
+  assert.equal(await readFile(join(root, 'local.typ'), 'utf8'), 'keep local\n')
+  assert.equal(await readFile(join(root, 'remote.typ'), 'utf8'), 'keep remote\n')
+  assert.equal(git(root, 'status', '--porcelain'), '')
+})
+
+test('native pull resolves Git binary, delete/modify, file/directory, and rename conflicts as complete groups', async () => {
+  const temporary = await temporaryDirectory()
+  const remote = join(temporary, 'remote.git')
+  const root = join(temporary, 'repo')
+  const other = join(temporary, 'other')
+  await mkdir(root)
+  git(temporary, 'init', '--quiet', '--bare', remote)
+  git(root, 'init', '--quiet', '-b', 'main')
+  await setAuthor(root)
+  await writeFile(join(root, 'delete.typ'), 'base delete\n')
+  await writeFile(join(root, 'binary.dat'), Buffer.from([0, 1, 2]))
+  await writeFile(join(root, 'rename.typ'), 'rename me\n')
+  git(root, 'add', '--', 'delete.typ', 'binary.dat', 'rename.typ')
+  git(root, 'commit', '-m', 'base')
+  git(root, 'remote', 'add', 'origin', remote)
+  git(root, 'push', '--quiet', '--set-upstream', 'origin', 'main')
+  git(temporary, 'clone', '--quiet', '--branch', 'main', remote, other)
+  await setAuthor(other)
+
+  await writeFile(join(root, 'delete.typ'), 'local edit\n')
+  await writeFile(join(root, 'binary.dat'), Buffer.from([0, 3, 2]))
+  git(root, 'mv', 'rename.typ', 'local-name.typ')
+  await writeFile(join(root, 'node'), 'local file\n')
+  git(root, 'add', '--', 'delete.typ', 'binary.dat', 'node')
+  git(root, 'commit', '-m', 'local conflicts')
+
+  await rm(join(other, 'delete.typ'))
+  await writeFile(join(other, 'binary.dat'), Buffer.from([0, 4, 2]))
+  git(other, 'mv', 'rename.typ', 'remote-name.typ')
+  await mkdir(join(other, 'node'))
+  await writeFile(join(other, 'node/child.typ'), 'remote directory\n')
+  git(other, 'add', '--all')
+  git(other, 'commit', '-m', 'remote conflicts')
+  git(other, 'push', '--quiet')
+
+  const service = createNodeWorkspaceGitService()
+  await service.status(root)
+  const preview = await service.preparePull(root)
+  assert.ok(preview)
+  assert.equal(preview.mergeCommit, true)
+  const kinds = new Map(preview.conflicts.map((conflict) => [conflict.kind, conflict]))
+  assert.equal(kinds.get('binary')?.path, 'binary.dat')
+  assert.equal(kinds.get('delete-modify')?.path, 'delete.typ')
+  assert.equal(kinds.get('file-directory')?.path, 'node')
+  assert.ok(kinds.get('rename'))
+
+  const choices = Object.create(null)
+  choices['binary.dat'] = 'remote'
+  choices['delete.typ'] = 'local'
+  choices.node = 'remote'
+  choices[kinds.get('rename').path] = 'local'
+  await service.applyPull({
+    id: preview.id,
+    rootPath: root,
+    choices,
+    author: { name: 'Merge Author', email: 'merge@example.invalid' }
+  })
+  assert.deepEqual(await readFile(join(root, 'binary.dat')), Buffer.from([0, 4, 2]))
+  assert.equal(await readFile(join(root, 'delete.typ'), 'utf8'), 'local edit\n')
+  await assert.rejects(readFile(join(root, 'node')))
+  assert.equal(await readFile(join(root, 'node/child.typ'), 'utf8'), 'remote directory\n')
+  assert.equal(await readFile(join(root, 'local-name.typ'), 'utf8'), 'rename me\n')
+  await assert.rejects(access(join(root, 'remote-name.typ')))
+  assert.equal(git(root, 'status', '--porcelain'), '')
+})
+
+test('native pull refuses a divergent submodule pointer conflict before presenting a plan', async () => {
+  const temporary = await temporaryDirectory()
+  const child = join(temporary, 'child')
+  const remote = join(temporary, 'remote.git')
+  const root = join(temporary, 'repo')
+  const other = join(temporary, 'other')
+  await mkdir(child)
+  await mkdir(root)
+
+  git(child, 'init', '--quiet', '-b', 'main')
+  await setAuthor(child)
+  await writeFile(join(child, 'nested.typ'), 'base\n')
+  git(child, 'add', '--', 'nested.typ')
+  git(child, 'commit', '-m', 'child base')
+  const childBase = git(child, 'rev-parse', 'HEAD')
+  await writeFile(join(child, 'nested.typ'), 'local child\n')
+  git(child, 'commit', '-am', 'local child')
+  const childLocal = git(child, 'rev-parse', 'HEAD')
+  git(child, 'reset', '--hard', '--quiet', childBase)
+  await writeFile(join(child, 'nested.typ'), 'remote child\n')
+  git(child, 'commit', '-am', 'remote child')
+  const childRemote = git(child, 'rev-parse', 'HEAD')
+
+  git(temporary, 'init', '--quiet', '--bare', remote)
+  git(root, 'init', '--quiet', '-b', 'main')
+  await setAuthor(root)
+  execFileSync('git', ['-C', root, '-c', 'protocol.file.allow=always', 'submodule', 'add', child, 'sub'], {
+    encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
+  })
+  git(join(root, 'sub'), 'checkout', '--quiet', childBase)
+  git(root, 'add', '--', '.gitmodules', 'sub')
+  git(root, 'commit', '-m', 'parent base')
+  git(root, 'remote', 'add', 'origin', remote)
+  git(root, 'push', '--quiet', '--set-upstream', 'origin', 'main')
+  git(temporary, 'clone', '--quiet', '--branch', 'main', remote, other)
+  await setAuthor(other)
+  execFileSync('git', ['-C', other, '-c', 'protocol.file.allow=always', 'submodule', 'update', '--init'], {
+    encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
+  })
+
+  git(join(root, 'sub'), 'checkout', '--quiet', childLocal)
+  git(root, 'add', '--', 'sub')
+  git(root, 'commit', '-m', 'local submodule pointer')
+  git(join(other, 'sub'), 'fetch', '--quiet', child)
+  git(join(other, 'sub'), 'checkout', '--quiet', childRemote)
+  git(other, 'add', '--', 'sub')
+  git(other, 'commit', '-m', 'remote submodule pointer')
+  git(other, 'push', '--quiet')
+
+  const service = createNodeWorkspaceGitService()
+  await service.status(root)
+  await assert.rejects(service.preparePull(root), /changed submodule is not supported yet: sub/i)
+  assert.equal(git(root, 'rev-parse', 'HEAD:sub'), childLocal)
+  assert.equal(git(root, 'status', '--porcelain'), '')
+})
+
+test('native pull refuses to invent one base for a criss-cross merge graph', async () => {
+  const temporary = await temporaryDirectory()
+  const remote = join(temporary, 'remote.git')
+  const root = join(temporary, 'repo')
+  await mkdir(root)
+  git(temporary, 'init', '--quiet', '--bare', remote)
+  git(root, 'init', '--quiet', '-b', 'main')
+  await setAuthor(root)
+  await writeFile(join(root, 'main.typ'), 'base\n')
+  git(root, 'add', '--', 'main.typ')
+  git(root, 'commit', '-m', 'base')
+  const base = git(root, 'rev-parse', 'HEAD')
+
+  await writeFile(join(root, 'main.typ'), 'left\n')
+  git(root, 'commit', '-am', 'left')
+  const left = git(root, 'rev-parse', 'HEAD')
+  const leftTree = git(root, 'rev-parse', 'HEAD^{tree}')
+  git(root, 'switch', '--quiet', '-c', 'right-side', base)
+  await writeFile(join(root, 'main.typ'), 'right\n')
+  git(root, 'commit', '-am', 'right')
+  const right = git(root, 'rev-parse', 'HEAD')
+  const rightTree = git(root, 'rev-parse', 'HEAD^{tree}')
+  const localMerge = git(root, 'commit-tree', leftTree, '-p', left, '-p', right, '-m', 'local merge')
+  const remoteMerge = git(root, 'commit-tree', rightTree, '-p', right, '-p', left, '-m', 'remote merge')
+  git(root, 'switch', '--quiet', 'main')
+  git(root, 'reset', '--hard', '--quiet', localMerge)
+  git(root, 'remote', 'add', 'origin', remote)
+  git(root, 'push', '--quiet', 'origin', `${remoteMerge}:refs/heads/main`)
+  git(root, 'fetch', '--quiet', 'origin', 'main')
+  git(root, 'branch', '--set-upstream-to=origin/main', 'main')
+  assert.equal(git(root, 'merge-base', '--all', localMerge, remoteMerge).split('\n').length, 2)
+
+  const service = createNodeWorkspaceGitService()
+  await service.status(root)
+  await assert.rejects(service.preparePull(root), /multiple merge bases/i)
+  assert.equal(git(root, 'rev-parse', 'HEAD'), localMerge)
+  assert.equal(await readFile(join(root, 'main.typ'), 'utf8'), 'left\n')
 })
 
 test('local branches paginate and only switch or create from a clean committed snapshot', async () => {
@@ -405,6 +797,8 @@ test('prepared ref transactions abort safely if snapshot validation fails', asyn
 
   const before = git(root, 'rev-parse', 'HEAD')
   const ref = git(root, 'symbolic-ref', 'HEAD')
+  const trackingRef = 'refs/remotes/origin/main'
+  git(root, 'update-ref', trackingRef, before)
   const tree = git(root, 'rev-parse', 'HEAD^{tree}')
   const candidate = git(root, 'commit-tree', tree, '-p', before, '-m', 'candidate')
   const gitPath = (name) => {
@@ -413,24 +807,29 @@ test('prepared ref transactions abort safely if snapshot validation fails', asyn
   }
   const headPath = gitPath('HEAD')
   const refPath = gitPath(ref)
+  const trackingPath = gitPath(trackingRef)
   const exists = async (path) => { try { await access(path); return true } catch { return false } }
 
   await assert.rejects(runPreparedGitTransaction(
     root,
     ['update-ref', '--stdin'],
-    `start\nupdate ${ref} ${candidate} ${before}\n`,
+    `start\nupdate ${ref} ${candidate} ${before}\nverify ${trackingRef} ${before}\n`,
     async () => {
       assert.equal(await exists(`${headPath}.lock`), true)
       assert.equal(await exists(`${refPath}.lock`), true)
+      assert.equal(await exists(`${trackingPath}.lock`), true)
       const switched = gitMayFail(root, 'switch', '-c', 'racing-branch')
       assert.notEqual(switched.status, 0)
+      assert.notEqual(gitMayFail(root, 'update-ref', trackingRef, candidate, before).status, 0)
       throw new Error('reject prepared reference update')
     }
   ), /reject prepared reference update/)
 
   assert.equal(git(root, 'rev-parse', 'HEAD'), before)
   assert.equal(git(root, 'symbolic-ref', 'HEAD'), ref)
+  assert.equal(git(root, 'rev-parse', trackingRef), before)
   assert.equal(await exists(`${headPath}.lock`), false)
   assert.equal(await exists(`${refPath}.lock`), false)
+  assert.equal(await exists(`${trackingPath}.lock`), false)
   assert.equal(git(root, 'status', '--porcelain'), '')
 })

@@ -20,6 +20,7 @@ const en = {
   cleanTitle: 'All changes committed', cleanHint: 'New edits will appear here.',
 
   pull: 'Pull…', reviewPull: 'Review remote changes', applyPull: 'Apply pull', applying: 'Applying…', upToDate: 'The remote branch is up to date.',
+  preparingPull: 'Preparing remote changes…', preparingPullHint: 'Fetching the tracked remote branch and building a review.',
   branches: 'Open branch', findBranch: 'Find a branch', branchHint: 'Each branch keeps its own working copy, staged changes and local commits in this browser.',
   branchHintNative: 'Switching branches requires a clean working tree. Commit or discard changes first.',
   newBranch: 'New branch name', createBranch: 'Create and switch',
@@ -31,6 +32,7 @@ const en = {
   conflict: 'Conflict', resolved: 'Resolved', unresolved: 'unresolved', allResolved: 'All conflicts resolved',
   content: 'Both versions changed this file.', binary: 'Binary file', 'delete-modify': 'One version removed this file while the other edited it.',
   'file-directory': 'A file and a directory occupy the same path. Choose the complete file or directory to keep.',
+  rename: 'The versions renamed this path differently. Choose the complete set of files to keep.',
   use_local: 'Keep local', use_remote: 'Use remote', use_base: 'Use base', compareFile: 'Compare file', compareWith: 'Compare local with',
   localVersion: 'Local version', remoteVersion: 'Remote version', baseVersion: 'Common base', editResult: 'Edit result', showComparison: 'Show comparison',
   editHint: 'Clean changes are already merged. Review the conflicting lines, then use the edited result.',
@@ -70,6 +72,7 @@ const zh: typeof en = {
   cleanTitle: '所有改动已提交', cleanHint: '新的编辑会显示在这里。',
 
   pull: '拉取…', reviewPull: '审阅远端改动', applyPull: '应用拉取', applying: '正在应用…', upToDate: '远端分支已经是最新版本。',
+  preparingPull: '正在准备远端改动…', preparingPullHint: '正在读取已跟踪的远端分支，并建立审阅计划。',
   branches: '打开分支', findBranch: '查找分支', branchHint: '每个分支在此浏览器中保留独立的工作副本、暂存改动和本地提交。',
   branchHintNative: '切换分支前工作区必须干净，请先提交或丢弃未提交的改动。',
   newBranch: '新分支名称', createBranch: '创建并切换',
@@ -81,6 +84,7 @@ const zh: typeof en = {
   conflict: '冲突', resolved: '已解决', unresolved: '个冲突待解决', allResolved: '所有冲突已解决',
   content: '两个版本都修改了此文件。', binary: '二进制文件', 'delete-modify': '一个版本删除了此文件，另一个版本修改了它。',
   'file-directory': '文件和目录使用了相同路径。请选择要保留的完整文件或目录。',
+  rename: '两个版本以不同方式重命名了此路径，请选择要保留的完整文件集合。',
   use_local: '保留本地', use_remote: '使用远端', use_base: '使用共同版本', compareFile: '比较文件', compareWith: '与本地比较',
   localVersion: '本地版本', remoteVersion: '远端版本', baseVersion: '共同版本', editResult: '编辑合并结果', showComparison: '查看差异',
   editHint: '草稿已包含可自动合并的改动，冲突行暂时采用本地版本。请检查并编辑，然后选择“使用编辑结果”。',

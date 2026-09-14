@@ -9,6 +9,7 @@ import type { NodeWorkspaceGitService } from '@tylina/node-runtime/git'
 import { createWorkspaceGitAccess } from '../../../src/main/workspace-git-access'
 import type { WorkspacePersistenceService } from '../../../src/main/workspace-persistence/service'
 import { WORKSPACE_GIT_CHANNELS, type WorkspaceGitStatus } from '@tylina/editor-host/workspace-git'
+import { WORKSPACE_PERSISTENCE_CHANNELS } from '@tylina/editor-host/workspace-persistence'
 
 const temporaryRoots: string[] = []
 afterEach(async () => {
@@ -57,7 +58,7 @@ describe('workspace Git IPC', () => {
     expect(handlers.service.stage).toHaveBeenCalledWith({ rootPath: await realpath(rootPath), revision: 3, changes: [change] })
     expect(handlers.sent).toContainEqual([WORKSPACE_GIT_CHANNELS.changed, rootPath])
 
-    await handlers.get(WORKSPACE_GIT_CHANNELS.push)!(event as never, { rootPath })
+    await expect(handlers.get(WORKSPACE_GIT_CHANNELS.push)!(event as never, { rootPath })).resolves.toBe(true)
     expect(handlers.service.push).toHaveBeenCalledWith(await realpath(rootPath))
     await handlers.get(WORKSPACE_GIT_CHANNELS.cancel)!(event as never, undefined)
     expect(handlers.service.cancel).toHaveBeenCalledOnce()
@@ -73,8 +74,46 @@ describe('workspace Git IPC', () => {
     await expect(handlers.get(WORKSPACE_GIT_CHANNELS.push)!(
       invokeEvent(handlers.webContents) as never,
       { rootPath }
-    )).resolves.toBeUndefined()
+    )).resolves.toBe(false)
     expect(handlers.sent).toContainEqual([WORKSPACE_GIT_CHANNELS.changed, rootPath])
+  })
+
+  test('keeps a native pull preview behind the active root and refreshes workspace files only after apply', async () => {
+    const rootPath = await createWorkspace()
+    const handlers = await register({ rootPath })
+    const event = invokeEvent(handlers.webContents)
+    const realRootPath = await realpath(rootPath)
+    vi.mocked(handlers.service.preparePull).mockResolvedValueOnce({
+      id: 'pull-1', rootPath: realRootPath, remoteCommit: 'a'.repeat(40), mergeCommit: false,
+      changes: [], conflicts: []
+    })
+
+    const response = await handlers.get(WORKSPACE_GIT_CHANNELS.preparePull)!(event as never, { rootPath })
+    expect(response).toMatchObject({ completed: true, preview: { id: 'pull-1', rootPath } })
+    expect(handlers.service.preparePull).toHaveBeenCalledWith(realRootPath)
+
+    await handlers.get(WORKSPACE_GIT_CHANNELS.pullDiff)!(event as never, {
+      id: 'pull-1', rootPath, path: ' spaced name.typ ', side: 'remote'
+    })
+    expect(handlers.service.pullDiff).toHaveBeenCalledWith({
+      id: 'pull-1', rootPath: realRootPath, path: ' spaced name.typ ', side: 'remote'
+    })
+
+    await expect(handlers.get(WORKSPACE_GIT_CHANNELS.applyPull)!(event as never, {
+      id: 'pull-1', rootPath, choices: {}, author: { name: '', email: '' }
+    })).resolves.toBe(true)
+    expect(handlers.service.applyPull).toHaveBeenCalledWith({
+      id: 'pull-1', rootPath: realRootPath, choices: {}, author: { name: '', email: '' }
+    })
+    expect(handlers.sent).toContainEqual([
+      WORKSPACE_PERSISTENCE_CHANNELS.workspaceFolderChanged,
+      { rootPath, changedPaths: null }
+    ])
+
+    await handlers.get(WORKSPACE_GIT_CHANNELS.dismissPull)!(event as never, {
+      id: 'pull-1', rootPath
+    })
+    expect(handlers.service.dismissPull).toHaveBeenCalledWith({ id: 'pull-1', rootPath: realRootPath })
   })
 })
 
@@ -94,6 +133,10 @@ async function register({ rootPath }: { rootPath: string }) {
     unstage: vi.fn(async () => undefined),
     commit: vi.fn(async () => undefined),
     push: vi.fn(async () => undefined),
+    preparePull: vi.fn(async () => null),
+    pullDiff: vi.fn(async () => ({ path: 'main.typ', before: null, after: null })),
+    applyPull: vi.fn(async () => undefined),
+    dismissPull: vi.fn(),
     cancel: vi.fn(),
     diff: vi.fn(async () => ({ path: 'main.typ', before: null, after: null })),
     branches: vi.fn(async () => ({ names: [], more: false })),

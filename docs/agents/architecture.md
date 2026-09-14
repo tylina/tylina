@@ -241,10 +241,23 @@ Electron 的本地 Git 由 `packages/node-runtime/src/git` 调用系统 Git，�
 本地分支切换要求工作区和暂存区干净，不隐式丢弃改动；界面仅提供已接入的本地能力。
 当前提交使用 Git plumbing，不执行 commit hooks 或签名。
 存在明确 tracked upstream 时，Electron 只把当前本地分支非强制推送到该远端分支，
-认证沿用系统 Git 凭据；不猜测 remote、不运行 pre-push hook，也不把其它分支一起推送。
+认证沿用系统 Git 凭据；不猜测 remote、不运行 pre-push hook，
+也不让 follow-tags、mirror、prune、recurse-submodules、push options 或 push certificate 扩大操作语义。
 tracking commit、远端分支或唯一 push URL 在审阅后变化时要求刷新，不静默推送到多个地址。
 推送可取消，但远端可能已在取消回执前接收提交；后续刷新或重试必须安全收敛。
-拉取仍需先接入审阅与冲突解决，不能用直接 `git pull` 代替。
+Electron 拉取先持久化 canonical workspace，并要求 HEAD、index 与工作树干净；
+持久化、状态刷新、fetch 与计划构建期间使用可取消的模态层，不让 Document 产生未纳入计划的新输入。
+只从明确 tracked upstream fetch 到对应 remote-tracking ref，不使用直接 `git pull`。
+fetch 不写 FETCH_HEAD、不取 tags、不 prune 其它 refs，也不递归 submodules 或启动后台 maintenance。
+fetch 后的 commit、tree 与 blob 构成不可变审阅计划，确认前不更新本地 HEAD、index 或工作区文件。
+fast-forward 与分叉合并均使用系统 Git 的 merge-tree 结果；内容、二进制、删除/修改、
+文件/目录与重命名冲突按完整路径组解决，手工文本结果保留原始 BOM 与换行。
+内容冲突草稿由 Git 保留无冲突改动，并在冲突处暂用本地版本；不把 conflict markers 交给用户清理。
+应用前再次校验工作树、HEAD、tracking ref 与 fetch URL，并拒绝覆盖相撞的 ignored 文件；
+随后在同一条件 ref transaction 内锁定 tracking ref，并更新 index、工作树和当前分支，
+不执行 merge hooks 或签名。
+changed submodule、无共同历史或多个 merge base 暂不由拉取应用；
+取消只能中止进入关键更新前的工作，关键更新开始后必须完整收敛。
 
 Browser 的 Git index 与对象放在 workspace IndexedDB 的独立 stores；
 状态和新对象在同一事务提交，以 revision 校验拒绝另一标签页的过期写入。

@@ -1,5 +1,5 @@
 import IconHistory from '@tabler/icons-react/dist/esm/icons/IconHistory.mjs'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
 import IconGitBranch from '@tabler/icons-react/dist/esm/icons/IconGitBranch.mjs'
@@ -9,18 +9,21 @@ import IconRefresh from '@tabler/icons-react/dist/esm/icons/IconRefresh.mjs'
 import type { WorkspaceGitApi, WorkspaceGitPullPreview, WorkspaceGitStatus } from '@tylina/editor-host/workspace-git'
 import { GitBranches } from './branches'
 import { GitPull } from './pull'
+import { GitPullPreparing } from './pull-preparing'
 import { useGitLocale } from './locale'
 
-export function GitSync({ api, status, busy, run, refresh, connect, onHistory, prepareBranchSwitch, headerActions }: {
+export function GitSync({ api, status, busy, run, refresh, connect, onHistory, prepareMutation, headerActions }: {
   api: WorkspaceGitApi; status: WorkspaceGitStatus | null; busy: boolean
   run(task: () => Promise<void>, options?: { cancellable?: boolean }): Promise<boolean>
   refresh(): void; connect(): void; onHistory?(): void
-  prepareBranchSwitch(rootPath: string): Promise<boolean>
+  prepareMutation(rootPath: string): Promise<boolean>
   headerActions: HTMLElement | null
 }) {
   const t = useGitLocale()
   const [branches, setBranches] = useState<HTMLElement | null>(null)
   const [pull, setPull] = useState<{ preview: WorkspaceGitPullPreview; returnFocus: HTMLElement | null } | null>(null)
+  const [preparingPull, setPreparingPull] = useState<{ id: number; returnFocus: HTMLElement | null } | null>(null)
+  const pullPreparation = useRef(0)
   const [notice, setNotice] = useState('')
   const canOpenBranches = Boolean(
     api.branches && api.openBranch &&
@@ -39,9 +42,29 @@ export function GitSync({ api, status, busy, run, refresh, connect, onHistory, p
     {status?.remote ? <div className="gitSyncActions">
       {api.preparePull && status.remoteCapabilities?.pull !== false ? <button type="button" aria-label={t.pull} title={t.pull} disabled={busy} onClick={(event) => {
         const returnFocus = event.currentTarget
+        const id = ++pullPreparation.current
+        const ensureActive = () => {
+          if (id === pullPreparation.current) return
+          const error = new Error('Pull preparation cancelled')
+          error.name = 'AbortError'
+          throw error
+        }
         setNotice('')
-        void run(async () => { const preview = await api.preparePull!(status.rootPath)
+        setPreparingPull({ id, returnFocus })
+        void run(async () => {
+          if (api.localNative) {
+            if (!await prepareMutation(status.rootPath)) throw new Error(t.gitSaveBlocked)
+            ensureActive()
+            await api.status(status.rootPath)
+            ensureActive()
+          }
+          const preview = await api.preparePull!(status.rootPath)
+          if (id !== pullPreparation.current) {
+            if (preview) api.dismissPull?.({ id: preview.id, rootPath: preview.rootPath })
+            ensureActive()
+          }
           if (preview) setPull({ preview, returnFocus }); else setNotice(t.upToDate) }, { cancellable: true })
+          .finally(() => setPreparingPull((current) => current?.id === id ? null : current))
       }}><IconArrowDown size={15} /></button> : null}
       {api.push && status.remoteCapabilities?.push !== false ? <button type="button" aria-label={`${t.push}${status.commits.length ? ` (${status.commits.length})` : ''}`} title={t.push} disabled={busy || !status.outgoing} onClick={() => {
         setNotice('')
@@ -52,8 +75,15 @@ export function GitSync({ api, status, busy, run, refresh, connect, onHistory, p
     </div>
     {notice ? <p className="gitEmpty" role="status">{notice}</p> : null}
     {branches && status ? <GitBranches api={api} rootPath={status.rootPath} current={status.branch}
-      prepareBranchSwitch={prepareBranchSwitch} returnFocus={branches} onClose={() => setBranches(null)} /> : null}
-    {pull ? <GitPull api={api} preview={pull.preview} returnFocus={pull.returnFocus} onClose={() => { api.dismissPull?.(pull.preview.id); setPull(null) }}
+      prepareBranchSwitch={prepareMutation} returnFocus={branches} onClose={() => setBranches(null)} /> : null}
+    {preparingPull && !pull ? <GitPullPreparing returnFocus={preparingPull.returnFocus} onCancel={() => {
+      pullPreparation.current++
+      setPreparingPull(null)
+      api.cancel()
+    }} /> : null}
+    {pull ? <GitPull api={api} preview={pull.preview} returnFocus={pull.returnFocus} onClose={() => {
+      api.dismissPull?.({ id: pull.preview.id, rootPath: pull.preview.rootPath }); setPull(null)
+    }}
       onApplied={() => { setPull(null); refresh() }} /> : null}
   </>
 }

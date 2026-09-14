@@ -8,6 +8,10 @@ export const WORKSPACE_GIT_CHANNELS = {
   unstage: 'tylina:workspace-git:unstage',
   commit: 'tylina:workspace-git:commit',
   push: 'tylina:workspace-git:push',
+  preparePull: 'tylina:workspace-git:prepare-pull',
+  pullDiff: 'tylina:workspace-git:pull-diff',
+  applyPull: 'tylina:workspace-git:apply-pull',
+  dismissPull: 'tylina:workspace-git:dismiss-pull',
   cancel: 'tylina:workspace-git:cancel',
   diff: 'tylina:workspace-git:diff',
   historyList: 'tylina:workspace-git:history-list',
@@ -68,9 +72,9 @@ export interface WorkspaceGitApi {
   }
   push?(rootPath: string): Promise<void>
   preparePull?(rootPath: string): Promise<WorkspaceGitPullPreview | null>
-  pullDiff?(request: { id: string; path: string; side?: 'local' | 'remote' | 'base' }): Promise<WorkspaceGitDiff & { suggestion?: string }>
-  applyPull?(request: { id: string; choices: Record<string, WorkspaceGitMergeChoice>; author: WorkspaceGitAuthor }): Promise<void>
-  dismissPull?(id: string): void
+  pullDiff?(request: { id: string; rootPath: string; path: string; side?: 'local' | 'remote' | 'base' }): Promise<WorkspaceGitDiff & { suggestion?: string }>
+  applyPull?(request: { id: string; rootPath: string; choices: Record<string, WorkspaceGitMergeChoice>; author: WorkspaceGitAuthor }): Promise<void>
+  dismissPull?(request: { id: string; rootPath: string }): void
   branches?(rootPath: string, page: number): Promise<{ names: string[]; more: boolean }>
   openBranch?(rootPath: string, branch: string): Promise<void>
   createBranch?(request: { rootPath: string; name: string }): Promise<void>
@@ -83,7 +87,7 @@ export interface WorkspaceGitPullPreview {
   remoteCommit: string
   mergeCommit: boolean
   changes: WorkspaceGitChange[]
-  conflicts: { path: string; kind: 'content' | 'binary' | 'delete-modify' | 'file-directory';
+  conflicts: { path: string; kind: 'content' | 'binary' | 'delete-modify' | 'file-directory' | 'rename';
     base: string[]; local: string[]; remote: string[] }[]
 }
 export type WorkspaceGitMergeChoice = 'local' | 'remote' | 'base' | { text: string }
