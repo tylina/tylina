@@ -74,6 +74,7 @@ export async function ingestPdf(
       data: bytes.slice(),
       disableFontFace: true,
       useSystemFonts: false,
+      verbosity: 0,
       ...(ownedWorker ? { worker: ownedWorker } : {})
     })
     const document = await loading.promise

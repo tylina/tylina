@@ -24,8 +24,15 @@ test('canonical snapshot transport uses the authenticated editor scope and prese
 
 test('snapshot normalization rejects paths outside the session and malformed resource data', () => {
   expect(normalizeWorkspaceInspectionRequest({ kind: 'get-workspace-snapshot', mainFile: '../main.typ' })).toBeNull()
+  expect(normalizeWorkspaceInspectionRequest({ kind: 'get-workspace-snapshot', mainFile: null,
+    resourceFile: 'imports/source.pdf' })).toEqual({ kind: 'get-workspace-snapshot', mainFile: null,
+    resourceFile: 'imports/source.pdf' })
+  expect(normalizeWorkspaceInspectionRequest({ kind: 'get-workspace-snapshot', mainFile: null,
+    resourceFile: '../source.pdf' })).toBeNull()
   const snapshot = { mainFile: 'main.typ', files: {}, resources: {}, sourceFileCount: 1, resourceFileCount: 0 }
   expect(normalizeWorkspaceInspectionSnapshot({ ...snapshot, files: { '../secret': 'text' } })).toBeNull()
   expect(normalizeWorkspaceInspectionSnapshot({ ...snapshot, resources: { 'asset.png': { kind: 'image' } } })).toBeNull()
+  expect(normalizeWorkspaceInspectionSnapshot({ ...snapshot,
+    resources: { 'source.pdf': { kind: 'other', contentsBase64: 12 } } })).toBeNull()
   expect(normalizeWorkspaceInspectionSnapshot({ ...snapshot, sourceFileCount: -1 })).toBeNull()
 })

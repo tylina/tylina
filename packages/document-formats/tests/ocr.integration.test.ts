@@ -2,6 +2,7 @@ import { createCanvas } from '@napi-rs/canvas'
 import { expect, test } from 'vitest'
 
 import { ingestSourceDocument } from '../src/ingestion/index'
+import { createNodePdfOcrRuntimeAssets } from '../src/ingestion/pdf-ocr-node'
 
 const realOcr = process.env.TYLINA_REAL_OCR === '1'
 
@@ -17,7 +18,17 @@ test.skipIf(!realOcr)('recognizes a raster-only PDF with the real Node Tesseract
   const result = await ingestSourceDocument({
     name: 'scanned-note.pdf',
     bytes: createJpegPdf(canvas.toBuffer('image/jpeg'), 1_200, 420),
-    ocr: { mode: 'missing-pages', languages: ['eng'] }
+    ocr: {
+      mode: 'missing-pages',
+      languages: ['eng'],
+      ...(process.env.TYLINA_OCR_ASSETS_ROOT
+        ? {
+            runtimeAssets: createNodePdfOcrRuntimeAssets(
+              process.env.TYLINA_OCR_ASSETS_ROOT
+            )
+          }
+        : {})
+    }
   })
 
   expect(result.markdown).toMatch(/Tylina OCR works/iu)
@@ -29,6 +40,10 @@ test.skipIf(!realOcr)('recognizes a raster-only PDF with the real Node Tesseract
     recognizedPages: 1,
     languages: ['eng']
   })
+  if (process.env.TYLINA_OCR_ASSETS_ROOT) {
+    expect(result.receipt.ocr?.modelVersion)
+      .toBe('@tesseract.js-data/*@1.0.0/4.0.0_best_int')
+  }
 })
 
 function createJpegPdf(jpeg: Uint8Array, width: number, height: number): Uint8Array<ArrayBuffer> {

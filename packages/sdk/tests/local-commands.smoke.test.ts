@@ -6,6 +6,59 @@ import { createNodeWorkspaceFileCommands, WorkspaceVersionConflict } from '@tyli
 import { openTylinaWorkspace } from '@tylina/sdk/local'
 
 const smoke = process.env.TYLINA_LOCAL_COMMAND_SMOKE === '1' ? test : test.skip
+
+test('standalone SDK imports a binary PDF through the shared command and file transaction', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'tylina-local-import-')))
+  const source = createPdf('Evidence survives the shared importer.')
+  await writeFile(join(root, 'source.pdf'), source)
+  const files = createNodeWorkspaceFileCommands(root)
+  const commands = await openTylinaWorkspace({
+    workspace: root,
+    skillsRoot: null,
+    templates: false,
+    runtime: {
+      sidecar: { command: process.execPath, args: ['unreachable-sidecar.js'] },
+      lsp: { command: process.execPath, args: ['unreachable-lsp.js'] }
+    }
+  })
+  try {
+    const inspected = await commands.query<{
+      status: string
+      sourceSha256: string
+    }>('document.import', {
+      source: 'source.pdf',
+      destination: 'source.md',
+      expectedDestinationSha256: null
+    })
+    expect(inspected).toMatchObject({
+      status: 'source-hash-required',
+      sourceBytes: source.byteLength,
+      sourceFormat: 'pdf'
+    })
+    const result = await commands.query('document.import', {
+      source: 'source.pdf',
+      expectedSourceSha256: inspected.sourceSha256,
+      destination: 'source.md',
+      expectedDestinationSha256: null
+    })
+    expect(result).toMatchObject({
+      status: 'written',
+      receipt: {
+        sourceFormat: 'pdf',
+        sourceSha256: inspected.sourceSha256,
+        requiresOcr: false
+      },
+      write: { applied: true, saved: true }
+    })
+    expect(await readFile(join(root, 'source.md'), 'utf8'))
+      .toContain('Evidence survives the shared importer.')
+  } finally {
+    await commands.close()
+    await files.close()
+    await rm(root, { recursive: true, force: true })
+  }
+})
+
 smoke('standalone SDK validates, renders and exports a real workspace edited through host file I/O', async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'tylina-local-commands-')))
   const repository = resolve('../..')
@@ -97,3 +150,28 @@ smoke('an empty standalone workspace can create a main and recover after an owne
     expect((await commands.query('workspace.info')).mainFile).toBe('main.typ')
   } finally { await commands.close(); await files.close(); await rm(root, { recursive: true, force: true }) }
 }, 15_000)
+
+function createPdf(text: string): Uint8Array<ArrayBuffer> {
+  const stream = `BT /F1 12 Tf 72 720 Td (${text}) Tj ET`
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+  ]
+  let source = '%PDF-1.4\n'
+  const offsets = [0]
+  for (let index = 0; index < objects.length; index += 1) {
+    offsets.push(new TextEncoder().encode(source).byteLength)
+    source += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`
+  }
+  const xref = new TextEncoder().encode(source).byteLength
+  source += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
+  source += offsets.slice(1)
+    .map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`)
+    .join('')
+  source += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\n`
+  source += `startxref\n${xref}\n%%EOF\n`
+  return new TextEncoder().encode(source)
+}

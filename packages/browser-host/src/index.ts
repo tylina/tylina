@@ -38,6 +38,7 @@ import type { TinymistClient } from '@tylina/document-intelligence/protocol'
 import type { WorkerTransportOptions } from '@tylina/document-intelligence/protocol'
 import type { SourceEditorLanguageServiceApi } from '@tylina/editor-host/source-editor-language-service'
 import { createCitationMetadataApi } from '@tylina/editor-host/citation-metadata'
+import { createBundledPdfOcrRuntimeAssets } from '@tylina/document-formats/ingestion'
 
 export interface BrowserHostOptions {
   resolveFiles?: WorkerTransportOptions['resolveFiles']
@@ -105,6 +106,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     canNavigate: options.workspaceNavigation !== false }) : undefined
   const agent = createBrowserAgent({ storageName, store, lifecycle, templates, resolveFiles, intelligence: sourceCommands,
     resolveDirectory: options.resolveDirectory,
+    pdfOcrRuntimeAssets: createBundledPdfOcrRuntimeAssets(new URL('.', document.baseURI)),
     readSkillResource: skills.read, showSettings: () => { void settings.api.showSettings('agent') },
     workspaceLabel: (rootPath) => menus.getState().fileState.recentEntries.find((entry) => entry.rootPath === rootPath)?.label ?? 'Tylina' })
   const history = createBrowserHistory(options.database ? createMemoryHistoryStorage() : createHistoryStorage(`${storageName}-history`))

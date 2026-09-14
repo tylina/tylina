@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
-import { join, relative, extname } from 'node:path'
+import { dirname, join, relative, extname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 const root = fileURLToPath(new URL('../../release/npm/', import.meta.url))
@@ -40,5 +40,29 @@ for (const name of ['sdk', 'web-assets', ...native, ...(await readdir(root)).fil
     }
   }
   await inspect(directory)
+  if (name === 'sdk') {
+    const pending = [join(directory, 'dist/tools.js')]
+    const visited = new Set()
+    let toolsGraph = ''
+    while (pending.length > 0) {
+      const file = pending.pop()
+      if (visited.has(file)) continue
+      visited.add(file)
+      const text = await readFile(file, 'utf8')
+      toolsGraph += text
+      const ast = ts.createSourceFile(file, text, ts.ScriptTarget.Latest)
+      for (const statement of ast.statements) {
+        const specifier = (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) &&
+          statement.moduleSpecifier
+        if (specifier && ts.isStringLiteral(specifier) && specifier.text.startsWith('.')) {
+          pending.push(resolve(dirname(file), specifier.text))
+        }
+      }
+    }
+    for (const implementation of ['@napi-rs/canvas', 'pdfjs-dist', 'tesseract.js']) {
+      assert.ok(!toolsGraph.includes(implementation),
+        `The schema-only tools entry includes document implementation: ${implementation}`)
+    }
+  }
   console.log(`Verified ${manifest.name}@${manifest.version}: ${count} approved files, no core sources or source maps`)
 }

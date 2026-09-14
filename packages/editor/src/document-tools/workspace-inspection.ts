@@ -12,10 +12,17 @@ export function createEditorWorkspaceInspection(owner: CanonicalFileOwner | unde
       if (owner.identity() !== identity || snapshot.rootPath !== rootPath) throw new Error('The Agent workspace is no longer open')
       return snapshot
     }
-    for (const file of new Set([request.mainFile, request.sourceFile])) {
+    for (const file of new Set([
+      request.mainFile,
+      request.sourceFile,
+      request.resourceFile
+    ])) {
       if (!file) continue
       const path = createWorkspacePathChild({ rootPath, relativePath: file })
-      if (!current().files[path]) await owner.materialize(path, signal)
+      const loaded = current()
+      if (!loaded.files[path] && loaded.resources[path]?.contentsBase64 === undefined) {
+        await owner.materialize(path, signal)
+      }
       current()
     }
     // Capture one synchronous canonical revision. Transient previews, anchors and composition are not source.

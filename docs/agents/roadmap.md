@@ -35,6 +35,13 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
   与 DOCX/PPTX/XLSX semantic extraction；
   OCR 使用随应用提供的固定 worker/WASM/中英日模型、资源预算、进度、置信度和 provenance，
   普通 PDF 不自动承担 OCR 开销；导入同时显示 SHA-256、内容统计和遗漏警告；
+- Agent、Web、Electron 与独立 Node SDK 已共用 `document.import`：
+  调用方可先用无 hash 的只读调用取得当前 binary metadata，再用返回的 SHA-256
+  固定同一次 source 语义，提取 conservative Markdown，
+  再通过 canonical file transaction 创建或替换 `.md`；扫描页默认先返回 `ocr-required`，
+  只有明确选择本机 OCR 语言或接受不完整结果才写入；
+  Web 内置 Agent 与 DSH 都有取得 exact binary hash 的路径，不依赖模型计算 hash 或 Python；
+  npm tarball 与 packaged macOS 已分别通过真实文本 PDF 和英文扫描 PDF 验收；
 - stable 官网 manifest、后台静默检查、About 手动检查、更新摘要、官网下载
   和精确版本跳过已接入；
   当前协议不下载或执行更新 artifact；

@@ -1,12 +1,14 @@
-export const PDF_OCR_LANGUAGE_CODES = ['eng', 'chi_sim', 'chi_tra', 'jpn'] as const
+import type { PdfOcrLanguage } from './pdf-ocr-contracts'
 
-export type PdfOcrLanguage = (typeof PDF_OCR_LANGUAGE_CODES)[number]
+export { PDF_OCR_LANGUAGE_CODES } from './pdf-ocr-contracts'
+export type { PdfOcrLanguage } from './pdf-ocr-contracts'
 
 export interface PdfOcrRuntimeAssets {
   workerPath: string
   corePath: string
   langPath: string
   modelVersion: string
+  nodeModulePath?: string
 }
 
 export interface PdfOcrOptions {
@@ -69,7 +71,7 @@ export type PdfOcrProviderFactory = (
 ) => Promise<PdfOcrProvider>
 
 const TESSERACT_VERSION = '7.0.0'
-const TESSERACT_MODEL_VERSION = '@tesseract.js-data/*@1.0.0/4.0.0_best_int'
+export const TESSERACT_MODEL_VERSION = '@tesseract.js-data/*@1.0.0/4.0.0_best_int'
 
 export function createBundledPdfOcrRuntimeAssets(baseUrl: string | URL): PdfOcrRuntimeAssets {
   const root = new URL('ocr/tesseract/', baseUrl)
@@ -88,7 +90,11 @@ export const createTesseractOcrProvider: PdfOcrProviderFactory = async ({
   onModelProgress
 }) => {
   throwIfAborted(signal)
-  const tesseract = await import('tesseract.js')
+  const nodeRuntime = isNodeRuntime()
+  const tesseract = nodeRuntime && runtimeAssets?.nodeModulePath
+    ? await import('./pdf-ocr-node-module').then(({ loadNodeTesseractModule }) =>
+        loadNodeTesseractModule(runtimeAssets.nodeModulePath!))
+    : await import('tesseract.js')
   throwIfAborted(signal)
   let progressTarget = onModelProgress
   let worker: Awaited<ReturnType<typeof tesseract.createWorker>> | null = null
@@ -97,13 +103,20 @@ export const createTesseractOcrProvider: PdfOcrProviderFactory = async ({
     tesseract.OEM.LSTM_ONLY,
     {
       logger: ({ progress }) => progressTarget?.(clampProgress(progress)),
-      ...(isNodeRuntime() ? { cacheMethod: 'none' } : {}),
-      ...(runtimeAssets ? {
-        workerPath: runtimeAssets.workerPath,
-        corePath: runtimeAssets.corePath,
-        langPath: runtimeAssets.langPath,
-        workerBlobURL: false
-      } : {})
+      ...(nodeRuntime ? { cacheMethod: 'none' } : {}),
+      ...(runtimeAssets
+        ? nodeRuntime
+          ? {
+              workerPath: runtimeAssets.workerPath,
+              langPath: runtimeAssets.langPath
+            }
+          : {
+              workerPath: runtimeAssets.workerPath,
+              corePath: runtimeAssets.corePath,
+              langPath: runtimeAssets.langPath,
+              workerBlobURL: false
+            }
+        : {})
     }
   )
   const abort = () => {

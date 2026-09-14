@@ -13,6 +13,10 @@ export interface TylinaMcpWorkspaceSnapshot {
   mainFileSha256: string | null
   sourceFileCount: number
   resourceFileCount: number
+  materializedResource?: {
+    path: string
+    bytes: Uint8Array<ArrayBuffer>
+  }
 }
 
 export interface TylinaMcpSnapshotRequest {
@@ -20,6 +24,7 @@ export interface TylinaMcpSnapshotRequest {
   rootPath: string
   mainFilePath: string | null
   materializedSourceFilePath?: string | null
+  materializedResourceFilePath?: string | null
 }
 export type TylinaMcpIntelligence = Pick<TinymistClient,
   'validateWorkspace' | 'evaluateExpression' | 'documentNodes' | 'renderPageSummary' |
@@ -50,5 +55,7 @@ export interface TylinaMcpToolServiceOptions {
   appControl?: TylinaMcpToolAppControl
   skillsRootPath?: string | null
   bundledSlideThemesRoot?: string | null
+  pdfOcrRuntimeAssets?: import('@tylina/document-formats/ingestion').PdfOcrRuntimeAssets
+  sourceDocumentIngestion?: import('./document-import-tools').SourceDocumentIngestion
   dispose?(): void
 }

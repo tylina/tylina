@@ -207,6 +207,10 @@ export interface TylinaMcpToolService extends TylinaMcpTemplateToolMethods,
     overwrite: boolean
     ppi: number
   }, signal?: AbortSignal): Promise<TylinaMcpExportDocumentResult>
+  importDocument(
+    request: import('./document-import-tools').TylinaMcpDocumentImportRequest,
+    signal?: AbortSignal
+  ): Promise<import('./document-import-tools').TylinaMcpDocumentImportResult>
   validateDocument(signal?: AbortSignal): Promise<TylinaMcpValidationResult>
   evaluateDocument(
     request: { expression: string },

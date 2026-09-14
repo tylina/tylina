@@ -13,15 +13,18 @@ export interface WorkspaceInspectionRequest {
   kind: 'get-workspace-snapshot'
   mainFile: string | null
   sourceFile?: string | null
+  resourceFile?: string | null
 }
 export type WorkspaceInspectionHandler = (request: WorkspaceInspectionRequest, signal?: AbortSignal) => Promise<WorkspaceInspectionSnapshot>
 
 export function normalizeWorkspaceInspectionRequest(value: unknown): WorkspaceInspectionRequest | null {
   const c = record(value)
   if (!c || c.kind !== 'get-workspace-snapshot' || !pathOrNull(c.mainFile) ||
-    (c.sourceFile !== undefined && !pathOrNull(c.sourceFile))) return null
+    (c.sourceFile !== undefined && !pathOrNull(c.sourceFile)) ||
+    (c.resourceFile !== undefined && !pathOrNull(c.resourceFile))) return null
   return { kind: 'get-workspace-snapshot', mainFile: c.mainFile as string | null,
-    ...(c.sourceFile === undefined ? {} : { sourceFile: c.sourceFile as string | null }) }
+    ...(c.sourceFile === undefined ? {} : { sourceFile: c.sourceFile as string | null }),
+    ...(c.resourceFile === undefined ? {} : { resourceFile: c.resourceFile as string | null }) }
 }
 export function normalizeWorkspaceInspectionSnapshot(value: unknown): WorkspaceInspectionSnapshot | null {
   const c = record(value)

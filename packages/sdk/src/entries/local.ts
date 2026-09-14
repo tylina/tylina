@@ -8,6 +8,7 @@ import { createNodeWorkspaceFileCommands, loadTylinaMcpWorkspaceSnapshot, native
 import type { LspProcessOptions } from '@tylina/node-runtime/lsp-transport'
 import { createTylinaMcpToolService } from '@tylina/agent-tools/tools'
 import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
+import { createWorkspaceFileToolRegistry } from '@tylina/agent-tools/files'
 import { createTylinaCommandClient, createTylinaCommandRegistry, TYLINA_COMMANDS } from '@tylina/agent-tools/commands'
 import { createTylinaMcpSkillResourceReader, loadTylinaMcpCoreSkillInstructions } from '@tylina/agent-tools/node/skills'
 import { createTylinaMcpSessionInstructions } from '@tylina/agent-tools/instructions'
@@ -16,6 +17,7 @@ import type { TylinaMcpSnapshotRequest } from '@tylina/agent-tools/ports'
 import type { TylinaCommandConnection, TylinaCommandEndpoint } from './commands'
 import { createLocalExport } from '../local-export'
 import { createLocalTemplates } from '../local-templates'
+import { createNodePdfOcrRuntimeAssets } from '@tylina/document-formats/node-ocr'
 
 export interface LocalTylinaOptions {
   workspace: string
@@ -51,13 +53,30 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
   const transport = createRestartingSidecarTransport(runtime.sidecar)
   const intelligence = createTinymistClient(transport)
   const files = createNodeWorkspaceFileCommands(root)
+  const fileOperations = createWorkspaceFileToolRegistry(files)
+  const fileCommand = async (
+    request: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommand,
+    requestSignal?: AbortSignal
+  ) => {
+    const result = await fileOperations.call(request.tool, request.args, {
+      signal: requestSignal
+    })
+    if (result.isError || !result.structuredContent) {
+      throw new Error('The workspace file command returned no receipt')
+    }
+    return result.structuredContent as Record<string, unknown>
+  }
   const sha256 = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex')
   const loadSnapshot = (request: TylinaMcpSnapshotRequest) =>
     loadTylinaMcpWorkspaceSnapshot({ ...request, sha256 })
   const service = createTylinaMcpToolService({ rootPath: root, mainFilePath: main, intelligence, sha256,
     loadSnapshot,
+    ...(assets
+      ? { pdfOcrRuntimeAssets: createNodePdfOcrRuntimeAssets(join(assets, 'web')) }
+      : {}),
     skillsRootPath: skillsRoot, readSkillResource: skillsRoot ? createTylinaMcpSkillResourceReader({ skillsRootPath: skillsRoot }) : undefined,
     appControl: {
+      fileCommand,
       ...(options.templates === false ? {} : createLocalTemplates(root, runtime.lsp, skillsRoot,
         options.templatePreviewsRoot ?? (assets ? join(assets, 'web/template-previews') : undefined), files)),
       async getCurrentMainFile() { return { kind: 'get-current-main-file', mainFile: main ? relativeMain() : null } },
@@ -79,7 +98,7 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
   function relativeMain() { return relative(root, main!).split(sep).join('/') }
   const operations = createTylinaToolRegistry(service)
   const available = ['workspace.info', 'document.setMain', 'document.export', 'document.validate', 'document.eval', 'document.outline',
-    'document.targets', 'render.summary', 'render.page', 'render.overview', ...(skillsRoot ? ['skill.read'] : []),
+    'document.import', 'document.targets', 'render.summary', 'render.page', 'render.overview', ...(skillsRoot ? ['skill.read'] : []),
     'package.list', ...(options.templates === false ? [] : ['template.list', 'template.inspect', 'template.create'])]
   const names = new Set(available.map((command) => TYLINA_COMMANDS[command]))
   const definitions = operations.definitions().filter(({ name }) => names.has(name))

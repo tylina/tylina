@@ -31,7 +31,8 @@ CLI 也可用 `--workspace` 和可选的 `--main` 创建独立磁盘命令连接
 它与 `TYLINA_MCP_URL` 互斥；`--main` 是工作区相对路径，不扫描仓库猜测入口。
 `tylina-sdk/local` 的 `openTylinaWorkspace` 与 HTTP 连接共用 `TylinaCommandConnection`，
 stdio 只承载该连接的单一命令入口。独立模式不能读取编辑器未保存的输入、选区或 History。
-当前提供主文件选择、真实 Typst expression evaluation、inspection、渲染和 PDF/PNG/SVG/PPTX 导出，
+当前提供主文件选择、二进制文档导入、真实 Typst expression evaluation、inspection、渲染
+和 PDF/PNG/SVG/PPTX 导出，
 安装受信的打包资源后才提供 Skills；不广告尚未接入的视图命令。
 独立模板命令共用 Node registry 与精确包解析：Universe 由 Tinymist 获取，内置主题来自受信资源包。
 创建模板走共享文件事务，不覆盖冲突文件，也不自动切换 main；相同文件在发布时再次检查。
@@ -177,6 +178,21 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
   图片型 PPTX 保持页面视觉；实验性可编辑 PPTX 只把 compiler 判定安全的普通文本变成文本框，
   数学公式、裁剪、旋转和复杂绘制保留在同一 frame 生成的矢量背景与 PNG fallback 中。
   默认拒绝已有 destination；只有显式 `overwrite: true` 才允许替换。
+- `tylina_import_document`：读取一个明确的 workspace-relative PDF、DOCX、PPTX 或 XLSX，
+  复用共享 `document-formats` adapter 提取 conservative Markdown，并写入明确的 `.md` destination。
+  调用方可以先省略 source SHA-256；这次只固定 binary snapshot，返回 `source-hash-required`
+  及其格式、字节数和 hash，不解析也不写入。第二次调用必须传回同一个 hash。
+  已有 destination 必须传当前 SHA-256；新 destination 使用 `null`。
+  source 在解析前固定为一次 canonical binary snapshot，结果通过普通文件 transaction 进入 History 和持久化。
+  扫描 PDF 未完整识别时默认只返回 `ocr-required` 和有界 receipt，不创建不完整文件；
+  Agent 必须显式选择本机 OCR 语言，或设置 `allowIncomplete` 才能发布部分结果。
+  OCR 只使用宿主提供的固定 worker、WASM core 与语言模型，不接受调用方提供的 runtime path，
+  不退回网络 OCR。Markdown 超过 Agent write budget 时拒绝，改由编辑器 Import Content 处理。
+  Web 解析运行在 ingestion Worker；Node、独立 SDK 与 DSH 复用同一 adapter。
+  发布包中的 Node 主模块、worker、WASM core 和模型均来自同一固定 Web assets 版本；
+  Electron 使用 unpacked physical assets，不能依赖 `app.asar` 内部路径碰巧可被 worker 读取。
+  Web Agent 的 `read` 可以返回 binary hash 与字节数；缺少 binary-safe host reader 的 DSH
+  在同一个 `tylina` gateway 中显式开放只读 `file.read`，普通文件编辑仍归 Harness 所有。
 
 ### 文档结构与验证
 
@@ -269,6 +285,9 @@ Agent 在没有当前回执时结束，main 最多发起两次同一任务内的
 `tylina_set_main_file` 不写 source；其 mutation annotation 是 non-destructive。
 `tylina_export_document` 会写 workspace output，annotation 标记为 destructive，
 使 Agent permission surface 可以在调用前表达文件写入风险。
+`tylina_import_document` 也可能创建或替换 destination，因此声明为不可重放的 destructive mutation；
+`source-hash-required` 与 `ocr-required` 回执均没有写入；调用方分别补回精确 hash，
+或补充明确的 OCR policy 后重新调用。
 `tylina_materialize_template` 只增加 workspace 文件，annotation 是 non-destructive mutation；
 相同 workspace 状态下重复调用只会跳过 byte-identical 文件，因此 annotation 声明幂等；
 若用户在两次调用之间修改文件，后一次调用仍以冲突隔离或失败保护新状态。

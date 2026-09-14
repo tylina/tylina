@@ -4,6 +4,7 @@ import { TYLINA_BOOLEAN_VIEW_TARGETS, TYLINA_WORKSPACE_VIEWS, TYLINA_SIDEBAR_TOO
 import { ToolRegistry } from './registry'
 import { DOCUMENT_NODE_KINDS } from '@tylina/document-intelligence'
 import { z } from 'zod'
+import { PDF_OCR_LANGUAGE_CODES } from '@tylina/document-formats/ocr-contracts'
 
 import { TYLINA_MCP_EXPORT_FORMATS } from '@tylina/editor-host/tylina-mcp-control'
 import tylinaMcpTools from '@tylina/editor-host/tylina-mcp-tools.json' with { type: 'json' }
@@ -11,7 +12,7 @@ import type {
   TylinaMcpRenderOverviewResult,
   TylinaMcpRenderPageResult,
   TylinaMcpToolService
-} from './tools'
+} from './contracts'
 import {
   DEFAULT_MCP_OVERVIEW_PAGE_COUNT,
   DEFAULT_MCP_OVERVIEW_PPI,
@@ -21,7 +22,7 @@ import {
   MAX_MCP_PAGE_PPI,
   MIN_MCP_OVERVIEW_PPI,
   MIN_MCP_PAGE_PPI
-} from './tools'
+} from './tool-constants'
 import {
   DEFAULT_MCP_TEMPLATE_LIMIT,
   MAX_MCP_TEMPLATE_DESTINATION_LENGTH,
@@ -161,6 +162,55 @@ function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
   }, async ({ format, destination, overwrite, ppi }, context) => createStructuredResult(
     await service().exportDocument({ format, destination, overwrite, ppi }, context.signal)
   ))
+  server.registerTool(TYLINA_MCP_TOOLS.importDocument, {
+    description:
+      'Extract one workspace PDF, DOCX, PPTX, or XLSX into conservative Markdown and ' +
+      'publish it through the canonical workspace file transaction. Omit the source hash ' +
+      'once to receive its current binary metadata without parsing or writing, then repeat ' +
+      'with that exact SHA-256. The destination must end in .md; pass null only when ' +
+      'creating it, or its current SHA-256 when replacing it. A PDF with unresolved scan ' +
+      'pages is not written unless local OCR is requested or allowIncomplete is explicit. ' +
+      'OCR runs locally with pinned assets; formulas and low-confidence text still require review.',
+    inputSchema: z.object({
+      source: z.string().min(1).max(4_096)
+        .describe('Canonical workspace-relative PDF, DOCX, PPTX, or XLSX path.'),
+      expectedSourceSha256: z.string().regex(/^[a-f0-9]{64}$/u).optional()
+        .describe('Exact SHA-256 from file.read or a source-hash-required result. Omit only for the read-only first call.'),
+      destination: z.string().min(1).max(4_096)
+        .describe('Canonical workspace-relative .md output path.'),
+      expectedDestinationSha256: z.string().regex(/^[a-f0-9]{64}$/u).nullable()
+        .describe('Current destination SHA-256, or null only when creating a missing file.'),
+      allowIncomplete: z.boolean().default(false)
+        .describe('Publish partial PDF text even when pages remain unresolved. Review warnings.'),
+      ocr: z.object({
+        languages: z.array(z.enum(PDF_OCR_LANGUAGE_CODES)).min(1)
+          .max(PDF_OCR_LANGUAGE_CODES.length)
+          .describe('Explicit local OCR languages for missing PDF pages.'),
+        maxPages: z.number().int().min(1).max(50).default(20),
+        rasterPpi: z.number().int().min(96).max(300).default(144)
+      }).strict().optional()
+    }).strict(),
+    annotations: mutationAnnotations(
+      'Import a workspace document into conservative Markdown.',
+      true,
+      false,
+      false
+    )
+  }, async ({
+    source,
+    expectedSourceSha256,
+    destination,
+    expectedDestinationSha256,
+    allowIncomplete,
+    ocr
+  }, context) => createStructuredResult(await service().importDocument({
+    source,
+    ...(expectedSourceSha256 === undefined ? {} : { expectedSourceSha256 }),
+    destination,
+    expectedDestinationSha256,
+    allowIncomplete,
+    ...(ocr ? { ocr } : {})
+  }, context.signal)))
   server.registerTool(TYLINA_MCP_TOOLS.listTemplates, {
     description:
       'List a bounded page of current templates from Tylina\'s shared Template Registry, ' +

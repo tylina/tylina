@@ -7,6 +7,7 @@
   "toolRuntime": "tylina_tool_runtime",
   "setMainFile": "tylina_set_main_file",
   "exportDocument": "tylina_export_document",
+  "importDocument": "tylina_import_document",
   "listTemplates": "tylina_list_templates",
   "inspectTemplate": "tylina_inspect_template",
   "materializeTemplate": "tylina_materialize_template",

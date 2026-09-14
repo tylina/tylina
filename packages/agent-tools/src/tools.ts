@@ -3,11 +3,23 @@ import { DOCUMENT_NODE_KINDS, type DocumentNode, type DocumentNodeKind, type Wor
 import { createWorkspacePathExtension } from '@tylina/editor-host/workspace-path'
 import { createTylinaMcpTemplateToolMethods } from './template-tools'
 import { createTylinaMcpPackageToolMethods } from './package-tools'
+import { createTylinaMcpDocumentImportTool } from './document-import-tools'
 import { createTylinaMcpDisplayRelativePath, resolveTylinaMcpSourceFilePath, resolveTylinaMcpWorkspaceRelativePath } from './workspace-paths'
 import { decodeImageBase64 } from './image-bytes'
 import type { TylinaMcpToolServiceOptions, TylinaMcpSnapshotRequest } from './ports'
 import type { TylinaMcpToolService, TylinaMcpDiagnostic, TylinaMcpOutlineHeading, TylinaMcpSemanticTarget, TylinaMcpRenderPageFailure } from './contracts'
 export type * from './contracts'
+import {
+  DEFAULT_MCP_OVERVIEW_PAGE_COUNT,
+  DEFAULT_MCP_OVERVIEW_PPI,
+  DEFAULT_MCP_PAGE_PPI,
+  MAX_MCP_OVERVIEW_PAGE_COUNT,
+  MAX_MCP_OVERVIEW_PPI,
+  MAX_MCP_PAGE_PPI,
+  MIN_MCP_OVERVIEW_PPI,
+  MIN_MCP_PAGE_PPI
+} from './tool-constants'
+export * from './tool-constants'
 
 const MAX_ERROR_LENGTH = 8_192
 const MAX_MCP_DIAGNOSTICS = 100
@@ -34,20 +46,11 @@ export const DEFAULT_MCP_SEMANTIC_TARGET_KINDS = [
   'code',
   'error'
 ] as const satisfies readonly DocumentNodeKind[]
-export const DEFAULT_MCP_PAGE_PPI = 144
-export const MIN_MCP_PAGE_PPI = 12
-export const MAX_MCP_PAGE_PPI = 288
-export const DEFAULT_MCP_OVERVIEW_PAGE_COUNT = 6
-export const MAX_MCP_OVERVIEW_PAGE_COUNT = 8
-export const DEFAULT_MCP_OVERVIEW_PPI = 48
-export const MIN_MCP_OVERVIEW_PPI = 36
-export const MAX_MCP_OVERVIEW_PPI = 72
-
 export function createTylinaMcpToolService({
   rootPath, mainFilePath, intelligence, loadTemplateCatalog, loadPackageCatalog,
   inspectTemplate, readSkillResource,
   appControl, skillsRootPath = null, bundledSlideThemesRoot = null, loadSnapshot: loadWorkspaceSnapshot, sha256,
-  dispose
+  pdfOcrRuntimeAssets, sourceDocumentIngestion, dispose
 }: TylinaMcpToolServiceOptions): TylinaMcpToolService {
   const loadSkillResource = readSkillResource ?? (async ({ path }) => ({
     available: false as const,
@@ -84,10 +87,19 @@ export function createTylinaMcpToolService({
     rootPath,
     mainFilePath: await readCurrentMainFilePath(signal), signal
   })
+  const fileCommand = appControl?.fileCommand?.bind(appControl)
+  const importDocument = createTylinaMcpDocumentImportTool({
+    rootPath,
+    loadSnapshot,
+    sha256,
+    fileCommand,
+    pdfOcrRuntimeAssets,
+    ingest: sourceDocumentIngestion
+  })
   return {
     ...templateTools,
     ...packageTools,
-    ...(appControl?.fileCommand ? { fileCommand: appControl.fileCommand.bind(appControl) } : {}),
+    ...(fileCommand ? { fileCommand } : {}),
     async presenterControl(command, signal) {
       if (!appControl?.presenterControl) throw new Error('Presenter is unavailable in this host')
       return (await appControl.presenterControl(command, signal)).state
@@ -207,6 +219,8 @@ export function createTylinaMcpToolService({
       }, signal)
       return { format: result.format, mainFile, paths: result.paths }
     },
+
+    importDocument,
 
     readSkillResource(request) {
       return loadSkillResource(request)

@@ -16,6 +16,7 @@ export interface BrowserAgentOptions {
   intelligence: TylinaMcpIntelligence
   readSkillResource: ReadTylinaMcpSkillResource
   templates: BrowserAgentTemplates
+  pdfOcrRuntimeAssets: import('@tylina/document-formats/ingestion').PdfOcrRuntimeAssets
   showSettings(): void
   workspaceLabel(rootPath: string): string
 }

@@ -91,3 +91,36 @@ test('Tylina complements native harness tools instead of advertising file operat
   await expect(registry.call('tylina', { command: 'file.read', args: { file: 'main.typ' } })).rejects.toThrow()
   expect(call).not.toHaveBeenCalled()
 })
+
+test('an embedding can expose canonical reads when its host reader is not binary-safe', async () => {
+  const operations = createWorkspaceFileToolRegistry().definitions()
+  const call = vi.fn(async () => ({
+    structuredContent: {
+      file: 'source.pdf',
+      sha256: 'a'.repeat(64),
+      bytes: 3,
+      text: null
+    },
+    content: [{ type: 'text' as const, text: 'binary metadata' }]
+  }))
+  const registry = createTylinaCommandRegistry(operations, call, {
+    includeFileRead: true
+  })
+
+  const result = await registry.call('tylina', {
+    command: 'file.read',
+    args: { file: 'source.pdf' }
+  })
+
+  expect(result.structuredContent).toMatchObject({
+    file: 'source.pdf',
+    sha256: 'a'.repeat(64),
+    bytes: 3,
+    text: null
+  })
+  expect(call).toHaveBeenCalledWith('tylina_read_file', {
+    file: 'source.pdf',
+    offset: 0,
+    limit: 32 * 1024
+  }, {})
+})

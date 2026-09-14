@@ -20,7 +20,7 @@ export function registerBrowserFileTools(registry: ToolRegistry, call: FileCall,
     return response.structuredContent as Record<string, unknown>
   }
   registry.registerTool('read', {
-    description: 'Read workspace source as text. For a bundled Skill or reference use source="skills" and its resource path. Read only the relevant file; optional offset/limit support larger files.',
+    description: 'Read workspace text or binary metadata. Text returns its current SHA-256 and content; binary files return their SHA-256 and byte count so document.import can bind an exact source snapshot. For a bundled Skill or reference use source="skills" and its resource path. Read only the relevant file; optional offset/limit support larger text files.',
     inputSchema: z.object({ path, source: z.enum(['workspace', 'skills']).default('workspace'),
       offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(128 * 1024).default(32 * 1024) }).strict(),
     annotations: annotations('Read file', true)
@@ -33,10 +33,27 @@ export function registerBrowserFileTools(registry: ToolRegistry, call: FileCall,
       return receipt({ path, text: contents, truncated }, `${path}\n${contents}${truncated ? '\n[More content available]' : ''}`)
     }
     const result = await run('tylina_read_file', { file: path, offset, limit }, context)
-    if (typeof result.text !== 'string' || typeof result.sha256 !== 'string') throw new Error('The file is not readable UTF-8 text')
+    if (typeof result.sha256 !== 'string' || typeof result.bytes !== 'number' ||
+      !(typeof result.text === 'string' || result.text === null)) {
+      throw new Error('The workspace returned invalid file metadata')
+    }
+    if (result.text === null) {
+      return receipt({
+        path,
+        text: null,
+        bytes: result.bytes,
+        sha256: result.sha256,
+        truncated: false
+      }, `${path}\n[Binary file: ${result.bytes} bytes; SHA-256 ${result.sha256}]`)
+    }
     versions.set(path, result.sha256)
-    return receipt({ path, text: result.text, truncated: result.truncated },
-      `${path}\n${result.text}${result.truncated ? '\n[More content available]' : ''}`)
+    return receipt({
+      path,
+      text: result.text,
+      bytes: result.bytes,
+      sha256: result.sha256,
+      truncated: result.truncated
+    }, `${path}\n${result.text}${result.truncated ? '\n[More content available]' : ''}`)
   })
   registry.registerTool('edit', {
     description: 'Replace one exact, unique occurrence of oldText with newText in a workspace file. Include surrounding text to distinguish repeated matches. No hashes or character offsets are needed. The editor preserves unrelated changes and Undo.',

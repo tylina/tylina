@@ -39,6 +39,7 @@
     "package:linux": "pnpm run build && electron-builder --linux --publish never"
   },
   "dependencies": {
+    "@napi-rs/canvas": "1.0.9",
     "node-pty": "1.2.0-beta.14"
   },
   "devDependencies": {
@@ -52,6 +53,7 @@
     "@tabler/icons-react": "^3.44.0",
     "@tylina/agent-tools": "workspace:*",
     "@tylina/document-intelligence": "workspace:*",
+    "@tylina/document-formats": "workspace:*",
     "@tylina/editor": "workspace:*",
     "@tylina/editor-host": "workspace:*",
     "@tylina/node-runtime": "workspace:*",

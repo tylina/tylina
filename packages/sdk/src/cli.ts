@@ -14,7 +14,7 @@ Usage: tylina <command> [--args '{"key":"value"}']
        tylina mcp --connection /path/to/mcp.json
 
 Commands: help, editor.state, workspace.info, render.page,
-          document.validate, document.eval, document.export,
+          document.validate, document.eval, document.import, document.export,
           package.list, template.list, skill.list, ...
 Use tylina help --args '{"command":"document.export"}' for an exact schema.
 

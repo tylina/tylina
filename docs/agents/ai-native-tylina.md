@@ -600,6 +600,11 @@ Tylina MCP 的第一阶段提供：
 - 编译候选 workspace-relative `.typ` 文件，成功后通过当前 Tylina 窗口切换 main file。
 - 通过既有 Tinymist export pipeline 导出 current main 的 PDF、PNG、SVG、图片型 PPTX
   或实验性可编辑 PPTX；PDF/PPTX 是单文件，PNG/SVG 是多页目录。
+- 从一个 workspace PDF、DOCX、PPTX 或 XLSX 提取 conservative Markdown；
+  无 source hash 的第一次调用只返回 `source-hash-required` metadata，补回精确 hash 后才解析，
+  并用 destination hash 通过 canonical file transaction 发布到 `.md`。
+  扫描 PDF 默认只返回 `ocr-required`；明确选择随宿主发行的本机 OCR 语言后才识别，
+  Agent 不能指定 worker、WASM、模型路径或远端 OCR 服务。
 - 使用真实 Typst/Tinymist compile。
 - 返回 error/warning、message、hints 和真实 source range 组成的有界结构化 diagnostics。
 - 返回 main source 中最多 256 个 provider-derived heading，

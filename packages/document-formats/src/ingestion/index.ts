@@ -125,7 +125,7 @@ export function detectSourceDocumentFormat(name: string): SourceDocumentFormat |
       return name
     }
   })()
-  const extension = pathname.slice(pathname.lastIndexOf('.') + 1).toLocaleLowerCase()
+  const extension = pathname.slice(pathname.lastIndexOf('.') + 1).toLowerCase()
   if (extension === 'pdf' || extension === 'docx' || extension === 'pptx' || extension === 'xlsx') {
     return extension
   }

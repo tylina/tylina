@@ -7,6 +7,9 @@ import { resolveTylinaMcpWorkspaceRelativePath } from '@tylina/agent-tools/works
 import { decodeImageBase64 } from '@tylina/agent-tools/image-bytes'
 import { createTylinaToolRegistry, TYLINA_MCP_TOOLS } from '@tylina/agent-tools/catalog'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
+import { encodeBase64 } from '@tylina/editor-host/base64'
+import { createBundledPdfOcrRuntimeAssets } from '@tylina/document-formats/ingestion'
+import { ingestSourceDocumentOffMainThread } from '@tylina/document-formats/ingestion-worker'
 
 export async function verifyAgentTools() {
   const rootPath = createPersistedDraftWorkspaceRootPath(crypto.randomUUID())
@@ -69,4 +72,120 @@ export async function verifyAgentCancellation() {
     const recovered = await tools.documentOutline()
     return { aborted, cancellations, recovered }
   } finally { clearTimeout(timer); tools.dispose() }
+}
+
+export async function verifyAgentDocumentImport() {
+  const rootPath = createPersistedDraftWorkspaceRootPath(crypto.randomUUID())
+  const path = (relative: string) => resolveTylinaMcpWorkspaceRelativePath(
+    rootPath,
+    relative
+  )
+  const source = createPdf('Evidence survives browser document import.')
+  const workspace: PersistedWorkspaceRecord = {
+    rootPath,
+    rootAccess: 'memory',
+    mainFilePath: null,
+    activeSourceFilePath: null,
+    files: {},
+    resources: {
+      [path('source.pdf')]: {
+        path: path('source.pdf'),
+        kind: 'other',
+        contentsBase64: encodeBase64(source)
+      }
+    }
+  }
+  const compiler = createBrowserCompiler()
+  const tools = createTylinaMcpToolService({
+    rootPath,
+    mainFilePath: null,
+    intelligence: compiler,
+    sha256,
+    pdfOcrRuntimeAssets: createBundledPdfOcrRuntimeAssets(
+      new URL('/', location.href)
+    ),
+    sourceDocumentIngestion: ingestSourceDocumentOffMainThread,
+    loadSnapshot: (request) => createMemoryMcpWorkspaceSnapshot(
+      workspace,
+      request
+    ),
+    appControl: {
+      async fileCommand(request) {
+        if (request.tool !== 'tylina_write_file') {
+          throw new Error('Unexpected file command')
+        }
+        const file = request.args.file
+        const contents = request.args.contents
+        if (typeof file !== 'string' || typeof contents !== 'string') {
+          throw new Error('Invalid import write')
+        }
+        workspace.files[path(file)] = { path: path(file), contents }
+        return { applied: true, saved: true, file }
+      },
+      async getCurrentMainFile() {
+        return { kind: 'get-current-main-file', mainFile: null }
+      },
+      async setMainFile() {
+        throw new Error('Unavailable')
+      },
+      async exportDocument() {
+        throw new Error('Unavailable')
+      }
+    },
+    dispose: () => compiler.dispose()
+  })
+  try {
+    const registry = createTylinaToolRegistry(tools)
+    const inspected = await registry.call(TYLINA_MCP_TOOLS.importDocument, {
+      source: 'source.pdf',
+      destination: 'source.md',
+      expectedDestinationSha256: null
+    })
+    const inspectedContent = inspected.structuredContent as {
+      status?: unknown
+      sourceSha256?: unknown
+    } | undefined
+    if (inspectedContent?.status !== 'source-hash-required' ||
+      typeof inspectedContent.sourceSha256 !== 'string') {
+      throw new Error('Document import did not return source metadata')
+    }
+    const result = await registry.call(TYLINA_MCP_TOOLS.importDocument, {
+      source: 'source.pdf',
+      expectedSourceSha256: inspectedContent.sourceSha256,
+      destination: 'source.md',
+      expectedDestinationSha256: null
+    })
+    return {
+      inspected: inspectedContent,
+      receipt: result.structuredContent,
+      markdown: workspace.files[path('source.md')]?.contents
+    }
+  } finally {
+    tools.dispose()
+  }
+}
+
+function createPdf(text: string): Uint8Array<ArrayBuffer> {
+  const stream = `BT /F1 12 Tf 72 720 Td (${text}) Tj ET`
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+  ]
+  let source = '%PDF-1.4\n'
+  const offsets = [0]
+  for (let index = 0; index < objects.length; index += 1) {
+    offsets.push(new TextEncoder().encode(source).byteLength)
+    source += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`
+  }
+  const xref = new TextEncoder().encode(source).byteLength
+  source += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
+  source += offsets.slice(1)
+    .map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`)
+    .join('')
+  source += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\n`
+  source += `startxref\n${xref}\n%%EOF\n`
+  return new TextEncoder().encode(source)
 }

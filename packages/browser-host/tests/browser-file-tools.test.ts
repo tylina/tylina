@@ -5,7 +5,7 @@ import { sha256 } from '../../agent-tools/src/crypto'
 import { registerBrowserFileTools } from '../src/agent/file-tools'
 
 function setup(initial = 'Human 👋 text') {
-  const files = new Map([['main.typ', initial]])
+  const files = new Map<string, string | Uint8Array<ArrayBuffer>>([['main.typ', initial]])
   const writeText = vi.fn(async (path: string, value: string, expected: string | null) => {
     const current = files.get(path)
     if ((current === undefined ? null : await sha256(current)) !== expected) throw new Error('The file changed')
@@ -14,9 +14,10 @@ function setup(initial = 'Human 👋 text') {
   })
   const owner: WorkspaceFileTools = {
     async read(file) {
-      const text = files.get(file)
-      if (text === undefined) throw new Error('Missing file')
-      return { file, text, bytes: new TextEncoder().encode(text), sha256: await sha256(text) }
+      const value = files.get(file)
+      if (value === undefined) throw new Error('Missing file')
+      const bytes = typeof value === 'string' ? new TextEncoder().encode(value) : value
+      return { file, text: typeof value === 'string' ? value : null, bytes, sha256: await sha256(bytes) }
     },
     list: () => Array.from(files.keys(), file => ({ file, kind: 'text' as const })),
     writeText, apply: async changes => {
@@ -35,14 +36,39 @@ function setup(initial = 'Human 👋 text') {
   return { registry, files, owner, writeText }
 }
 
-test('browser read and edit need no model-supplied hash or offsets', async () => {
+test('browser read exposes the canonical hash while edit needs no model-supplied hash or offsets', async () => {
   const { registry, files, writeText } = setup()
   const read = await registry.call('read', { path: 'main.typ' })
   expect(read.content).toEqual([{ type: 'text', text: 'main.typ\nHuman 👋 text' }])
-  expect(JSON.stringify(read)).not.toContain('sha256')
+  expect(read.structuredContent).toMatchObject({
+    path: 'main.typ',
+    sha256: await sha256('Human 👋 text'),
+    bytes: 15,
+    text: 'Human 👋 text'
+  })
   await registry.call('edit', { path: 'main.typ', oldText: '👋', newText: '你好' })
   expect(files.get('main.typ')).toBe('Human 你好 text')
   expect(writeText).toHaveBeenCalledTimes(1)
+})
+
+test('browser read returns bounded binary metadata for document import', async () => {
+  const { registry, files } = setup()
+  const bytes = new Uint8Array([1, 2, 3])
+  files.set('source.pdf', bytes)
+
+  const read = await registry.call('read', { path: 'source.pdf' })
+
+  expect(read.structuredContent).toEqual({
+    path: 'source.pdf',
+    text: null,
+    bytes: 3,
+    sha256: await sha256(bytes),
+    truncated: false
+  })
+  expect(read.content).toEqual([{
+    type: 'text',
+    text: `source.pdf\n[Binary file: 3 bytes; SHA-256 ${await sha256(bytes)}]`
+  }])
 })
 
 test.each(['missing', 'repeated'])('rejects %s text matches without writing', async kind => {

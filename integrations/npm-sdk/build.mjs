@@ -39,7 +39,8 @@ await writeFile(join(sdk, 'package.json'), JSON.stringify({ ...metadata, name: '
   bin: { tylina: './dist/cli.js' },
   exports: { './package.json': './package.json', './tool-names.json': './tool-names.json',
     ...Object.fromEntries(entries.map((name) => [`./${name}`, { types: `./dist/${name}.d.ts`, import: `./dist/${name}.js` }])) },
-  files: ['dist', 'tool-names.json', 'licenses'], dependencies: { zod: '4.4.3', 'cross-spawn': '7.0.6' }
+  files: ['dist', 'tool-names.json', 'licenses'], dependencies: { zod: '4.4.3', 'cross-spawn': '7.0.6' },
+  optionalDependencies: { '@napi-rs/canvas': '1.0.9' }
 }, null, 2) + '\n')
 await cp(join(base, 'README.md'), join(sdk, 'README.md'))
 if (process.argv.includes('--sdk-only')) process.exit(0)

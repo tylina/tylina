@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+
 import { createTylinaMcpServerDefinition, type TylinaMcpLaunchOptions } from './tylina-mcp-launch'
 import type { TylinaMcpAppControlServer } from './tylina-mcp-app-control'
 
@@ -16,4 +18,19 @@ export function createBuiltInMcpLauncher(
       throw error
     }
   }
+}
+
+/** OCR workers require physical files outside app.asar in packaged Electron. */
+export function resolveBuiltInMcpOcrAssetsRoot({
+  isPackaged,
+  resourcesPath,
+  appPath
+}: {
+  isPackaged: boolean
+  resourcesPath: string
+  appPath: string
+}): string {
+  return isPackaged
+    ? join(resourcesPath, 'app.asar.unpacked', 'out', 'renderer')
+    : join(appPath, 'out', 'renderer')
 }

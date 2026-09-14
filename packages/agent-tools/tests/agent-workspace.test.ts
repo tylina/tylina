@@ -28,6 +28,17 @@ test('memory tools capture exact bytes while retaining the index of dependencies
   expect(captured).toMatchObject({ mainFileRelativePath: 'main.typ', sourceFileCount: 1, resourceFileCount: 1 })
   expect((await createMemoryMcpWorkspaceSnapshot(current, { rootPath, mainFilePath: path })).workspace?.files[path].contents).toBe('= After')
   expect(await createMemoryMcpWorkspaceSnapshot(current, { rootPath, mainFilePath: null })).toMatchObject({ workspace: null, mainFileSha256: null })
+  expect(await createMemoryMcpWorkspaceSnapshot(current, {
+    rootPath,
+    mainFilePath: null,
+    materializedResourceFilePath: image
+  })).toMatchObject({
+    workspace: null,
+    materializedResource: {
+      path: image,
+      bytes: new Uint8Array([1])
+    }
+  })
   await expect(createMemoryMcpWorkspaceSnapshot(current, { rootPath: '/other', mainFilePath: path })).rejects.toThrow('no longer open')
   current.filePaths = [...Object.keys(current.files), resolveTylinaMcpWorkspaceRelativePath(rootPath, 'unloaded.typ')]
   const partial = await createMemoryMcpWorkspaceSnapshot(current, { rootPath, mainFilePath: path })

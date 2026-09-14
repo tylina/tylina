@@ -11,6 +11,7 @@ import { createAgentExport } from './export'
 import { registerBrowserFileTools } from './file-tools'
 import { createAgentTemplateTools } from './templates'
 import type { BrowserAgentOptions } from './index'
+import { ingestSourceDocumentOffMainThread } from '@tylina/document-formats/ingestion-worker'
 
 /** The HTTP Agent and embedding hosts operate on the same current source and transactions. */
 export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
@@ -18,12 +19,29 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
 }, rootPath: string, signal: AbortSignal, mutated: () => void = () => undefined) {
   signal.throwIfAborted()
   const files = createAgentWorkspace(rootPath, options.store, options.lifecycle, options.resolveFiles, options.resolveDirectory)
+  const fileCommand = async (
+    request: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommand,
+    requestSignal?: AbortSignal
+  ) => {
+    const combined = requestSignal ? AbortSignal.any([signal, requestSignal]) : signal
+    combined.throwIfAborted()
+    const result = await options.control({ ...request,
+      requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath }, combined)
+    if (result.kind !== 'file-command') throw new Error('The editor returned an invalid file receipt')
+    return result.data
+  }
   const documentTools = createTylinaMcpToolService({ rootPath, mainFilePath: files.snapshot().mainFilePath,
     intelligence: options.intelligence, sha256, readSkillResource: options.readSkillResource,
+    pdfOcrRuntimeAssets: options.pdfOcrRuntimeAssets,
+    sourceDocumentIngestion: ingestSourceDocumentOffMainThread,
     async loadSnapshot(request) {
       const combined = request.signal ? AbortSignal.any([signal, request.signal]) : signal
       combined.throwIfAborted()
-      for (const path of new Set([request.mainFilePath, request.materializedSourceFilePath])) if (path) {
+      for (const path of new Set([
+        request.mainFilePath,
+        request.materializedSourceFilePath,
+        request.materializedResourceFilePath
+      ])) if (path) {
         const file = createWorkspacePathRelative({ rootPath, path })
         if (!file) throw new Error('The requested source is not a workspace file')
         await files.read(file, combined)
@@ -32,6 +50,11 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
       return createMemoryMcpWorkspaceSnapshot(files.snapshot(), request)
     },
     appControl: {
+      async fileCommand(request, requestSignal) {
+        const data = await fileCommand(request, requestSignal)
+        if (data.applied === true) mutated()
+        return data
+      },
       async presenterControl(command, requestSignal) {
         const combined = requestSignal ? AbortSignal.any([signal, requestSignal]) : signal
         combined.throwIfAborted()
@@ -86,14 +109,7 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
     }
   })
   const operations = createTylinaToolRegistry(documentTools)
-  registerWorkspaceFileCommandTools(operations, async (request, requestSignal) => {
-    const combined = requestSignal ? AbortSignal.any([signal, requestSignal]) : signal
-    combined.throwIfAborted()
-    const result = await options.control({ ...request,
-      requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath }, combined)
-    if (result.kind !== 'file-command') throw new Error('The editor returned an invalid file receipt')
-    return result.data
-  }, mutated)
+  registerWorkspaceFileCommandTools(operations, fileCommand, mutated)
   const registry = createTylinaCommandRegistry(operations.definitions(), operations.call.bind(operations))
   registerBrowserFileTools(registry, operations.call.bind(operations), options.readSkillResource)
   return { registry, operations, documentTools, files, dispose: () => documentTools.dispose() }

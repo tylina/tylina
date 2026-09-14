@@ -18,6 +18,7 @@
     "@earendil-works/pi-ai": "0.85.1",
     "@tylina/agent-tools": "workspace:*",
     "@tylina/document-intelligence": "workspace:*",
+    "@tylina/document-formats": "workspace:*",
     "@tylina/editor-host": "workspace:*",
     "@tylina/embed": "workspace:*",
     "@tylina/repository": "workspace:*",

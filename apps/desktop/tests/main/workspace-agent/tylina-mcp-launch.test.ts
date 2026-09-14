@@ -5,6 +5,7 @@ import {
   createTylinaMcpServerDefinition,
   resolveWorkspaceAgentMainFilePath
 } from '../../../src/main/workspace-agent/tylina-mcp-launch'
+import { resolveBuiltInMcpOcrAssetsRoot } from '../../../src/main/workspace-agent/built-in-mcp'
 
 describe('Tylina MCP launch configuration', () => {
   test('builds a packaged stdio launch without shell parsing', () => {
@@ -15,6 +16,8 @@ describe('Tylina MCP launch configuration', () => {
       rootPath: '/workspace',
       mainFilePath: '/workspace/paper.typ',
       skillsRootPath: '/Applications/Tylina.app/Contents/Resources/skills',
+      ocrAssetsRootPath:
+        '/Applications/Tylina.app/Contents/Resources/app.asar.unpacked/out/renderer',
       control: {
         endpoint: 'http://127.0.0.1:39123/v1/control',
         token: 'session-token'
@@ -40,12 +43,30 @@ describe('Tylina MCP launch configuration', () => {
           value: '/Applications/Tylina.app/Contents/Resources/skills'
         },
         {
+          name: 'TYLINA_MCP_OCR_ASSETS_ROOT',
+          value:
+            '/Applications/Tylina.app/Contents/Resources/app.asar.unpacked/out/renderer'
+        },
+        {
           name: 'TYLINA_MCP_CONTROL_ENDPOINT',
           value: 'http://127.0.0.1:39123/v1/control'
         },
         { name: 'TYLINA_MCP_CONTROL_TOKEN', value: 'session-token' }
       ])
     })
+  })
+
+  test('resolves physical OCR assets inside and outside packaged Electron', () => {
+    expect(resolveBuiltInMcpOcrAssetsRoot({
+      isPackaged: true,
+      resourcesPath: '/Applications/Tylina.app/Contents/Resources',
+      appPath: '/Applications/Tylina.app/Contents/Resources/app.asar'
+    })).toBe('/Applications/Tylina.app/Contents/Resources/app.asar.unpacked/out/renderer')
+    expect(resolveBuiltInMcpOcrAssetsRoot({
+      isPackaged: false,
+      resourcesPath: '/Electron/Resources',
+      appPath: '/workspace/apps/desktop'
+    })).toBe('/workspace/apps/desktop/out/renderer')
   })
 
   test('resolves canonical relative main files with host path semantics', () => {

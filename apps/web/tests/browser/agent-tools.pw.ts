@@ -32,3 +32,23 @@ test('shared Agent tools inspect real WASM semantics, latest canonical source an
   expect(result.invalid).toMatchObject({ valid: false, diagnostics: expect.arrayContaining([expect.objectContaining({ severity: 'error' })]) })
   expect(result.outside).toMatchObject({ valid: false })
 })
+
+test('shared Agent import parses binary PDF off-thread and publishes conservative Markdown', async ({ page }) => {
+  await page.goto('/')
+  const fixture = fileURLToPath(new URL('./fixtures/agent-tools.ts', import.meta.url))
+  const result = await page.evaluate(async (path) => (
+    await import(`/@fs/${path}`)
+  ).verifyAgentDocumentImport(), fixture)
+  expect(result).toMatchObject({
+    inspected: {
+      status: 'source-hash-required',
+      sourceFormat: 'pdf'
+    },
+    receipt: {
+      status: 'written',
+      receipt: { sourceFormat: 'pdf', requiresOcr: false },
+      write: { applied: true, saved: true }
+    }
+  })
+  expect(result.markdown).toContain('Evidence survives browser document import.')
+})

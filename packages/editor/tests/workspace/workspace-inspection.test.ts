@@ -10,7 +10,23 @@ function setup() {
     resources: { '/drafts/test/image.png': { path: '/drafts/test/image.png', kind: 'image', contentsBase64: 'AA==' },
       '/drafts/test/unloaded.pdf': { path: '/drafts/test/unloaded.pdf', kind: 'other' } },
     filePaths: ['/drafts/test/main.typ', '/drafts/test/child.typ', '/drafts/test/image.png', '/drafts/test/unloaded.pdf'] }
-  const materialize = vi.fn(async (path: string) => { snapshot = { ...snapshot, files: { ...snapshot.files, [path]: { path, contents: 'Loaded source' } } } })
+  const materialize = vi.fn(async (path: string) => {
+    snapshot = path.endsWith('.pdf')
+      ? {
+          ...snapshot,
+          resources: {
+            ...snapshot.resources,
+            [path]: { path, kind: 'other', contentsBase64: 'AQID' }
+          }
+        }
+      : {
+          ...snapshot,
+          files: {
+            ...snapshot.files,
+            [path]: { path, contents: 'Loaded source' }
+          }
+        }
+  })
   const owner: CanonicalFileOwner = { snapshot: () => snapshot, identity: () => identity, materialize,
     discoverDirectory: vi.fn(), canEdit: () => true, commit: vi.fn(), persist: vi.fn() }
   return { owner, materialize, inspect: createEditorWorkspaceInspection(owner)!, changeLifetime: () => { identity++ } }
@@ -18,13 +34,36 @@ function setup() {
 
 test('inspection transfers only canonical loaded bytes and materializes only the requested source', async () => {
   const { owner, materialize, inspect } = setup()
-  const result = await inspect({ kind: 'get-workspace-snapshot', mainFile: 'main.typ', sourceFile: 'child.typ' })
+  const result = await inspect({
+    kind: 'get-workspace-snapshot',
+    mainFile: 'main.typ',
+    sourceFile: 'child.typ',
+    resourceFile: 'image.png'
+  })
   expect(materialize).toHaveBeenCalledExactlyOnceWith('/drafts/test/child.typ', undefined)
   expect(result).toEqual({ mainFile: 'main.typ', files: { 'main.typ': 'Live source', 'child.typ': 'Loaded source' },
     resources: { 'image.png': { kind: 'image', contentsBase64: 'AA==' } }, sourceFileCount: 2, resourceFileCount: 2 })
   expect(owner.discoverDirectory).not.toHaveBeenCalled()
   expect(owner.persist).not.toHaveBeenCalled()
   expect(owner.commit).not.toHaveBeenCalled()
+})
+
+test('inspection materializes an explicitly requested binary resource without scanning', async () => {
+  const { owner, materialize, inspect } = setup()
+  const result = await inspect({
+    kind: 'get-workspace-snapshot',
+    mainFile: null,
+    resourceFile: 'unloaded.pdf'
+  })
+  expect(materialize).toHaveBeenCalledExactlyOnceWith(
+    '/drafts/test/unloaded.pdf',
+    undefined
+  )
+  expect(result.resources['unloaded.pdf']).toEqual({
+    kind: 'other',
+    contentsBase64: 'AQID'
+  })
+  expect(owner.discoverDirectory).not.toHaveBeenCalled()
 })
 
 test('inspection cannot return old bytes after reopening the same workspace during a lazy read', async () => {

@@ -1728,6 +1728,17 @@ Office adapter 输出 conservative Markdown，
 对图片、图表、嵌入对象和未无损转换的公式返回结构化 warning。
 每次结果携带格式、原始大小、SHA-256、页／slide／sheet 数和提取字符数，
 供 UI、Agent 与后续导入审计复用；这些 metadata 不改变最终 canonical Typst。
+统一 `document.import` 命令先固定一个 workspace binary snapshot；调用方省略 source hash 时，
+只返回 `source-hash-required` 与格式、字节数、SHA-256，不开始解析或写入。
+调用方补回该 hash 后，命令只能解析与它完全一致的 source snapshot，
+并把 conservative Markdown 通过既有 canonical file transaction 写入明确的 `.md`；
+existing destination 必须提供当前 hash，`null` 只表示创建缺失文件。
+扫描 PDF 未恢复时默认返回无写入的 `ocr-required`；只有明确的本机语言策略或
+`allowIncomplete` 才能发布。Web 在 ingestion Worker 中解析，Node 直接复用相同 adapter；
+Node OCR 的主模块、worker、WASM core 与模型由发行资源提供物理绝对路径，
+不从 Agent 参数、网络 CDN、应用源码目录或打包器推断运行时资源。
+Web Agent 的普通 `read` 对 binary 只返回字节数与 SHA-256；不具备 binary-safe host reader 的 DSH
+通过统一 gateway 开放 canonical `file.read`，但普通编辑仍使用 Harness 文件工具。
 提取结果成为当前 tab 的 exact raw Markdown，随后仍经过 provider conversion、真实 workspace compile、
 captured target 与 stale rejection，不能绕过原有候选模型直接写 source。
 原始输入变化时同步使旧候选失效；只有匹配当前候选、格式、目标与 workspace 的成功预览才能插入。

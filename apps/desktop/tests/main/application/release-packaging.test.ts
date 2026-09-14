@@ -48,6 +48,7 @@ describe('desktop release packaging', () => {
 
   test('packages only dependencies that must remain as physical runtime files', () => {
     expect(desktopPackage.dependencies).toEqual({
+      '@napi-rs/canvas': '1.0.9',
       'node-pty': '1.2.0-beta.14'
     })
     expect(desktopPackage.devDependencies).toMatchObject({
@@ -64,6 +65,9 @@ describe('desktop release packaging', () => {
     expect(config).toContain('from: node_modules/@agentclientprotocol/codex-acp')
     expect(config).toContain('to: agents/codex-acp')
     expect(config).not.toContain('node_modules/@openai/codex')
+    expect(config).toContain('out/renderer/ocr/tesseract/**/*')
+    expect(config).toContain('node_modules/@napi-rs/canvas/**/*')
+    expect(config).toContain('node_modules/@napi-rs/canvas-*/**/*')
   })
 
   test('keeps only supported UI locales in packaged Electron', () => {

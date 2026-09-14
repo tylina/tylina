@@ -13,6 +13,7 @@ export const TYLINA_COMMANDS: Readonly<Record<string, string>> = {
   'runtime.prepare': 'tylina_tool_runtime',
   'document.setMain': 'tylina_set_main_file',
   'document.export': 'tylina_export_document',
+  'document.import': 'tylina_import_document',
   'document.validate': 'tylina_validate_document',
   'document.eval': 'tylina_evaluate_document',
   'document.outline': 'tylina_document_outline',
@@ -34,6 +35,13 @@ export const TYLINA_COMMANDS: Readonly<Record<string, string>> = {
 
 export type TylinaCommandCaller = (name: string, input: unknown, context?: ToolInvocationContext) => Promise<ToolResult>
 export type TylinaCommandDefinitions = ReturnType<ToolRegistry['definitions']>
+export interface TylinaCommandRegistryOptions {
+  /**
+   * Some embeddings cannot expose a binary-safe host reader. Opt in to the canonical
+   * read command so callers can obtain the exact hash required by document.import.
+   */
+  includeFileRead?: boolean
+}
 export function describeTylinaCommandInvocation(operations: ToolRegistry, name: string, input: string) {
   if (name !== 'tylina') return operations.tools().find((tool) => tool.name === name)?.annotations
   try {
@@ -46,10 +54,15 @@ const reply = (value: object): ToolResult => ({ structuredContent: value,
   content: [{ type: 'text', text: JSON.stringify(value) }] })
 
 /** One MCP/function tool, with schemas disclosed only for commands the Agent asks about. */
-export function createTylinaCommandRegistry(definitions: TylinaCommandDefinitions, call: TylinaCommandCaller) {
+export function createTylinaCommandRegistry(
+  definitions: TylinaCommandDefinitions,
+  call: TylinaCommandCaller,
+  options: TylinaCommandRegistryOptions = {}
+) {
   // File I/O, Skill bodies and process installation belong to the Agent's host.
   const hostTools = new Set(['tylina_list_files', 'tylina_read_file', 'tylina_write_file',
     'tylina_edit_file', 'tylina_delete_files', 'tylina_read_skill_resource', 'tylina_tool_runtime'])
+  if (options.includeFileRead) hostTools.delete('tylina_read_file')
   const available = new Map(definitions.filter(({ name }) => !hostTools.has(name)).map((definition) => [definition.name, definition]))
   const skillCatalog = new ToolRegistry()
   if (definitions.some(({ name }) => name === 'tylina_read_skill_resource')) skillCatalog.registerTool('skill.list', {
@@ -69,6 +82,7 @@ export function createTylinaCommandRegistry(definitions: TylinaCommandDefinition
       + 'Use your own read/edit/write tools for files. Common calls: '
       + '{"command":"editor.state"} reads the current selection; '
       + '{"command":"workspace.info"} returns workspace/main/resource paths; '
+      + '{"command":"document.import",...} extracts a workspace PDF or Office file; '
       + '{"command":"document.validate"} checks compilation; '
       + '{"command":"render.page","args":{"page":1}} returns the page image (resolution is optional); '
       + '{"command":"document.export","args":{"format":"pdf","destination":"output.pdf"}} exports. '
@@ -96,8 +110,8 @@ export function createTylinaCommandRegistry(definitions: TylinaCommandDefinition
     if (!name || !available.has(name)) throw new Error(`Unavailable Tylina command: ${command}. Call help first.`)
     let schema = schemas.get(name)
     if (!schema) { schema = z.fromJSONSchema(available.get(name)!.inputSchema); schemas.set(name, schema) }
-    schema.parse(args)
-    return call(name, args, context)
+    const parsed = schema.parse(args)
+    return call(name, parsed, context)
   })
   return registry
 }

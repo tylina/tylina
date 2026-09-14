@@ -11,6 +11,7 @@
     "test": "vitest run tests"
   },
   "dependencies": {
+    "@tylina/document-formats": "workspace:*",
     "@tylina/editor-host": "workspace:*",
     "@tylina/templates": "workspace:*",
     "@tylina/document-intelligence": "workspace:*",

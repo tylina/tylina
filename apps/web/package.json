@@ -14,6 +14,7 @@
     "@tabler/icons-react": "^3.44.0",
     "@tylina/browser-host": "workspace:*",
     "@tylina/document-intelligence": "workspace:*",
+    "@tylina/document-formats": "workspace:*",
     "@tylina/editor": "workspace:*",
     "@tylina/editor-host": "workspace:*",
     "@tylina/embed": "workspace:*",

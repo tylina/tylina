@@ -130,7 +130,7 @@ import {
 import { WORKSPACE_TERMINAL_CHANNELS } from '@tylina/editor-host/workspace-terminal'
 import { createWorkspaceAgentService } from './workspace-agent/service'
 import { registerWorkspaceAgentIpc } from './workspace-agent/ipc'
-import { createBuiltInMcpLauncher } from './workspace-agent/built-in-mcp'
+import { createBuiltInMcpLauncher, resolveBuiltInMcpOcrAssetsRoot } from './workspace-agent/built-in-mcp'
 import { registerExternalAgentConnectionIpc } from './workspace-agent/external-connection-ipc'
 import {
   createExecutableInspector,
@@ -339,7 +339,7 @@ const tylinaMcpAppControlServer = createTylinaMcpAppControlServer({
 })
 const launchBuiltInMcp = createBuiltInMcpLauncher(tylinaMcpAppControlServer, {
   executablePath: process.execPath, entrypointPath: join(import.meta.dirname, 'tylina-mcp.js'),
-  skillsRootPath: builtInSkillsRootPath, sidecar: sidecarProcessOptions
+  skillsRootPath: builtInSkillsRootPath, sidecar: sidecarProcessOptions, ocrAssetsRootPath: resolveBuiltInMcpOcrAssetsRoot({ isPackaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() })
 })
 registerExternalAgentConnectionIpc({ ipcMain, getWindow: () => editorWindow,
   draftsDirPath: workspacePersistencePaths.draftsDirPath, rendererControl: tylinaMcpRendererControl,

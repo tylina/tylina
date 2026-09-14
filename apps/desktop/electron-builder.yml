@@ -36,6 +36,9 @@ extraResources:
     filter:
       - "**/*"
 asarUnpack:
+  - out/renderer/ocr/tesseract/**/*
+  - node_modules/@napi-rs/canvas/**/*
+  - node_modules/@napi-rs/canvas-*/**/*
   - node_modules/node-pty/**/*
 
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}

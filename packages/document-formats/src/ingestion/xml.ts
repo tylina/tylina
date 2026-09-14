@@ -21,7 +21,7 @@ export interface PackageRelationship {
 }
 
 export function parseXml(source: string, partName: string): XmlDocument {
-  if (source.toLocaleUpperCase().includes('<!DOCTYPE')) {
+  if (source.toUpperCase().includes('<!DOCTYPE')) {
     throw new Error(`DOCTYPE is not allowed in OOXML part: ${partName}`)
   }
   try {

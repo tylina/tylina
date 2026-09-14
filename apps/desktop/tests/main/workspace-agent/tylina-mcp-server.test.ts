@@ -63,6 +63,23 @@ describe('Tylina MCP server', () => {
         mainFile: 'slides.typ',
         paths: ['exports/slides.pdf']
       })),
+      importDocument: vi.fn(async () => ({
+        status: 'written' as const,
+        source: 'source.pdf',
+        destination: 'source.md',
+        receipt: {
+          sourceName: 'source.pdf',
+          sourceFormat: 'pdf' as const,
+          sourceBytes: 3,
+          sourceSha256: 'a'.repeat(64),
+          pageCount: 1,
+          textCharacters: 5,
+          requiresOcr: false
+        },
+        warnings: [],
+        warningCount: 0,
+        write: { applied: true }
+      })),
       validateDocument: vi.fn<TylinaMcpToolService['validateDocument']>(
         async () => ({
           valid: true,
