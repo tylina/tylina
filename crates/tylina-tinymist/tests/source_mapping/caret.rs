@@ -12,6 +12,12 @@ fn markup_escape_caret_advances_past_the_rendered_glyph() {
             .into_iter()
             .find(|position| position.kind == RenderedPositionKind::Text)
             .expect("escape start should have text caret geometry");
+        let after_visible = snapshot
+            .rendered_positions_for_source_offset(MAIN_FILE, 1)
+            .expect("escape visible-side mapping should run")
+            .into_iter()
+            .find(|position| position.kind == RenderedPositionKind::Text)
+            .expect("escape visible side should have text caret geometry");
         let after = snapshot
             .rendered_positions_for_source_offset(MAIN_FILE, source.len())
             .expect("escape end mapping should run")
@@ -19,8 +25,12 @@ fn markup_escape_caret_advances_past_the_rendered_glyph() {
             .find(|position| position.kind == RenderedPositionKind::Text)
             .expect("escape end should have text caret geometry");
         assert!(
-            after.x > before.x,
-            "{source:?} end caret must follow its rendered glyph: before={before:?}, after={after:?}"
+            after_visible.x > before.x,
+            "{source:?} visible-side caret must follow its rendered glyph: before={before:?}, after={after_visible:?}"
+        );
+        assert!(
+            (after.x - after_visible.x).abs() < 0.001,
+            "{source:?} source end and visible side must share the rendered glyph end: visible={after_visible:?}, end={after:?}"
         );
     }
 }

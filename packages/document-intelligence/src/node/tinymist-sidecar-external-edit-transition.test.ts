@@ -11,7 +11,7 @@ const repoRootPath = fileURLToPath(new URL('../../../../', import.meta.url))
 const mainFilePath = '/workspace/main.typ'
 
 describe('Tinymist external edit transitions', () => {
-  test('keeps nested-content frames valid and maps only the edited page', async () => {
+  test('types nested-content frames and maps only the edited page', async () => {
     const beforeSource = '#set page(width: 600pt, height: 420pt)\n#let slide(body) = { pagebreak(weak: true); block(body) }\n#slide[= First page\nKeep this page.]\n#slide[= Second page\nKeep this too.]\n#slide[= Third page\nChange this sentence.]\n'
     const afterSource = beforeSource.replace('Change this sentence.', 'The Agent updated this sentence.')
     const client = createTinymistSidecarClient({
@@ -24,7 +24,8 @@ describe('Tinymist external edit transitions', () => {
       const beforeNodes = await client.documentNodes({ workspace: beforeWorkspace, filePath: mainFilePath })
       const afterNodes = await client.documentNodes({ workspace: afterWorkspace, filePath: mainFilePath })
       const plan = createExternalEditTransitionPlan({ beforeSource, afterSource, beforeNodes, afterNodes, additionStyle: 'typing' })
-      expect(plan.frames.every((frame) => !frame.typing)).toBe(true)
+      expect(plan.frames.length).toBeGreaterThan(5)
+      expect(plan.frames.every((frame) => frame.typing)).toBe(true)
       for (const [index, frame] of plan.frames.entries()) {
         await expect(client.compileToSvgPages({ workspace: createWorkspace(frame.source, index + 2) })).resolves.toBeDefined()
       }

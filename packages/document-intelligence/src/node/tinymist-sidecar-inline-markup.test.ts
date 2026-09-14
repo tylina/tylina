@@ -342,9 +342,12 @@ test('returns exact inline markup delimiters for explicit boundary deletion', as
         endOffset: projectedMarkup.length
       })
       expect(closingBoxes).toHaveLength(1)
-      expect(afterClosingPositions.some((position) =>
-        Math.abs(position.x - (closingBoxes[0]!.x + closingBoxes[0]!.width)) < 0.001
-      )).toBe(true)
+      expect(
+        afterClosingPositions.some((position) =>
+          Math.abs(position.x - (closingBoxes[0]!.x + closingBoxes[0]!.width)) < 0.001
+        ),
+        `${projectedMarkup}: positions=${JSON.stringify(afterClosingPositions)}, boxes=${JSON.stringify(closingBoxes)}`
+      ).toBe(true)
     }
 
     const nestedSource = 'Before *_中_* after.'

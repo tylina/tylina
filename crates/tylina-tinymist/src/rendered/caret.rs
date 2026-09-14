@@ -199,7 +199,7 @@ fn text_caret_projection(node: &LinkedNode, cursor: usize) -> TextCaretProjectio
         return TextCaretProjection::Offset(cursor.saturating_sub(node.offset()));
     }
 
-    if cursor >= node.range().end {
+    if cursor > node.range().start {
         TextCaretProjection::SpanEnd
     } else {
         TextCaretProjection::SpanStart
