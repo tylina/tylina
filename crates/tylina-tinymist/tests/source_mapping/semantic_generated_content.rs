@@ -349,3 +349,62 @@ fn treats_a_show_transformed_raw_block_as_visible_generated_content() {
     assert_eq!(target.range.start.offset, raw_start);
     assert_eq!(target.range.end.offset, raw_end);
 }
+
+#[test]
+fn maps_show_transformed_inline_raw_text_to_the_body_raw_node() {
+    let source = r#"#show raw.where(block: false): it => { it.text }
+
+= Other symbols
+#align(
+  center,
+  table(
+    columns: 2,
+    [`angle`],
+    [`dot`],
+  ),
+)
+"#;
+    let raw_start = source.find("`angle`").expect("fixture has inline raw text");
+    let raw_end = raw_start + "`angle`".len();
+    let snapshot = TinymistSourceMapper::compile(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source),
+    )
+    .expect("inline raw show-rule fixture should compile");
+    let boxes = snapshot
+        .rendered_selection_boxes_for_source_range(MAIN_FILE, raw_start, raw_end)
+        .expect("inline raw selection geometry should resolve");
+    let box_ = boxes
+        .iter()
+        .max_by(|left, right| (left.width * left.height).total_cmp(&(right.width * right.height)))
+        .expect("the body inline raw node should have rendered geometry");
+    let hit = PageHit {
+        page_index: box_.page_index,
+        x: box_.x + box_.width / 2.0,
+        y: box_.y - box_.height / 2.0,
+    };
+
+    let resolved = snapshot
+        .resolve_source_range_at_point_in_files(hit, Some(&[MAIN_FILE.to_string()]))
+        .expect("inline raw hit mapping should run")
+        .expect("inline raw output should map to workspace source");
+    assert_eq!(resolved.file_path, MAIN_FILE);
+    assert_eq!(resolved.start.offset, raw_start, "{resolved:?}");
+    assert_eq!(resolved.end.offset, raw_end, "{resolved:?}");
+
+    let target = snapshot
+        .document_target_for_hit(
+            hit,
+            RenderedHitResolutionMode::Exact,
+            Some(&[MAIN_FILE.to_string()]),
+        )
+        .expect("inline raw point target mapping should run")
+        .expect("the body inline raw node should be a point target")
+        .target;
+    assert_eq!(
+        target.kind,
+        DocumentTargetKind::VisibleStructure,
+        "{target:?}"
+    );
+    assert_eq!(target.range.start.offset, raw_start, "{target:?}");
+    assert_eq!(target.range.end.offset, raw_end, "{target:?}");
+}

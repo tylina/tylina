@@ -46,6 +46,50 @@ test('real WASM preserves rendered heading endpoints when selecting across struc
   }
 })
 
+test('real WASM maps show-transformed inline raw output to its body node', (t) => {
+  const compiler = createCompiler(t)
+  const source = `#show raw.where(block: false): it => { it.text }
+
+= Other symbols
+#align(
+  center,
+  table(
+    columns: 2,
+    [\`angle\`],
+    [\`dot\`],
+  ),
+)
+`
+  const rawStart = source.indexOf('`angle`')
+  const rawEnd = rawStart + '`angle`'.length
+  const { boxes } = query(compiler, source, {
+    kind: 'sourceRangeToRenderedSelectionBoxes',
+    filePath: '/project/main.typ',
+    startOffset: rawStart,
+    endOffset: rawEnd,
+  })
+  const box = boxes.toSorted((left, right) =>
+    right.width * right.height - left.width * left.height)[0]
+  assert.ok(box)
+
+  const { documentHitTarget } = query(compiler, source, {
+    kind: 'documentTargetForHit',
+    hit: {
+      pageIndex: box.pageIndex,
+      pagePoint: { x: box.x + box.width / 2, y: box.y - box.height / 2 },
+    },
+    mode: 'exact',
+    allowedFilePaths: ['/project/main.typ'],
+  })
+  assert.ok(documentHitTarget)
+  assert.equal(documentHitTarget.hitRange.filePath, '/project/main.typ')
+  assert.equal(documentHitTarget.hitRange.start.offset, rawStart)
+  assert.equal(documentHitTarget.hitRange.end.offset, rawEnd)
+  assert.equal(documentHitTarget.target.kind, 'visibleStructure')
+  assert.equal(documentHitTarget.target.range.start.offset, rawStart)
+  assert.equal(documentHitTarget.target.range.end.offset, rawEnd)
+})
+
 test('real WASM compiles, maps a caret, updates incremental frames, and recovers from invalid source', (t) => {
   const compiler = createCompiler(t)
   const source = '= A document\n\nHello *world*.'

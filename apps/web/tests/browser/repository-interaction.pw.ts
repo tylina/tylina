@@ -19,6 +19,24 @@ test('undergradmath responds after rapid clicks and double-clicks', async ({ pag
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 90_000 })
     console.log('loaded', await page.locator('.typstPage').count())
     await page.screenshot({ path: info.outputPath('initial.png') })
+
+    const rawAngle = page.locator('.tsel').filter({ hasText: /^angle$/u }).first()
+    await rawAngle.scrollIntoViewIfNeeded()
+    const rawAngleBox = await rawAngle.boundingBox()
+    expect(rawAngleBox).not.toBeNull()
+    await page.mouse.click(
+      rawAngleBox!.x + rawAngleBox!.width / 2,
+      rawAngleBox!.y + rawAngleBox!.height / 2
+    )
+    await expect(page.getByRole('status', { name: 'Selected Raw Text' })).toBeVisible()
+    await expect(page.locator('[data-preamble-open-suggestion]')).toHaveCount(0)
+    await page.keyboard.press('Enter')
+    const rawLens = page.getByTestId('source-lens-monaco-editor')
+    await expect(rawLens).toBeVisible()
+    await expect(rawLens).toContainText('`angle`')
+    await page.keyboard.press('Escape')
+    await expect(rawLens).toHaveCount(0)
+
     for (let i = 0; i < 36; i++) {
       await page.locator('.typstPage').first().evaluate((element) => element.scrollIntoView({ block: 'start' }))
       const box = (await page.locator('.typstPage').first().boundingBox())!

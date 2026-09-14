@@ -595,10 +595,41 @@ impl CompiledMappingSnapshot {
                 .id()
                 .is_some_and(|id| interaction_source_ids.contains(&id))
         });
-        if let Some((start, end)) = interaction_exact
-            && let Ok(Some(range)) = self.source_range_for_span_offsets(start, end)
+        let interaction_exact_is_text = interaction_exact.is_some_and(|(start, end)| {
+            self.resolve_span_offset(start)
+                .is_ok_and(|resolved| resolved.is_text_like)
+                && self
+                    .resolve_span_offset(end)
+                    .is_ok_and(|resolved| resolved.is_text_like)
+        });
+        let interaction_exact_range = interaction_exact.and_then(|(start, end)| {
+            self.source_range_for_span_offsets(start, end)
+                .ok()
+                .flatten()
+        });
+        // Direct text provenance identifies an editable glyph leaf. Non-text provenance can
+        // instead point at the show rule or helper that produced the clicked output.
+        if interaction_exact_is_text && interaction_exact_range.is_some() {
+            return Ok(interaction_exact_range);
+        }
+
+        let tagged_span = tagged_source_span_offset_at_point(
+            world,
+            &tagged_document,
+            hit.page_index,
+            click,
+            Some(&interaction_source_ids),
+        );
+        let tagged_range = match tagged_span {
+            Some(span) => self.source_range_for_span_offsets(span, span)?,
+            None => None,
+        };
+        // Matching physical and tagged ownership is already unambiguous, so the common
+        // non-text path does not need to build a semantic source index.
+        if interaction_exact_range.is_some()
+            && tagged_range.as_ref() == interaction_exact_range.as_ref()
         {
-            return Ok(Some(range));
+            return Ok(interaction_exact_range);
         }
 
         for fingerprint in
@@ -627,23 +658,27 @@ impl CompiledMappingSnapshot {
                 let source = world.source(*source_id).map_err(|error| {
                     SourceMappingError::new(format!("failed to resolve semantic source: {error}"))
                 })?;
-                return self
-                    .source_range_for_offsets(&source, range.clone())
-                    .map(Some);
+                let semantic_range = self.source_range_for_offsets(&source, range.clone())?;
+                // A semantic fingerprint can recover an enclosing layout call. Keep the
+                // narrower tagged owner when that call contains the clicked body node.
+                if let Some(tagged_range) = &tagged_range
+                    && tagged_range.file_path == semantic_range.file_path
+                    && semantic_range.start.offset <= tagged_range.start.offset
+                    && tagged_range.end.offset <= semantic_range.end.offset
+                    && (semantic_range.start.offset < tagged_range.start.offset
+                        || tagged_range.end.offset < semantic_range.end.offset)
+                {
+                    return Ok(Some(tagged_range.clone()));
+                }
+                return Ok(Some(semantic_range));
             }
         }
 
-        if let Some(span) = tagged_source_span_offset_at_point(
-            world,
-            &tagged_document,
-            hit.page_index,
-            click,
-            Some(&interaction_source_ids),
-        ) {
-            return self.source_range_for_span_offsets(span, span);
+        if tagged_range.is_some() {
+            return Ok(tagged_range);
         }
 
-        Ok(None)
+        Ok(interaction_exact_range)
     }
 
     pub fn document_link_target_at_point(
