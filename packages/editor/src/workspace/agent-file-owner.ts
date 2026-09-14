@@ -137,7 +137,13 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Workspac
       const filePaths = new Set(current.filePaths ?? [...Object.keys(files), ...Object.keys(resources)])
       for (const change of changes) {
         delete files[change.path]; delete resources[change.path]; filePaths.delete(change.path)
-        if (change.contents !== null) { files[change.path] = { path: change.path, contents: change.contents }; filePaths.add(change.path) }
+        if (change.resource) {
+          resources[change.path] = change.resource
+          filePaths.add(change.path)
+        } else if (change.contents !== null) {
+          files[change.path] = { path: change.path, contents: change.contents }
+          filePaths.add(change.path)
+        }
       }
       const mainFilePath = current.mainFilePath && files[current.mainFilePath] ? current.mainFilePath : null
       const next = { ...current, mainFilePath, files, resources, filePaths: [...filePaths] }

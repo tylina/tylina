@@ -617,6 +617,10 @@ Tylina MCP 的第一阶段提供：
 - 从官方 Typst Universe preview index 搜索包括非模板在内的最新 package metadata；
   结果带 exact spec、compiler compatibility、license、provenance，
   并通过 packaged `_shared/packages/skill-map.json` 指向相关领域 Skill 与可选 pinned recipe。
+- 通过 Openverse 固定公开 API 搜索有明确许可政策的图片候选；
+  返回原始落地页、完整归因、许可、受控预览地址和 metadata SHA-256。
+  导入前重新获取并绑定相同 metadata，只下载 Openverse 固定 raster preview proxy，
+  通过 canonical resource transaction 写入 workspace；不请求 provider-controlled 原图 URL。
 - 从主进程共享 Template Registry 返回最新 Typst Universe template package
   与内置 Tylina Slides 主题 metadata；支持有界 query、category、discipline、offset 和 limit，
   单次最多返回 50 项，并显式标记上游不可用或单项 metadata 截断。
@@ -659,6 +663,12 @@ List 只读 metadata，不逐项下载 package；inspect 精确 `spec` 时才由
 Package metadata、文档、源码、图片和网络错误都视为不可信输入；
 结果必须有界，且 list、inspect 与 materialize 的 MCP annotation 必须声明 `openWorldHint`。
 Links 只表达 provenance 或外部 fallback，不能用 repository HEAD 替代所选 package version。
+Openverse 搜索不改写 query、不自动选择结果，也不把 catalog license 当作已经人工核实；
+默认许可政策只允许 public-domain 或可署名修改的 CC0、PDM、CC BY 与 CC BY-SA。
+搜索结果中的外部 URL 只用于 provenance；
+导入根据固定 UUID 重新访问 Openverse detail 和 preview endpoint，
+拒绝 redirect、敏感内容、许可变化、metadata hash 变化、非 raster bytes、
+MIME/扩展名不符和超限响应。
 Skill resource 工具只接受 canonical relative path，使用标准 host path ownership 检查
 限制在 packaged Skills root；它不读取 workspace、package cache 或任意宿主路径，
 也不返回二进制主题资产。`_shared/docs/index.json` 是 Typst 与 Touying 文档镜像的

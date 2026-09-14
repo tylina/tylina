@@ -92,6 +92,13 @@ test('Tylina complements native harness tools instead of advertising file operat
   expect(call).not.toHaveBeenCalled()
 })
 
+test('the host-internal binary resource transport is absent from public file tools', () => {
+  const publicNames = createWorkspaceFileToolRegistry().definitions().map(({ name }) => name)
+  expect(publicNames).not.toContain('tylina_write_resource')
+  expect(createWorkspaceFileToolRegistry(undefined, { includeResourceWrite: true })
+    .definitions().map(({ name }) => name)).toContain('tylina_write_resource')
+})
+
 test('an embedding can expose canonical reads when its host reader is not binary-safe', async () => {
   const operations = createWorkspaceFileToolRegistry().definitions()
   const call = vi.fn(async () => ({

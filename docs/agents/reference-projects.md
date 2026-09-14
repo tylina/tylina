@@ -176,6 +176,10 @@ Tylina Web 复用自己的 Document-first renderer 与编译语义；Electron �
   其 Python runtime、LibreOffice automation、SVG metadata contract 和 PowerPoint-specific source model
   不进入 Tylina Web 产品依赖。Tylina-owned adapter 必须用共享 TypeScript 或 Rust/WASM 实现，
   并继续以 Typst source 为 canonical state。
+  图片来源能力只借鉴其“候选 + attribution”工作流；
+  不移植 Python/Pillow、环境变量 provider key、
+  query 猜测、自动相关性排序或任意远端 URL 下载。Tylina 的第一条公共 provider 是 Openverse，
+  由共享 TypeScript adapter 固定 API origin、明确许可政策并在导入时重新绑定 metadata。
 - [touying-exporter](https://github.com/touying-typ/touying-exporter): HTML 使用 SVG + impress.js，PPTX 使用每页 PNG；
   两者可以保留 speaker notes，PPTX 偏视觉保真而非内容可编辑。
 - [typ2pptx](https://github.com/touying-typ/typ2pptx) 的本地研究 checkout 固定在

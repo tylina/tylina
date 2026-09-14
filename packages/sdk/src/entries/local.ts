@@ -53,7 +53,9 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
   const transport = createRestartingSidecarTransport(runtime.sidecar)
   const intelligence = createTinymistClient(transport)
   const files = createNodeWorkspaceFileCommands(root)
-  const fileOperations = createWorkspaceFileToolRegistry(files)
+  const fileOperations = createWorkspaceFileToolRegistry(files, {
+    includeResourceWrite: true
+  })
   const fileCommand = async (
     request: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommand,
     requestSignal?: AbortSignal
@@ -99,7 +101,8 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
   const operations = createTylinaToolRegistry(service)
   const available = ['workspace.info', 'document.setMain', 'document.export', 'document.validate', 'document.eval', 'document.outline',
     'document.import', 'document.targets', 'render.summary', 'render.page', 'render.overview', ...(skillsRoot ? ['skill.read'] : []),
-    'package.list', ...(options.templates === false ? [] : ['template.list', 'template.inspect', 'template.create'])]
+    'package.list', 'image.search', 'image.import',
+    ...(options.templates === false ? [] : ['template.list', 'template.inspect', 'template.create'])]
   const names = new Set(available.map((command) => TYLINA_COMMANDS[command]))
   const definitions = operations.definitions().filter(({ name }) => names.has(name))
   const registry = createTylinaCommandRegistry(definitions, operations.call.bind(operations))

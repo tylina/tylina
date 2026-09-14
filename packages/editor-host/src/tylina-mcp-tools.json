@@ -12,6 +12,8 @@
   "inspectTemplate": "tylina_inspect_template",
   "materializeTemplate": "tylina_materialize_template",
   "listPackages": "tylina_list_packages",
+  "searchImages": "tylina_search_images",
+  "importImage": "tylina_import_image",
   "readSkillResource": "tylina_read_skill_resource",
   "validateDocument": "tylina_validate_document",
   "evaluateDocument": "tylina_evaluate_document",

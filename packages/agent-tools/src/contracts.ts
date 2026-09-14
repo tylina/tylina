@@ -3,6 +3,7 @@ import type { TylinaMcpExportFormat } from '@tylina/editor-host/tylina-mcp-contr
 import type { TylinaMcpSkillResourceResult } from './skills'
 import type { TylinaMcpTemplateToolMethods } from './template-tools'
 import type { TylinaMcpPackageToolMethods } from './package-tools'
+import type { TylinaMcpOpenImageToolMethods } from './open-image-tools'
 
 export interface TylinaMcpWorkspaceInfo {
   root: string
@@ -192,7 +193,7 @@ export type TylinaMcpRenderOverviewResult =
   | TylinaMcpRenderPageFailure
 
 export interface TylinaMcpToolService extends TylinaMcpTemplateToolMethods,
-  TylinaMcpPackageToolMethods {
+  TylinaMcpPackageToolMethods, TylinaMcpOpenImageToolMethods {
   fileCommand?: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommandHandler
   presenterControl: import('@tylina/editor-host/presenter-control').PresenterControl
   viewState(signal?: AbortSignal): Promise<import('@tylina/editor-host/view-control').TylinaViewState>

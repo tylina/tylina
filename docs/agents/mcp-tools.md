@@ -220,6 +220,20 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
   结果返回 exact spec、entrypoint、compiler compatibility、license、provenance、template 标记，
   以及 `_shared/packages/skill-map.json` 给出的相关 Skill paths 和可选 pinned recipe path。
   Agent 只按选择结果渐进读取对应 Skill 或 recipe；metadata 不是修改 source 或添加依赖的授权。
+- `tylina_search_images`：使用 exact query 搜索 Openverse 固定公开 API，
+  只允许 `public-domain` 或 `adaptable` 明确许可政策，并可选 square、tall 或 wide 比例。
+  结果仅保留受控 raster candidate，返回原始作品页、归因、许可、尺寸、Openverse preview URL
+  与 normalized metadata SHA-256；不返回或请求 provider-controlled 原图 URL。
+  Openverse 自己也不保证 catalog license 准确，因此每项都标记 `licenseReviewRequired`，
+  Agent 在发布前必须让用户复核作品页，不能自动选择或声称许可已经验证。
+- `tylina_import_image`：导入一次 `tylina_search_images` 中人工或 Agent 明确选择的候选。
+  调用必须传回候选 UUID、相同许可政策与 metadata SHA-256；工具重新读取固定 detail endpoint，
+  核对许可和 metadata 后，只从 Openverse 固定 preview proxy 下载最多 2 MiB 的 PNG、JPEG 或 WebP。
+  redirect、空响应、MIME 与 magic bytes 不符、destination 扩展名不符
+  或 stale hash 均在写入前失败。
+  destination 使用 canonical workspace-relative path，并通过内部 bounded Base64 transport
+  进入普通 canonical resource transaction；现有文件仍要求 full-file hash，
+  不在 source 自动插入引用。
 - `tylina_list_templates`：读取主进程共享 Template Registry 的有界分页结果；
   结果同时包含官方 Typst Universe template package 和随应用发布的 Tylina Slides 主题，
   支持 query、category 与 discipline filter。用户明确要求查找、选择或使用模板，
@@ -267,6 +281,9 @@ Template list 与 Gallery 共用主进程中的一个五分钟 catalog snapshot�
 Package list 使用相同官方 index URL，但保留非 template entries，
 并在当前 tool service 内缓存十分钟；
 请求取消会中止尚未完成的默认网络读取，失败明确返回 unavailable，不能伪装为空 catalog。
+Openverse search 与 import 分别独立计入上游 anonymous rate limit，不自动重试或绕过限流。
+Web 直接使用 CORS-enabled public API；Electron 使用 Chromium network stack，SDK/DSH 使用宿主 fetch。
+所有宿主使用相同固定 origin、无凭据、无 redirect、有界 response 与取消契约。
 
 当前窗口已离开 session workspace、main 不存在、候选 main 编译失败、
 destination 越界或已有输出未授权覆盖时，工具必须失败，

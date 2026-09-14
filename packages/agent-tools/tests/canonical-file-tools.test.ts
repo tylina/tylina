@@ -17,14 +17,18 @@ function setup() {
       for (const change of changes) {
         delete next.files[change.path]; delete next.resources[change.path]
         next.filePaths = next.filePaths.filter((path) => path !== change.path)
-        if (change.contents !== null) {
+        if (change.resource) {
+          next.resources[change.path] = change.resource; next.filePaths.push(change.path)
+        } else if (change.contents !== null) {
           next.files[change.path] = { path: change.path, contents: change.contents }; next.filePaths.push(change.path)
         }
       }
       record = next
     })
   }
-  const tools = createCanonicalWorkspaceFileTools(owner), registry = createWorkspaceFileToolRegistry(tools)
+  const tools = createCanonicalWorkspaceFileTools(owner), registry = createWorkspaceFileToolRegistry(tools, {
+    includeResourceWrite: true
+  })
   return { owner, tools, registry, current: () => record, replace: (next: PersistedWorkspaceRecord) => { record = next },
     switchLifetime: () => { identity = {} } }
 }
@@ -38,6 +42,26 @@ test('reads current unsaved text and lists direct metadata without loading sibli
     { file: 'chapters', kind: 'directory' }, { file: 'main.typ', kind: 'text' }, { file: 'other.typ', kind: 'unloaded' }
   ])
   expect(owner.materialize).not.toHaveBeenCalled()
+})
+
+test('publishes a bounded binary resource through one canonical commit', async () => {
+  const { registry, current, owner } = setup()
+  const bytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47])
+  const output = await registry.call('tylina_write_resource', {
+    file: 'assets/figure.png',
+    contentsBase64: Buffer.from(bytes).toString('base64'),
+    expectedSha256: null,
+    resourceKind: 'image'
+  })
+
+  expect(current().resources['/workspace/assets/figure.png']).toEqual({
+    path: '/workspace/assets/figure.png',
+    kind: 'image',
+    contentsBase64: Buffer.from(bytes).toString('base64')
+  })
+  expect(output.structuredContent).toMatchObject({ applied: true, saved: true })
+  expect(owner.commit).toHaveBeenCalledTimes(1)
+  expect(owner.persist).toHaveBeenCalledTimes(1)
 })
 
 test('exact edits use the shared schema and one canonical commit and save', async () => {

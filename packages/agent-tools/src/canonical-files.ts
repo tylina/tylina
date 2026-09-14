@@ -3,13 +3,15 @@ import type { WorkspaceFileTools } from './files'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { createWorkspacePathChild, createWorkspacePathParent, createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
 import { isCanonicalVirtualWorkspaceRelativePath } from '@tylina/editor-host/virtual-workspace-path'
-import { decodeBase64 } from '@tylina/editor-host/base64'
+import { decodeBase64, encodeBase64 } from '@tylina/editor-host/base64'
 import { normalizeSourceFileLineEndings } from '@tylina/editor-host/source-line-endings'
+import type { WorkspaceResource } from '@tylina/document-intelligence'
 
 export interface CanonicalFileChange {
   path: string
   contents: string | null
   expectedSha256: string | null
+  resource?: WorkspaceResource
 }
 export interface CanonicalFileOwner {
   /** Stable for this open workspace lifetime, including away-and-back switches to the same root. */
@@ -63,7 +65,15 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
   const ensureEditable = () => {
     if (!owner.canEdit()) throw new Error('Finish the current composition or source draft before the Agent changes files')
   }
-  const applyText = async (changes: Array<{ file: string; contents: string | null; expectedSha256: string | null }>, signal: AbortSignal) => {
+  type PendingChange = {
+    file: string
+    expectedSha256: string | null
+    next:
+      | { kind: 'delete' }
+      | { kind: 'text'; contents: string }
+      | { kind: 'resource'; bytes: Uint8Array<ArrayBuffer>; resourceKind: WorkspaceResource['kind'] }
+  }
+  const applyChanges = async (changes: PendingChange[], signal: AbortSignal) => {
     current(signal); ensureEditable()
     if (!changes.length || changes.length > 32) throw new Error('A workspace edit requires between 1 and 32 files')
     const paths = changes.map(({ file }) => absolute(file))
@@ -79,10 +89,28 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
       }
       const actual = bytes === null ? null : await sha256(bytes)
       if (actual !== change.expectedSha256) throw new Error(`The file changed after the Agent read it: ${change.file}. Read it again before editing.`)
-      const contents = change.contents === null ? null : normalizeSourceFileLineEndings(change.contents)
-      prepared.push({ path, contents, expectedSha256: actual })
-      receipts.push({ file: change.file, sha256: contents === null ? null : await sha256(contents),
-        ...(contents !== change.contents ? { lineEndingsNormalized: true } : {}) })
+      if (change.next.kind === 'delete') {
+        prepared.push({ path, contents: null, expectedSha256: actual })
+        receipts.push({ file: change.file, sha256: null })
+      } else if (change.next.kind === 'text') {
+        const contents = normalizeSourceFileLineEndings(change.next.contents)
+        prepared.push({ path, contents, expectedSha256: actual })
+        receipts.push({ file: change.file, sha256: await sha256(contents),
+          ...(contents !== change.next.contents ? { lineEndingsNormalized: true } : {}) })
+      } else {
+        const bytes = change.next.bytes.slice()
+        prepared.push({
+          path,
+          contents: null,
+          expectedSha256: actual,
+          resource: {
+            path,
+            kind: change.next.resourceKind,
+            contentsBase64: encodeBase64(bytes)
+          }
+        })
+        receipts.push({ file: change.file, sha256: await sha256(bytes) })
+      }
     }
     // Hashing and host reads yield; human input may have changed any touched entry meanwhile.
     const latest = current(signal)
@@ -129,12 +157,24 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
     },
     async writeText(file, contents, expectedSha256, signal) {
       if (contents.length > 384 * 1024) throw new Error('Edited source exceeds the text write budget')
-      return applyText([{ file, contents, expectedSha256 }], signal)
+      return applyChanges([{
+        file,
+        expectedSha256,
+        next: { kind: 'text', contents }
+      }], signal)
     },
     async apply(changes, signal) {
-      // The current public batch command deletes files; UTF-8 writes have their own bounded operation.
-      if (changes.some((change) => change.bytes !== null)) throw new Error('Use file.write or file.edit to change text')
-      return applyText(changes.map(({ file, expectedSha256 }) => ({ file, expectedSha256, contents: null })), signal)
+      return applyChanges(changes.map(({ file, expectedSha256, bytes, resourceKind }) => ({
+        file,
+        expectedSha256,
+        next: bytes === null
+          ? { kind: 'delete' as const }
+          : {
+              kind: 'resource' as const,
+              bytes,
+              resourceKind: resourceKind ?? 'other'
+            }
+      })), signal)
     }
   }
 }

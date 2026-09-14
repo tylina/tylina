@@ -221,6 +221,36 @@ describe('Tylina MCP server', () => {
         returnedCount: 1,
         packages: []
       })),
+      searchImages: vi.fn(async () => ({
+        available: true as const,
+        source: 'openverse' as const,
+        sourceUrl: 'https://openverse.org/',
+        query: 'diagram',
+        licensePolicy: 'adaptable' as const,
+        licenseReviewRequired: true as const,
+        page: 1,
+        pageCount: 0,
+        matchedCount: 0,
+        returnedCount: 0,
+        omittedCount: 0,
+        results: []
+      })),
+      importImage: vi.fn(async () => ({
+        status: 'written' as const,
+        source: 'openverse' as const,
+        sourceUrl: 'https://openverse.org/',
+        id: '93d7039b-2a78-41d0-b122-423e428e91ce',
+        destination: 'assets/diagram.png',
+        metadataSha256: 'a'.repeat(64),
+        mimeType: 'image/png' as const,
+        bytes: 8,
+        imageSha256: 'b'.repeat(64),
+        attribution: 'Example attribution',
+        sourcePageUrl: 'https://example.test/work',
+        license: { code: 'cc0' },
+        licenseReviewRequired: true as const,
+        write: { applied: true }
+      })),
       readSkillResource: vi.fn(async () => ({
         available: true as const,
         path: 'typst-slides/SKILL.md',

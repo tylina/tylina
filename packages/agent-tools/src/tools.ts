@@ -4,6 +4,7 @@ import { createWorkspacePathExtension } from '@tylina/editor-host/workspace-path
 import { createTylinaMcpTemplateToolMethods } from './template-tools'
 import { createTylinaMcpPackageToolMethods } from './package-tools'
 import { createTylinaMcpDocumentImportTool } from './document-import-tools'
+import { createTylinaMcpOpenImageToolMethods } from './open-image-tools'
 import { createTylinaMcpDisplayRelativePath, resolveTylinaMcpSourceFilePath, resolveTylinaMcpWorkspaceRelativePath } from './workspace-paths'
 import { decodeImageBase64 } from './image-bytes'
 import type { TylinaMcpToolServiceOptions, TylinaMcpSnapshotRequest } from './ports'
@@ -50,7 +51,7 @@ export function createTylinaMcpToolService({
   rootPath, mainFilePath, intelligence, loadTemplateCatalog, loadPackageCatalog,
   inspectTemplate, readSkillResource,
   appControl, skillsRootPath = null, bundledSlideThemesRoot = null, loadSnapshot: loadWorkspaceSnapshot, sha256,
-  pdfOcrRuntimeAssets, sourceDocumentIngestion, dispose
+  pdfOcrRuntimeAssets, sourceDocumentIngestion, openImageRequest, dispose
 }: TylinaMcpToolServiceOptions): TylinaMcpToolService {
   const loadSkillResource = readSkillResource ?? (async ({ path }) => ({
     available: false as const,
@@ -88,6 +89,11 @@ export function createTylinaMcpToolService({
     mainFilePath: await readCurrentMainFilePath(signal), signal
   })
   const fileCommand = appControl?.fileCommand?.bind(appControl)
+  const openImageTools = createTylinaMcpOpenImageToolMethods({
+    request: openImageRequest,
+    sha256,
+    fileCommand
+  })
   const importDocument = createTylinaMcpDocumentImportTool({
     rootPath,
     loadSnapshot,
@@ -99,6 +105,7 @@ export function createTylinaMcpToolService({
   return {
     ...templateTools,
     ...packageTools,
+    ...openImageTools,
     ...(fileCommand ? { fileCommand } : {}),
     async presenterControl(command, signal) {
       if (!appControl?.presenterControl) throw new Error('Presenter is unavailable in this host')

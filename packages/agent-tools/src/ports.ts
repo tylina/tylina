@@ -57,5 +57,6 @@ export interface TylinaMcpToolServiceOptions {
   bundledSlideThemesRoot?: string | null
   pdfOcrRuntimeAssets?: import('@tylina/document-formats/ingestion').PdfOcrRuntimeAssets
   sourceDocumentIngestion?: import('./document-import-tools').SourceDocumentIngestion
+  openImageRequest?: typeof fetch
   dispose?(): void
 }

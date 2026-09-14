@@ -38,6 +38,14 @@ import {
   MAX_MCP_PACKAGE_QUERY_LENGTH
 } from '@tylina/agent-tools/package-tools'
 import {
+  DEFAULT_MCP_OPEN_IMAGE_LIMIT,
+  MAX_MCP_OPEN_IMAGE_LIMIT,
+  MAX_MCP_OPEN_IMAGE_PAGE,
+  MAX_MCP_OPEN_IMAGE_QUERY_LENGTH,
+  TYLINA_OPEN_IMAGE_ASPECT_RATIOS,
+  TYLINA_OPEN_IMAGE_LICENSE_POLICIES
+} from '@tylina/agent-tools/open-image-tools'
+import {
   TEMPLATE_INSPECTION_SECTIONS
 } from '@tylina/templates/inspection'
 
@@ -375,6 +383,71 @@ function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
       ...(result.available ? {} : { isError: true })
     }
   })
+  server.registerTool(TYLINA_MCP_TOOLS.searchImages, {
+    description:
+      'Search Openverse through its fixed public API for reviewable open-image candidates. ' +
+      'The query is used exactly as supplied; Tylina does not invent keywords or auto-select ' +
+      'a result. Every candidate includes its source page, attribution, license, preview URL, ' +
+      'and a metadata hash. Openverse license metadata is unverified, so review the source ' +
+      'page before publication. Use image.import only after choosing one candidate.',
+    inputSchema: z.object({
+      query: z.string().trim().min(1).max(MAX_MCP_OPEN_IMAGE_QUERY_LENGTH)
+        .describe('Exact concise search query; Tylina does not rewrite it.'),
+      licensePolicy: z.enum(TYLINA_OPEN_IMAGE_LICENSE_POLICIES)
+        .default('adaptable')
+        .describe('public-domain: CC0/PDM; adaptable: CC0/PDM/CC BY/CC BY-SA.'),
+      aspectRatio: z.enum(TYLINA_OPEN_IMAGE_ASPECT_RATIOS).optional()
+        .describe('Optional Openverse square, tall, or wide filter.'),
+      page: z.number().int().min(1).max(MAX_MCP_OPEN_IMAGE_PAGE).default(1),
+      limit: z.number().int().min(1).max(MAX_MCP_OPEN_IMAGE_LIMIT)
+        .default(DEFAULT_MCP_OPEN_IMAGE_LIMIT)
+    }).strict(),
+    annotations: readOnlyAnnotations(
+      'Search reviewable open-image candidates.',
+      true
+    )
+  }, async ({ query, licensePolicy, aspectRatio, page, limit }, context) => {
+    const result = await service().searchImages({
+      query,
+      licensePolicy,
+      ...(aspectRatio ? { aspectRatio } : {}),
+      page,
+      limit
+    }, context.signal)
+    return {
+      content: [{ type: 'text' as const, text: JSON.stringify(result) }],
+      structuredContent: result,
+      ...(result.available ? {} : { isError: true })
+    }
+  })
+  server.registerTool(TYLINA_MCP_TOOLS.importImage, {
+    description:
+      'Import the bounded raster preview for one candidate returned by image.search. ' +
+      'Tylina re-reads the fixed Openverse detail endpoint, verifies the exact metadata hash ' +
+      'and license policy, then downloads only Openverse\'s own fixed preview proxy. It never ' +
+      'fetches the provider-controlled original URL. The destination is a canonical ' +
+      'workspace-relative .png, .jpg/.jpeg, or .webp path whose extension must match the bytes. ' +
+      'Pass null only to create a missing file, or the current full-file hash to replace it.',
+    inputSchema: z.object({
+      id: z.string().uuid().describe('Exact Openverse candidate id from image.search.'),
+      expectedMetadataSha256: z.string().regex(/^[a-f0-9]{64}$/u)
+        .describe('Exact candidate metadata SHA-256 returned by image.search.'),
+      licensePolicy: z.enum(TYLINA_OPEN_IMAGE_LICENSE_POLICIES)
+        .describe('The same explicit policy used for image.search.'),
+      destination: z.string().min(1).max(4_096)
+        .describe('Canonical workspace-relative raster image path.'),
+      expectedDestinationSha256: z.string().regex(/^[a-f0-9]{64}$/u).nullable()
+        .describe('Current destination hash, or null only when creating a missing file.')
+    }).strict(),
+    annotations: mutationAnnotations(
+      'Import one reviewed Openverse preview into the workspace.',
+      false,
+      true,
+      false
+    )
+  }, async (request, context) => createStructuredResult(
+    await service().importImage(request, context.signal)
+  ))
   server.registerTool(TYLINA_MCP_TOOLS.readSkillResource, {
     description:
       'Read one bounded UTF-8 text resource from Tylina\'s packaged Skills catalog. ' +

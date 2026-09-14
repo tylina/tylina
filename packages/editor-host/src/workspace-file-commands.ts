@@ -1,6 +1,6 @@
 /** Internal editor transport; the public Agent entry remains the single `tylina` command gateway. */
 export const WORKSPACE_FILE_TOOLS = ['tylina_list_files', 'tylina_read_file', 'tylina_write_file',
-  'tylina_save_workspace', 'tylina_edit_file', 'tylina_delete_files'] as const
+  'tylina_save_workspace', 'tylina_edit_file', 'tylina_delete_files', 'tylina_write_resource'] as const
 export interface WorkspaceFileCommand {
   kind: 'file-command'
   tool: (typeof WORKSPACE_FILE_TOOLS)[number]

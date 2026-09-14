@@ -25,6 +25,8 @@ export const TYLINA_COMMANDS: Readonly<Record<string, string>> = {
   'template.inspect': 'tylina_inspect_template',
   'template.create': 'tylina_materialize_template',
   'package.list': 'tylina_list_packages',
+  'image.search': 'tylina_search_images',
+  'image.import': 'tylina_import_image',
   'skill.read': 'tylina_read_skill_resource',
   'file.list': 'tylina_list_files',
   'file.read': 'tylina_read_file',
@@ -83,6 +85,7 @@ export function createTylinaCommandRegistry(
       + '{"command":"editor.state"} reads the current selection; '
       + '{"command":"workspace.info"} returns workspace/main/resource paths; '
       + '{"command":"document.import",...} extracts a workspace PDF or Office file; '
+      + '{"command":"image.search",...} returns reviewable open-image candidates; '
       + '{"command":"document.validate"} checks compilation; '
       + '{"command":"render.page","args":{"page":1}} returns the page image (resolution is optional); '
       + '{"command":"document.export","args":{"format":"pdf","destination":"output.pdf"}} exports. '

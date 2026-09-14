@@ -7,7 +7,7 @@ import { resolveTylinaMcpWorkspaceRelativePath } from '@tylina/agent-tools/works
 import { decodeImageBase64 } from '@tylina/agent-tools/image-bytes'
 import { createTylinaToolRegistry, TYLINA_MCP_TOOLS } from '@tylina/agent-tools/catalog'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
-import { encodeBase64 } from '@tylina/editor-host/base64'
+import { decodeBase64, encodeBase64 } from '@tylina/editor-host/base64'
 import { createBundledPdfOcrRuntimeAssets } from '@tylina/document-formats/ingestion'
 import { ingestSourceDocumentOffMainThread } from '@tylina/document-formats/ingestion-worker'
 
@@ -159,6 +159,87 @@ export async function verifyAgentDocumentImport() {
       inspected: inspectedContent,
       receipt: result.structuredContent,
       markdown: workspace.files[path('source.md')]?.contents
+    }
+  } finally {
+    tools.dispose()
+  }
+}
+
+export async function verifyAgentOpenImageImport() {
+  const rootPath = createPersistedDraftWorkspaceRootPath(crypto.randomUUID())
+  const path = (relative: string) => resolveTylinaMcpWorkspaceRelativePath(
+    rootPath,
+    relative
+  )
+  const workspace: PersistedWorkspaceRecord = {
+    rootPath,
+    rootAccess: 'memory',
+    mainFilePath: null,
+    activeSourceFilePath: null,
+    files: {},
+    resources: {}
+  }
+  const compiler = createBrowserCompiler()
+  const tools = createTylinaMcpToolService({
+    rootPath,
+    mainFilePath: null,
+    intelligence: compiler,
+    sha256,
+    loadSnapshot: (request) => createMemoryMcpWorkspaceSnapshot(workspace, request),
+    appControl: {
+      async fileCommand(request) {
+        if (request.tool !== 'tylina_write_resource') {
+          throw new Error('Unexpected image file command')
+        }
+        const file = request.args.file
+        const contentsBase64 = request.args.contentsBase64
+        if (typeof file !== 'string' || typeof contentsBase64 !== 'string') {
+          throw new Error('Invalid image resource write')
+        }
+        workspace.resources[path(file)] = {
+          path: path(file),
+          kind: 'image',
+          contentsBase64
+        }
+        return { applied: true, saved: true, file }
+      },
+      async getCurrentMainFile() {
+        return { kind: 'get-current-main-file', mainFile: null }
+      },
+      async setMainFile() { throw new Error('Unavailable') },
+      async exportDocument() { throw new Error('Unavailable') }
+    },
+    dispose: () => compiler.dispose()
+  })
+  try {
+    const registry = createTylinaToolRegistry(tools)
+    const searched = await registry.call(TYLINA_MCP_TOOLS.searchImages, {
+      query: 'scientific diagram',
+      licensePolicy: 'public-domain',
+      aspectRatio: 'wide',
+      limit: 1
+    })
+    const search = searched.structuredContent as {
+      available: boolean
+      results?: Array<{ id: string; metadataSha256: string }>
+    }
+    const candidate = search.results?.[0]
+    if (!search.available || !candidate) {
+      throw new Error('Browser open-image search returned no candidate')
+    }
+    const imported = await registry.call(TYLINA_MCP_TOOLS.importImage, {
+      id: candidate.id,
+      expectedMetadataSha256: candidate.metadataSha256,
+      licensePolicy: 'public-domain',
+      destination: 'assets/diagram.png',
+      expectedDestinationSha256: null
+    })
+    const resource = workspace.resources[path('assets/diagram.png')]
+    if (!resource?.contentsBase64) throw new Error('Browser open-image import did not publish bytes')
+    return {
+      search,
+      imported: imported.structuredContent,
+      bytes: Array.from(decodeBase64(resource.contentsBase64))
     }
   } finally {
     tools.dispose()

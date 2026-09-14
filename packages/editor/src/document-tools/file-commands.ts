@@ -8,7 +8,9 @@ export function createEditorFileCommandHandler(owner: CanonicalFileOwner | undef
   return async (request, signal) => {
     // Capture the workspace lifetime per call; every yielding operation rechecks it before mutation.
     const tools = createCanonicalWorkspaceFileTools({ ...owner, canEdit: () => owner.canEdit() && !hasTransientEditor() })
-    const result = await createWorkspaceFileToolRegistry(tools).call(request.tool, request.args, { signal })
+    const result = await createWorkspaceFileToolRegistry(tools, {
+      includeResourceWrite: true
+    }).call(request.tool, request.args, { signal })
     if (result.isError || !result.structuredContent) throw new Error('The file command did not return a receipt')
     return result.structuredContent as Record<string, unknown>
   }

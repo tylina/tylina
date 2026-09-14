@@ -1,4 +1,5 @@
 import { isAbsolute } from 'node:path'
+import { net } from 'electron'
 import { createNodePdfOcrRuntimeAssets } from '@tylina/document-formats/node-ocr'
 
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
@@ -96,6 +97,10 @@ function createToolServiceFromEnvironment(
     readSkillResource: createTylinaMcpSkillResourceReader({
       skillsRootPath
     }),
+    openImageRequest: (input, init) => net.fetch(
+      input instanceof URL ? input.href : input,
+      { ...init, bypassCustomProtocolHandlers: true }
+    ),
     appControl: createTylinaMcpAppControlClient({
       endpoint: controlEndpoint,
       token: controlToken
