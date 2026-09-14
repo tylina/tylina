@@ -5,6 +5,8 @@ import IconChartBar from '@tabler/icons-react/dist/esm/icons/IconChartBar.mjs'
 import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
 import IconFileText from '@tabler/icons-react/dist/esm/icons/IconFileText.mjs'
 import IconFileCv from '@tabler/icons-react/dist/esm/icons/IconFileCv.mjs'
+import IconFlask from '@tabler/icons-react/dist/esm/icons/IconFlask.mjs'
+import IconLanguage from '@tabler/icons-react/dist/esm/icons/IconLanguage.mjs'
 import IconLayoutBoard from '@tabler/icons-react/dist/esm/icons/IconLayoutBoard.mjs'
 import IconListCheck from '@tabler/icons-react/dist/esm/icons/IconListCheck.mjs'
 import IconMathFunction from '@tabler/icons-react/dist/esm/icons/IconMathFunction.mjs'
@@ -16,6 +18,7 @@ import IconPhoto from '@tabler/icons-react/dist/esm/icons/IconPhoto.mjs'
 import IconSitemap from '@tabler/icons-react/dist/esm/icons/IconSitemap.mjs'
 import IconSchool from '@tabler/icons-react/dist/esm/icons/IconSchool.mjs'
 import IconTable from '@tabler/icons-react/dist/esm/icons/IconTable.mjs'
+import IconBriefcase from '@tabler/icons-react/dist/esm/icons/IconBriefcase.mjs'
 import IconWriting from '@tabler/icons-react/dist/esm/icons/IconWriting.mjs'
 import type { JSX } from 'react'
 
@@ -37,6 +40,9 @@ export type WorkspaceAgentSkillIconName =
   | 'diagnostics'
   | 'academic'
   | 'research'
+  | 'science'
+  | 'linguistics'
+  | 'office'
   | 'education'
   | 'music'
   | 'book'
@@ -118,6 +124,48 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   descriptionKey: 'agent.skill.audit-citations.description',
   promptKey: 'agent.skill.audit-citations.prompt',
   rank: { blank: 10, insertion: 6, selection: 3, document: 2 }
+}, {
+  id: 'write-scientific-document',
+  icon: 'science',
+  titleKey: 'agent.skill.write-scientific-document.title',
+  descriptionKey: 'agent.skill.write-scientific-document.description',
+  promptKey: 'agent.skill.write-scientific-document.prompt',
+  rank: { blank: 4, insertion: 4, selection: 6, document: 5 }
+}, {
+  id: 'review-scientific-notation',
+  icon: 'science',
+  titleKey: 'agent.skill.review-scientific-notation.title',
+  descriptionKey: 'agent.skill.review-scientific-notation.description',
+  promptKey: 'agent.skill.review-scientific-notation.prompt',
+  rank: { blank: 10, insertion: 5, selection: 3, document: 3 }
+}, {
+  id: 'typeset-linguistics',
+  icon: 'linguistics',
+  titleKey: 'agent.skill.typeset-linguistics.title',
+  descriptionKey: 'agent.skill.typeset-linguistics.description',
+  promptKey: 'agent.skill.typeset-linguistics.prompt',
+  rank: { blank: 5, insertion: 4, selection: 5, document: 5 }
+}, {
+  id: 'review-linguistics',
+  icon: 'linguistics',
+  titleKey: 'agent.skill.review-linguistics.title',
+  descriptionKey: 'agent.skill.review-linguistics.description',
+  promptKey: 'agent.skill.review-linguistics.prompt',
+  rank: { blank: 10, insertion: 5, selection: 3, document: 3 }
+}, {
+  id: 'write-office-document',
+  icon: 'office',
+  titleKey: 'agent.skill.write-office-document.title',
+  descriptionKey: 'agent.skill.write-office-document.description',
+  promptKey: 'agent.skill.write-office-document.prompt',
+  rank: { blank: 4, insertion: 4, selection: 7, document: 5 }
+}, {
+  id: 'review-office-document',
+  icon: 'office',
+  titleKey: 'agent.skill.review-office-document.title',
+  descriptionKey: 'agent.skill.review-office-document.description',
+  promptKey: 'agent.skill.review-office-document.prompt',
+  rank: { blank: 10, insertion: 5, selection: 4, document: 3 }
 }, {
   id: 'write-assignment',
   icon: 'report',
@@ -320,6 +368,12 @@ export function WorkspaceAgentSkillIcon({
       return <IconBook2 {...props} />
     case 'research':
       return <IconMicroscope {...props} />
+    case 'science':
+      return <IconFlask {...props} />
+    case 'linguistics':
+      return <IconLanguage {...props} />
+    case 'office':
+      return <IconBriefcase {...props} />
     case 'education':
       return <IconSchool {...props} />
     case 'music':

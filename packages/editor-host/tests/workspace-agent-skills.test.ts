@@ -157,6 +157,18 @@ describe('workspace Agent built-in Skills', () => {
       'typst-academic',
       'typst-research'
     ])
+    expect(getWorkspaceAgentSkillResourceIds('write-scientific-document')).toEqual([
+      'typst-authoring',
+      'typst-science'
+    ])
+    expect(getWorkspaceAgentSkillResourceIds('review-linguistics')).toEqual([
+      'typst-authoring',
+      'typst-linguistics'
+    ])
+    expect(getWorkspaceAgentSkillResourceIds('write-office-document')).toEqual([
+      'typst-authoring',
+      'typst-office'
+    ])
     expect(getWorkspaceAgentSkillResourceIds('create-exam')).toEqual([
       'typst-authoring',
       'typst-education'
@@ -188,6 +200,11 @@ describe('workspace Agent built-in Skills', () => {
     })
     expect(getWorkspaceAgentSkillEntrypoint('review-exam')).toMatchObject({
       skill: 'typst-education',
+      mode: 'review',
+      intent: 'review'
+    })
+    expect(getWorkspaceAgentSkillEntrypoint('review-scientific-notation')).toMatchObject({
+      skill: 'typst-science',
       mode: 'review',
       intent: 'review'
     })

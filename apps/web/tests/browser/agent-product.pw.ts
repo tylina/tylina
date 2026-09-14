@@ -24,6 +24,41 @@ test('browser MCP guidance stays compact and built-in Skills remain available', 
   await page.screenshot({ path: '../../.benchmarks/web-mcp-settings.png' })
 })
 
+test('browser Skill picker exposes scientific, linguistic, and office workflows without sending', async ({ page }) => {
+  const api = await startAgentApi()
+  try {
+    await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+    await page.goto('./')
+    await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+    const settings = await configureAgent(page, `${api.baseUrl}skills/`)
+    await settings.locator('.appSettingsClose').click()
+    await webMenuAction(page, 'Tools', 'Agent', 'ai-sdk')
+
+    const trigger = page.getByRole('button', { name: 'Use a built-in Skill', exact: true })
+    await expect(trigger).toBeEnabled()
+    await trigger.click()
+    const picker = page.getByRole('dialog', { name: 'Built-in Skills', exact: true })
+    const search = picker.getByRole('textbox', { name: 'Search built-in Skills', exact: true })
+
+    await search.fill('scientific')
+    await expect(picker.getByText('Write a scientific document', { exact: true })).toBeVisible()
+    await expect(picker.getByText('Review scientific notation', { exact: true })).toBeVisible()
+    await search.fill('linguistic')
+    await expect(picker.getByText('Typeset linguistic data', { exact: true })).toBeVisible()
+    await expect(picker.getByText('Review linguistic typesetting', { exact: true })).toBeVisible()
+    await search.fill('office')
+    await expect(picker.getByText('Write an office document', { exact: true })).toBeVisible()
+    await expect(picker.getByText('Review an office document', { exact: true })).toBeVisible()
+    await picker.getByText('Write an office document', { exact: true }).click()
+
+    await expect(page.locator('[data-agent-selected-skill="write-office-document"]')).toBeVisible()
+    await expect(page.getByLabel('Ask the Agent to work in this document…', { exact: true }))
+      .toHaveValue(/Create or improve this office document/u)
+    expect(api.requests).toEqual([])
+    await page.screenshot({ path: '../../.benchmarks/web-agent-domain-skills.png' })
+  } finally { await api.close() }
+})
+
 test('removed model connections can recover their original conversations after reload', async ({ page }) => {
   test.setTimeout(90_000)
   const api = await startAgentApi()

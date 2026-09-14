@@ -71,6 +71,36 @@ export const SKILLS_EN = {
     'Find missing, duplicate, unsupported, stale, or unresolved references.',
   'agent.skill.audit-citations.prompt':
     'Audit the citations and claim support in this document without inventing sources. ',
+  'agent.skill.write-scientific-document.title': 'Write a scientific document',
+  'agent.skill.write-scientific-document.description':
+    'Typeset supplied measurements, formulas, reactions, circuits, and figures faithfully.',
+  'agent.skill.write-scientific-document.prompt':
+    'Create or improve this scientific document without changing its supplied facts or notation: ',
+  'agent.skill.review-scientific-notation.title': 'Review scientific notation',
+  'agent.skill.review-scientific-notation.description':
+    'Check values, uncertainty, units, notation, figures, provenance, and rendered layout.',
+  'agent.skill.review-scientific-notation.prompt':
+    'Review this scientific document and separate content uncertainty from typesetting defects. ',
+  'agent.skill.typeset-linguistics.title': 'Typeset linguistic data',
+  'agent.skill.typeset-linguistics.description':
+    'Preserve examples, glosses, IPA, judgments, trees, and multilingual scripts.',
+  'agent.skill.typeset-linguistics.prompt':
+    'Typeset this language data while preserving every supplied form, gloss, and judgment: ',
+  'agent.skill.review-linguistics.title': 'Review linguistic typesetting',
+  'agent.skill.review-linguistics.description':
+    'Check data fidelity, gloss alignment, scripts, fonts, labels, references, and page flow.',
+  'agent.skill.review-linguistics.prompt':
+    'Review this linguistic document without normalizing or inventing language data. ',
+  'agent.skill.write-office-document.title': 'Write an office document',
+  'agent.skill.write-office-document.description':
+    'Create reliable letters, invoices, minutes, forms, checklists, or governance documents.',
+  'agent.skill.write-office-document.prompt':
+    'Create or improve this office document from the supplied records and locale requirements: ',
+  'agent.skill.review-office-document.title': 'Review an office document',
+  'agent.skill.review-office-document.description':
+    'Check fields, totals, decisions, privacy, locale, accessibility, and physical output.',
+  'agent.skill.review-office-document.prompt':
+    'Review this office document and flag unresolved business or jurisdictional requirements. ',
   'agent.skill.write-assignment.title': 'Write an assignment',
   'agent.skill.write-assignment.description':
     'Create clear coursework with explicit objectives, requirements, and structure.',
@@ -237,6 +267,36 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.audit-citations.title': '审查引用',
   'agent.skill.audit-citations.description': '找出缺失、重复、无支撑、陈旧或无法解析的引用。',
   'agent.skill.audit-citations.prompt': '审查这份文档的引用与论断支撑，不要虚构来源：',
+  'agent.skill.write-scientific-document.title': '撰写科学或工程文档',
+  'agent.skill.write-scientific-document.description':
+    '忠实排版给定的测量值、公式、反应、线路与科学图形。',
+  'agent.skill.write-scientific-document.prompt':
+    '创建或改进这份科学文档，不改变给定事实、数值与记号：',
+  'agent.skill.review-scientific-notation.title': '审阅科学记号',
+  'agent.skill.review-scientific-notation.description':
+    '检查数值、不确定度、单位、记号、图形、来源与实际版式。',
+  'agent.skill.review-scientific-notation.prompt':
+    '审阅这份科学文档，并区分内容疑点与排版缺陷：',
+  'agent.skill.typeset-linguistics.title': '排版语言学资料',
+  'agent.skill.typeset-linguistics.description':
+    '保留例句、行间注释、IPA、可接受度判断、句法树与多语言文字。',
+  'agent.skill.typeset-linguistics.prompt':
+    '排版这些语言资料，保留每个给定形式、注释与判断：',
+  'agent.skill.review-linguistics.title': '审阅语言学排版',
+  'agent.skill.review-linguistics.description':
+    '检查资料忠实度、注释对齐、文字、字体、标签、引用与分页。',
+  'agent.skill.review-linguistics.prompt':
+    '审阅这份语言学文档，不要擅自规范化或虚构语言资料：',
+  'agent.skill.write-office-document.title': '撰写办公文档',
+  'agent.skill.write-office-document.description':
+    '根据给定记录创建信函、发票、会议纪要、表单、清单或治理文档。',
+  'agent.skill.write-office-document.prompt':
+    '根据这些记录与地区要求创建或改进办公文档：',
+  'agent.skill.review-office-document.title': '审阅办公文档',
+  'agent.skill.review-office-document.description':
+    '检查字段、金额、决定、隐私、地区规范、无障碍与实际输出。',
+  'agent.skill.review-office-document.prompt':
+    '审阅这份办公文档，并标出仍需业务或地区规则确认的内容：',
   'agent.skill.write-assignment.title': '撰写作业',
   'agent.skill.write-assignment.description':
     '围绕明确的学习目标、要求与结构设计课程作业。',

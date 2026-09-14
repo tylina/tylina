@@ -262,6 +262,9 @@ describe('workspace Agent bundled Skill resources', () => {
       'typst-authoring/references/assignment.md',
       'typst-authoring/references/templates-and-packages.md',
       'typst-research/references/literature-workflow.md',
+      'typst-science/references/scientific-notation.md',
+      'typst-linguistics/references/linguistic-notation.md',
+      'typst-office/references/office-forms.md',
       'typst-education/references/exams-and-worksheets.md',
       'typst-music/references/music-engraving.md',
       'typst-longform/references/finished-forms.md',
@@ -273,8 +276,13 @@ describe('workspace Agent bundled Skill resources', () => {
       '_shared/docs/typst/language-modes.md',
       '_shared/docs/typst/tables.md',
       '_shared/packages/README.md',
+      '_shared/packages/eggs/README.md',
       '_shared/packages/lilaq/README.md',
-      '_shared/packages/scoryst/README.md'
+      '_shared/packages/quill/README.md',
+      '_shared/packages/scoryst/README.md',
+      '_shared/packages/typed-scores/README.md',
+      '_shared/packages/typsium/README.md',
+      '_shared/packages/unify/README.md'
     ]
     for (const workflowPath of workflowPaths) {
       const workflow = await readFile(`${skillsRootPath}/${workflowPath}`, 'utf8')

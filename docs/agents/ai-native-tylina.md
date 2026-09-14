@@ -26,6 +26,9 @@ Tylina 重点服务：
 - 写幻灯片。
 - 写报告。
 - 写作业。
+- 编写科学与工程文档。
+- 排版语言学资料与多语言例句。
+- 创建信函、发票、会议纪要与其它办公文档。
 - 整理资料与长文档。
 - 整理、分析和呈现表格。
 
@@ -237,6 +240,9 @@ Skills 是按需运行的可复用任务，
 - 表格整理与数据表达。
 - 笔记、报告和作业整理。
 - DOI/arXiv 文献调研、证据映射与缺失引用审查。
+- 测量值、单位、化学反应、科学图形与量子线路的忠实排版和审阅。
+- 行间注释、IPA、句法树、罗马化与多语言文字的语言学排版和审阅。
+- 信函、发票、会议纪要、表单、清单与治理文档的创建和审阅。
 - 面向具体语言、学习者和打印流程的试卷、练习单与答案版。
 - 五线谱、和弦谱、歌本与其它音乐排版；谱面内容只来自用户提供的符号源。
 - 长篇笔记、手册、论文集和书籍的章节、导航、引用与分页。
@@ -284,7 +290,8 @@ Skills 内容遵守以下边界：
 
 - 一个可复用的 Typst 核心 Skill 提供 canonical source、workspace mutation、语法模式、
   content/str 边界、package discovery、真实 validation 与页面复核；
-  Slides、论文、文献调研、教育、音乐、长篇、定理证明、表格、图表、diagram 和伪代码等
+  Slides、论文、文献调研、科学、语言学、办公、教育、音乐、长篇、定理证明、
+  表格、图表、diagram 和伪代码等
   领域 Skill 组合核心能力，
   报告与作业使用核心 mode 和按需 reference，不能复制互相漂移的基础说明；
   reader-visible 参数在真实 API 接受 `content` 时使用 `[content]`，
@@ -292,6 +299,8 @@ Skills 内容遵守以下边界：
 - core 只保留 package discovery contract；当前候选来自 `package.list` 对官方 Universe index 的
   有界搜索，包括非 template package。
   工具按 category、discipline 与 exact package name 把结果路由到领域 Skill；
+  路由表覆盖审阅时官方 index 的 category 与 discipline 词汇，
+  并为已经核查的具体 package 提供更精确的领域与 recipe 路径；
   `_shared/packages/index.json` 只维护少量固定版本、真实编译的 recipe，
   不能把静态名单冒充当前 Universe，也不能把所有 package 文档预加载进 session instructions。
 - 始终加载的 `typst-authoring` core 不超过 10 KiB；
