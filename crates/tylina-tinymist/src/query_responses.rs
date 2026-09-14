@@ -1,8 +1,12 @@
-use std::error::Error;
+use std::{collections::BTreeMap, error::Error};
+
+use biblatex::{Bibliography, ChunksExt};
+use typst::{foundations::Repr, syntax::is_valid_label_literal_id};
 
 use crate::{
-    CompiledMappingSnapshot, DocumentFunctionArgumentMutation, DocumentProgressiveInput,
-    MarkdownMathBindings, MathConversionMode, MathPlacement, PageHit, RenderedHitResolutionMode,
+    BibliographyFileEntry, BibliographyFileInspection, CompiledMappingSnapshot,
+    DocumentFunctionArgumentMutation, DocumentProgressiveInput, MarkdownMathBindings,
+    MathConversionMode, MathPlacement, PageHit, RenderedHitResolutionMode,
     SlideConstructorCandidate, SourceCommandKind, TheorionBlockKind, TinymistSourceMapper,
     WorkspaceValidation, convert_markdown_to_typst_with_mode, discover_slide_constructors,
     document_nodes, document_reuse_items, plan_markdown_paste, prepare_content_paste_with_mode,
@@ -49,6 +53,9 @@ pub(super) fn source_only_query_response(
                 document_input.as_ref(),
             )
         }),
+        QueryInput::InspectBibliographyFile { source } => {
+            inspect_bibliography_file_response(source)
+        }
         QueryInput::PrepareSourceCommand {
             source,
             start_offset,
@@ -200,6 +207,37 @@ pub(super) fn source_only_query_response(
         _ => return None,
     };
     Some(response)
+}
+
+fn inspect_bibliography_file_response(source: &str) -> Result<SidecarResponse, Box<dyn Error>> {
+    const MAX_BIBLIOGRAPHY_BYTES: usize = 4 * 1024 * 1024;
+    if source.len() > MAX_BIBLIOGRAPHY_BYTES {
+        return Err("bibliography file exceeds the 4 MB inspection limit".into());
+    }
+    let bibliography = Bibliography::parse(source)?;
+    let mut entries = Vec::with_capacity(bibliography.len());
+    for entry in bibliography {
+        let key = entry.key;
+        let fields = entry
+            .fields
+            .into_iter()
+            .map(|(name, chunks)| (name, chunks.format_verbatim()))
+            .collect::<BTreeMap<_, _>>();
+        let citation_source = if is_valid_label_literal_id(&key) {
+            format!("@{key}")
+        } else {
+            format!("#cite(label({}))", key.as_str().repr())
+        };
+        entries.push(BibliographyFileEntry {
+            key,
+            kind: entry.entry_type.to_string(),
+            citation_source,
+            fields,
+        });
+    }
+    Ok(SidecarResponse::BibliographyFileInspection {
+        bibliography_file_inspection: BibliographyFileInspection { entries },
+    })
 }
 
 fn with_workspace_source(

@@ -31,6 +31,14 @@ export function createWorkspaceGitPreloadApi(
     diff(request, signal) {
       if (signal?.aborted) return Promise.reject(createAbortError())
       return invokeWorkspaceOperation(WORKSPACE_GIT_CHANNELS.historyDiff, request, ipcRenderer)
+    },
+    pathDiff(request, signal) {
+      if (signal?.aborted) return Promise.reject(createAbortError())
+      return invokeWorkspaceOperation(WORKSPACE_GIT_CHANNELS.historyPathDiff, request, ipcRenderer)
+    },
+    snapshot(request, signal) {
+      if (signal?.aborted) return Promise.reject(createAbortError())
+      return invokeWorkspaceOperation(WORKSPACE_GIT_CHANNELS.historySnapshot, request, ipcRenderer)
     }
   }
   return {
@@ -91,6 +99,9 @@ export function createWorkspaceGitPreloadApi(
     },
     pullDiff(request) {
       return invokeWorkspaceOperation(WORKSPACE_GIT_CHANNELS.pullDiff, request, ipcRenderer)
+    },
+    pullSnapshot(request) {
+      return invokeWorkspaceOperation(WORKSPACE_GIT_CHANNELS.pullSnapshot, request, ipcRenderer)
     },
     applyPull(request) {
       return invokeCancellable(WORKSPACE_GIT_CHANNELS.applyPull, request, ipcRenderer)

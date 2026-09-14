@@ -44,6 +44,7 @@ export function createDocumentIntelligenceServiceMock({
       title: 'Literate Programming',
       citationSource: '@knuth1984'
     }]),
+    inspectBibliographyFile: vi.fn(async () => ({ entries: [] })),
     documentNodes: vi.fn(async () => [documentNode]),
     documentReuseItems: vi.fn(async () => [documentReuseItem]),
     prepareDocumentReuseInsertion: vi.fn(async () => documentNodeMovePlan),

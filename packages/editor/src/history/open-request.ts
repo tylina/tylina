@@ -2,6 +2,7 @@ import type {
   WorkspaceHistoryApi,
   WorkspaceHistoryRecordRequest
 } from '@tylina/editor-host/workspace-history'
+import type { GitParagraphHistoryAnchor } from '../git/paragraph-history'
 
 export interface WorkspaceHistoryReviewTarget {
   rootPath: string
@@ -14,6 +15,7 @@ export interface WorkspaceHistoryOpenRequest {
   target: WorkspaceHistoryReviewTarget | null
   view?: 'edits' | 'git'
   gitCommit?: string | null
+  gitParagraph?: GitParagraphHistoryAnchor | null
 }
 
 export interface WorkspaceHistoryCaptureContext {

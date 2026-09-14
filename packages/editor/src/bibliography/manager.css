@@ -1,0 +1,65 @@
+.editorToolWindow.citationManager {
+  display: flex;
+  width: min(920px, calc(100vw - 32px));
+  max-height: min(760px, calc(100dvh - 48px));
+  flex-direction: column;
+  color: var(--tylina-text);
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
+}
+
+.citationManager button, .citationManager input { color: inherit; font: inherit; }
+.citationManager button { cursor: pointer; }
+.citationManager button:disabled { cursor: default; opacity: .5; }
+.citationManager :is(button, input):focus-visible { outline: 2px solid var(--tylina-accent); outline-offset: 1px; }
+.citationManager > header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 18px; border-bottom: 1px solid var(--tylina-border); }
+.citationManager > header > div { min-width: 0; }
+.citationManager > header strong { display: block; font-size: calc(14px * var(--tylina-ui-scale, 1)); }
+.citationManager > header small { display: block; padding-top: 3px; color: var(--tylina-text-muted); }
+.citationManager > header button { display: grid; flex: none; place-items: center; border: 0; background: transparent; padding: 4px; }
+.citationManagerBody { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(260px, .75fr); min-height: 0; overflow: auto; }
+.citationManagerBody > section { display: flex; min-width: 0; flex-direction: column; gap: 11px; padding: 18px; }
+.citationManagerBody > section + section { border-left: 1px solid var(--tylina-border-subtle); background: var(--tylina-surface-subtle); }
+.citationManager h3 { margin: 0; font-size: calc(13px * var(--tylina-ui-scale, 1)); }
+.citationManager section > p { margin: 0; color: var(--tylina-text-muted); line-height: 1.65; }
+.citationManager label { display: grid; gap: 5px; color: var(--tylina-text-muted); }
+.citationManager input { box-sizing: border-box; min-width: 0; width: 100%; border: 1px solid var(--tylina-border); border-radius: 5px; background: var(--tylina-surface); padding: 7px 8px; }
+.citationLookupField { display: flex; gap: 7px; }
+.citationManager button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--tylina-border); border-radius: 5px; background: var(--tylina-surface); padding: 7px 10px; }
+.citationLookupField input { flex: 1; }
+.citationLookupField button { flex: none; }
+.citationMetadataCard { display: grid; gap: 5px; padding: 12px; border: 1px solid var(--tylina-border-subtle); border-radius: 7px; background: var(--tylina-surface-subtle); }
+.citationMetadataCard strong { line-height: 1.5; }
+.citationMetadataCard p { margin: 0; color: var(--tylina-text-muted); }
+.citationMetadataCard small { color: var(--tylina-text-faint); overflow-wrap: anywhere; }
+.citationMetadataCard a { display: inline-flex; align-items: center; gap: 4px; justify-self: start; color: var(--tylina-text-muted); text-decoration: none; }
+.citationImportFields { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 10px; }
+.citationImportFields > button, .citationImportFields > small { grid-column: 1 / -1; }
+.citationImportFields > small { color: var(--tylina-text-faint); }
+.citationManager .citationPrimary:not(:disabled) { color: var(--tylina-surface); background: var(--tylina-text); }
+.citationImportReceipt { display: grid; gap: 8px; padding: 11px; border: 1px solid color-mix(in srgb, var(--tylina-success) 34%, var(--tylina-border)); border-radius: 6px; background: color-mix(in srgb, var(--tylina-success) 7%, transparent); }
+.citationImportReceipt > strong { display: flex; align-items: center; gap: 6px; }
+.citationImportReceipt > p, .citationDeclaration p { margin: 0; color: var(--tylina-text-muted); }
+.citationImportReceipt > button { justify-self: start; }
+.citationDeclaration { display: grid; gap: 7px; }
+.citationDeclaration code { padding: 7px; border-radius: 4px; background: var(--tylina-surface); overflow-wrap: anywhere; }
+.citationDeclaration button { justify-self: start; }
+.citationCheck > button { align-self: start; }
+.citationCheckClean { display: flex; align-items: center; gap: 6px; color: var(--tylina-success) !important; }
+.citationDiagnostics { display: grid; gap: 8px; min-height: 0; }
+.citationDiagnostics > strong { display: flex; align-items: center; gap: 6px; color: var(--tylina-danger); }
+.citationDiagnostics ol { display: grid; gap: 4px; max-height: 330px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.citationDiagnostics li { display: grid; gap: 2px; }
+.citationDiagnostics li > button { display: grid; justify-content: stretch; gap: 3px; border: 0; background: transparent; padding: 7px; text-align: left; }
+.citationDiagnostics li > button:not(:disabled):hover { background: var(--tylina-surface-hover); }
+.citationDiagnostics li span { overflow-wrap: anywhere; }
+.citationDiagnostics li small, .citationDiagnostics li p, .citationDiagnostics > small { margin: 0; color: var(--tylina-text-faint); font-size: calc(10px * var(--tylina-ui-scale, 1)); }
+.citationManagerError { margin: 0; padding: 9px 18px; border-top: 1px solid color-mix(in srgb, var(--tylina-danger) 25%, transparent); color: var(--tylina-danger); background: color-mix(in srgb, var(--tylina-danger) 7%, transparent); overflow-wrap: anywhere; }
+.citationManager > footer { display: flex; justify-content: flex-end; padding: 10px 18px; border-top: 1px solid var(--tylina-border); }
+
+@media (max-width: 700px) {
+  .citationManagerBody { grid-template-columns: minmax(0, 1fr); }
+  .citationManagerBody > section + section { border-top: 1px solid var(--tylina-border-subtle); border-left: 0; }
+  .citationImportFields { grid-template-columns: minmax(0, 1fr); }
+  .citationManager input { font-size: 16px; }
+  .citationManager button { min-height: 36px; }
+}

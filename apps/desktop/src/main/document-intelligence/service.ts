@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path'
 
 import type {
   BibliographyEntry,
+  BibliographyFileInspection,
   ContentPastePlan,
   DocumentContext,
   DocumentHitTarget,
@@ -40,6 +41,7 @@ import {
   DOCUMENT_INTELLIGENCE_CHANNELS,
   SLIDE_CONSTRUCTOR_DISCOVERY_TIMEOUT_MS,
   type BibliographyEntriesRequest,
+  type InspectBibliographyFileRequest,
   type CompileToIncrementalSvgFrameRequest,
   type CompileToSvgPagesRequest,
   type DocumentLinkTargetForHitRequest,
@@ -122,6 +124,9 @@ export interface DocumentIntelligenceService {
     ppi: number
   }, signal?: AbortSignal): Promise<RenderedPngOverview>
   bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
+  inspectBibliographyFile(
+    request: InspectBibliographyFileRequest
+  ): Promise<BibliographyFileInspection>
   documentNodes(request: DocumentNodesRequest, signal?: AbortSignal): Promise<DocumentNode[]>
   documentReuseItems(request: DocumentReuseItemsRequest): Promise<DocumentReuseItem[]>
   prepareDocumentReuseInsertion(
@@ -282,6 +287,10 @@ export function createDocumentIntelligenceService(
 
     async bibliographyEntries(request) {
       return client.bibliographyEntries({ workspace: request.workspace })
+    },
+
+    async inspectBibliographyFile(request) {
+      return client.inspectBibliographyFile(request)
     },
 
     async documentNodes(request, signal) {
@@ -552,6 +561,9 @@ export function registerDocumentIntelligenceIpc(
   })
   handle(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries, (_event, request) =>
     service.bibliographyEntries(request as BibliographyEntriesRequest)
+  )
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.inspectBibliographyFile, (_event, request) =>
+    service.inspectBibliographyFile(request as InspectBibliographyFileRequest)
   )
   handle(DOCUMENT_INTELLIGENCE_CHANNELS.documentNodes, (_event, request) =>
     service.documentNodes(request as DocumentNodesRequest)

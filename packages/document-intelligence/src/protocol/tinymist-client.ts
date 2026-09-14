@@ -20,6 +20,7 @@ import {
   convertSourceCommandPlanResponse,
   convertSelectionLadderRangesResponse,
   expectBibliographyEntries,
+  expectBibliographyFileInspection,
   expectContentPastePlan,
   expectDocumentLinkTarget,
   expectDocumentNodes,
@@ -143,6 +144,11 @@ export function createTinymistClient(
     async bibliographyEntries({ workspace }) {
       const response = await runQuery(workspace, { kind: 'bibliographyEntries' })
       return expectBibliographyEntries(response)
+    },
+
+    async inspectBibliographyFile({ workspace, source }) {
+      const response = await runQuery(workspace, { kind: 'inspectBibliographyFile', source })
+      return expectBibliographyFileInspection(response)
     },
 
     async documentNodes({ workspace, ...request }, signal) {

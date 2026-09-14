@@ -1,4 +1,5 @@
 import IconHistory from '@tabler/icons-react/dist/esm/icons/IconHistory.mjs'
+import IconPilcrow from '@tabler/icons-react/dist/esm/icons/IconPilcrow.mjs'
 import { useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
@@ -6,16 +7,38 @@ import IconGitBranch from '@tabler/icons-react/dist/esm/icons/IconGitBranch.mjs'
 import IconArrowDown from '@tabler/icons-react/dist/esm/icons/IconArrowDown.mjs'
 import IconArrowUp from '@tabler/icons-react/dist/esm/icons/IconArrowUp.mjs'
 import IconRefresh from '@tabler/icons-react/dist/esm/icons/IconRefresh.mjs'
+import type { WorkspaceState } from '@tylina/document-intelligence'
 import type { WorkspaceGitApi, WorkspaceGitPullPreview, WorkspaceGitStatus } from '@tylina/editor-host/workspace-git'
+import type { WorkspaceHistoryVisualDiffProvider } from '../history/visual-diff'
 import { GitBranches } from './branches'
 import { GitPull } from './pull'
 import { GitPullPreparing } from './pull-preparing'
 import { useGitLocale } from './locale'
 
-export function GitSync({ api, status, busy, run, refresh, connect, onHistory, prepareMutation, headerActions }: {
+export function GitSync({
+  api,
+  status,
+  workspace,
+  documentIntelligence,
+  busy,
+  run,
+  refresh,
+  connect,
+  onHistory,
+  onParagraphHistory,
+  paragraphHistoryEnabled = false,
+  paragraphHistoryHint,
+  prepareMutation,
+  headerActions
+}: {
   api: WorkspaceGitApi; status: WorkspaceGitStatus | null; busy: boolean
+  workspace?: WorkspaceState
+  documentIntelligence?: WorkspaceHistoryVisualDiffProvider
   run(task: () => Promise<void>, options?: { cancellable?: boolean }): Promise<boolean>
   refresh(): void; connect(): void; onHistory?(): void
+  onParagraphHistory?(): void
+  paragraphHistoryEnabled?: boolean
+  paragraphHistoryHint?: string
   prepareMutation(rootPath: string): Promise<boolean>
   headerActions: HTMLElement | null
 }) {
@@ -33,6 +56,11 @@ export function GitSync({ api, status, busy, run, refresh, connect, onHistory, p
   const branchLabel = status?.branch ?? (status?.repository ? t.detachedHead : null)
   return <>
     {headerActions ? createPortal(<>
+      {onParagraphHistory ? <button type="button" className="workspaceSidebarViewSwitch"
+        aria-label={t.paragraphHistory} title={paragraphHistoryHint ?? t.paragraphHistoryHint}
+        disabled={busy || !paragraphHistoryEnabled} onClick={onParagraphHistory}>
+        <IconPilcrow size={14} stroke={1.9} />
+      </button> : null}
       {canViewHistory ? <button type="button" className="workspaceSidebarViewSwitch" aria-label={t.history} title={t.history} onClick={onHistory}><IconHistory size={14} stroke={1.9} /></button> : null}
       <button type="button" className="workspaceSidebarViewSwitch" aria-label={t.refresh} title={t.refresh} onClick={refresh} disabled={busy}><IconRefresh size={14} stroke={1.9} /></button>
     </>, headerActions) : null}
@@ -81,7 +109,8 @@ export function GitSync({ api, status, busy, run, refresh, connect, onHistory, p
       setPreparingPull(null)
       api.cancel()
     }} /> : null}
-    {pull ? <GitPull api={api} preview={pull.preview} returnFocus={pull.returnFocus} onClose={() => {
+    {pull ? <GitPull api={api} preview={pull.preview} workspace={workspace}
+      documentIntelligence={documentIntelligence} returnFocus={pull.returnFocus} onClose={() => {
       api.dismissPull?.({ id: pull.preview.id, rootPath: pull.preview.rootPath }); setPull(null)
     }}
       onApplied={() => { setPull(null); refresh() }} /> : null}

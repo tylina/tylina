@@ -5286,6 +5286,7 @@ name = "tylina-tinymist"
 version = "0.15.0-alpha.2"
 dependencies = [
  "base64",
+ "biblatex",
  "cmarker-typst",
  "console_error_panic_hook",
  "flate2",

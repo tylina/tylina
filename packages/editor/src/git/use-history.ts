@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { WorkspaceGitCommitSummary, WorkspaceGitCommitDetail, WorkspaceGitDiff, WorkspaceGitHistoryApi, WorkspaceGitHistoryCursor } from '@tylina/editor-host/workspace-git'
 
-export function useGitHistory(api: WorkspaceGitHistoryApi, rootPath: string, initialCommit?: string | null) {
+export function useGitHistory(
+  api: WorkspaceGitHistoryApi,
+  rootPath: string,
+  initialCommit?: string | null,
+  preferredFilePath?: string | null,
+  selectFirstCommit = true
+) {
   const [commits, setCommits] = useState<WorkspaceGitCommitSummary[]>([])
   const [cursor, setCursor] = useState<WorkspaceGitHistoryCursor | null>(null)
   const [selected, select] = useState<string | null>(initialCommit ?? null)
@@ -20,10 +26,10 @@ export function useGitHistory(api: WorkspaceGitHistoryApi, rootPath: string, ini
       if (controller.signal.aborted) return
       setCommits((current) => [...new Map([...(cursor ? current : []), ...result.commits].map((entry) => [entry.oid, entry])).values()])
       setCursor(result.nextCursor)
-      select((current) => current ?? result.commits[0]?.oid ?? null)
+      select((current) => current ?? (selectFirstCommit ? result.commits[0]?.oid ?? null : null))
     }).catch((error) => { if (!controller.signal.aborted) setListError(String(error instanceof Error ? error.message : error)) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
-  }, [api, rootPath])
+  }, [api, rootPath, selectFirstCommit])
   useEffect(() => { setCommits([]); setCursor(null); select(initialCommit ?? null); load(); return () => list.current?.abort() }, [load])
   useEffect(() => { if (initialCommit) { select(initialCommit); setParent(0) } }, [initialCommit])
   useEffect(() => {
@@ -31,11 +37,16 @@ export function useGitHistory(api: WorkspaceGitHistoryApi, rootPath: string, ini
     if (!selected) { setReading(false); return }
     const controller = new AbortController(); setReading(true)
     void api.read({ rootPath, oid: selected, parent }, controller.signal).then((result) => {
-      if (!controller.signal.aborted) { setDetail(result); setFile(result.changes[0]?.path ?? null) }
+      if (!controller.signal.aborted) {
+        setDetail(result)
+        setFile(result.changes.some((change) => change.path === preferredFilePath)
+          ? preferredFilePath!
+          : result.changes[0]?.path ?? null)
+      }
     }).catch((error) => { if (!controller.signal.aborted) setDetailError(String(error instanceof Error ? error.message : error)) })
       .finally(() => { if (!controller.signal.aborted) setReading(false) })
     return () => controller.abort()
-  }, [api, rootPath, selected, parent])
+  }, [api, rootPath, selected, parent, preferredFilePath])
   useEffect(() => {
     setDiff(null)
     if (!detail || !file) return

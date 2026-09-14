@@ -13,6 +13,7 @@ import { SLIDES_ZH } from './locale-slides'
 import { CHROME_ZH } from './locale-chrome'
 import { WORKSPACE_COLLECTIONS_ZH } from './locale-workspace-collections'
 import { FONT_WORKFLOWS_ZH } from './locale-document-tools'
+import { BIBLIOGRAPHY_ZH } from './locale-bibliography'
 
 export const zh: Record<TranslationKey, string> = {
   ...ENGINE_OPERATIONS_ZH,
@@ -381,14 +382,7 @@ export const zh: Record<TranslationKey, string> = {
   'nodes.kind.include': '包含', 'nodes.kind.code': '代码',
   'nodes.kind.argument': '参数', 'nodes.kind.content': '内容', 'nodes.kind.comment': '注释',
   'nodes.kind.error': '解析错误',
-  'bib.search': '搜索文献', 'bib.none': '当前文档没有参考文献条目。',
-  'bib.unavailable': '无法读取参考文献数据。',
-  'bib.insertTitle': '插入引用 {key}', 'bib.copyKey': '复制引用键',
-  'bib.copied': '引用键已复制', 'bib.preparing': '正在准备引用…',
-  'bib.inserted': '已插入引用 {key}',
-  'bib.noTarget': '请先在 Typst 文档或源码中选择光标或选区。',
-  'bib.finishLens': '请先完成当前源码 Lens，再插入引用。',
-  'bib.stale': '文档已经变化，请重新选择引用插入位置。',
+  ...BIBLIOGRAPHY_ZH,
   'font.title': '字体',
   'font.count': '{count} 个 Typst 字体家族', 'font.search': '搜索字体',
   'font.copyName': '复制名称', 'font.copyStyle': '复制样式设置',

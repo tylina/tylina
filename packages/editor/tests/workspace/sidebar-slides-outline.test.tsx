@@ -35,7 +35,9 @@ describe('Slides Mode outline sidebar', () => {
       '.workspaceSidebarToolDock button'
     )).find((button) => button.textContent === 'Bib')!
     await act(async () => labels.click())
-    await act(async () => container.querySelector<HTMLButtonElement>('.workspaceSidebarViewSwitch')!.click())
+    await act(async () => container.querySelector<HTMLButtonElement>(
+      '.workspaceSidebarViewSwitch[aria-label="Labels"]'
+    )!.click())
     expect(container.querySelector('.workspaceSidebarToolPanel')?.getAttribute('aria-label')).toBe('Labels')
     expect(activeTool(container)).toBe('bibliography')
 

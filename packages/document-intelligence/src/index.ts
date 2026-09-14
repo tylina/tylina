@@ -517,6 +517,17 @@ export interface BibliographyEntry {
   citationSource: string
 }
 
+export interface BibliographyFileEntry {
+  key: string
+  kind: string
+  citationSource: string
+  fields: Record<string, string>
+}
+
+export interface BibliographyFileInspection {
+  entries: BibliographyFileEntry[]
+}
+
 export type DocumentTargetKind = 'text' | 'visibleStructure' | 'invisibleSource' | 'providerCoarse'
 
 export type DocumentTargetDirection = 'left' | 'right' | 'up' | 'down'

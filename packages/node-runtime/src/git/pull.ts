@@ -5,10 +5,19 @@ import type {
   WorkspaceGitApi,
   WorkspaceGitAuthor,
   WorkspaceGitMergeChoice,
+  WorkspaceGitPullSnapshot,
   WorkspaceGitPullPreview
 } from '@tylina/editor-host/workspace-git'
 import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
-import { diffTrees, readCommit, readDiffSide, readTree } from './history'
+import {
+  diffTrees,
+  materializeSnapshotComparison,
+  readCommit,
+  readDiffSide,
+  readTree,
+  scopeGitTreeToWorkspace,
+  workspaceGitPrefix
+} from './history'
 import { indexInfoRecord, updateIndexInfo } from './index-transaction'
 import { canonicalDirectory, decodeGitPath, GitCommandError, runGit } from './process'
 import {
@@ -91,7 +100,7 @@ interface PreparedPull {
 }
 
 export function createNodeGitPull(context: NativeGitPullContext): Required<Pick<WorkspaceGitApi,
-  'preparePull' | 'pullDiff' | 'applyPull' | 'dismissPull'>> {
+  'preparePull' | 'pullDiff' | 'pullSnapshot' | 'applyPull' | 'dismissPull'>> {
   let prepared: PreparedPull | null = null
 
   const requirePlan = async (id: string, rootPath: string): Promise<PreparedPull> => {
@@ -217,6 +226,19 @@ export function createNodeGitPull(context: NativeGitPullContext): Required<Pick<
           ? { suggestion: conflict.suggestion }
           : {})
       }
+    },
+
+    async pullSnapshot({ id, rootPath }): Promise<WorkspaceGitPullSnapshot> {
+      const plan = await requirePlan(id, rootPath)
+      const location = { workspaceRoot: plan.rootPath, rootPath: plan.repoRootPath }
+      const comparison = await materializeSnapshotComparison({
+        rootPath: plan.repoRootPath,
+        beforeOid: plan.localHead,
+        before: scopeGitTreeToWorkspace(location, plan.localTree),
+        afterOid: plan.resultTreeOid,
+        after: scopeGitTreeToWorkspace(location, plan.resultTree)
+      })
+      return { comparison, repositoryPathPrefix: workspaceGitPrefix(location) }
     },
 
     applyPull(request) {

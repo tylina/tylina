@@ -502,6 +502,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     document: sourcePaneState.document,
     documentIntelligence,
     bibliography: bibliographyController,
+    citationFileOwner: agentFileOwner,
     navigation: sidebarToolNavigation,
     sourceLens: {
       draft: sourceLensDraft,

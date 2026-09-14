@@ -34,6 +34,21 @@ describe('workspace Git IPC', () => {
     const response = await handlers.get(WORKSPACE_GIT_CHANNELS.status)!(invokeEvent(handlers.webContents) as never, request)
     expect(handlers.service.status).toHaveBeenCalledWith(await realpath(rootPath))
     expect(response).toMatchObject({ status: { rootPath, repoRootPath: rootPath }, author: { name: 'Tylina', email: 'dev@example.test' } })
+
+    await handlers.get(WORKSPACE_GIT_CHANNELS.historySnapshot)!(
+      invokeEvent(handlers.webContents) as never,
+      { rootPath, oid: 'a'.repeat(40), parent: 0 }
+    )
+    expect(handlers.service.history.snapshot).toHaveBeenCalledWith({
+      rootPath: await realpath(rootPath), oid: 'a'.repeat(40), parent: 0
+    })
+    await handlers.get(WORKSPACE_GIT_CHANNELS.historyPathDiff)!(
+      invokeEvent(handlers.webContents) as never,
+      { rootPath, oid: 'a'.repeat(40), parent: 0, path: 'main.typ' }
+    )
+    expect(handlers.service.history.pathDiff).toHaveBeenCalledWith({
+      rootPath: await realpath(rootPath), oid: 'a'.repeat(40), parent: 0, path: 'main.typ'
+    })
   })
 
   test('rejects child-frame invocations and routes mutations with trusted root plus change notification', async () => {
@@ -99,6 +114,13 @@ describe('workspace Git IPC', () => {
       id: 'pull-1', rootPath: realRootPath, path: ' spaced name.typ ', side: 'remote'
     })
 
+    await handlers.get(WORKSPACE_GIT_CHANNELS.pullSnapshot)!(event as never, {
+      id: 'pull-1', rootPath
+    })
+    expect(handlers.service.pullSnapshot).toHaveBeenCalledWith({
+      id: 'pull-1', rootPath: realRootPath
+    })
+
     await expect(handlers.get(WORKSPACE_GIT_CHANNELS.applyPull)!(event as never, {
       id: 'pull-1', rootPath, choices: {}, author: { name: '', email: '' }
     })).resolves.toBe(true)
@@ -135,6 +157,13 @@ async function register({ rootPath }: { rootPath: string }) {
     push: vi.fn(async () => undefined),
     preparePull: vi.fn(async () => null),
     pullDiff: vi.fn(async () => ({ path: 'main.typ', before: null, after: null })),
+    pullSnapshot: vi.fn(async () => ({
+      comparison: {
+        before: { oid: null, entries: [] },
+        after: { oid: 'a'.repeat(40), entries: [] }
+      },
+      repositoryPathPrefix: ''
+    })),
     applyPull: vi.fn(async () => undefined),
     dismissPull: vi.fn(),
     cancel: vi.fn(),
@@ -146,7 +175,12 @@ async function register({ rootPath }: { rootPath: string }) {
     history: {
       list: vi.fn(async () => ({ commits: [], nextCursor: null })),
       read: vi.fn(async () => ({ commit: {} as never, parent: null, changes: [] })),
-      diff: vi.fn(async () => ({ path: 'main.typ', before: null, after: null }))
+      diff: vi.fn(async () => ({ path: 'main.typ', before: null, after: null })),
+      pathDiff: vi.fn(async () => ({ path: 'main.typ', before: null, after: null })),
+      snapshot: vi.fn(async () => ({
+        before: { oid: null, entries: [] },
+        after: { oid: 'a'.repeat(40), entries: [] }
+      }))
     }
   }
   const access = createWorkspaceGitAccess({

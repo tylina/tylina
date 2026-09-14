@@ -10,6 +10,7 @@ export type EditorHost = Partial<TylinaApi> & {
   sourceHistory?: { run(direction: 'undo' | 'redo', filePath?: string): void }
   workspaceLinks?: WorkspaceLinksApi
   workspaceGit?: WorkspaceGitApi
+  citationMetadata?: import('./citation-metadata').CitationMetadataApi
   /** Renderer-owned document controls can be placed in the host's toolbar. */
   chrome?: { documentControls: HTMLElement }
   /** Embedded hosts own workspace selection; files and tools remain available. */

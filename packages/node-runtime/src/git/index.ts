@@ -32,7 +32,8 @@ const MAX_DIFF_TEXT_BYTES = 2 * 1024 * 1024
 
 export interface NodeWorkspaceGitService extends Required<Pick<WorkspaceGitApi,
   'status' | 'initialize' | 'stage' | 'unstage' | 'commit' | 'diff' | 'author' | 'push' |
-  'preparePull' | 'pullDiff' | 'applyPull' | 'dismissPull' | 'branches' | 'openBranch'>> {
+  'preparePull' | 'pullDiff' | 'pullSnapshot' | 'applyPull' | 'dismissPull' |
+  'branches' | 'openBranch'>> {
   history: WorkspaceGitHistoryApi
   createBranch(request: { rootPath: string; name: string }): Promise<void>
   cancel(): void

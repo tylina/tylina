@@ -103,8 +103,8 @@ fn run_query(
                 incremental_svg_frame,
             })
         }
-        QueryInput::PrepareSourceEdit { .. } => {
-            Err("prepareSourceEdit must be resolved before compiling the workspace".into())
+        QueryInput::PrepareSourceEdit { .. } | QueryInput::InspectBibliographyFile { .. } => {
+            Err("source-only query must be resolved before compiling the workspace".into())
         }
         QueryInput::PrepareSourceCommand { .. } => {
             Err("prepareSourceCommand must be resolved before compiling the workspace".into())
@@ -442,8 +442,8 @@ impl ServeSession {
                     incremental_svg_frame,
                 })
             }
-            QueryInput::PrepareSourceEdit { .. } => {
-                unreachable!("source edit is resolved before workspace synchronization")
+            QueryInput::PrepareSourceEdit { .. } | QueryInput::InspectBibliographyFile { .. } => {
+                unreachable!("source-only query is resolved before workspace synchronization")
             }
             QueryInput::PrepareSourceCommand { .. } => {
                 unreachable!("source command is resolved before workspace synchronization")

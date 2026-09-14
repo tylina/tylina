@@ -10,6 +10,7 @@ crate-type = ["rlib", "cdylib"]
 
 [dependencies]
 base64 = "0.22"
+biblatex = "0.12"
 flate2 = "1.1"
 tar = { version = "0.4", default-features = false }
 cmarker-typst = { git = "https://github.com/SabrinaJewson/cmarker.typ.git", rev = "9a977a59aa02f142deaa85bf71afc51009e9287c" }

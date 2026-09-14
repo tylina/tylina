@@ -1,8 +1,12 @@
-import type { WorkspaceGitApi, WorkspaceGitPullPreview } from '@tylina/editor-host/workspace-git'
+import type {
+  WorkspaceGitApi,
+  WorkspaceGitPullPreview,
+  WorkspaceGitPullSnapshot
+} from '@tylina/editor-host/workspace-git'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { decodeEditableUtf8Text } from '@tylina/editor-host/workspace-text-content'
 import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
-import { compareGitHubHead, commitGit, gitChanges, gitObject, initializeGit,
+import { compareGitHubHead, commitGit, gitChanges, gitObject, gitTreeObjects, initializeGit,
   type GitHubRepositoryClient, type GitObject, type GitRepositoryState } from '@tylina/repository'
 import type { RepositoryCheckout } from '@tylina/editor-host/workspace-address'
 import type { GitTreeMerge } from '@tylina/repository/merge'
@@ -13,6 +17,7 @@ import { FILE_SIZE_LIMIT, WORKSPACE_FILE_LIMIT, WORKSPACE_SIZE_LIMIT } from '../
 import { gitWorktree } from './worktree'
 import { mergeInWorker } from './merge-client'
 import { materializeGitFiles } from './materialize'
+import { materializeSnapshotComparison } from './history'
 
 interface PreparedPull {
   id: string
@@ -55,7 +60,8 @@ export function createGitPull(context: {
     if (!lifecycle.canChangeWorkspace()) throw new Error('Finish the current composition or source draft before applying remote changes.')
     return current
   }
-  const api: Pick<WorkspaceGitApi, 'preparePull' | 'pullDiff' | 'applyPull' | 'dismissPull'> = {
+  const api: Pick<WorkspaceGitApi,
+    'preparePull' | 'pullDiff' | 'pullSnapshot' | 'applyPull' | 'dismissPull'> = {
     preparePull(rootPath) { return mutate(async (signal): Promise<WorkspaceGitPullPreview | null> => {
       prepared = null
       const state = await requireState(rootPath)
@@ -111,6 +117,21 @@ export function createGitPull(context: {
       }
       const [before, after] = await Promise.all([content(beforeFile?.sha), content(afterFile?.sha)])
       return { path, before, after, suggestion: conflict?.suggestion }
+    },
+    async pullSnapshot({ id }): Promise<WorkspaceGitPullSnapshot> {
+      const plan = requirePlan(id), signal = context.signal
+      const previewTreeOid = (await gitTreeObjects(plan.merge.files)).tree
+      const comparison = await materializeSnapshotComparison({
+        beforeOid: plan.state.head.commit,
+        before: plan.state.head.files,
+        // A diverged preview is neither the incoming commit nor a final merge
+        // commit. Key compilation by the exact conflict-free preview tree.
+        afterOid: previewTreeOid,
+        after: plan.merge.files,
+        readBlob: (oid) => read(plan, oid, signal),
+        signal
+      })
+      return { comparison, repositoryPathPrefix: '' }
     },
     applyPull({ id, choices, author }) { return mutate(async (signal) => {
       const plan = requirePlan(id), rootPath = plan.state.rootPath

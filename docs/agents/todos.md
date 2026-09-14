@@ -287,7 +287,9 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       各 provider 独立验收，尚未支持的账户、pull、push 由 host capability 隐藏。
 - [ ] 为 Electron 接入新仓库发布；
       用实际 GitHub 仓库验收已有 upstream 推送与审阅式拉取的系统凭据、取消和失败恢复，
-      覆盖支持的系统 Git 版本、changed submodule 与多 merge base 提示；HTTP fixture 不代替线上验收。
+      覆盖 commit/pull Visual Diff、段落历史、支持的系统 Git 版本、
+      changed submodule 与多 merge base 提示；
+      HTTP fixture 不代替线上验收。
 - [ ] 完成离线缓存升级与未版本化静态资源的命名空间策略；
       验收跨部署更新和离线复用期间按需加载的工具与资源。
 
@@ -333,6 +335,9 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
 
 ## P2: Typst 写作结构
 
+- [ ] 用真实 Native/Web 论文工作区验收 Citation Manager 的 Crossref/DataCite 在线错误、
+      BibLaTeX 边界、
+      跨文件去重、inactive bibliography 声明、一次 Undo、保存失败恢复和 diagnostics 导航。
 - [ ] 完成 heading/list/enum/term 的自然输入、续写、退化、嵌套与 placeholder UX。
 - [ ] 完成 fenced raw/code block surface，使语言 tag 与正文拥有正确的独立编辑边界。
 - [ ] 验证 Codly/Zebraw 装饰下的 raw mapping；无法定位时进入 raw lens/Split。

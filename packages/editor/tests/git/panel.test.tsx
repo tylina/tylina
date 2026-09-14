@@ -8,7 +8,9 @@ import type {
   WorkspaceGitChange,
   WorkspaceGitStatus
 } from '@tylina/editor-host/workspace-git'
+import { createWorkspaceState } from '@tylina/document-intelligence'
 import { GitPanel } from '../../src/git/panel'
+import { HistoryNavigationContext } from '../../src/history/navigation'
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -17,7 +19,7 @@ let container: HTMLDivElement | null = null
 
 afterEach(() => {
   act(() => root?.unmount())
-  container?.remove()
+  document.body.replaceChildren()
   sessionStorage.clear()
   root = null
   container = null
@@ -207,6 +209,68 @@ describe('native Git panel', () => {
 
     expect(api.cancel).toHaveBeenCalledOnce()
     expect(api.preparePull).not.toHaveBeenCalled()
+  })
+
+  test('opens parser-resolved paragraph history from the shared Git review surface', async () => {
+    const api = createApi(status(8, []))
+    api.history = {
+      list: vi.fn(),
+      read: vi.fn(),
+      diff: vi.fn(),
+      pathDiff: vi.fn(),
+      snapshot: vi.fn()
+    }
+    const source = 'Intro\n\nTracked paragraph.'
+    const workspace = createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      files: { '/workspace/main.typ': source }
+    })
+    const start = source.indexOf('Tracked')
+    const selectedSourceRange = {
+      filePath: '/workspace/main.typ',
+      start: { path: '/workspace/main.typ', offset: start, line: 2, column: 0 },
+      end: { path: '/workspace/main.typ', offset: start, line: 2, column: 0 }
+    }
+    const inspectDocumentContext = vi.fn(async () => ({
+      kind: 'paragraph' as const,
+      range: {
+        filePath: '/workspace/main.typ',
+        start: { path: '/workspace/main.typ', offset: start, line: 2, column: 0 },
+        end: { path: '/workspace/main.typ', offset: source.length, line: 2, column: 18 }
+      },
+      styles: []
+    }))
+    const openHistory = vi.fn()
+    const prepare = vi.fn(async () => true)
+    container = document.createElement('div')
+    const headerActions = document.createElement('div')
+    document.body.append(container, headerActions)
+    root = createRoot(container)
+    await act(async () => {
+      root!.render(<HistoryNavigationContext value={openHistory}>
+        <GitPanel api={api} rootPath="/workspace" workspace={workspace}
+          documentIntelligence={{ inspectDocumentContext } as never}
+          selectedSourceRange={selectedSourceRange}
+          prepareMutation={prepare} headerActions={headerActions} />
+      </HistoryNavigationContext>)
+      await flushPromises()
+    })
+
+    await act(async () => {
+      headerActions.querySelector<HTMLButtonElement>('[aria-label="Paragraph history"]')!.click()
+      await flushPromises()
+    })
+
+    expect(prepare).toHaveBeenCalledWith('/workspace')
+    expect(inspectDocumentContext).toHaveBeenCalledOnce()
+    expect(openHistory).toHaveBeenCalledWith('/workspace', undefined, {
+      path: 'main.typ',
+      headSource: source,
+      startOffset: start,
+      endOffset: source.length,
+      includesUncommittedChanges: false
+    })
   })
 })
 

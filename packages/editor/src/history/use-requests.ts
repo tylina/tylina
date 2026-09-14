@@ -28,7 +28,10 @@ export function useWorkspaceHistoryRequests({
   stable: boolean
 }): {
   openRequest: WorkspaceHistoryOpenRequest
-  requestOpen(target?: WorkspaceHistoryReviewTarget, options?: Pick<WorkspaceHistoryOpenRequest, 'view' | 'gitCommit'>): void
+  requestOpen(target?: WorkspaceHistoryReviewTarget, options?: Pick<
+    WorkspaceHistoryOpenRequest,
+    'view' | 'gitCommit' | 'gitParagraph'
+  >): void
   agentContext: WorkspaceHistoryCaptureContext | undefined
 } {
   const [openRequest, setOpenRequest] = useState<WorkspaceHistoryOpenRequest>({
@@ -39,7 +42,10 @@ export function useWorkspaceHistoryRequests({
     () => createWorkspaceHistoryRecordRequest(stateRef.current.workspace),
     [stateRef]
   )
-  const requestOpen = useCallback((target?: WorkspaceHistoryReviewTarget, options?: Pick<WorkspaceHistoryOpenRequest, 'view' | 'gitCommit'>) => {
+  const requestOpen = useCallback((target?: WorkspaceHistoryReviewTarget, options?: Pick<
+    WorkspaceHistoryOpenRequest,
+    'view' | 'gitCommit' | 'gitParagraph'
+  >) => {
     if (
       target &&
       createWorkspacePathKey(target.rootPath) !==

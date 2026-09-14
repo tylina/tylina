@@ -79,18 +79,57 @@ export async function loadWorkspaceHistoryVisualDiff({
     sourceRevision: Math.max(0, version.entry.sourceRevision * 2 + 1)
   })
 
+  return loadWorkspaceVisualDiffComparison({
+    provider,
+    filePath,
+    before: {
+      workspace: beforeWorkspace,
+      fileExists: beforeFileExists,
+      source: beforeSource
+    },
+    after: {
+      workspace: afterWorkspace,
+      fileExists: afterFileExists,
+      source: afterSource
+    }
+  })
+}
+
+export async function loadWorkspaceVisualDiffComparison({
+  provider,
+  filePath,
+  before,
+  after
+}: {
+  provider: WorkspaceHistoryVisualDiffProvider
+  filePath: string
+  before: {
+    workspace: WorkspaceState | null
+    fileExists: boolean
+    source: string
+  }
+  after: {
+    workspace: WorkspaceState | null
+    fileExists: boolean
+    source: string
+  }
+}): Promise<WorkspaceHistoryVisualDiffResult> {
+  if (!filePath.endsWith('.typ')) {
+    return { status: 'unavailable', reason: 'not-typst' }
+  }
+
   try {
     const [beforeNodes, afterNodes] = await Promise.all([
-      !beforeFileExists || !beforeWorkspace
+      !before.fileExists || !before.workspace
         ? Promise.resolve([])
-        : provider.documentNodes({ workspace: beforeWorkspace, filePath }),
-      !afterFileExists || !afterWorkspace
+        : provider.documentNodes({ workspace: before.workspace, filePath }),
+      !after.fileExists || !after.workspace
         ? Promise.resolve([])
-        : provider.documentNodes({ workspace: afterWorkspace, filePath })
+        : provider.documentNodes({ workspace: after.workspace, filePath })
     ])
     const plan = createDocumentVisualDiffPlan({
-      beforeSource,
-      afterSource,
+      beforeSource: before.source,
+      afterSource: after.source,
       beforeNodes,
       afterNodes
     })
@@ -98,34 +137,34 @@ export async function loadWorkspaceHistoryVisualDiff({
       return { status: 'unavailable', reason: 'no-visible-changes' }
     }
 
-    const [before, after] = await Promise.all([
+    const [renderedBefore, renderedAfter] = await Promise.all([
       loadVisualDiffSide({
         provider,
-        workspace: beforeWorkspace,
-        fileExists: beforeFileExists,
+        workspace: before.workspace,
+        fileExists: before.fileExists,
         filePath,
         ranges: plan.beforeRanges
       }),
       loadVisualDiffSide({
         provider,
-        workspace: afterWorkspace,
-        fileExists: afterFileExists,
+        workspace: after.workspace,
+        fileExists: after.fileExists,
         filePath,
         ranges: plan.afterRanges
       })
     ])
-    if (!before || !after) {
+    if (!renderedBefore || !renderedAfter) {
       return { status: 'unavailable', reason: 'preview-unavailable' }
     }
-    if (renderedPagesAreEqual(before.pages, after.pages)) {
+    if (renderedPagesAreEqual(renderedBefore.pages, renderedAfter.pages)) {
       return { status: 'unavailable', reason: 'no-visible-changes' }
     }
-    if (before.boxes.length === 0 && after.boxes.length === 0) {
+    if (renderedBefore.boxes.length === 0 && renderedAfter.boxes.length === 0) {
       return { status: 'unavailable', reason: 'no-visible-changes' }
     }
     return {
       status: 'available',
-      diff: { before, after }
+      diff: { before: renderedBefore, after: renderedAfter }
     }
   } catch (error) {
     console.error('Workspace History visual diff failed', error)

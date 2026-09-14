@@ -31,6 +31,20 @@ test('native Git remote operations and cancellation stay behind the preload chan
   expect(ipc.invoke).toHaveBeenCalledWith(WORKSPACE_GIT_CHANNELS.pullDiff, {
     id: 'pull-1', rootPath: '/workspace', path: 'main.typ', side: 'remote'
   })
+  await api.pullSnapshot!({ id: 'pull-1', rootPath: '/workspace' })
+  expect(ipc.invoke).toHaveBeenCalledWith(WORKSPACE_GIT_CHANNELS.pullSnapshot, {
+    id: 'pull-1', rootPath: '/workspace'
+  })
+  await api.history!.snapshot({ rootPath: '/workspace', oid: 'a'.repeat(40), parent: 1 })
+  expect(ipc.invoke).toHaveBeenCalledWith(WORKSPACE_GIT_CHANNELS.historySnapshot, {
+    rootPath: '/workspace', oid: 'a'.repeat(40), parent: 1
+  })
+  await api.history!.pathDiff({
+    rootPath: '/workspace', oid: 'a'.repeat(40), parent: 0, path: 'main.typ'
+  })
+  expect(ipc.invoke).toHaveBeenCalledWith(WORKSPACE_GIT_CHANNELS.historyPathDiff, {
+    rootPath: '/workspace', oid: 'a'.repeat(40), parent: 0, path: 'main.typ'
+  })
   await api.applyPull!({
     id: 'pull-1', rootPath: '/workspace', choices: {}, author: { name: '', email: '' }
   })

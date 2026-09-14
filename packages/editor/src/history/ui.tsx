@@ -14,8 +14,10 @@ import type {
   WorkspaceHistoryEntry,
   WorkspaceHistoryVersion
 } from '@tylina/editor-host/workspace-history'
+import type { WorkspaceState } from '@tylina/document-intelligence'
 import type { WorkspaceGitApi } from '@tylina/editor-host/workspace-git'
 import { GitHistoryView } from '../git/history-view'
+import type { GitParagraphHistoryAnchor } from '../git/paragraph-history'
 import { useGitLocale } from '../git/locale'
 import { SourceDiffView } from '../versioning/source-diff-view'
 import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
@@ -23,12 +25,14 @@ import { useI18n } from '../app/locale'
 import { useDialogFocus } from '../app/use-dialog-focus'
 import { createWorkspaceHistoryDiffLines } from './model'
 import type { WorkspaceHistoryVisualDiffState } from './use-visual-diff'
-import type { WorkspaceHistoryVisualDiffUnavailableReason } from './visual-diff'
+import type { WorkspaceHistoryVisualDiffProvider } from './visual-diff'
 import { WorkspaceHistoryVisualDiffView } from './visual-diff-ui'
+import { translateVisualDiffUnavailableReason } from './visual-diff-locale'
 
 export function WorkspaceHistoryModal({
-  git, historyView = 'edits', onHistoryViewChange, initialGitCommit, editsAvailable = true,
-  storage,
+  git, historyView = 'edits', onHistoryViewChange, initialGitCommit, initialGitParagraph,
+  editsAvailable = true,
+  storage, workspace, documentIntelligence,
   workspaceRootPath,
   gitRootPath = workspaceRootPath,
   entries,
@@ -50,8 +54,11 @@ export function WorkspaceHistoryModal({
   historyView?: 'edits' | 'git'
   onHistoryViewChange?(view: 'edits' | 'git'): void
   initialGitCommit?: string | null
+  initialGitParagraph?: GitParagraphHistoryAnchor | null
   editsAvailable?: boolean
   storage?: 'browser' | 'session'
+  workspace: WorkspaceState
+  documentIntelligence?: WorkspaceHistoryVisualDiffProvider
   workspaceRootPath: string
   gitRootPath?: string
   entries: WorkspaceHistoryEntry[]
@@ -142,7 +149,10 @@ export function WorkspaceHistoryModal({
             }}>{view === 'edits' ? gitText.editHistory : gitText.commitHistory}</button>)}
         </div> : null}
         {(visitedGit || historyView === 'git') && git?.history ? <GitHistoryView key={gitRootPath}
-          api={git.history} rootPath={gitRootPath} initialCommit={initialGitCommit} hidden={historyView !== 'git'}
+          api={git.history} rootPath={gitRootPath} workspace={workspace}
+          documentIntelligence={documentIntelligence}
+          initialCommit={initialGitCommit} initialParagraph={initialGitParagraph}
+          hidden={historyView !== 'git'}
           onOpenGit={viewControl ? async () => {
             await viewControl.set({ target: 'workspace', value: true }, undefined, gitRootPath)
             await viewControl.set({ target: 'sidebarTool', value: 'git' }, undefined, gitRootPath)
@@ -322,20 +332,6 @@ export function WorkspaceHistoryModal({
       </section>
     </div>
   )
-}
-
-function translateVisualDiffUnavailableReason(
-  reason: WorkspaceHistoryVisualDiffUnavailableReason,
-  t: ReturnType<typeof useI18n>['t']
-): string {
-  if (reason === 'not-typst') return t('history.visualUnavailable.notTypst')
-  if (reason === 'provider-unavailable') {
-    return t('history.visualUnavailable.provider')
-  }
-  if (reason === 'no-visible-changes') {
-    return t('history.visualUnavailable.noVisibleChanges')
-  }
-  return t('history.visualUnavailable.preview')
 }
 
 function formatHistoryTimestamp(timestamp: number, locale: string): string {

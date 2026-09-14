@@ -123,8 +123,19 @@ test('local Git preserves reviewed bytes, executable modes, and real history obj
     new Set(['main.typ', 'image.dat', 'run.sh', 'main-link.typ', newlineName, oddName, ...platformNames]))
   const historical = await service.history.diff({ rootPath: root, oid: head, path: 'main.typ' })
   assert.equal(historical.after.text, '\ufeffchanged\r\n')
+  const historicalPath = await service.history.pathDiff({ rootPath: root, oid: head, path: 'main.typ' })
+  assert.equal(historicalPath.after.text, '\ufeffchanged\r\n')
   const historicalBinary = await service.history.diff({ rootPath: root, oid: head, path: 'image.dat' })
   assert.equal(historicalBinary.after.text, null)
+  const comparison = await service.history.snapshot({ rootPath: root, oid: head })
+  assert.equal(comparison.before.oid, null)
+  assert.equal(comparison.before.entries.length, 0)
+  assert.equal(comparison.after.oid, head)
+  assert.equal(comparison.after.entries.find(({ path }) => path === 'main.typ')?.text, '\ufeffchanged\r\n')
+  assert.equal(comparison.after.entries.find(({ path }) => path === 'image.dat')?.contentsBase64,
+    binaryBytes.toString('base64'))
+  assert.equal(comparison.after.entries.find(({ path }) => path === 'run.sh')?.mode, 0o755)
+  assert.equal(comparison.after.entries.some(({ path }) => path === 'main-link.typ'), false)
 
   await rm(join(root, 'image.dat'))
   status = await service.status(root)
@@ -139,6 +150,9 @@ test('local Git preserves reviewed bytes, executable modes, and real history obj
   await service.stage({ rootPath: root, revision: status.revision, changes: [deleted] })
   status = await service.status(root)
   await service.commit({ rootPath: root, revision: status.revision, message: 'Delete binary resource', author: { name: 'Tylina Test', email: 'test@example.invalid' } })
+  assert.equal(await service.history.pathDiff({
+    rootPath: root, oid: git(root, 'rev-parse', 'HEAD'), path: 'main.typ'
+  }), null)
   assert.equal(git(root, 'ls-tree', 'HEAD', '--', 'image.dat'), '')
 })
 
@@ -162,6 +176,14 @@ test('an opened repository subfolder and a .git-file worktree keep their actual 
   await service.initialize(nested)
   assert.equal((await service.status(nested)).repoRootPath, await realpath(repo))
   assert.equal(git(repo, 'rev-parse', '--show-toplevel'), await realpath(repo))
+  const nestedDetail = await service.history.read({ rootPath: nested, oid: baseHead })
+  assert.deepEqual(nestedDetail.changes.map(({ path }) => path), ['main.typ'])
+  const nestedComparison = await service.history.snapshot({ rootPath: nested, oid: baseHead })
+  assert.deepEqual(nestedComparison.after.entries.map(({ path }) => path), ['main.typ'])
+  assert.equal(nestedComparison.after.entries[0]?.text, 'base\n')
+  assert.equal((await service.history.pathDiff({
+    rootPath: nested, oid: baseHead, path: 'main.typ'
+  })).after.text, 'base\n')
 
   git(repo, 'worktree', 'add', '--quiet', '-b', 'linked', worktree)
   assert.equal((await readFile(join(worktree, '.git'), 'utf8')).startsWith('gitdir:'), true)
@@ -316,10 +338,28 @@ test('native pull reviews a fast-forward before applying it and preserves obstru
   })
   assert.equal(comparison.before.text, 'base\n')
   assert.equal(comparison.after.text, '\ufeffremote\r\n')
+  const visualSnapshot = await service.pullSnapshot({ id: preview.id, rootPath: root })
+  assert.equal(visualSnapshot.repositoryPathPrefix, '')
+  assert.equal(visualSnapshot.comparison.before.oid, localHead)
+  assert.equal(
+    visualSnapshot.comparison.before.entries.find(({ path }) => path === 'main.typ')?.text,
+    'base\n'
+  )
+  assert.equal(
+    visualSnapshot.comparison.after.entries.find(({ path }) => path === 'main.typ')?.text,
+    '\ufeffremote\r\n'
+  )
+  assert.equal(
+    visualSnapshot.comparison.after.entries.find(({ path }) => path === 'notes.typ')?.text,
+    'incoming\n'
+  )
 
   service.dismissPull({ id: preview.id, rootPath: root })
   await assert.rejects(service.pullDiff({
     id: preview.id, rootPath: root, path: 'main.typ', side: 'remote'
+  }), /preview expired/)
+  await assert.rejects(service.pullSnapshot({
+    id: preview.id, rootPath: root
   }), /preview expired/)
   await service.status(root)
   const next = await service.preparePull(root)

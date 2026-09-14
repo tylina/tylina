@@ -13,6 +13,7 @@ import { EDITING_EN } from './locale-editing'
 import { SLIDES_EN } from './locale-slides'
 import { CHROME_EN } from './locale-chrome'
 import { WORKSPACE_COLLECTIONS_EN } from './locale-workspace-collections'
+import { BIBLIOGRAPHY_EN } from './locale-bibliography'
 
 export type LocalePreference = 'system' | 'en' | 'zh-CN'
 export type AppLocale = 'en' | 'zh-CN'
@@ -485,17 +486,7 @@ const en = {
   'nodes.kind.content': 'Content',
   'nodes.kind.comment': 'Comment',
   'nodes.kind.error': 'Parse error',
-  'bib.search': 'Search citations',
-  'bib.none': 'No bibliography entries in the current document.',
-  'bib.unavailable': 'Bibliography data is unavailable.',
-  'bib.insertTitle': 'Insert citation {key}',
-  'bib.copyKey': 'Copy citation key',
-  'bib.copied': 'Citation key copied',
-  'bib.preparing': 'Preparing citation…',
-  'bib.inserted': 'Inserted citation {key}',
-  'bib.noTarget': 'Choose a Typst caret or selection before inserting a citation.',
-  'bib.finishLens': 'Finish the current Source Lens before inserting a citation.',
-  'bib.stale': 'The document changed. Choose the citation target again.',
+  ...BIBLIOGRAPHY_EN,
   ...DOCUMENT_TOOLS_EN,
   'export.title': 'Export',
   'export.close': 'Close export tool',

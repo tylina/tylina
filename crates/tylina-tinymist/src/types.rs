@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -142,6 +143,21 @@ pub struct BibliographyEntry {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     pub citation_source: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BibliographyFileInspection {
+    pub entries: Vec<BibliographyFileEntry>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BibliographyFileEntry {
+    pub key: String,
+    pub kind: String,
+    pub citation_source: String,
+    pub fields: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

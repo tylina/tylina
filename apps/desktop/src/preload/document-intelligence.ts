@@ -19,6 +19,12 @@ export function createDocumentIntelligencePreloadApi(
     bibliographyEntries(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries, request)
     },
+    inspectBibliographyFile(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.inspectBibliographyFile,
+        request
+      )
+    },
     documentNodes(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.documentNodes, request)
     },

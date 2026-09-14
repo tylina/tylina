@@ -26,6 +26,7 @@ import { AppSettingsSurface } from "../settings/surface";
 import { SlidesModeSuggestionNotice } from "../workspace/slides-mode-suggestion";
 import { useCallback, type JSX } from 'react'
 import { HistoryNavigationContext } from '../history/navigation'
+import type { GitParagraphHistoryAnchor } from '../git/paragraph-history'
 import type { useAppViewModel } from '../App'
 import { useEditorHost } from './editor-host'
 import { GettingStarted } from './getting-started'
@@ -73,9 +74,17 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
     workspaceTerminal
   } = view
   const activeWorkspaceRootPath = browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath
-  const openGitHistory = useCallback((rootPath: string, oid?: string) => {
+  const openGitHistory = useCallback((
+    rootPath: string,
+    oid?: string,
+    paragraph?: GitParagraphHistoryAnchor
+  ) => {
     if (activeWorkspaceRootPath === rootPath) {
-      workspaceHistoryRequests.requestOpen(undefined, { view: 'git', gitCommit: oid ?? null })
+      workspaceHistoryRequests.requestOpen(undefined, {
+        view: 'git',
+        gitCommit: oid ?? null,
+        gitParagraph: paragraph ?? null
+      })
     }
   }, [activeWorkspaceRootPath, workspaceHistoryRequests.requestOpen])
   const compact = useCompactViewport()

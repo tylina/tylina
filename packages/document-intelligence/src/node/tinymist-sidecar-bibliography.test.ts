@@ -35,6 +35,32 @@ test('returns compiled bibliography entries and provider-generated citation sour
   })
 
   try {
+    await expect(client.inspectBibliographyFile({
+      workspace,
+      source: bibliography
+    })).resolves.toMatchObject({
+      entries: [
+        {
+          key: 'knuth1984',
+          kind: 'article',
+          citationSource: '@knuth1984',
+          fields: { title: 'Literate Programming', year: '1984' }
+        },
+        {
+          key: 'DBLP:books/lib/Knuth86a',
+          kind: 'book',
+          citationSource: '#cite(label("DBLP:books/lib/Knuth86a"))'
+        }
+      ]
+    })
+    await expect(client.inspectBibliographyFile({
+      workspace: { ...workspace, files: {
+        ...workspace.files,
+        [mainFilePath]: { ...workspace.files[mainFilePath]!, contents: '#let incomplete =' }
+      } },
+      source: '@misc{same, title={A}}\n@misc{same, title={B}}'
+    })).rejects.toThrow(/duplicate key/i)
+
     await expect(client.bibliographyEntries({ workspace })).resolves.toEqual([
       {
         key: 'knuth1984',

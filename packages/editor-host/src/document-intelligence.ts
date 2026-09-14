@@ -1,5 +1,6 @@
 import type {
   BibliographyEntry,
+  BibliographyFileInspection,
   ContentPastePlan,
   DocumentContext,
   DocumentFunctionArgumentMutation,
@@ -70,6 +71,7 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   cancelRequest: 'tylina:document-intelligence:cancel-request',
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
   bibliographyEntries: 'tylina:document-intelligence:bibliography-entries',
+  inspectBibliographyFile: 'tylina:document-intelligence:inspect-bibliography-file',
   documentNodes: 'tylina:document-intelligence:document-nodes',
   documentReuseItems: 'tylina:document-intelligence:document-reuse-items',
   prepareDocumentReuseInsertion:
@@ -171,6 +173,10 @@ export interface ValidateWorkspaceRequest {
 
 export interface BibliographyEntriesRequest {
   workspace: WorkspaceState
+}
+
+export interface InspectBibliographyFileRequest extends BibliographyEntriesRequest {
+  source: string
 }
 
 export interface DocumentNodesRequest extends BibliographyEntriesRequest {
@@ -418,6 +424,7 @@ export interface DocumentLinkTargetForHitRequest {
 }
 
 export interface TylinaApi {
+  citationMetadata?: import('./citation-metadata').CitationMetadataApi
   workspaceLinks?: import('./workspace-links').WorkspaceLinksApi
   engineOperations?: import('./engine-operations').EngineOperationsApi
   platform: string
@@ -435,6 +442,9 @@ export interface TylinaApi {
     cancelRequest(requestId: string): Promise<void>
     compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
     bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
+    inspectBibliographyFile(
+      request: InspectBibliographyFileRequest
+    ): Promise<BibliographyFileInspection>
     documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
     documentReuseItems(request: DocumentReuseItemsRequest): Promise<DocumentReuseItem[]>
     prepareDocumentReuseInsertion(

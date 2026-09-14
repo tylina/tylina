@@ -117,8 +117,9 @@ Agent 连接配置与会话设置适配可视视口，缩短视口后仍可滚�
 模型与 effort 选择在窄屏使用完整行宽，输入控件避免触发移动浏览器的小字号自动缩放。
 Web 顶栏右侧的下载菜单紧邻 Settings 左侧，直接导出 PDF、下载包含源码与资源的工作区 ZIP，
 或打开已有导出工具选择格式、页面与预览；与 File 菜单使用相同命令和焦点边界。
-文献侧栏右上角在 bibliography 与 labels 视图间切换并记住偏好，
-视图切换与关闭工具视图的按钮始终可见；底部保留 Outline、文献、Nodes、Git 四项带文字入口。
+文献侧栏右上角提供 Citation Manager，并在 bibliography 与 labels 视图间切换、记住偏好。
+Manager、视图切换与关闭工具视图的按钮始终可见；
+底部保留 Outline、文献、Nodes、Git 四项带文字入口。
 从链接打开工作区时，平台选择与 GitLab 实例站点保持明确；粘贴完整地址时可自动填写该站点。
 Electron 的文件菜单和工作区列表提供相同入口；选择本地保存位置后克隆完整仓库。
 弹窗按宿主说明保存位置、Git 能力与认证方式，不将浏览器的按需下载选项显示在桌面端。
@@ -914,7 +915,18 @@ Git 提交显示完整说明、作者、时间、OID、父提交与实际文件�
 搜索无匹配与尚无提交分别呈现，搜索框使用单层焦点提示。
 编辑历史与 Git 共用只读源码差异视图，Git 另可查看二进制资源的大小变化。
 切换历史来源保留已选 Git 提交、文件和阅读位置；窄屏自动使选中提交保持可见。
-以下自动保存、Visual Diff 与恢复规则属于编辑历史；Git 提交查看不改动 HEAD 或工作区。
+Git 提交中的 `.typ` 文件同样默认提供真实编译的 Visual Diff，并可切换 Source Diff；
+同一提交内切换文件复用不可变快照。
+拉取审阅对无冲突 `.typ` 文件比较当前 HEAD 与将应用的结果，
+冲突和手工草稿保持 Source 模式，避免把尚未决定的正文伪装成最终排版。
+Git 侧栏只在当前 Document 有 provider-owned paragraph selection 时显示段落历史入口。
+入口先对齐 staged/unstaged 精确内容，再沿 first-parent 的同一路径追踪；
+列表只保留真正影响该段落的提交，并显示提交前后段落源码。
+结构不再是 paragraph、文件尚未创建或路径停止存在时结束，
+不用可见文字相似度跳到其它内容。
+Git 提交查看、段落历史和拉取审阅都不改动 HEAD 或工作区。
+
+以下自动保存与恢复规则属于编辑历史。
 左侧按时间列出持久化版本，右侧先列出变更文件。
 `.typ` 变更默认并排显示两份真实编译页面，旧页面用细红框标出删除区域，
 新页面用细绿框标出增加区域；默认只显示任一侧存在 provider-mapped 变更框的页面，
@@ -1332,7 +1344,11 @@ Outline、Labels、Bib 与 Nodes 按此顺序使用侧边栏底部的低干扰�
   不请求 LSP heading outline，退出后恢复进入前的工具状态；
 - Labels 合并当前文档 label 与 `tinymist.getWorkspaceLabels`，同名多位置形成可折叠节点；
 - Bib 从当前成功编译文档读取 bibliography keys 与 titles，支持搜索、复制 key，
-  并在当前 caret/selection 原子插入 provider 生成的 citation source；renderer 不解析 `.bib`；
+  并在当前 caret/selection 原子插入 provider 生成的 citation source；renderer 不解析 `.bib`。
+  Header 中的 Citation Manager 接受 DOI/arXiv，显示元数据、建议可编辑 key 与目标 `.bib`，
+  明确报告重复、保存状态和文献声明需求；
+  只有当前编译可引用的条目显示“立即插入”。
+  缺失引用检查显示真实 Typst diagnostics，带范围的条目可以直接导航；
 - Nodes 是当前 active source 文件的 source-linear Typst AST 投影。
   它显示 exact file/range/revision、行号、类型、源码摘要与真实 content/list nesting；
   parser error 也保留为可选择节点，因此 Nodes 不依赖最近一次成功编译。

@@ -37,6 +37,7 @@ import type { BrowserWorkspaceDatabase } from './workspace/database'
 import type { TinymistClient } from '@tylina/document-intelligence/protocol'
 import type { WorkerTransportOptions } from '@tylina/document-intelligence/protocol'
 import type { SourceEditorLanguageServiceApi } from '@tylina/editor-host/source-editor-language-service'
+import { createCitationMetadataApi } from '@tylina/editor-host/citation-metadata'
 
 export interface BrowserHostOptions {
   resolveFiles?: WorkerTransportOptions['resolveFiles']
@@ -134,6 +135,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     return session
   }
   const host: EditorHost = {
+    citationMetadata: createCitationMetadataApi(),
     engineOperations: engineOperations.api,
     workspaceAgent: options.agentNavigation ? undefined : agent.api,
     agentNavigation: options.agentNavigation,

@@ -123,6 +123,8 @@ li[data-kind='deleted'] .gitChangeKind { color: var(--tylina-danger, #bc4c4c); }
 .gitPullBody > nav span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gitPullBody > nav small { flex: none; color: var(--tylina-danger, #bc4c4c); font-size: calc(10px * var(--tylina-ui-scale, 1)); }
 .gitPullDetail { display: flex; flex: 1; min-width: 0; flex-direction: column; overflow: auto; }
+.gitPullViewBar { position: sticky; top: 0; z-index: 4; flex: none; }
+.gitPullDetail > :is(.workspaceHistoryVisualDiff, .workspaceHistoryVisualLoading) { flex: 1; min-height: 280px; }
 .gitConflictActions { display: grid; flex: none; gap: 8px; padding: 12px; border-bottom: 1px solid var(--tylina-border); }
 .gitConflictActions p { margin: 0; color: var(--tylina-text-muted); }
 .gitConflictActions > div { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }

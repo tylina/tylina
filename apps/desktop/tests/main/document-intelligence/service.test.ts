@@ -186,6 +186,17 @@ describe('desktop document intelligence service', () => {
     }])
     expect(service.bibliographyEntries).toHaveBeenCalledWith({ workspace })
 
+    await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.inspectBibliographyFile)?.(
+        {},
+        { workspace, source: '@misc{example}' }
+      )
+    ).resolves.toEqual({ entries: [] })
+    expect(service.inspectBibliographyFile).toHaveBeenCalledWith({
+      workspace,
+      source: '@misc{example}'
+    })
+
     const documentNodesRequest = { workspace, filePath: mainFilePath }
     await expect(
       handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.documentNodes)?.(

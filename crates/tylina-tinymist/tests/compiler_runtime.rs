@@ -35,6 +35,80 @@ fn request_with_features(
 }
 
 #[test]
+fn bibliography_file_inspection_uses_the_biblatex_parser_without_compiling_typst() {
+    let mut runtime = CompilerRuntime::with_environment(environment());
+    let response = request(
+        &mut runtime,
+        1,
+        "#let broken =",
+        json!({
+            "kind": "inspectBibliographyFile",
+            "source": "@article{smith2024, title={A {Nested} Title}, DOI={10.1/ABC}, year=2024}"
+        }),
+    );
+    assert_eq!(
+        response["result"]["bibliographyFileInspection"]["entries"][0],
+        json!({
+            "key": "smith2024",
+            "kind": "article",
+            "citationSource": "@smith2024",
+            "fields": {
+                "doi": "10.1/ABC",
+                "title": "A Nested Title",
+                "year": "2024"
+            }
+        })
+    );
+
+    let duplicate = request(
+        &mut runtime,
+        2,
+        "Still valid Typst",
+        json!({
+            "kind": "inspectBibliographyFile",
+            "source": "@misc{same, title={A}}\n@misc{same, title={B}}"
+        }),
+    );
+    assert!(
+        duplicate["error"]
+            .as_str()
+            .is_some_and(|error| error.contains("duplicate key"))
+    );
+
+    let abbreviation = request(
+        &mut runtime,
+        3,
+        "Still valid Typst",
+        json!({
+            "kind": "inspectBibliographyFile",
+            "source": "@string{paperdoi = {10.48550/arXiv.1706.03762}}\n\
+                @article{macro-doi, doi=paperdoi, title={A {Stable} Title}}"
+        }),
+    );
+    assert_eq!(
+        abbreviation["result"]["bibliographyFileInspection"]["entries"][0]["fields"],
+        json!({
+            "doi": "10.48550/arXiv.1706.03762",
+            "title": "A Stable Title"
+        })
+    );
+
+    let generated = request(
+        &mut runtime,
+        4,
+        "Still valid Typst",
+        json!({
+            "kind": "inspectBibliographyFile",
+            "source": r"@article{generated, title={Attention \{Is\} All You Need}}"
+        }),
+    );
+    assert_eq!(
+        generated["result"]["bibliographyFileInspection"]["entries"][0]["fields"]["title"],
+        "Attention {Is} All You Need"
+    );
+}
+
+#[test]
 fn memory_runtime_compiles_maps_and_recovers_after_an_invalid_revision() {
     let mut runtime = CompilerRuntime::with_environment(environment());
     let frame = request(

@@ -37,7 +37,8 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
   metadata-only page summary/有界 overview/单页 PNG、
   可组合 Typst core/validation/视觉复核 workflow、按需领域 references、创作与审阅入口、
   可移除 selection/Nodes draft context、
-  History/Visual Diff 审阅、Agent interaction 与 Source Lens lifecycle benchmark 已接入；
+  History/Visual Diff 审阅、Git commit/pull 排版差异、provider-backed 段落历史、
+  DOI/arXiv Citation Manager、Agent interaction 与 Source Lens lifecycle benchmark 已接入；
 - 生产代码与测试已按 document/editor/source-lens/source-editor/workspace/templates 等域拆分。
 - Slides Mode 已有真实 physical-page 单页画布、Outline 内的惰性 thumbnail filmstrip、
   logical slide/subslide/physical page 三层 metadata 分组、compile-validated page actions、
@@ -124,8 +125,10 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 优先 fixture: table/figure/raw、CeTZ、Fletcher、Lilaq、Theorion/showybox、Touying。
 不能因为一个 literal 能 lens edit 就宣称整个 package 支持完成。
 
-Hilbert 风格 matrix/plot/diagram/citation builder 属于第 5 层的后置工具。
-它们必须输出清楚可维护的 Typst source，并通过统一 WorkspaceEdit/Monaco undo service 与 resources 和 errors 集成。
+Citation Manager 已作为独立科研写作工具采纳。
+Hilbert 风格 matrix/plot/diagram builder 仍属于第 5 层的后置工具。
+它们必须输出清楚可维护的 Typst source，
+并通过统一 WorkspaceEdit/Monaco undo service 与 resources 和 errors 集成。
 其它能力的具体未完成项只保留在 `todos.md`，Document 行为验收以 `document-editing-model.md` 为准。
 
 ## 里程碑

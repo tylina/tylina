@@ -38,6 +38,7 @@ import { convertDocumentFunctionArgument } from './sidecar-response-function-arg
 
 export { convertSelectionLadderRangesResponse } from './selection-ladder-response'
 export { expectBibliographyEntries } from './sidecar-response-bibliography'
+export { expectBibliographyFileInspection } from './sidecar-response-bibliography-file'
 export { expectSlideConstructors, expectSlideDeckInspection } from './sidecar-response-slides'
 
 export interface RenderedPositionResponseItem extends PagePoint {

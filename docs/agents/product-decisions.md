@@ -31,7 +31,7 @@
 | D2 | 手写符号识别 | 实验后决定 | 已进入离线实验 |
 | D3 | 字体中心 | 分阶段采纳 | 已采纳浏览基础版，管理待决定 |
 | D4 | 文档导航与缩略图 | 分阶段采纳 | 已采纳 syntax Outline 与 source-linear Nodes，exported outline 待决定 |
-| D5 | Labels、References 与 Citation | 分阶段采纳 | 已采纳浏览与插入基础版 |
+| D5 | Labels、References 与 Citation | 分阶段采纳 | 已采纳 Citation Manager 基础版 |
 | D6 | Document Summary 与资源检查 | 分阶段采纳 | 已采纳统计基础版，资源诊断待决定 |
 | D7 | Package 与本地资源管理 | 分阶段采纳 | 待决定 |
 | D8 | 拼写、语法与查找替换 | 分阶段采纳 | 已采纳 workspace 搜索基础版 |
@@ -186,20 +186,33 @@ content argument 同时有 sibling 与 inside 能力时，行上下区域表示 
 2. undefined、duplicate、unused labels/references，以及双向跳转；
 3. DOI/arXiv 查询、写入 `.bib`、生成 citation key 并插入引用。
 
-前两层可以直接依赖 Tinymist/Typst 语义。第三层涉及网络、bibliography 文件选择、重复条目合并、citation key 策略和第三方 API，应作为独立工具。
+前两层直接依赖 Tinymist/Typst 语义。第三层涉及网络、bibliography 文件选择、重复条目、
+citation key 策略和第三方 API，因此作为独立 Citation Manager，而不是混入普通引用列表。
 
 已采纳的基础版由侧栏 Bib（文献）工具承担；右上角在文献与 Labels（标签）之间切换，
 记住所选视图，底部只保留文献这一入口。Web dock 保留 Outline、文献、Nodes 与 Git 四项文字按钮。
-Bib 只读取当前成功编译文档中的 bibliography entries，支持按 compiled title/key 搜索、复制 key，
-并在当前 caret/selection 处通过 provider source plan 原子插入引用。BibLaTeX/YAML 内容不由 renderer 解析，合法 label literal 与显式
-`cite(label(...))` 的选择也由 Typst provider 决定。
+Bib 读取当前成功编译文档中的 bibliography entries，支持按 compiled title/key 搜索、复制 key，
+并在当前 caret/selection 处通过 provider source plan 原子插入引用。合法 label literal 与显式
+`cite(label(...))` 的选择由 Typst provider 决定。
 
-完整 Citation Manager 仍后置或实验；DOI/arXiv 网络查询、创建或写入 `.bib`、重复条目合并和 citation key 策略不属于基础版。
+已采纳的 Citation Manager 基础版支持 DOI、doi.org、arXiv ID 与 arxiv.org 地址。
+DOI 元数据优先来自固定 Crossref REST origin，只在明确 404 时回退到固定 DataCite origin；
+arXiv 通过其规范 DOI 从 DataCite 查询；
+请求不携带 cookie、不跟随 redirect、限制解码后的响应 bytes，
+记录链接只指向规范 DOI 或 arXiv 页面。
 
-待决定:
+默认目标是按路径排序后的第一份已知 `.bib`，没有时使用 `references.bib`；用户可以改为其它
+canonical workspace-relative `.bib` 路径。导入前通过真实 BibLaTeX sidecar 解析所有已知文献文件，
+按规范 DOI、arXiv ID 和 citation key 去重；候选追加结果再次解析。
+等待解析或真实 Typst 编译期间，
+任一已检查文献正文、文献文件集合、workspace identity 或可编辑状态变化都会使事务失效。
+最终只通过 canonical History owner 提交一次带 expected hash 的文件改动。
 
-- Citation Manager 是否进入 MVP 后第一个科学写作工具批次；
-- 默认写入已有 bibliography，还是允许创建 `refs.bib`。
+只有真实 Typst 编译确认目标文献已进入当前文档时，Manager 才提供立即插入。
+编译成功但找不到目标 key 时，给出相对 main 的 `#bibliography(...)` 声明；
+编译失败时只说明无法确认激活状态，不猜测或改写 main。
+缺失引用检查运行完整 `validateWorkspace` 并保留 provider 的精确诊断与范围，
+不按诊断文字筛选“看起来像引用”的错误。Renderer 不自行解析 BibLaTeX/YAML。
 
 ### D6: Document Summary 与资源检查
 

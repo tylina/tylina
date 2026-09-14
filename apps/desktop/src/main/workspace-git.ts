@@ -145,6 +145,14 @@ export function registerWorkspaceGitIpc(
       : invalid('pull side')
     return service.pullDiff({ id, rootPath: root.realRootPath, path, ...(side ? { side } : {}) })
   })
+  ipcMain.handle(WORKSPACE_GIT_CHANNELS.pullSnapshot, async (event, input: unknown) => {
+    const request = asObject(input)
+    const root = await authorized(event, request.rootPath)
+    return service.pullSnapshot({
+      id: asNonEmptyString(request.id, 'pull preview'),
+      rootPath: root.realRootPath
+    })
+  })
   ipcMain.handle(WORKSPACE_GIT_CHANNELS.applyPull, async (event, input: unknown) => {
     const request = asObject(input)
     const root = await authorized(event, request.rootPath)
@@ -205,6 +213,24 @@ export function registerWorkspaceGitIpc(
     const oid = asNonEmptyString(request.oid, 'commit ID')
     const path = asRawNonEmptyString(request.path, 'file path')
     return service.history.diff({ rootPath: root.realRootPath, oid, path, ...asParent(request.parent) })
+  })
+  ipcMain.handle(WORKSPACE_GIT_CHANNELS.historyPathDiff, async (event, input: unknown) => {
+    const request = asObject(input)
+    const root = await authorized(event, request.rootPath)
+    const oid = asNonEmptyString(request.oid, 'commit ID')
+    const path = asRawNonEmptyString(request.path, 'file path')
+    return service.history.pathDiff({
+      rootPath: root.realRootPath,
+      oid,
+      path,
+      ...asParent(request.parent)
+    })
+  })
+  ipcMain.handle(WORKSPACE_GIT_CHANNELS.historySnapshot, async (event, input: unknown) => {
+    const request = asObject(input)
+    const root = await authorized(event, request.rootPath)
+    const oid = asNonEmptyString(request.oid, 'commit ID')
+    return service.history.snapshot({ rootPath: root.realRootPath, oid, ...asParent(request.parent) })
   })
   ipcMain.handle(WORKSPACE_GIT_CHANNELS.branches, async (event, input: unknown) => {
     const request = asObject(input)

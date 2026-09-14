@@ -68,10 +68,16 @@ import {
   normalizeApplicationUpdateRelease
 } from '@tylina/editor-host/application-update'
 import { createDocumentIntelligencePreloadApi } from './document-intelligence'
+import { CITATION_METADATA_CHANNELS } from '@tylina/editor-host/citation-metadata'
 
 const workspaceLinks = createWorkspaceLinksPreload(ipcRenderer)
 
 const api: TylinaApi = {
+  citationMetadata: {
+    lookup(identifier) {
+      return ipcRenderer.invoke(CITATION_METADATA_CHANNELS.lookup, identifier)
+    }
+  },
   platform: process.platform,
   applicationUpdate: {
     async check() {

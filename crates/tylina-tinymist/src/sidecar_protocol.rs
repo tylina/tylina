@@ -1,17 +1,17 @@
 use crate::{
-    BibliographyEntry, ContentPastePlan, DocumentContext, DocumentFunctionArgumentMutation,
-    DocumentHitTarget, DocumentLinkTarget, DocumentNode, DocumentNodeHierarchyDirection,
-    DocumentNodeMovePosition, DocumentProgressiveInput, DocumentReuseItem,
-    DocumentSelectionLadderRange, DocumentSetupModel, DocumentStandaloneCopyCandidate,
-    DocumentTarget, DocumentTargetContext, DocumentTargetDirection,
-    DocumentVisualNavigationGranularity, DocumentVisualTarget, LinkEditorInspection,
-    LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement, MermaidEditorInspection,
-    MermaidEditorModel, PackagePrefixModel, PagePoint, RenderedHitResolutionMode,
-    RenderedPageSummary, RenderedPngOverview, RenderedPngPage, RenderedSelectionBox,
-    RenderedSvgPage, RenderedVisualNavigationOrigin, SlideConstructorCandidate,
-    SlideConstructorInsertion, SlideDeckInspection, SlideEditAction, SourceCommandKind,
-    SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection, TableEditorModel,
-    TheorionBlockKind, TheorionVariant, WorkspaceValidation,
+    BibliographyEntry, BibliographyFileInspection, ContentPastePlan, DocumentContext,
+    DocumentFunctionArgumentMutation, DocumentHitTarget, DocumentLinkTarget, DocumentNode,
+    DocumentNodeHierarchyDirection, DocumentNodeMovePosition, DocumentProgressiveInput,
+    DocumentReuseItem, DocumentSelectionLadderRange, DocumentSetupModel,
+    DocumentStandaloneCopyCandidate, DocumentTarget, DocumentTargetContext,
+    DocumentTargetDirection, DocumentVisualNavigationGranularity, DocumentVisualTarget,
+    LinkEditorInspection, LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement,
+    MermaidEditorInspection, MermaidEditorModel, PackagePrefixModel, PagePoint,
+    RenderedHitResolutionMode, RenderedPageSummary, RenderedPngOverview, RenderedPngPage,
+    RenderedSelectionBox, RenderedSvgPage, RenderedVisualNavigationOrigin,
+    SlideConstructorCandidate, SlideConstructorInsertion, SlideDeckInspection, SlideEditAction,
+    SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection,
+    TableEditorModel, TheorionBlockKind, TheorionVariant, WorkspaceValidation,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -118,6 +118,8 @@ pub(crate) enum QueryInput {
     },
     #[serde(rename = "bibliographyEntries")]
     BibliographyEntries,
+    #[serde(rename = "inspectBibliographyFile")]
+    InspectBibliographyFile { source: String },
     #[serde(rename = "documentNodes")]
     DocumentNodes {
         #[serde(rename = "filePath")]
@@ -501,6 +503,10 @@ pub(crate) enum SidecarResponse {
     BibliographyEntries {
         #[serde(rename = "bibliographyEntries")]
         bibliography_entries: Vec<BibliographyEntry>,
+    },
+    BibliographyFileInspection {
+        #[serde(rename = "bibliographyFileInspection")]
+        bibliography_file_inspection: BibliographyFileInspection,
     },
     DocumentNodes {
         #[serde(rename = "documentNodes")]

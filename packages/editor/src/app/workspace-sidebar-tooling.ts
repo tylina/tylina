@@ -22,6 +22,7 @@ export function createAppWorkspaceSidebarTooling({
   document,
   documentIntelligence,
   bibliography,
+  citationFileOwner,
   navigation,
   sourceLens,
   prepareGitMutation,
@@ -35,6 +36,7 @@ export function createAppWorkspaceSidebarTooling({
     ReturnType<typeof useBibliographyController>,
     'insertionState' | 'insertCitation'
   >
+  citationFileOwner?: WorkspaceSidebarTooling['citationFileOwner']
   navigation: ReturnType<typeof useWorkspaceSidebarToolNavigation>
   sourceLens: {
     draft: SourceLensDraft | null
@@ -50,6 +52,8 @@ export function createAppWorkspaceSidebarTooling({
     workspace,
     document,
     bibliographyApi: documentIntelligence,
+    citationIntelligence: documentIntelligence,
+    citationFileOwner,
     documentNodesApi: documentIntelligence,
     prepareGitMutation,
     bibliographyInsertionState: bibliography.insertionState,

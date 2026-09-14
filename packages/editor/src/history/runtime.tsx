@@ -18,6 +18,7 @@ import type {
 import { useWorkspaceHistoryVisualDiff } from './use-visual-diff'
 import type { WorkspaceHistoryVisualDiffProvider } from './visual-diff'
 import { WorkspaceHistoryModal } from './ui'
+import type { GitParagraphHistoryAnchor } from '../git/paragraph-history'
 import { useEditorHost } from '../app/editor-host'
 
 export function WorkspaceHistoryRuntime({
@@ -46,6 +47,7 @@ export function WorkspaceHistoryRuntime({
   const git = useEditorHost()?.workspaceGit
   const [historyView, setHistoryView] = useState<'edits' | 'git'>('edits')
   const [gitCommit, setGitCommit] = useState<string | null>(null)
+  const [gitParagraph, setGitParagraph] = useState<GitParagraphHistoryAnchor | null>(null)
   const [isOpen, setIsOpen] = useState(false)
   const [entries, setEntries] = useState<WorkspaceHistoryEntry[]>([])
   const [version, setVersion] = useState<WorkspaceHistoryVersion | null>(null)
@@ -159,7 +161,12 @@ export function WorkspaceHistoryRuntime({
   useEffect(() => {
     if (!api) return
     return api.onShow(() => {
-      if (available) { setHistoryView('edits'); setIsOpen(true) }
+      if (available) {
+        setHistoryView('edits')
+        setGitCommit(null)
+        setGitParagraph(null)
+        setIsOpen(true)
+      }
     })
   }, [api, available])
 
@@ -176,6 +183,7 @@ export function WorkspaceHistoryRuntime({
     previousOpenRequestIdRef.current = openRequest.id
     setHistoryView(gitRequest ? 'git' : 'edits')
     setGitCommit(openRequest.gitCommit ?? null)
+    setGitParagraph(openRequest.gitParagraph ?? null)
     pendingOpenTargetRef.current = openRequest.target
     if (isOpenRef.current) {
       pendingOpenTargetRef.current = null
@@ -278,7 +286,10 @@ export function WorkspaceHistoryRuntime({
     if (value === 'closed') { closeHistory(); return }
     if (value === 'edits' && !available) throw new Error('Edit history is unavailable for this workspace')
     if (value === 'git' && !git?.history) throw new Error('Git history is unavailable for this workspace')
-    if (!isOpen || historyView !== value) setGitCommit(null)
+    if (!isOpen || historyView !== value) {
+      setGitCommit(null)
+      setGitParagraph(null)
+    }
     setHistoryView(value)
     setIsOpen(true)
   } : undefined)
@@ -330,10 +341,13 @@ export function WorkspaceHistoryRuntime({
 
   return (
     <WorkspaceHistoryModal
-      git={git} historyView={historyView} onHistoryViewChange={setHistoryView} initialGitCommit={gitCommit}
+      git={git} historyView={historyView} onHistoryViewChange={setHistoryView}
+      initialGitCommit={gitCommit} initialGitParagraph={gitParagraph}
       editsAvailable={available}
       gitRootPath={gitRootPath}
       storage={api.storage}
+      workspace={workspace}
+      documentIntelligence={documentIntelligence}
       workspaceRootPath={workspace.rootPath}
       entries={entries}
       version={version}

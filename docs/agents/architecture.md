@@ -265,17 +265,31 @@ Browser 的 Git index 与对象放在 workspace IndexedDB 的独立 stores；
 不能把已编辑的工作区当作 checkout 基准。
 删除浏览器工作区时在同一事务删除对应 Git 对象，不触及其它工作区。
 
-共享 Git History 接口独立提供提交分页、指定父提交的文件列表与精确 blob 比较。
+共享 Git History 接口独立提供提交分页、指定父提交的文件列表、
+精确 path/blob 比较与有界 tree snapshot。
 本地历史读取并校验真实 commit/tree 对象；推送清空待发布列表后仍保留这些不可变对象。
 远端提交按固定 commit 锚点分页，不能把工作区当前文本当作旧版本。
 远端完整 tree 必须重新生成对象并验证 SHA 后才缓存；截断 tree 或不支持的文件类型明确报错。
+Native 的单路径比较直接读取所选 commit 的 tree entry；Browser 优先逐层读取已校验的缓存 tree，
+只有首次缺少远端 tree 时才物化完整对象。段落历史和普通文件比较复用这一入口，
+不能为每个 first-parent commit 展开并传输整棵 tree。
 查看与切换历史只读，不推进 HEAD、index、canonical source 或 Undo；
 取消和过期响应不能替换正在查看的提交。远端提交 metadata 缓存有界且仅在当前实例有效。
-编辑历史的 Visual Diff 在 Git 视图隐藏时不启动编译。
+Git commit snapshot 与拉取结果 snapshot 都相对已打开 workspace 裁剪，保留 UTF-8 text、binary bytes
+和 executable mode；文件数与返回 bytes 有硬上限。两侧在独立 memory workspace 中编译，
+不读取当前磁盘或 canonical 正文。一个 commit/parent 的完整 snapshot 在切换文件时复用，
+Git 视图隐藏时不启动编译。
 Git 提交历史不依赖主文档；没有 main 时仍可从 Git 侧栏打开，编辑历史标签暂不可用。
 Git、拉取审阅与编辑历史共用精确逐行差异，分隔的改动保留各自上下文与行号。
 BOM、CRLF 和文件末尾换行参与比较；只折叠未改动内容，不把整个中间区域当作替换。
 比较限制输入大小、行数与计算预算，超限时明确提示；长比较分页呈现，不能一次挂载全部行。
+
+段落历史入口只接受当前 canonical revision 中由 `inspectDocumentContext` 确认的 paragraph range。
+它先用真实 staged/unstaged diff 把 range 反向对齐至 HEAD，
+再沿加载的 first-parent commit 逐路径比较；
+每个发生变化的旧版本都重新交给 provider 确认 paragraph ownership。
+文件、结构或段落的创建边界使追踪停止；
+不按空行、DOM 顺序、preview 或可见文字匹配旧段落。
 
 从链接打开弹窗直接复用 GitHub 账户服务，连接时保留仓库地址和加载选项。
 打开失败后展开 Token 输入入口，显式重试复用此前的完整打开请求，包括示例与子目录。
@@ -989,6 +1003,8 @@ renderer 只发送 `{ rootPath, path }`，main 验证 containment 后把持久�
 - 编译 Frame Tag 与 traced Content identity 支持的生成内容 hit/selection 映射，
   以及 exact selection 的可选 standalone structure copy candidate；
 - 当前成功编译文档中的 bibliography keys/titles，以及 Typst-valid citation source 表达；
+- 不要求 Typst 编译成功的真实 BibLaTeX 文件解析，包括 entry kind、key、fields、
+  `@string` 解析、重复 key 拒绝与 Typst-valid citation source；
 - 不依赖成功编译的 Typst syntax node projection，
   以及 provider 证明的 syntax container 或 argument group 内 sibling move/duplicate plan；
 - active-file-scoped current-document reusable call projection，
@@ -997,6 +1013,24 @@ renderer 只发送 `{ rootPath, path }`，main 验证 containment 后把持久�
   以及通过真实 Typst compile probe 得到的 selected-binding availability。
 
 Mock provider 只验证消费边界。生产完成标准必须使用真实 sidecar 或真实 Tinymist/Typst。
+
+Citation metadata 是可选 host capability。DOI 优先请求固定 Crossref HTTPS API，
+只在明确 404 时回退到固定 DataCite API；
+arXiv 直接请求对应的 DataCite DOI 记录。
+Browser 直接执行共享请求；
+Electron main 使用同一共享请求与转换逻辑，preload 只暴露规范化 identifier。
+请求不接受任意 URL 或 proxy，不携带 cookie、不跟随 redirect，并限制解码后的 response bytes；
+返回给 UI 的外链重新构造为规范 DOI/arXiv 页面。
+
+Citation import 先顺序 materialize 已知 `.bib`，再通过 source-only sidecar 逐文件解析并跨文件去重。
+追加后的候选必须再次通过 parser；若目标已被 main 使用，
+还要由真实编译确认新 key 可引用。
+所有异步工作完成后重新核对 workspace identity、可编辑状态、
+文献文件集合和每份已检查正文，最后通过 canonical owner 提交一次 expected-hash edit。
+编译成功但未找到目标 key 时才返回 bibliography 声明建议；
+编译失败时不宣称文献未激活，也不允许插入。
+Renderer 不猜 main 中的 bibliography call。
+引用检查直接返回完整 Typst validation diagnostics。
 
 Long-lived sidecar client 把进程退出、stdin 管道失败和无效 JSON/protocol shape 视为 lifecycle failure：
 当前 generation 的 pending request 一起失败并在新进程上重放，最多自动重启三次；并发 request 共享同一个新进程。Sidecar 返回的 Typst 编译错误和其它 domain error 不触发重启。

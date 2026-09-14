@@ -3,24 +3,51 @@ import { createPortal } from 'react-dom'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
 import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
+import IconEye from '@tabler/icons-react/dist/esm/icons/IconEye.mjs'
+import IconFileDescription from '@tabler/icons-react/dist/esm/icons/IconFileDescription.mjs'
+import IconFocus2 from '@tabler/icons-react/dist/esm/icons/IconFocus2.mjs'
 import IconArrowsDiff from '@tabler/icons-react/dist/esm/icons/IconArrowsDiff.mjs'
 import IconUser from '@tabler/icons-react/dist/esm/icons/IconUser.mjs'
+import type { WorkspaceState } from '@tylina/document-intelligence'
 import type { WorkspaceGitApi, WorkspaceGitDiff, WorkspaceGitMergeChoice, WorkspaceGitPullPreview } from '@tylina/editor-host/workspace-git'
+import { useI18n } from '../app/locale'
 import { useDialogFocus } from '../app/use-dialog-focus'
+import { translateVisualDiffUnavailableReason } from '../history/visual-diff-locale'
+import type { WorkspaceHistoryVisualDiffProvider } from '../history/visual-diff'
+import { WorkspaceHistoryVisualDiffView } from '../history/visual-diff-ui'
 import { GitDiffContent } from './diff'
 import { useGitLocale } from './locale'
+import { useGitPullVisualDiff } from './use-pull-visual-diff'
 const MergeEditor = lazy(() => import('./merge-editor'))
 
-export function GitPull({ api, preview, returnFocus, onClose, onApplied }: {
-  api: WorkspaceGitApi; preview: WorkspaceGitPullPreview; returnFocus: HTMLElement | null; onClose(): void; onApplied(): void
+export function GitPull({
+  api,
+  preview,
+  workspace,
+  documentIntelligence,
+  returnFocus,
+  onClose,
+  onApplied
+}: {
+  api: WorkspaceGitApi
+  preview: WorkspaceGitPullPreview
+  workspace?: WorkspaceState
+  documentIntelligence?: WorkspaceHistoryVisualDiffProvider
+  returnFocus: HTMLElement | null
+  onClose(): void
+  onApplied(): void
 }) {
   const t = useGitLocale(), ref = useRef<HTMLElement>(null)
+  const { t: translate } = useI18n()
   const items = [...preview.conflicts.map((conflict) => ({ path: conflict.path, conflict })), ...preview.changes.map(({ path }) => ({ path, conflict: null }))]
   const [selected, setSelected] = useState(items[0]?.path ?? ''), [file, setFile] = useState(selected)
   const [side, setSide] = useState<'remote' | 'base'>('remote')
   const [choices, setChoices] = useState<Record<string, WorkspaceGitMergeChoice>>(emptyRecord)
   const [diff, setDiff] = useState<(WorkspaceGitDiff & { suggestion?: string }) | null>(null)
   const [drafts, setDrafts] = useState<Record<string, string>>(emptyRecord), [editing, setEditing] = useState(false)
+  const [diffView, setDiffView] = useState<'visual' | 'source'>('visual')
+  const [visualRequestRevision, setVisualRequestRevision] = useState(0)
+  const [showAllVisualPages, setShowAllVisualPages] = useState(false)
   const [busy, setBusy] = useState(false), [loading, setLoading] = useState(false), [error, setError] = useState('')
   const [author, setAuthor] = useState(() => api.author() ?? { name: '', email: '' })
   const [editingAuthor, setEditingAuthor] = useState(() => !api.author())
@@ -29,6 +56,24 @@ export function GitPull({ api, preview, returnFocus, onClose, onApplied }: {
   const selectedChoice = ownValue(choices, selected)
   const selectedDraft = ownValue(drafts, selected)
   const unresolved = preview.conflicts.filter(({ path }) => !hasOwn(choices, path)).length
+  const visualEligible = !conflict && !editing && side === 'remote' && file === selected
+  const visualDiff = useGitPullVisualDiff({
+    api,
+    provider: documentIntelligence,
+    workspace,
+    preview,
+    filePath: file,
+    enabled: visualEligible && diffView === 'visual',
+    requestRevision: visualRequestRevision
+  })
+  const visualUnavailable = visualDiff.status === 'unavailable'
+  const visualRetryable = visualUnavailable && visualDiff.reason === 'preview-unavailable'
+  const activeDiffView = diffView === 'source' || !visualEligible || visualUnavailable
+    ? 'source'
+    : 'visual'
+  const visualUnavailableLabel = visualUnavailable
+    ? translateVisualDiffUnavailableReason(visualDiff.reason, translate)
+    : ''
   useEffect(() => {
     if (!file) return
     let live = true
@@ -38,6 +83,11 @@ export function GitPull({ api, preview, returnFocus, onClose, onApplied }: {
       .finally(() => { if (live) setLoading(false) })
     return () => { live = false }
   }, [api, preview.id, file, side])
+  useEffect(() => {
+    setDiffView('visual')
+    setVisualRequestRevision(0)
+    setShowAllVisualPages(false)
+  }, [selected, file, side])
   const choose = (choice: WorkspaceGitMergeChoice) => setChoices((old) => withValue(old, selected, choice))
   const edit = () => {
     if (diff?.suggestion === undefined) return
@@ -90,7 +140,42 @@ export function GitPull({ api, preview, returnFocus, onClose, onApplied }: {
               setChoices((old) => withoutValue(old, selected))
             }} /></Suspense>
             <button className="gitUseEdited" type="button" disabled={busy} aria-pressed={typeof selectedChoice === 'object'} onClick={() => choose({ text: selectedDraft ?? '' })}>{t.useEdited}</button>
-          </> : loading ? <p className="gitEmpty" role="status">{t.loading}</p> : diff ? <><p className="gitMergeHint">{t.localVersion} → {side === 'base' ? t.baseVersion : t.remoteVersion}</p><GitDiffContent diff={diff} /></> : <p className="gitEmpty">{t.noFileChanges}</p>}
+          </> : <>
+            <div className="workspaceHistoryViewBar gitPullViewBar">
+              <div className="workspaceHistoryViewSwitch" role="tablist" aria-label={translate('history.diffView')}>
+                <button type="button" role="tab" aria-selected={activeDiffView === 'visual'}
+                  data-active={activeDiffView === 'visual' ? 'true' : 'false'}
+                  disabled={!visualEligible || (visualUnavailable && !visualRetryable)}
+                  title={visualUnavailableLabel || undefined} onClick={() => {
+                    setDiffView('visual')
+                    if (visualRetryable) setVisualRequestRevision((current) => current + 1)
+                  }}>
+                  <IconEye size={14} stroke={1.8} aria-hidden="true" />{translate('history.visualDiff')}
+                </button>
+                <button type="button" role="tab" aria-selected={activeDiffView === 'source'}
+                  data-active={activeDiffView === 'source' ? 'true' : 'false'} onClick={() => setDiffView('source')}>
+                  <IconCode size={14} stroke={1.8} aria-hidden="true" />{translate('history.sourceDiff')}
+                </button>
+              </div>
+              {visualUnavailableLabel ? <span className="workspaceHistoryViewReason">{visualUnavailableLabel}</span> : null}
+              {activeDiffView === 'visual' && visualDiff.status === 'available' ? <button
+                className="workspaceHistoryDiffExtent" type="button" aria-pressed={showAllVisualPages}
+                onClick={() => setShowAllVisualPages((current) => !current)}>
+                {showAllVisualPages ? <IconFocus2 size={14} stroke={1.8} aria-hidden="true" />
+                  : <IconFileDescription size={14} stroke={1.8} aria-hidden="true" />}
+                {translate(showAllVisualPages ? 'history.showChangedPages' : 'history.showAllPages')}
+              </button> : null}
+            </div>
+            {activeDiffView === 'visual'
+              ? visualDiff.status === 'available'
+                ? <WorkspaceHistoryVisualDiffView diff={visualDiff.diff} showAllPages={showAllVisualPages} />
+                : <div className="workspaceHistoryVisualLoading" role="status"><span /><p>{translate('history.visualLoading')}</p></div>
+              : loading
+                ? <p className="gitEmpty" role="status">{t.loading}</p>
+                : diff
+                  ? <><p className="gitMergeHint">{t.localVersion} → {side === 'base' ? t.baseVersion : t.remoteVersion}</p><GitDiffContent diff={diff} /></>
+                  : <p className="gitEmpty">{t.noFileChanges}</p>}
+          </>}
         </div>
       </div>
       {preview.mergeCommit && editingAuthor ? <div className="gitMergeAuthor"><label>{t.name}<input autoFocus aria-label={t.name} value={author.name} disabled={busy} onChange={(event) => setAuthor({ ...author, name: event.currentTarget.value })} /></label>

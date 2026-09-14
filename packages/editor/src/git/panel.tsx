@@ -10,7 +10,10 @@ import type {
   WorkspaceGitDiff,
   WorkspaceGitStatus
 } from '@tylina/editor-host/workspace-git'
+import type { WorkspaceState } from '@tylina/document-intelligence'
+import type { SourceRange } from '@tylina/document-intelligence'
 import { useGitHistoryNavigation } from '../history/navigation'
+import type { WorkspaceHistoryVisualDiffProvider } from '../history/visual-diff'
 import { useGitLocale } from './locale'
 import { useGitPanel } from './use-panel'
 import { GitChanges } from './changes'
@@ -18,11 +21,27 @@ import { GitCommitMessage } from './commit-message'
 import { GitDiff } from './diff'
 import { GitAccount } from './account'
 import { GitSync } from './sync'
+import {
+  prepareGitParagraphHistoryAnchor,
+  type GitParagraphAnchorResult,
+  type GitParagraphHistoryProvider
+} from './paragraph-history'
 import './style.css'
 import './history.css'
 
-export function GitPanel({ api, rootPath, prepareMutation, headerActions }: {
+export function GitPanel({
+  api,
+  rootPath,
+  workspace,
+  documentIntelligence,
+  selectedSourceRange,
+  prepareMutation,
+  headerActions
+}: {
   api: WorkspaceGitApi; rootPath: string; prepareMutation(rootPath: string): Promise<boolean>
+  workspace?: WorkspaceState
+  documentIntelligence?: WorkspaceHistoryVisualDiffProvider & Partial<GitParagraphHistoryProvider>
+  selectedSourceRange?: SourceRange | null
   headerActions: HTMLElement | null
 }) {
   const t = useGitLocale(), { status, busy, error, cancellable, run, refresh } = useGitPanel(api, rootPath)
@@ -85,10 +104,39 @@ export function GitPanel({ api, rootPath, prepareMutation, headerActions }: {
       if (done) { setMessage(''); setEditingAuthor(false); panel.current?.querySelector('textarea')?.focus() }
     })
   }
+  const paragraphHistoryCapable = Boolean(
+    api.history && openHistory && workspace && documentIntelligence?.inspectDocumentContext
+  )
+  const openParagraphHistory = paragraphHistoryCapable ? () => {
+    void run(async () => {
+      if (!status || !workspace || !selectedSourceRange ||
+          !documentIntelligence?.inspectDocumentContext) {
+        throw new Error(t.paragraphHistoryNoSelection)
+      }
+      const current = await prepareStatus()
+      const result = await prepareGitParagraphHistoryAnchor({
+        api,
+        provider: documentIntelligence as WorkspaceHistoryVisualDiffProvider & GitParagraphHistoryProvider,
+        status: current,
+        workspace,
+        selection: selectedSourceRange
+      })
+      if (result.status === 'unavailable') throw new Error(paragraphAnchorError(result, t))
+      openHistory!(rootPath, undefined, result.anchor)
+    })
+  } : undefined
   return <div className="gitPanel" ref={panel} aria-busy={busy}>
-    <GitSync api={api} status={status} busy={busy} run={run} refresh={refresh} connect={() => setAccountOpen(true)}
+    <GitSync api={api} status={status} workspace={workspace} documentIntelligence={documentIntelligence}
+      busy={busy} run={run} refresh={refresh} connect={() => setAccountOpen(true)}
       prepareMutation={prepareMutation}
       headerActions={headerActions}
+      onParagraphHistory={openParagraphHistory}
+      paragraphHistoryEnabled={Boolean(selectedSourceRange && status?.head)}
+      paragraphHistoryHint={!selectedSourceRange
+        ? t.paragraphHistoryNoSelection
+        : !status?.head
+          ? t.paragraphHistoryNoCommit
+          : t.paragraphHistoryHint}
       onHistory={api.history && openHistory ? () => openHistory(rootPath) : undefined} />
     {error ? <p className="gitError" role="alert">{error}</p> : null}
     {busy ? <div className="gitOperation" role="status"><span aria-hidden="true" className="gitProgress" />
@@ -135,4 +183,15 @@ export function GitPanel({ api, rootPath, prepareMutation, headerActions }: {
     {diff ? <GitDiff diff={diff.value} area={diff.area} returnFocus={diff.returnFocus} onClose={() => setDiff(null)} /> : null}
     {accountOpen ? <GitAccount api={api} onClose={() => setAccountOpen(false)} onConnected={() => { setAuthor(api.author() ?? author); refresh() }} /> : null}
   </div>
+}
+
+function paragraphAnchorError(
+  result: Extract<GitParagraphAnchorResult, { status: 'unavailable' }>,
+  t: ReturnType<typeof useGitLocale>
+): string {
+  if (result.reason === 'no-commit') return t.paragraphHistoryNoCommit
+  if (result.reason === 'new-uncommitted') return t.paragraphHistoryNew
+  if (result.reason === 'large-file') return t.paragraphHistoryLarge
+  if (result.reason === 'history-changed') return t.paragraphHistoryChanged
+  return t.paragraphHistoryNoSelection
 }

@@ -22,6 +22,7 @@ import {
   convertSourceCommandPlanResponse,
   convertSelectionLadderRangesResponse,
   expectBibliographyEntries,
+  expectBibliographyFileInspection,
   expectContentPastePlan,
   expectDocumentLinkTarget,
   expectDocumentNodes,
@@ -134,6 +135,11 @@ export function createTinymistSidecarProvider(
     async bibliographyEntries() {
       const response = await runQuery({ kind: 'bibliographyEntries' })
       return expectBibliographyEntries(response)
+    },
+
+    async inspectBibliographyFile(source) {
+      const response = await runQuery({ kind: 'inspectBibliographyFile', source })
+      return expectBibliographyFileInspection(response)
     },
 
     async documentNodes(request) {

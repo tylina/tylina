@@ -5,6 +5,7 @@ import { GitPanel } from '../git/panel'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import IconBooks from '@tabler/icons-react/dist/esm/icons/IconBooks.mjs'
+import IconLibraryPlus from '@tabler/icons-react/dist/esm/icons/IconLibraryPlus.mjs'
 import IconChevronDown from '@tabler/icons-react/dist/esm/icons/IconChevronDown.mjs'
 import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
 import IconFunction from '@tabler/icons-react/dist/esm/icons/IconFunction.mjs'
@@ -27,8 +28,10 @@ import type {
 } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
+import type { CanonicalFileOwner } from '@tylina/agent-tools/canonical-files'
 import type { BibliographyInsertionState } from '../bibliography/use-controller'
 import { filterBibliographyEntries } from '../bibliography/model'
+import { CitationManager } from '../bibliography/manager'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
 import type { SourceEditorDocument, SourceEditorSelection } from '../source-editor/model'
 import { useI18n } from '../app/locale'
@@ -63,6 +66,9 @@ export interface WorkspaceSidebarTooling {
   workspace: WorkspaceState
   document: SourceEditorDocument
   bibliographyApi: Pick<TylinaApi['documentIntelligence'], 'bibliographyEntries'> | undefined
+  citationIntelligence?: Pick<TylinaApi['documentIntelligence'],
+    'bibliographyEntries' | 'inspectBibliographyFile' | 'validateWorkspace'>
+  citationFileOwner?: CanonicalFileOwner
   documentNodesApi: Pick<TylinaApi['documentIntelligence'], 'documentNodes'> | undefined
   bibliographyInsertionState: BibliographyInsertionState
   prepareGitMutation?(rootPath: string): Promise<boolean>
@@ -118,7 +124,8 @@ export function WorkspaceSidebarTools({
   onOutlineViewChange?: (view: OutlineSidebarView) => void
 }): JSX.Element {
   const { t } = useI18n()
-  const git = useEditorHost()?.workspaceGit
+  const editorHost = useEditorHost()
+  const git = editorHost?.workspaceGit
   const gitReturnFocus = useRef<HTMLElement | null>(null)
   const gitPanelRef = useRef<HTMLElement>(null)
   const [gitHeaderActions, setGitHeaderActions] = useState<HTMLDivElement | null>(null)
@@ -140,6 +147,8 @@ export function WorkspaceSidebarTools({
   const [documentNodesSourceRevision, setDocumentNodesSourceRevision] = useState<number | null>(null)
   const [bibliographyEntries, setBibliographyEntries] = useState<BibliographyEntry[]>([])
   const [bibliographyQuery, setBibliographyQuery] = useState('')
+  const [citationManagerReturnFocus, setCitationManagerReturnFocus] =
+    useState<HTMLElement | null>(null)
   const [copyNotice, setCopyNotice] = useState('')
   const copyNoticeTimerRef = useRef<number | null>(null)
   const [expandedItems, setExpandedItems] = useState<Set<string>>(new Set())
@@ -361,6 +370,11 @@ export function WorkspaceSidebarTools({
             <div className="workspaceSidebarToolHeaderActions">
               {activeTool === 'git' ? <div className="workspaceSidebarToolHeaderActions" ref={setGitHeaderActions} /> : null}
               {activeTool === 'bibliography' ? <button type="button" className="workspaceSidebarViewSwitch"
+                aria-label={t('citation.manager')} title={t('citation.manager')}
+                onClick={(event) => setCitationManagerReturnFocus(event.currentTarget)}>
+                <IconLibraryPlus size={14} stroke={1.9} />
+              </button> : null}
+              {activeTool === 'bibliography' ? <button type="button" className="workspaceSidebarViewSwitch"
                 aria-label={t(references.view === 'labels' ? 'tool.bibliography' : 'tool.labels')}
                 title={t(references.view === 'labels' ? 'tool.bibliography' : 'tool.labels')}
                 onClick={() => references.setView(references.view === 'labels' ? 'bibliography' : 'labels')}>
@@ -403,6 +417,8 @@ export function WorkspaceSidebarTools({
             data-slides-mode={showingSlideThumbnails ? 'true' : 'false'}
           >
             {activeTool === 'git' && git ? <GitPanel key={workspaceRootPath} api={git} rootPath={workspaceRootPath}
+              workspace={tooling.workspace} documentIntelligence={editorHost?.documentIntelligence}
+              selectedSourceRange={tooling.selectedDocumentSourceRange}
               prepareMutation={tooling.prepareGitMutation ?? (async () => false)} headerActions={gitHeaderActions} /> : null}
             {showingSlideThumbnails && slides ? (
               <SlidesSidebar
@@ -501,6 +517,22 @@ export function WorkspaceSidebarTools({
         <ToolButton tool="nodes" activeTool={activeTool} icon={IconListTree} onToggle={toggleTool} />
         {git ? <ToolButton tool="git" activeTool={activeTool} icon={IconGitBranch} onToggle={toggleTool} /> : null}
       </footer>
+      {citationManagerReturnFocus ? <CitationManager
+        metadataApi={editorHost?.citationMetadata}
+        intelligence={tooling.citationIntelligence}
+        owner={tooling.citationFileOwner}
+        workspace={tooling.workspace}
+        compiledEntries={bibliographyEntries}
+        returnFocus={citationManagerReturnFocus}
+        onInsert={tooling.onInsertCitation}
+        onNavigate={(filePath, start, end) => tooling.onNavigate(
+          filePath,
+          { start, end },
+          { preserveExactSelection: true }
+        )}
+        onCopy={tooling.onCopy}
+        onClose={() => setCitationManagerReturnFocus(null)}
+      /> : null}
     </div>
   )
 }

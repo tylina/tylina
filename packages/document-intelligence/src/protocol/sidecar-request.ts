@@ -144,6 +144,7 @@ export type SidecarQuery =
       ppi: number
     }
   | { kind: 'bibliographyEntries' }
+  | { kind: 'inspectBibliographyFile'; source: string }
   | ({ kind: 'documentNodes' } & DocumentNodesRequest)
   | ({ kind: 'documentReuseItems' } & DocumentReuseItemsRequest)
   | ({
