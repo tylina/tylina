@@ -31,7 +31,7 @@ CLI 也可用 `--workspace` 和可选的 `--main` 创建独立磁盘命令连接
 它与 `TYLINA_MCP_URL` 互斥；`--main` 是工作区相对路径，不扫描仓库猜测入口。
 `tylina-sdk/local` 的 `openTylinaWorkspace` 与 HTTP 连接共用 `TylinaCommandConnection`，
 stdio 只承载该连接的单一命令入口。独立模式不能读取编辑器未保存的输入、选区或 History。
-当前提供主文件选择、inspection、渲染和 PDF/PNG/SVG 导出，
+当前提供主文件选择、真实 Typst expression evaluation、inspection、渲染和 PDF/PNG/SVG 导出，
 安装受信的打包资源后才提供 Skills；不广告尚未接入的视图命令。
 独立模板命令共用 Node registry 与精确包解析：Universe 由 Tinymist 获取，内置主题来自受信资源包。
 创建模板走共享文件事务，不覆盖冲突文件，也不自动切换 main；相同文件在发布时再次检查。
@@ -179,6 +179,12 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
 
 - `tylina_validate_document`：真实编译 live main，返回有界 diagnostics、hints 与一基 source range；
   `valid: false` 同时标记为失败的 MCP tool result，不能显示为成功步骤。
+- `tylina_evaluate_document`：在 current main 的成功编译 snapshot 上执行一个 Typst code-mode expression；
+  使用同一个 compiler world、标准库与 document introspector，local scope 为空，
+  与 `typst eval --in` 的核心语义一致。输入最多 64 KiB，JSON 结果最多 512 KiB；
+  返回 main SHA-256、value 与有界 warnings，错误使用真实 Typst evaluation diagnostic。
+  它只读 canonical source，但 expression 可能按正常编译规则读取 workspace 或获取 package，
+  因此 annotation 同时声明 read-only 与 open-world。
 - `tylina_document_outline`：返回 main source 中 provider-derived headings、level 与一基 source location。
 - `tylina_semantic_targets`：返回指定 `.typ` source 中 provider-backed structural targets；
   可按 provider node kind 过滤。
@@ -190,6 +196,11 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
 
 ### Catalog 与 Skills
 
+- `tylina_list_packages`：搜索官方 Typst Universe preview package index 的最新版本 metadata，
+  包含非 template package，并支持 query、category、discipline、offset 和 limit。
+  结果返回 exact spec、entrypoint、compiler compatibility、license、provenance、template 标记，
+  以及 `_shared/packages/skill-map.json` 给出的相关 Skill paths 和可选 pinned recipe path。
+  Agent 只按选择结果渐进读取对应 Skill 或 recipe；metadata 不是修改 source 或添加依赖的授权。
 - `tylina_list_templates`：读取主进程共享 Template Registry 的有界分页结果；
   结果同时包含官方 Typst Universe template package 和随应用发布的 Tylina Slides 主题，
   支持 query、category 与 discipline filter。用户明确要求查找、选择或使用模板，
@@ -234,6 +245,9 @@ Inspection tools 在每次调用时捕获 canonical workspace，并在开始时�
 Template list 与 Gallery 共用主进程中的一个五分钟 catalog snapshot；
 分页和 Gallery 过滤不会各自联网，也不会逐项解析 package。
 只有 inspect 精确 `spec` 才通过 Tinymist 定位 exact-version package root。
+Package list 使用相同官方 index URL，但保留非 template entries，
+并在当前 tool service 内缓存十分钟；
+请求取消会中止尚未完成的默认网络读取，失败明确返回 unavailable，不能伪装为空 catalog。
 
 当前窗口已离开 session workspace、main 不存在、候选 main 编译失败、
 destination 越界或已有输出未授权覆盖时，工具必须失败，

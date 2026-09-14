@@ -24,6 +24,7 @@ import {
   expectBibliographyEntries,
   expectBibliographyFileInspection,
   expectContentPastePlan,
+  expectDocumentEvaluation,
   expectDocumentLinkTarget,
   expectDocumentNodes,
   expectDocumentReuseItems,
@@ -135,6 +136,11 @@ export function createTinymistSidecarProvider(
     async bibliographyEntries() {
       const response = await runQuery({ kind: 'bibliographyEntries' })
       return expectBibliographyEntries(response)
+    },
+
+    async evaluateExpression(expression) {
+      const response = await runQuery({ kind: 'evaluateExpression', expression })
+      return expectDocumentEvaluation(response)
     },
 
     async inspectBibliographyFile(source) {

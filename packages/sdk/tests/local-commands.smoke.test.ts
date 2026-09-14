@@ -26,6 +26,13 @@ smoke('standalone SDK validates, renders and exports a real workspace edited thr
     expect(help.commands.map(({ command }) => command)).not.toContain('editor.state')
     expect((await commands.query('workspace.info')).mainFile).toBe('main.typ')
     expect((await commands.query('document.validate')).valid).toBe(true)
+    expect(await commands.query('document.eval', {
+      expression: 'query(heading).map(it => it.body)'
+    })).toMatchObject({
+      valid: true,
+      mainFile: 'main.typ',
+      value: [{ func: 'text', text: 'Local Agent' }]
+    })
     const file = await files.read('chapters/body.typ')
     const edit = await files.writeText('chapters/body.typ', 'Written through host file I/O.', file.sha256)
     expect(edit).toMatchObject({ applied: true, saved: true })

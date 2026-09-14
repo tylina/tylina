@@ -29,7 +29,8 @@ describe('Tylina MCP packaged Skill resources', () => {
     expect(instructions).toContain(
       'A short or simple formula alone is not a reason to choose native math'
     )
-    expect(instructions).toContain('## Common Package Discovery')
+    expect(instructions).toContain('## Package Discovery')
+    expect(instructions).toContain('Use `package.list`')
     expect(instructions).toContain('_shared/packages/index.json')
     expect(instructions).toContain('#mi(`e^{i\\pi} + 1 = 0`)')
     expect(instructions).toContain(

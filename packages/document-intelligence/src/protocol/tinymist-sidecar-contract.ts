@@ -3,6 +3,7 @@ import type {
   BibliographyFileInspection,
   ContentPastePlan,
   DocumentContext,
+  DocumentEvaluation,
   DocumentHitTarget,
   DocumentHitTargetProvider,
   DocumentIntelligenceProvider,
@@ -80,6 +81,7 @@ export interface TinymistSidecarProvider
     ppi: number
   }): Promise<RenderedPngOverview>
   bibliographyEntries(): Promise<BibliographyEntry[]>
+  evaluateExpression(expression: string): Promise<DocumentEvaluation>
   inspectBibliographyFile(source: string): Promise<BibliographyFileInspection>
   documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
   documentReuseItems(request: DocumentReuseItemsRequest): Promise<DocumentReuseItem[]>
@@ -169,6 +171,10 @@ export interface TinymistSidecarClient {
     ppi: number
   }, signal?: AbortSignal): Promise<RenderedPngOverview>
   bibliographyEntries(request: { workspace: WorkspaceState }): Promise<BibliographyEntry[]>
+  evaluateExpression(request: {
+    workspace: WorkspaceState
+    expression: string
+  }, signal?: AbortSignal): Promise<DocumentEvaluation>
   inspectBibliographyFile(request: {
     workspace: WorkspaceState
     source: string

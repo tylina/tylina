@@ -35,6 +35,109 @@ fn request_with_features(
 }
 
 #[test]
+fn evaluates_typst_code_against_the_current_compiled_document() {
+    let mut runtime = CompilerRuntime::with_environment(environment());
+    let source = "= First\n\n#pagebreak()\n\n= Second\n";
+    let response = request(
+        &mut runtime,
+        1,
+        source,
+        json!({
+            "kind": "evaluateExpression",
+            "expression": "query(heading).map(it => it.body)"
+        }),
+    );
+
+    assert_eq!(
+        response["result"]["documentEvaluation"]["value"],
+        json!([
+            { "func": "text", "text": "First" },
+            { "func": "text", "text": "Second" }
+        ])
+    );
+
+    let arithmetic = request(
+        &mut runtime,
+        1,
+        source,
+        json!({ "kind": "evaluateExpression", "expression": "(2 + 3) * 4" }),
+    );
+    assert_eq!(
+        arithmetic["result"]["documentEvaluation"],
+        json!({ "value": 20 })
+    );
+
+    let workspace_read = runtime.serve(
+        &json!({
+            "id": 2,
+            "workspace": {
+                "rootPath": "/project",
+                "mainFilePath": "/project/main.typ",
+                "sourceRevision": 2,
+                "files": [{ "path": "/project/main.typ", "contents": source }],
+                "resources": [{
+                    "path": "/project/data.txt",
+                    "contentsBase64": "d29ya3NwYWNlIGRhdGE="
+                }]
+            },
+            "query": {
+                "kind": "evaluateExpression",
+                "expression": "read(\"data.txt\")"
+            }
+        })
+        .to_string(),
+    );
+    assert_eq!(
+        workspace_read["result"]["documentEvaluation"],
+        json!({ "value": "workspace data" }),
+        "{workspace_read}"
+    );
+}
+
+#[test]
+fn rejects_invalid_or_oversized_typst_evaluation_requests() {
+    let mut runtime = CompilerRuntime::with_environment(environment());
+    let invalid = request(
+        &mut runtime,
+        1,
+        "Document",
+        json!({ "kind": "evaluateExpression", "expression": "1 +" }),
+    );
+    assert!(
+        invalid["error"]
+            .as_str()
+            .is_some_and(|message| message.contains("failed to evaluate Typst expression")),
+        "{invalid}"
+    );
+
+    let oversized = request(
+        &mut runtime,
+        1,
+        "Document",
+        json!({ "kind": "evaluateExpression", "expression": "x".repeat(64 * 1024 + 1) }),
+    );
+    assert!(
+        oversized["error"]
+            .as_str()
+            .is_some_and(|message| message.contains("65536-byte limit")),
+        "{oversized}"
+    );
+
+    let oversized_result = request(
+        &mut runtime,
+        1,
+        "Document",
+        json!({ "kind": "evaluateExpression", "expression": "\"x\" * 600000" }),
+    );
+    assert!(
+        oversized_result["error"]
+            .as_str()
+            .is_some_and(|message| message.contains("524288-byte JSON limit")),
+        "{oversized_result}"
+    );
+}
+
+#[test]
 fn bibliography_file_inspection_uses_the_biblatex_parser_without_compiling_typst() {
     let mut runtime = CompilerRuntime::with_environment(environment());
     let response = request(

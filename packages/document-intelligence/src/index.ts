@@ -727,6 +727,19 @@ export interface WorkspaceValidation {
   diagnosticsTruncated?: boolean
 }
 
+export type DocumentEvaluationValue =
+  | null
+  | boolean
+  | number
+  | string
+  | DocumentEvaluationValue[]
+  | { [key: string]: DocumentEvaluationValue }
+
+export interface DocumentEvaluation {
+  value: DocumentEvaluationValue
+  warnings?: string[]
+}
+
 export type WorkspaceDiagnosticSeverity = 'error' | 'warning'
 
 export interface WorkspaceDiagnosticPosition {

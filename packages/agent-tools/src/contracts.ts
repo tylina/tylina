@@ -1,7 +1,8 @@
-import type { DocumentNodeKind } from '@tylina/document-intelligence'
+import type { DocumentEvaluationValue, DocumentNodeKind } from '@tylina/document-intelligence'
 import type { TylinaMcpExportFormat } from '@tylina/editor-host/tylina-mcp-control'
 import type { TylinaMcpSkillResourceResult } from './skills'
 import type { TylinaMcpTemplateToolMethods } from './template-tools'
+import type { TylinaMcpPackageToolMethods } from './package-tools'
 
 export interface TylinaMcpWorkspaceInfo {
   root: string
@@ -45,6 +46,18 @@ export interface TylinaMcpValidationResult {
   diagnosticCount?: number
   diagnosticsTruncated?: boolean
 }
+
+export interface TylinaMcpDocumentEvaluation {
+  valid: true
+  mainFile: string
+  mainFileSha256: string
+  value: DocumentEvaluationValue
+  warnings?: string[]
+}
+
+export type TylinaMcpDocumentEvaluationResult =
+  | TylinaMcpDocumentEvaluation
+  | TylinaMcpRenderPageFailure
 
 export interface TylinaMcpDiagnostic {
   severity: 'error' | 'warning'
@@ -178,7 +191,8 @@ export type TylinaMcpRenderOverviewResult =
   | TylinaMcpRenderedOverview
   | TylinaMcpRenderPageFailure
 
-export interface TylinaMcpToolService extends TylinaMcpTemplateToolMethods {
+export interface TylinaMcpToolService extends TylinaMcpTemplateToolMethods,
+  TylinaMcpPackageToolMethods {
   fileCommand?: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommandHandler
   presenterControl: import('@tylina/editor-host/presenter-control').PresenterControl
   viewState(signal?: AbortSignal): Promise<import('@tylina/editor-host/view-control').TylinaViewState>
@@ -194,6 +208,10 @@ export interface TylinaMcpToolService extends TylinaMcpTemplateToolMethods {
     ppi: number
   }, signal?: AbortSignal): Promise<TylinaMcpExportDocumentResult>
   validateDocument(signal?: AbortSignal): Promise<TylinaMcpValidationResult>
+  evaluateDocument(
+    request: { expression: string },
+    signal?: AbortSignal
+  ): Promise<TylinaMcpDocumentEvaluationResult>
   documentOutline(signal?: AbortSignal): Promise<TylinaMcpDocumentOutlineResult>
   semanticTargets(request: {
     file?: string

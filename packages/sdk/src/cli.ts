@@ -14,7 +14,8 @@ Usage: tylina <command> [--args '{"key":"value"}']
        tylina mcp --connection /path/to/mcp.json
 
 Commands: help, editor.state, workspace.info, render.page,
-          document.validate, document.export, template.list, skill.list, ...
+          document.validate, document.eval, document.export,
+          package.list, template.list, skill.list, ...
 Use tylina help --args '{"command":"document.export"}' for an exact schema.
 
 Set TYLINA_MCP_URL to the live editor's MCP URL and TYLINA_MCP_TOKEN to its

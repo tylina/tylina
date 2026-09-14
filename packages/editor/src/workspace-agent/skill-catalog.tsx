@@ -1,4 +1,5 @@
 import IconBook2 from '@tabler/icons-react/dist/esm/icons/IconBook2.mjs'
+import IconBooks from '@tabler/icons-react/dist/esm/icons/IconBooks.mjs'
 import IconBug from '@tabler/icons-react/dist/esm/icons/IconBug.mjs'
 import IconChartBar from '@tabler/icons-react/dist/esm/icons/IconChartBar.mjs'
 import IconCode from '@tabler/icons-react/dist/esm/icons/IconCode.mjs'
@@ -7,10 +8,13 @@ import IconFileCv from '@tabler/icons-react/dist/esm/icons/IconFileCv.mjs'
 import IconLayoutBoard from '@tabler/icons-react/dist/esm/icons/IconLayoutBoard.mjs'
 import IconListCheck from '@tabler/icons-react/dist/esm/icons/IconListCheck.mjs'
 import IconMathFunction from '@tabler/icons-react/dist/esm/icons/IconMathFunction.mjs'
+import IconMicroscope from '@tabler/icons-react/dist/esm/icons/IconMicroscope.mjs'
+import IconMusic from '@tabler/icons-react/dist/esm/icons/IconMusic.mjs'
 import IconNotes from '@tabler/icons-react/dist/esm/icons/IconNotes.mjs'
 import IconPresentation from '@tabler/icons-react/dist/esm/icons/IconPresentation.mjs'
 import IconPhoto from '@tabler/icons-react/dist/esm/icons/IconPhoto.mjs'
 import IconSitemap from '@tabler/icons-react/dist/esm/icons/IconSitemap.mjs'
+import IconSchool from '@tabler/icons-react/dist/esm/icons/IconSchool.mjs'
 import IconTable from '@tabler/icons-react/dist/esm/icons/IconTable.mjs'
 import IconWriting from '@tabler/icons-react/dist/esm/icons/IconWriting.mjs'
 import type { JSX } from 'react'
@@ -32,6 +36,10 @@ export type WorkspaceAgentSkillIconName =
   | 'social'
   | 'diagnostics'
   | 'academic'
+  | 'research'
+  | 'education'
+  | 'music'
+  | 'book'
   | 'math'
   | 'table'
   | 'chart'
@@ -97,12 +105,54 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   promptKey: 'agent.skill.write-academic-paper.prompt',
   rank: { blank: 3, insertion: 5, selection: 7, document: 3 }
 }, {
+  id: 'research-literature',
+  icon: 'research',
+  titleKey: 'agent.skill.research-literature.title',
+  descriptionKey: 'agent.skill.research-literature.description',
+  promptKey: 'agent.skill.research-literature.prompt',
+  rank: { blank: 4, insertion: 5, selection: 3, document: 2 }
+}, {
+  id: 'audit-citations',
+  icon: 'research',
+  titleKey: 'agent.skill.audit-citations.title',
+  descriptionKey: 'agent.skill.audit-citations.description',
+  promptKey: 'agent.skill.audit-citations.prompt',
+  rank: { blank: 10, insertion: 6, selection: 3, document: 2 }
+}, {
   id: 'write-assignment',
   icon: 'report',
   titleKey: 'agent.skill.write-assignment.title',
   descriptionKey: 'agent.skill.write-assignment.description',
   promptKey: 'agent.skill.write-assignment.prompt',
   rank: { blank: 4, insertion: 4, selection: 7, document: 6 }
+}, {
+  id: 'create-exam',
+  icon: 'education',
+  titleKey: 'agent.skill.create-exam.title',
+  descriptionKey: 'agent.skill.create-exam.description',
+  promptKey: 'agent.skill.create-exam.prompt',
+  rank: { blank: 4, insertion: 5, selection: 8, document: 6 }
+}, {
+  id: 'review-exam',
+  icon: 'education',
+  titleKey: 'agent.skill.review-exam.title',
+  descriptionKey: 'agent.skill.review-exam.description',
+  promptKey: 'agent.skill.review-exam.prompt',
+  rank: { blank: 10, insertion: 6, selection: 4, document: 4 }
+}, {
+  id: 'engrave-music',
+  icon: 'music',
+  titleKey: 'agent.skill.engrave-music.title',
+  descriptionKey: 'agent.skill.engrave-music.description',
+  promptKey: 'agent.skill.engrave-music.prompt',
+  rank: { blank: 6, insertion: 4, selection: 5, document: 7 }
+}, {
+  id: 'write-book',
+  icon: 'book',
+  titleKey: 'agent.skill.write-book.title',
+  descriptionKey: 'agent.skill.write-book.description',
+  promptKey: 'agent.skill.write-book.prompt',
+  rank: { blank: 4, insertion: 6, selection: 8, document: 5 }
 }, {
   id: 'quick-slides',
   icon: 'slides',
@@ -268,6 +318,14 @@ export function WorkspaceAgentSkillIcon({
       return <IconBug {...props} />
     case 'academic':
       return <IconBook2 {...props} />
+    case 'research':
+      return <IconMicroscope {...props} />
+    case 'education':
+      return <IconSchool {...props} />
+    case 'music':
+      return <IconMusic {...props} />
+    case 'book':
+      return <IconBooks {...props} />
     case 'math':
       return <IconMathFunction {...props} />
     case 'table':

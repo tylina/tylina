@@ -31,6 +31,12 @@ import {
   MAX_MCP_TEMPLATE_SPEC_LENGTH
 } from '@tylina/agent-tools/templates'
 import {
+  DEFAULT_MCP_PACKAGE_LIMIT,
+  MAX_MCP_PACKAGE_FILTER_LENGTH,
+  MAX_MCP_PACKAGE_LIMIT,
+  MAX_MCP_PACKAGE_QUERY_LENGTH
+} from '@tylina/agent-tools/package-tools'
+import {
   TEMPLATE_INSPECTION_SECTIONS
 } from '@tylina/templates/inspection'
 
@@ -270,6 +276,53 @@ function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
       ...(result.available ? {} : { isError: true })
     }
   })
+  server.registerTool(TYLINA_MCP_TOOLS.listPackages, {
+    description:
+      'Search the current official Typst Universe package index, including packages that are ' +
+      'not templates. Results contain pinned imports, compatibility metadata, provenance, and ' +
+      'paths to the most relevant bundled Tylina Skills or package recipe. Use `skill.read` on ' +
+      'only the selected paths; package metadata is discovery evidence, not permission to edit.',
+    inputSchema: z.object({
+      query: z.string()
+        .trim()
+        .min(1)
+        .max(MAX_MCP_PACKAGE_QUERY_LENGTH)
+        .optional()
+        .describe('Case-insensitive package name and metadata search.'),
+      category: z.string()
+        .trim()
+        .min(1)
+        .max(MAX_MCP_PACKAGE_FILTER_LENGTH)
+        .optional()
+        .describe('Exact case-insensitive Typst Universe category.'),
+      discipline: z.string()
+        .trim()
+        .min(1)
+        .max(MAX_MCP_PACKAGE_FILTER_LENGTH)
+        .optional()
+        .describe('Exact case-insensitive Typst Universe discipline.'),
+      offset: z.number().int().min(0).default(0),
+      limit: z.number().int().min(1).max(MAX_MCP_PACKAGE_LIMIT)
+        .default(DEFAULT_MCP_PACKAGE_LIMIT)
+    }).strict(),
+    annotations: readOnlyAnnotations(
+      'Search current Typst Universe packages and relevant bundled Skills.',
+      true
+    )
+  }, async ({ query, category, discipline, offset, limit }, context) => {
+    const result = await service().listPackages({
+      ...(query === undefined ? {} : { query }),
+      ...(category === undefined ? {} : { category }),
+      ...(discipline === undefined ? {} : { discipline }),
+      offset,
+      limit
+    }, context.signal)
+    return {
+      content: [{ type: 'text' as const, text: JSON.stringify(result) }],
+      structuredContent: result,
+      ...(result.available ? {} : { isError: true })
+    }
+  })
   server.registerTool(TYLINA_MCP_TOOLS.readSkillResource, {
     description:
       'Read one bounded UTF-8 text resource from Tylina\'s packaged Skills catalog. ' +
@@ -314,6 +367,30 @@ function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
       'and line/column positions are one-based.',
     (signal) => service().validateDocument(signal)
   )
+  server.registerTool(TYLINA_MCP_TOOLS.evaluateDocument, {
+    description:
+      'Evaluate one bounded Typst code expression against the current successfully compiled ' +
+      'document and return its JSON value. This matches `typst eval --in` semantics: the ' +
+      'expression has the standard library and current document introspector, but no source ' +
+      'bindings are injected. Use queries such as `query(heading)` instead of parsing source.',
+    inputSchema: z.object({
+      expression: z.string()
+        .min(1)
+        .max(64 * 1024)
+        .describe('Typst code-mode expression to evaluate against the current document.')
+    }).strict(),
+    annotations: readOnlyAnnotations(
+      'Evaluate Typst code against the current compiled document.',
+      true
+    )
+  }, async ({ expression }, context) => {
+    const result = await service().evaluateDocument({ expression }, context.signal)
+    return {
+      content: [{ type: 'text' as const, text: JSON.stringify(result) }],
+      structuredContent: result,
+      ...(isInvalidToolResult(result) ? { isError: true } : {})
+    }
+  })
   registerTool(
     server,
     TYLINA_MCP_TOOLS.documentOutline,

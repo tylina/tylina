@@ -1,8 +1,8 @@
 use crate::{
     BibliographyEntry, BibliographyFileInspection, ContentPastePlan, DocumentContext,
-    DocumentFunctionArgumentMutation, DocumentHitTarget, DocumentLinkTarget, DocumentNode,
-    DocumentNodeHierarchyDirection, DocumentNodeMovePosition, DocumentProgressiveInput,
-    DocumentReuseItem, DocumentSelectionLadderRange, DocumentSetupModel,
+    DocumentEvaluation, DocumentFunctionArgumentMutation, DocumentHitTarget, DocumentLinkTarget,
+    DocumentNode, DocumentNodeHierarchyDirection, DocumentNodeMovePosition,
+    DocumentProgressiveInput, DocumentReuseItem, DocumentSelectionLadderRange, DocumentSetupModel,
     DocumentStandaloneCopyCandidate, DocumentTarget, DocumentTargetContext,
     DocumentTargetDirection, DocumentVisualNavigationGranularity, DocumentVisualTarget,
     LinkEditorInspection, LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement,
@@ -118,6 +118,8 @@ pub(crate) enum QueryInput {
     },
     #[serde(rename = "bibliographyEntries")]
     BibliographyEntries,
+    #[serde(rename = "evaluateExpression")]
+    EvaluateExpression { expression: String },
     #[serde(rename = "inspectBibliographyFile")]
     InspectBibliographyFile { source: String },
     #[serde(rename = "documentNodes")]
@@ -503,6 +505,10 @@ pub(crate) enum SidecarResponse {
     BibliographyEntries {
         #[serde(rename = "bibliographyEntries")]
         bibliography_entries: Vec<BibliographyEntry>,
+    },
+    DocumentEvaluation {
+        #[serde(rename = "documentEvaluation")]
+        document_evaluation: DocumentEvaluation,
     },
     BibliographyFileInspection {
         #[serde(rename = "bibliographyFileInspection")]

@@ -236,6 +236,10 @@ Skills 是按需运行的可复用任务，
 - 数学公式、定理和证明。
 - 表格整理与数据表达。
 - 笔记、报告和作业整理。
+- DOI/arXiv 文献调研、证据映射与缺失引用审查。
+- 面向具体语言、学习者和打印流程的试卷、练习单与答案版。
+- 五线谱、和弦谱、歌本与其它音乐排版；谱面内容只来自用户提供的符号源。
+- 长篇笔记、手册、论文集和书籍的章节、导航、引用与分页。
 - 简历与学术履历。
 - 单页学术或研究海报。
 - 固定尺寸的社交媒体封面、卡片与轮播图。
@@ -280,14 +284,16 @@ Skills 内容遵守以下边界：
 
 - 一个可复用的 Typst 核心 Skill 提供 canonical source、workspace mutation、语法模式、
   content/str 边界、package discovery、真实 validation 与页面复核；
-  Slides、论文、定理证明、表格、图表、diagram 和伪代码等领域 Skill 组合核心能力，
+  Slides、论文、文献调研、教育、音乐、长篇、定理证明、表格、图表、diagram 和伪代码等
+  领域 Skill 组合核心能力，
   报告与作业使用核心 mode 和按需 reference，不能复制互相漂移的基础说明；
   reader-visible 参数在真实 API 接受 `content` 时使用 `[content]`，
   只有真实类型要求 `str` 时才使用字符串。
-- core 始终提供一个紧凑的常用 package capability map，
-  让会话知道 MiTeX、Theorion、Lovelace、Tablem、Lilaq 等能力存在；
-  真正选中能力后，才从 `_shared/packages/index.json` 动态读取对应 README 与 demo，
-  不能把所有 package 文档预加载进 session instructions。
+- core 只保留 package discovery contract；当前候选来自 `package.list` 对官方 Universe index 的
+  有界搜索，包括非 template package。
+  工具按 category、discipline 与 exact package name 把结果路由到领域 Skill；
+  `_shared/packages/index.json` 只维护少量固定版本、真实编译的 recipe，
+  不能把静态名单冒充当前 Universe，也不能把所有 package 文档预加载进 session instructions。
 - 始终加载的 `typst-authoring` core 不超过 10 KiB；
   只保留常用不变量、最小正确示例与动态资源路由。
   试卷选型、模板物化和其它低频流程放进按需 reference，不能回填到 core。
@@ -367,10 +373,14 @@ Agent 选择并 inspect exact `spec` 后，必须调用 `tylina_materialize_temp
 或在该工具不可用时从 workspace info 返回的受信 resource root 精确复制目录；
 所需文件进入当前 workspace、current main 选择正确且验证成功后，
 Agent 才能声称已经应用模板。
-`assignment` 先区分普通作业、练习单、测验与正式试卷；
-空 workspace 中的试卷类任务可以主动用 `exam`、`worksheet` 等词检索 Registry。
+`assignment` 处理普通课程作业；正式试卷、测验、答案版与地区化练习单进入独立
+`typst-education` Skill，先确定学习者、语言、课程、计分、答案可见性和打印流程。
+空 workspace 中的教育任务可以主动用 `exam`、`worksheet` 等词检索 Template Registry，
+也可以通过 `package.list` 搜索非模板组件。
 中文试卷在当前 catalog 返回时把 `ezexam`、`examora` 等中文候选加入 shortlist，
 但仍须 inspect exact spec，不能硬编码版本或凭包名猜 API。
+国际课程、阿拉伯语或院校专用模板只有在用户语境确实匹配时才能进入 shortlist，
+不能因为搜索结果看起来像试卷就套用其地区规范。
 模板先按语言、作品类型、当前 API、许可证、编译器兼容性、预览和所需能力筛选；
 只有多个候选都适合且能取得新鲜数据时，才把 stars 和仓库活跃度作为弱排序信号。
 stars 不能代替版本化模板内容和真实编译，也不能把实时数量固化进 Skill。
@@ -586,6 +596,12 @@ Tylina MCP 的第一阶段提供：
   每项包含真实 `ast::Heading` level、title 与一基 source location。
 - 按 workspace-relative `.typ` 路径与可选 kind filter 返回最多 256 个 provider-backed structural target，
   每项包含 kind、有界 source preview 与一基 exact location。
+- 在 current main 的成功编译 snapshot 上运行一个不超过 64 KiB 的 Typst code-mode expression；
+  复用真实 compiler world、标准库与 document introspector，返回不超过 512 KiB 的 JSON value、
+  main SHA-256 与有界 warnings。local scope 为空，不能把 source binding 隐式注入 expression。
+- 从官方 Typst Universe preview index 搜索包括非模板在内的最新 package metadata；
+  结果带 exact spec、compiler compatibility、license、provenance，
+  并通过 packaged `_shared/packages/skill-map.json` 指向相关领域 Skill 与可选 pinned recipe。
 - 从主进程共享 Template Registry 返回最新 Typst Universe template package
   与内置 Tylina Slides 主题 metadata；支持有界 query、category、discipline、offset 和 limit，
   单次最多返回 50 项，并显式标记上游不可用或单项 metadata 截断。
@@ -621,6 +637,8 @@ preview 是不可信文档内容，不能作为 provider identity 或修改授�
 Templates 工具不维护 Tylina 私有静态目录，也不在 MCP 子进程维护第二份 catalog cache。
 Template Gallery 与 Agent 共用主进程 Template Registry 的五分钟 snapshot，
 避免分页、Gallery 与 Agent 各自联网或跨页漂移。
+Package discovery 保留 official index 中的非 template entries，按 tool service 缓存十分钟；
+它不下载单项 package，也不把动态 metadata 写回 bundled Skill catalog。
 List 只读 metadata，不逐项下载 package；inspect 精确 `spec` 时才由 Tinymist
 解析 exact-version package root，并按 include 集合读取所需资源。
 Package metadata、文档、源码、图片和网络错误都视为不可信输入；

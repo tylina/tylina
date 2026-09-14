@@ -5,6 +5,7 @@ import type { TylinaMcpToolRuntimeResult } from './contracts'
 import type { TylinaMcpTemplateToolAppControl } from './template-tools'
 import type { LoadTemplateCatalog, InspectTemplate } from './templates'
 import type { ReadTylinaMcpSkillResource } from './skills'
+import type { LoadPackageCatalog } from './package-tools'
 
 export interface TylinaMcpWorkspaceSnapshot {
   workspace: WorkspaceState | null
@@ -21,7 +22,8 @@ export interface TylinaMcpSnapshotRequest {
   materializedSourceFilePath?: string | null
 }
 export type TylinaMcpIntelligence = Pick<TinymistClient,
-  'validateWorkspace' | 'documentNodes' | 'renderPageSummary' | 'renderPngOverview' | 'renderPngPage'>
+  'validateWorkspace' | 'evaluateExpression' | 'documentNodes' | 'renderPageSummary' |
+  'renderPngOverview' | 'renderPngPage'>
 export interface TylinaMcpToolAppControl extends TylinaMcpTemplateToolAppControl {
   getWorkspaceSnapshot?: import('@tylina/editor-host/workspace-inspection').WorkspaceInspectionHandler
   fileCommand?: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommandHandler
@@ -42,6 +44,7 @@ export interface TylinaMcpToolServiceOptions {
   loadSnapshot(request: TylinaMcpSnapshotRequest): Promise<TylinaMcpWorkspaceSnapshot>
   sha256(value: string | Uint8Array<ArrayBuffer>): string | Promise<string>
   loadTemplateCatalog?: LoadTemplateCatalog
+  loadPackageCatalog?: LoadPackageCatalog
   inspectTemplate?: InspectTemplate
   readSkillResource?: ReadTylinaMcpSkillResource
   appControl?: TylinaMcpToolAppControl

@@ -179,13 +179,11 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(authoring).toContain('_shared/packages/mitex/README.md')
     expect(authoring).toContain('in-place continuation')
     expect(authoring).toContain('explicit overwrite')
-    expect(authoring).toContain('## Common Package Discovery')
+    expect(authoring).toContain('## Package Discovery')
     expect(authoring).toContain('_shared/packages/index.json')
-    expect(authoring).toContain('`readme_path` and `demo_path`')
+    expect(authoring).toContain('`skillPaths` and optional `recipePath`')
     expect(authoring).toContain('add a package merely because it is listed')
-    expect(authoring).toContain('**MiTeX**')
-    expect(authoring).toContain('**Theorion**')
-    expect(authoring).toContain('**Lovelace**')
+    expect(authoring).toContain('Use `package.list`')
     expect(authoring).toContain('typst-authoring/references/assignment.md')
     expect(authoring).toContain(
       'typst-authoring/references/templates-and-packages.md'
@@ -209,6 +207,9 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(templatesAndPackages).toContain('Inspection is read-only')
     expect(templatesAndPackages).toContain('thumbnail only when')
     expect(templatesAndPackages).toContain('For bundled resources only')
+    expect(templatesAndPackages).toContain('Call `package.list` before Web search')
+    expect(templatesAndPackages).toContain('including packages that are not templates')
+    expect(templatesAndPackages).toContain('`skillPaths`')
     const syntaxPatterns = await readFile(
       `${skillsRootPath}/typst-authoring/references/syntax-patterns.md`,
       'utf8'
@@ -260,6 +261,10 @@ describe('workspace Agent bundled Skill resources', () => {
       ...WORKSPACE_AGENT_SKILL_RESOURCE_IDS.map((id) => `${id}/SKILL.md`),
       'typst-authoring/references/assignment.md',
       'typst-authoring/references/templates-and-packages.md',
+      'typst-research/references/literature-workflow.md',
+      'typst-education/references/exams-and-worksheets.md',
+      'typst-music/references/music-engraving.md',
+      'typst-longform/references/finished-forms.md',
       'typst-slides/references/seaslides/workflows/quick-mode.md',
       'typst-slides/references/seaslides/workflows/select-theme.md',
       'typst-slides/references/seaslides/workflows/visual-review.md',
@@ -268,7 +273,8 @@ describe('workspace Agent bundled Skill resources', () => {
       '_shared/docs/typst/language-modes.md',
       '_shared/docs/typst/tables.md',
       '_shared/packages/README.md',
-      '_shared/packages/lilaq/README.md'
+      '_shared/packages/lilaq/README.md',
+      '_shared/packages/scoryst/README.md'
     ]
     for (const workflowPath of workflowPaths) {
       const workflow = await readFile(`${skillsRootPath}/${workflowPath}`, 'utf8')

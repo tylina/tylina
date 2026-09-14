@@ -82,6 +82,9 @@ fn run_query(
                 bibliography_entries,
             })
         }
+        QueryInput::EvaluateExpression { expression } => Ok(SidecarResponse::DocumentEvaluation {
+            document_evaluation: snapshot.evaluate_expression(&expression)?,
+        }),
         QueryInput::CompileToIncrementalSvgFrame {
             document_target_probe,
             ..
@@ -410,6 +413,13 @@ impl ServeSession {
         match query {
             QueryInput::ValidateWorkspace => {
                 unreachable!("workspace validation is resolved before the query match")
+            }
+            QueryInput::EvaluateExpression { expression } => {
+                Ok(SidecarResponse::DocumentEvaluation {
+                    document_evaluation: self
+                        .current_snapshot()?
+                        .evaluate_expression(&expression)?,
+                })
             }
             QueryInput::CompileToSvgPages => rendered_svg_pages_response(self.current_snapshot()?),
             QueryInput::RenderPngPage { page_index, ppi } => {

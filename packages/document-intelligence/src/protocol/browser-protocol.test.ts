@@ -43,6 +43,34 @@ test('the shared client converts UTF-16 requests and UTF-8 provider replies', as
   client.dispose()
 })
 
+test('the shared client preserves bounded Typst evaluation values', async () => {
+  const workspace = createWorkspaceState({
+    rootPath: '/project',
+    mainFilePath: '/project/main.typ',
+    files: { '/project/main.typ': '= Main' }
+  })
+  const request = vi.fn(async (_request: ReturnType<typeof createSidecarRequest>) => ({
+    documentEvaluation: {
+      value: [{ func: 'text', text: 'Main' }],
+      warnings: ['Example warning']
+    }
+  }))
+  const client = createTinymistClient({ request, dispose() {} })
+
+  await expect(client.evaluateExpression({
+    workspace,
+    expression: 'query(heading).map(it => it.body)'
+  })).resolves.toEqual({
+    value: [{ func: 'text', text: 'Main' }],
+    warnings: ['Example warning']
+  })
+  expect(request.mock.calls[0]![0].query).toEqual({
+    kind: 'evaluateExpression',
+    expression: 'query(heading).map(it => it.body)'
+  })
+  client.dispose()
+})
+
 test('browser protocol cannot accept disk-only diagnostics without a native ownership policy', () => {
   const workspace = createWorkspaceState({
     rootPath: '/project', mainFilePath: '/project/main.typ', rootAccess: 'filesystem',

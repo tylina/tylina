@@ -9,6 +9,7 @@ import type {
   BibliographyFileInspection,
   ContentPastePlan,
   DocumentContext,
+  DocumentEvaluation,
   DocumentHitTarget,
   DocumentLinkTarget,
   DocumentNode,
@@ -124,6 +125,10 @@ export interface DocumentIntelligenceService {
     ppi: number
   }, signal?: AbortSignal): Promise<RenderedPngOverview>
   bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
+  evaluateExpression(request: {
+    workspace: WorkspaceState
+    expression: string
+  }, signal?: AbortSignal): Promise<DocumentEvaluation>
   inspectBibliographyFile(
     request: InspectBibliographyFileRequest
   ): Promise<BibliographyFileInspection>
@@ -287,6 +292,10 @@ export function createDocumentIntelligenceService(
 
     async bibliographyEntries(request) {
       return client.bibliographyEntries({ workspace: request.workspace })
+    },
+
+    async evaluateExpression(request, signal) {
+      return client.evaluateExpression(request, signal)
     },
 
     async inspectBibliographyFile(request) {

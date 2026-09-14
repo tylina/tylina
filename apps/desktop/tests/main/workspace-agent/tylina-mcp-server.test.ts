@@ -69,6 +69,12 @@ describe('Tylina MCP server', () => {
           mainFile: 'main.typ'
         })
       ),
+      evaluateDocument: vi.fn(async () => ({
+        valid: true as const,
+        mainFile: 'main.typ',
+        mainFileSha256: 'source-sha256',
+        value: 2
+      })),
       documentOutline: vi.fn(async () => ({
         valid: true as const,
         mainFile: 'main.typ',
@@ -186,6 +192,17 @@ describe('Tylina MCP server', () => {
         ],
         unchangedFiles: [],
         avoidedConflicts: ['demo.typ']
+      })),
+      listPackages: vi.fn(async () => ({
+        available: true as const,
+        source: 'typst-universe' as const,
+        sourceUrl: 'https://packages.typst.org/preview/index.json',
+        catalogCount: 1,
+        matchedCount: 1,
+        offset: 0,
+        limit: 12,
+        returnedCount: 1,
+        packages: []
       })),
       readSkillResource: vi.fn(async () => ({
         available: true as const,

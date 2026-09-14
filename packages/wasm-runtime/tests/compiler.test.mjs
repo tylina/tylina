@@ -134,6 +134,29 @@ test('real WASM reads included source, data bytes, and image resources', (t) => 
   assert.equal(result.pages.length, 1)
 })
 
+test('real WASM evaluates Typst against the compiled document and workspace', (t) => {
+  const compiler = createCompiler(t)
+  const source = '= First\n\n#pagebreak()\n\n= Second\n'
+  const result = query(compiler, source, {
+    kind: 'evaluateExpression',
+    expression: '(headings: query(heading).map(it => it.body), data: read("data.txt"))'
+  }, 1, {
+    resources: [{
+      path: '/project/data.txt',
+      contentsBase64: Buffer.from('workspace data').toString('base64')
+    }]
+  })
+  assert.deepEqual(result.documentEvaluation, {
+    value: {
+      headings: [
+        { func: 'text', text: 'First' },
+        { func: 'text', text: 'Second' }
+      ],
+      data: 'workspace data'
+    }
+  })
+})
+
 test('WASM discovers a computed package import and compiles after the host supplies its bytes', (t) => {
   const compiler = createCompiler(t)
   const source = '#let dep = "@preview/tylina-fixture:1.0.0"\n#import dep: message\n#message'

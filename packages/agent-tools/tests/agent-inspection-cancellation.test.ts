@@ -17,13 +17,53 @@ function setup() {
 }
 
 test.each([
-  ['tylina_validate_document', {}], ['tylina_document_outline', {}], ['tylina_semantic_targets', {}],
+  ['tylina_validate_document', {}], ['tylina_evaluate_document', { expression: '1 + 1' }],
+  ['tylina_document_outline', {}], ['tylina_semantic_targets', {}],
   ['tylina_render_summary', {}], ['tylina_render_overview', {}], ['tylina_render_page', { page: 1 }]
 ] as const)('cancelling the main lookup for %s prevents snapshot loading and compilation', async (name, args) => {
   const { controller, loadSnapshot, validateWorkspace, getCurrentMainFile, registry } = setup()
   getCurrentMainFile.mockImplementationOnce(async () => { controller.abort(new Error('Agent stopped')); return { kind: 'get-current-main-file', mainFile: 'main.typ' } })
   await expect(registry.call(name, args, { signal: controller.signal })).rejects.toThrow('Agent stopped')
   expect(loadSnapshot).not.toHaveBeenCalled(); expect(validateWorkspace).not.toHaveBeenCalled()
+})
+
+test('document eval uses the canonical snapshot and returns a source receipt', async () => {
+  const workspace = createWorkspaceState({
+    rootPath: '/project',
+    mainFilePath: '/project/main.typ',
+    files: { '/project/main.typ': '= Main' }
+  })
+  const evaluateExpression = vi.fn(async () => ({ value: 4 }))
+  const service = createTylinaMcpToolService({
+    rootPath: workspace.rootPath,
+    mainFilePath: workspace.mainFilePath,
+    sha256: async () => 'hash',
+    loadSnapshot: async () => ({
+      workspace,
+      mainFileRelativePath: 'main.typ',
+      mainFileSha256: 'hash',
+      sourceFileCount: 1,
+      resourceFileCount: 0
+    }),
+    intelligence: { evaluateExpression } as unknown as TylinaMcpIntelligence
+  })
+  const result = await createTylinaToolRegistry(service).call(
+    'tylina_evaluate_document',
+    { expression: '2 + 2' }
+  )
+
+  expect(evaluateExpression).toHaveBeenCalledWith({
+    workspace,
+    expression: '2 + 2'
+  }, undefined)
+  expect(result).toMatchObject({
+    structuredContent: {
+      valid: true,
+      mainFile: 'main.typ',
+      mainFileSha256: 'hash',
+      value: 4
+    }
+  })
 })
 
 test('a cancelled validation is not returned as a successful receipt or an invalid-document diagnostic', async () => {

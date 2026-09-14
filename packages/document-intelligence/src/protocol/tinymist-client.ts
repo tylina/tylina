@@ -22,6 +22,7 @@ import {
   expectBibliographyEntries,
   expectBibliographyFileInspection,
   expectContentPastePlan,
+  expectDocumentEvaluation,
   expectDocumentLinkTarget,
   expectDocumentNodes,
   expectDocumentReuseItems,
@@ -144,6 +145,14 @@ export function createTinymistClient(
     async bibliographyEntries({ workspace }) {
       const response = await runQuery(workspace, { kind: 'bibliographyEntries' })
       return expectBibliographyEntries(response)
+    },
+
+    async evaluateExpression({ workspace, expression }, signal) {
+      const response = await runQuery(workspace, {
+        kind: 'evaluateExpression',
+        expression
+      }, signal)
+      return expectDocumentEvaluation(response)
     },
 
     async inspectBibliographyFile({ workspace, source }) {

@@ -61,11 +61,41 @@ export const SKILLS_EN = {
     'Develop evidence-aligned claims, structure, citations, and presentation.',
   'agent.skill.write-academic-paper.prompt':
     'Create or improve an academic paper for this contribution and audience: ',
+  'agent.skill.research-literature.title': 'Research literature',
+  'agent.skill.research-literature.description':
+    'Build a traceable evidence set and audit every citation and claim.',
+  'agent.skill.research-literature.prompt':
+    'Research this question and connect each claim to inspected evidence: ',
+  'agent.skill.audit-citations.title': 'Audit citations',
+  'agent.skill.audit-citations.description':
+    'Find missing, duplicate, unsupported, stale, or unresolved references.',
+  'agent.skill.audit-citations.prompt':
+    'Audit the citations and claim support in this document without inventing sources. ',
   'agent.skill.write-assignment.title': 'Write an assignment',
   'agent.skill.write-assignment.description':
     'Create clear coursework with explicit objectives, requirements, and structure.',
   'agent.skill.write-assignment.prompt':
     'Create or improve an assignment for these learners and objectives: ',
+  'agent.skill.create-exam.title': 'Create an exam or worksheet',
+  'agent.skill.create-exam.description':
+    'Design a usable assessment for a specific learner, locale, and print workflow.',
+  'agent.skill.create-exam.prompt':
+    'Create an exam or worksheet for these learners and requirements: ',
+  'agent.skill.review-exam.title': 'Review an exam or worksheet',
+  'agent.skill.review-exam.description':
+    'Check correctness, coverage, scoring, answer leakage, accessibility, and print layout.',
+  'agent.skill.review-exam.prompt':
+    'Review this exam or worksheet against its objectives and delivery requirements: ',
+  'agent.skill.engrave-music.title': 'Engrave music notation',
+  'agent.skill.engrave-music.description':
+    'Render supplied notation faithfully without guessing musical content.',
+  'agent.skill.engrave-music.prompt':
+    'Engrave this supplied notation and verify every affected system or page: ',
+  'agent.skill.write-book.title': 'Write a book or manual',
+  'agent.skill.write-book.description':
+    'Structure a long document with reusable chapters, navigation, references, and pagination.',
+  'agent.skill.write-book.prompt':
+    'Create or improve this long-form Typst document for the stated audience and output: ',
   'agent.skill.quick-slides.title': 'Create slides quickly',
   'agent.skill.quick-slides.description':
     'Turn content into verified slides using one bundled theme with minimal planning.',
@@ -201,10 +231,28 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.write-academic-paper.description':
     '围绕证据组织论点、结构、引用与读者呈现。',
   'agent.skill.write-academic-paper.prompt': '为以下贡献与读者撰写或改进学术论文：',
+  'agent.skill.research-literature.title': '开展文献调研',
+  'agent.skill.research-literature.description': '建立可追溯的证据集，并审查每条引用和论断。',
+  'agent.skill.research-literature.prompt': '围绕这个问题调研，并把每条论断连接到已核查的证据：',
+  'agent.skill.audit-citations.title': '审查引用',
+  'agent.skill.audit-citations.description': '找出缺失、重复、无支撑、陈旧或无法解析的引用。',
+  'agent.skill.audit-citations.prompt': '审查这份文档的引用与论断支撑，不要虚构来源：',
   'agent.skill.write-assignment.title': '撰写作业',
   'agent.skill.write-assignment.description':
     '围绕明确的学习目标、要求与结构设计课程作业。',
   'agent.skill.write-assignment.prompt': '为以下学习者与目标撰写或改进课程作业：',
+  'agent.skill.create-exam.title': '创建试卷或练习单',
+  'agent.skill.create-exam.description': '针对具体学习者、地区规范和打印流程设计可用的测评材料。',
+  'agent.skill.create-exam.prompt': '根据以下学习者和要求创建一份试卷或练习单：',
+  'agent.skill.review-exam.title': '审阅试卷或练习单',
+  'agent.skill.review-exam.description': '检查正确性、覆盖度、计分、答案泄漏、无障碍与打印版式。',
+  'agent.skill.review-exam.prompt': '根据学习目标与交付要求审阅这份试卷或练习单：',
+  'agent.skill.engrave-music.title': '排版乐谱',
+  'agent.skill.engrave-music.description': '忠实渲染给定谱面，不猜测音高、节奏、歌词或和声。',
+  'agent.skill.engrave-music.prompt': '忠实排版以下乐谱，并检查所有受影响的乐行或页面：',
+  'agent.skill.write-book.title': '撰写书籍或手册',
+  'agent.skill.write-book.description': '用可复用章节、导航、引用与分页组织长篇文档。',
+  'agent.skill.write-book.prompt': '为指定读者和成品形式创建或改进这份长篇 Typst 文档：',
   'agent.skill.quick-slides.title': '快速创建幻灯片',
   'agent.skill.quick-slides.description': '用一个内置主题快速把内容变成经过验证的幻灯片。',
   'agent.skill.quick-slides.prompt': '快速把以下内容制作成简洁且通过编译验证的演示文稿：',

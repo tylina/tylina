@@ -2,6 +2,7 @@ import { EngineOperationCancelled } from '@tylina/document-intelligence/protocol
 import { DOCUMENT_NODE_KINDS, type DocumentNode, type DocumentNodeKind, type WorkspaceDiagnostic } from '@tylina/document-intelligence'
 import { createWorkspacePathExtension } from '@tylina/editor-host/workspace-path'
 import { createTylinaMcpTemplateToolMethods } from './template-tools'
+import { createTylinaMcpPackageToolMethods } from './package-tools'
 import { createTylinaMcpDisplayRelativePath, resolveTylinaMcpSourceFilePath, resolveTylinaMcpWorkspaceRelativePath } from './workspace-paths'
 import { decodeImageBase64 } from './image-bytes'
 import type { TylinaMcpToolServiceOptions, TylinaMcpSnapshotRequest } from './ports'
@@ -43,7 +44,8 @@ export const MIN_MCP_OVERVIEW_PPI = 36
 export const MAX_MCP_OVERVIEW_PPI = 72
 
 export function createTylinaMcpToolService({
-  rootPath, mainFilePath, intelligence, loadTemplateCatalog, inspectTemplate, readSkillResource,
+  rootPath, mainFilePath, intelligence, loadTemplateCatalog, loadPackageCatalog,
+  inspectTemplate, readSkillResource,
   appControl, skillsRootPath = null, bundledSlideThemesRoot = null, loadSnapshot: loadWorkspaceSnapshot, sha256,
   dispose
 }: TylinaMcpToolServiceOptions): TylinaMcpToolService {
@@ -56,6 +58,10 @@ export function createTylinaMcpToolService({
     appControl,
     loadTemplateCatalog,
     inspectTemplate
+  })
+  const packageTools = createTylinaMcpPackageToolMethods({
+    loadPackageCatalog,
+    readSkillResource: loadSkillResource
   })
   const loadSnapshot = async (request: TylinaMcpSnapshotRequest) => {
     request.signal?.throwIfAborted()
@@ -80,6 +86,7 @@ export function createTylinaMcpToolService({
   })
   return {
     ...templateTools,
+    ...packageTools,
     ...(appControl?.fileCommand ? { fileCommand: appControl.fileCommand.bind(appControl) } : {}),
     async presenterControl(command, signal) {
       if (!appControl?.presenterControl) throw new Error('Presenter is unavailable in this host')
@@ -239,6 +246,39 @@ export function createTylinaMcpToolService({
           ...(diagnostics.length > 0 ? { diagnostics } : {}),
           ...(diagnosticCount > 0 ? { diagnosticCount } : {}),
           ...(diagnosticsTruncated ? { diagnosticsTruncated: true } : {})
+        }
+      } catch (error) {
+        if (error instanceof EngineOperationCancelled) throw error
+        return {
+          valid: false,
+          mainFile: snapshot.mainFileRelativePath,
+          error: formatToolError(error)
+        }
+      } finally { signal?.throwIfAborted() }
+    },
+
+    async evaluateDocument({ expression }, signal) {
+      const snapshot = await loadCurrentSnapshot(signal)
+      if (
+        !snapshot.workspace ||
+        !snapshot.mainFileRelativePath ||
+        !snapshot.mainFileSha256
+      ) {
+        return missingMainResult(snapshot.mainFileRelativePath)
+      }
+      try {
+        const evaluation = await intelligence.evaluateExpression({
+          workspace: snapshot.workspace,
+          expression
+        }, signal)
+        return {
+          valid: true,
+          mainFile: snapshot.mainFileRelativePath,
+          mainFileSha256: snapshot.mainFileSha256,
+          value: evaluation.value,
+          ...(evaluation.warnings?.length
+            ? { warnings: evaluation.warnings }
+            : {})
         }
       } catch (error) {
         if (error instanceof EngineOperationCancelled) throw error

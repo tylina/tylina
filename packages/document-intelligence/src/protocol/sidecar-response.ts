@@ -1,6 +1,7 @@
 import type {
   ContentPastePlan,
   DocumentContext,
+  DocumentEvaluation,
   DocumentHitTarget,
   DocumentNode,
   DocumentReuseItem,
@@ -56,6 +57,38 @@ export interface RenderedSelectionBoxResponseItem {
 }
 
 export { expectWorkspaceValidation } from './workspace-validation-response'
+
+export function expectDocumentEvaluation(response: unknown): DocumentEvaluation {
+  if (!isRecord(response) || !isRecord(response.documentEvaluation)) {
+    throw new Error('Tinymist sidecar response did not include a document evaluation')
+  }
+  const evaluation = response.documentEvaluation
+  if (!isJsonValue(evaluation.value)) {
+    throw new Error('Tinymist sidecar returned an invalid document evaluation value')
+  }
+  if (
+    evaluation.warnings !== undefined &&
+    (!Array.isArray(evaluation.warnings) ||
+      evaluation.warnings.some((warning) => typeof warning !== 'string'))
+  ) {
+    throw new Error('Tinymist sidecar returned invalid document evaluation warnings')
+  }
+  return {
+    value: evaluation.value,
+    ...(evaluation.warnings?.length ? { warnings: evaluation.warnings } : {})
+  }
+}
+
+function isJsonValue(value: unknown): value is DocumentEvaluation['value'] {
+  if (
+    value === null ||
+    typeof value === 'boolean' ||
+    typeof value === 'string'
+  ) return true
+  if (typeof value === 'number') return Number.isFinite(value)
+  if (Array.isArray(value)) return value.every(isJsonValue)
+  return isRecord(value) && Object.values(value).every(isJsonValue)
+}
 
 export function expectTheoremInsertionInspection(
   response: unknown
