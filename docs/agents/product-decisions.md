@@ -334,6 +334,10 @@ Theorion 环境工具维护上游 0.6.0 的 frame、proof/result 与 callout cat
 
 已采纳:
 
+- Document 中输入 `$` 打开当前 caret 的 inline Source Lens，并自动配对为 `$|$`；
+  用户直接输入 `alpha`、`frac(...)` 和 `#...` 等 Typst math source，
+  Monaco 原生处理 Left/Right、selection、Backspace、IME、completion 与 local undo。
+  预览来自真实 Typst compile，只有当前 Lens 显示编辑框，不为每个 atom 或 slot 叠加边框；
 - MathLive 视觉公式工具只持有临时 LaTeX input，通过统一 MiTeX/Tylax provider policy、真实 Typst preview 与 canonical source transaction 插入；
   第一版是 insert-only，不把 MathLive state 写入文档；
 - Table builder 同时覆盖新建和 provider 能稳定识别的已有原生 table，
@@ -378,6 +382,10 @@ Theorion 环境工具维护上游 0.6.0 的 frame、proof/result 与 callout cat
 - Plot builder: 依赖表达式、数据、坐标轴和 CeTZ/plot package 版本；
 - CeTZ/Fletcher/Feynman: 交互复杂，source round-trip 成本高；
 - Whiteboard/Excalidraw: 如果只输出图片，会削弱 Typst source 可编辑性。
+
+当前不采纳依赖 vendored/patched Typst engine、私有公式 IR 或 Python desktop runtime 的结构槽位编辑器。
+参考项目只能提供交互证据；不能复制 GPL 实现，也不能让 Tylina 为公式维护第二份 canonical state。
+结构化原位编辑若重启评估，必须先有 Native 与 Web/WASM 共用的 upstream source-backed semantic contract。
 
 初步建议: 公式与表格按已确认纵向切片推进；Matrix 可在这些工具之后单独评估，其它后置。
 

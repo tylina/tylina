@@ -147,6 +147,29 @@ Tylina Web 复用自己的 Document-first renderer 与编译语义；Electron �
 这些是后置工具候选，不是 Core MVP 清单。Hilbert 的 PDF surrounding-word click-to-source 属于可见文本匹配，不能进入 Tylina；
 其巨型 `App.tsx` 和大量专用 builder 也不是 Tylina 的核心架构参考。
 
+### TypFormula
+
+位置: `local/TypFormula`；研究 checkout 固定在
+`45091ea9879bedb0db77993dcbd5d7a86dac02d7`，上游为
+`https://github.com/Chenyang-Wang-1999/TypFormula`，代码采用 GPL-2.0-or-later。
+
+可借鉴的是经过真实按键和 round-trip 测试的交互分层：
+
+- source spelling、box shape 与 caret/editing rules 分开；
+- 可达 stop 属于当前实例的 source-backed hole，不是静态 shape 的属性；
+- 同一时刻只有一个公式编辑 owner，输入状态不等待排版刷新；
+- 分式、根式、scripts、matrix 与宏实参分别验证导航、撤销和回写。
+
+这些概念只能用于独立设计和黑盒对照，不能复制实现。
+TypFormula 使用 Python/PyQt 前端、GPL 结构编辑 core、vendored Typst engine patches 与自定义投影 IR；
+其反斜杠 command mode 也不是 Typst-native source input。
+Tylina 不引入这些 runtime、代码或引擎补丁，不把结构槽位另立为 canonical document state。
+
+Tylina 当前公式主路径仍是原生 Typst Source Lens：用户输入 `alpha` 等 Typst 拼写，
+Monaco 持有 caret、selection、IME 与 undo，真实编译只负责预览和确认。
+只有未来 Tinymist/Typst 能在 Native 与 Web/WASM 共同提供稳定、source-backed 的 slot/target contract，
+并通过普通 package、macro、失败 source 与 round-trip 验收，才重新评估结构化原位公式编辑。
+
 ### Typora
 
 仓库内截图位于 `local/images`。参考内容优先、Zen chrome、recent documents、title popover 和低打扰侧栏。不要逐像素复制，也不要把 Markdown 的一一对应假设套到 Typst。
