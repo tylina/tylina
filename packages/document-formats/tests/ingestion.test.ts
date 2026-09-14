@@ -2,6 +2,7 @@ import { strToU8, zipSync } from 'fflate'
 import { describe, expect, test } from 'vitest'
 
 import { ingestSourceDocument } from '../src/ingestion/index'
+import { ingestPdf, type PdfOcrProvider } from '../src/ingestion/pdf'
 
 describe('portable source document ingestion', () => {
   test('extracts semantic Word paragraphs and tables from OOXML', async () => {
@@ -157,6 +158,79 @@ describe('portable source document ingestion', () => {
     expect(mixed.warnings).toContainEqual(expect.objectContaining({
       code: 'pdf-page-without-text',
       page: 2
+    }))
+  })
+
+  test('OCRs only missing PDF pages, preserves page order, and records provenance', async () => {
+    const recognized: number[] = []
+    const provider: PdfOcrProvider = {
+      provider: 'test-ocr',
+      providerVersion: '1.0.0',
+      async recognize(_image, context) {
+        recognized.push(context.page)
+        return { text: 'Recovered scan text.', confidence: 91 }
+      },
+      async terminate() {}
+    }
+
+    const result = await ingestPdf(createPdfPages(['Readable evidence.', '']), {
+      ocr: { mode: 'missing-pages', languages: ['eng'] }
+    }, {
+      createOcrProvider: async () => provider
+    })
+
+    expect(recognized).toEqual([2])
+    expect(result.markdown.indexOf('Readable evidence.')).toBeLessThan(
+      result.markdown.indexOf('Recovered scan text.')
+    )
+    expect(result.requiresOcr).toBe(false)
+    expect(result.ocr).toEqual({
+      provider: 'test-ocr',
+      providerVersion: '1.0.0',
+      languages: ['eng'],
+      rasterPpi: 144,
+      attemptedPages: 1,
+      recognizedPages: 1,
+      averageConfidence: 91
+    })
+    expect(result.warnings).toContainEqual(expect.objectContaining({
+      code: 'pdf-page-ocr-recognized',
+      page: 2,
+      confidence: 91
+    }))
+    expect(result.warnings).not.toContainEqual(expect.objectContaining({
+      code: 'pdf-ocr-required'
+    }))
+  })
+
+  test('bounds OCR work and continues to report pages left unresolved', async () => {
+    let calls = 0
+    const provider: PdfOcrProvider = {
+      provider: 'test-ocr',
+      providerVersion: '1.0.0',
+      async recognize() {
+        calls += 1
+        return { text: 'One recovered page.', confidence: 80 }
+      },
+      async terminate() {}
+    }
+
+    const result = await ingestPdf(createPdfPages(['', '']), {
+      ocr: { mode: 'missing-pages', languages: ['eng'], maxPages: 1 }
+    }, {
+      createOcrProvider: async () => provider
+    })
+
+    expect(calls).toBe(1)
+    expect(result.requiresOcr).toBe(true)
+    expect(result.warnings).toContainEqual(expect.objectContaining({
+      code: 'pdf-ocr-page-budget-exceeded',
+      page: 2,
+      limit: 1
+    }))
+    expect(result.warnings).toContainEqual(expect.objectContaining({
+      code: 'pdf-ocr-required',
+      count: 1
     }))
   })
 

@@ -331,8 +331,9 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
 - [ ] 继续参考 Tinymist 完成 on-enter、lint、resource drop 与文件选择导入，避免前端复制 Typst 语义。
 - [ ] 为 Import Content 增加真实 TeX parser/converter；
       未接入前 TeX 解释必须明确 unavailable，不能用正则或原文回贴冒充转换。
-- [ ] 为 PDF 扫描页接入可取消、有资源预算和 provenance 的 Web-compatible OCR provider；
-      为 DOCX/PPTX/XLSX 补图片、图表、Office 公式和其它 embedded resources 的受控导入事务。
+- [ ] 为 DOCX/PPTX/XLSX 补图片、图表、Office 公式和其它 embedded resources 的受控导入事务。
+- [ ] 用 packaged Electron 和真实中英日扫描文档验收 PDF OCR 的取消、缓存、低置信度、
+      大页像素预算和多页内存；Web 的真实英文 raster-only 回归不能替代桌面与 CJK 验收。
 - [ ] 用 CJK、math、table、code、image、font、package 与多页 fixture 验收 PDF/PNG/SVG/HTML/Markdown/TeX/Text/Query 输出质量、错误提示和命名覆盖。
       同时用 PowerPoint 与 LibreOffice 验收 Visual/Editable PPTX 的 notes、字体替换、链接、
       mixed page size、SVG fallback 与 Experimental 警告；浏览器 OOXML structure 回归不能替代真实客户端。

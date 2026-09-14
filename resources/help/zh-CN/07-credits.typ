@@ -172,6 +172,30 @@ Electron 提供桌面运行环境、窗口、菜单、对话框与应用打包�
 
 *许可证：* #link("https://github.com/asnunes/mathml-to-latex/blob/main/LICENSE.md")[MIT]
 
+=== #link("https://github.com/mozilla/pdf.js")[PDF.js 6.3.289]
+
+由 Mozilla 与其他贡献者开发，用于提取 PDF 文字层，并把扫描页渲染给本机识别器。
+
+*许可证：* #link("https://github.com/mozilla/pdf.js/blob/master/LICENSE")[Apache-2.0]
+
+=== #link("https://github.com/naptha/tesseract.js")[Tesseract.js 与 Tesseract.js Core 7.0.0]
+
+由 Tesseract.js 作者与其他贡献者开发，通过 WebAssembly 在本机识别 PDF 扫描页。
+
+*许可证：* #link("https://github.com/naptha/tesseract.js/blob/master/LICENSE.md")[Apache-2.0]
+
+=== #link("https://github.com/naptha/tessdata")[Tesseract.js 语言数据 1.0.0]
+
+内置的英语、简体中文、繁体中文和日语模型为 OCR 提供语言数据。
+
+*许可证：* #link("https://www.npmjs.com/package/@tesseract.js-data/eng")[MIT]
+
+=== #link("https://github.com/Brooooooklyn/canvas")[\@napi-rs/canvas 1.0.9]
+
+由 Brooooooklyn 与其他贡献者开发，用于在 Node 宿主中为本机 OCR 渲染 PDF 页面。
+
+*许可证：* #link("https://github.com/Brooooooklyn/canvas/blob/main/LICENSE")[MIT]
+
 == 图表
 
 === #link("https://github.com/varkor/quiver")[Quiver 1.6.0]

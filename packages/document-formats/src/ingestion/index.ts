@@ -8,6 +8,8 @@ export interface SourceIngestionWarning {
   count?: number
   limit?: number
   label?: string
+  confidence?: number
+  provider?: string
 }
 
 export interface SourceIngestionReceipt {
@@ -20,6 +22,7 @@ export interface SourceIngestionReceipt {
   sheetCount?: number
   textCharacters: number
   requiresOcr: boolean
+  ocr?: import('./pdf-ocr').PdfOcrReceipt
 }
 
 export interface SourceIngestionResult {
@@ -32,11 +35,26 @@ export interface IngestSourceDocumentRequest {
   name: string
   bytes: Uint8Array<ArrayBuffer>
   signal?: AbortSignal
+  ocr?: import('./pdf-ocr').PdfOcrOptions
+  onProgress?(progress: import('./pdf-ocr').PdfOcrProgress): void
 }
+
+export {
+  createBundledPdfOcrRuntimeAssets,
+  PDF_OCR_LANGUAGE_CODES
+} from './pdf-ocr'
+export type {
+  PdfOcrLanguage,
+  PdfOcrOptions,
+  PdfOcrProgress,
+  PdfOcrReceipt,
+  PdfOcrRuntimeAssets
+} from './pdf-ocr'
 
 import { OfficeArchive } from './archive'
 import { ingestDocx } from './docx'
 import { ingestPdf } from './pdf'
+import type { PdfOcrReceipt } from './pdf-ocr'
 import { ingestPptx } from './pptx'
 import { ingestXlsx } from './xlsx'
 
@@ -56,10 +74,16 @@ export async function ingestSourceDocument(
   let slideCount: number | undefined
   let sheetCount: number | undefined
   let requiresOcr = false
+  let ocr: PdfOcrReceipt | undefined
 
   if (format === 'pdf') {
-    const result = await ingestPdf(request.bytes, request.signal)
+    const result = await ingestPdf(request.bytes, {
+      signal: request.signal,
+      ocr: request.ocr,
+      onOcrProgress: request.onProgress
+    })
     ;({ markdown, warnings, pageCount, requiresOcr } = result)
+    if (result.ocr) ocr = result.ocr
   } else {
     const archive = new OfficeArchive(request.bytes)
     if (format === 'docx') {
@@ -87,7 +111,8 @@ export async function ingestSourceDocument(
       slideCount,
       sheetCount,
       textCharacters: markdown.length,
-      requiresOcr
+      requiresOcr,
+      ...(ocr ? { ocr } : {})
     }
   }
 }

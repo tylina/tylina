@@ -1,18 +1,31 @@
 import type { JSX } from 'react'
 import IconAlertTriangle from '@tabler/icons-react/dist/esm/icons/IconAlertTriangle.mjs'
 import IconFileDescription from '@tabler/icons-react/dist/esm/icons/IconFileDescription.mjs'
+import IconScanLetterT from '@tabler/icons-react/dist/esm/icons/IconScanLetterT.mjs'
 import type { AppLocale } from '@tylina/editor-host/locale'
 import type {
+  PdfOcrLanguage,
+  PdfOcrProgress,
   SourceIngestionResult,
   SourceIngestionWarning
 } from '@tylina/document-formats/ingestion'
 
+export interface SourceDocumentOcrControl {
+  languages: readonly PdfOcrLanguage[]
+  pending: boolean
+  progress?: PdfOcrProgress
+  onLanguagesChange(languages: PdfOcrLanguage[]): void
+  onRecognize(): void
+}
+
 export function SourceDocumentReport({
   ingestion,
-  locale
+  locale,
+  ocrControl
 }: {
   ingestion: SourceIngestionResult
   locale: AppLocale
+  ocrControl?: SourceDocumentOcrControl
 }): JSX.Element {
   const receipt = ingestion.receipt
   const unit = receipt.pageCount !== undefined
@@ -44,6 +57,12 @@ export function SourceDocumentReport({
           SHA-256 {receipt.sourceSha256.slice(0, 12)}…
         </code>
       </div>
+      {receipt.ocr ? (
+        <div className="contentImportOcrReceipt" title={receipt.ocr.modelVersion}>
+          <IconScanLetterT size={15} stroke={1.7} />
+          <span>{formatOcrReceipt(receipt.ocr, locale)}</span>
+        </div>
+      ) : null}
       {receipt.requiresOcr ? (
         <p>
           <IconAlertTriangle size={15} stroke={1.8} />
@@ -51,6 +70,38 @@ export function SourceDocumentReport({
             ? '部分页面没有可提取的文字层，需要 OCR 后才能导入其内容。'
             : 'Some pages have no extractable text layer and require OCR before their content can be imported.'}</span>
         </p>
+      ) : null}
+      {receipt.requiresOcr && ocrControl ? (
+        <div className="contentImportOcrControls">
+          <div>
+            <select
+              aria-label={locale === 'zh-CN' ? 'OCR 语言' : 'OCR languages'}
+              value={ocrControl.languages.join('+')}
+              disabled={ocrControl.pending}
+              onChange={(event) => ocrControl.onLanguagesChange(
+                parseLanguagePreset(event.currentTarget.value)
+              )}
+            >
+              <option value="eng">English</option>
+              <option value="chi_sim+eng">简体中文 + English</option>
+              <option value="chi_tra+eng">繁體中文 + English</option>
+              <option value="jpn+eng">日本語 + English</option>
+            </select>
+            <button
+              type="button"
+              disabled={ocrControl.pending}
+              onClick={ocrControl.onRecognize}
+            >
+              <IconScanLetterT size={15} stroke={1.8} />
+              {ocrControl.pending
+                ? formatOcrProgress(ocrControl.progress, locale)
+                : locale === 'zh-CN' ? '识别扫描页' : 'Recognize scanned pages'}
+            </button>
+          </div>
+          <small>{locale === 'zh-CN'
+            ? '识别在此设备上完成；内置语言模型首次使用后会由浏览器缓存。请核对公式和低置信度文字。'
+            : 'Recognition stays on this device; bundled language models are cached after first use. Verify formulas and low-confidence text.'}</small>
+        </div>
       ) : null}
       {ingestion.warnings.length > 0 ? (
         <details>
@@ -115,12 +166,63 @@ function localizedWarning(warning: SourceIngestionWarning, locale: AppLocale): s
     case 'xlsx-columns-truncated':
       return `超过 ${warning.limit ?? 0} 列的工作表数据已省略。`
     case 'pdf-page-without-text':
-      return `PDF 第 ${warning.page ?? '?'} 页没有可提取的文字层。`
+      return `PDF 第 ${warning.page ?? '?'} 页没有可提取或可识别的文字。`
     case 'pdf-ocr-required':
-      return `${count} 个 PDF 页面需要另行进行 OCR。`
+      return `${count} 个 PDF 页面仍需 OCR 或人工转写。`
+    case 'pdf-page-ocr-recognized':
+      return `PDF 第 ${warning.page ?? '?'} 页已在本机通过 ${warning.provider ?? 'OCR'} 识别${formatConfidence(warning.confidence, locale)}。`
+    case 'pdf-ocr-low-confidence':
+      return `PDF 第 ${warning.page ?? '?'} 页的 OCR 置信度为 ${warning.confidence ?? '?'}%；请核对识别文字。`
+    case 'pdf-ocr-empty':
+      return `OCR 未在 PDF 第 ${warning.page ?? '?'} 页找到可读文字。`
+    case 'pdf-ocr-page-failed':
+      return `PDF 第 ${warning.page ?? '?'} 页 OCR 失败：${warning.message.replace(/^.*?: /u, '')}`
+    case 'pdf-ocr-provider-failed':
+      return `OCR 无法启动：${warning.message.replace(/^.*?: /u, '')}`
+    case 'pdf-ocr-page-budget-exceeded':
+      return `PDF 第 ${warning.page ?? '?'} 页因达到 ${warning.limit ?? '?'} 页 OCR 上限而未识别。`
+    case 'pdf-ocr-pixel-budget-exceeded':
+      return `PDF 第 ${warning.page ?? '?'} 页因达到 OCR 像素预算而未识别。`
     default:
       return warning.message
   }
+}
+
+function parseLanguagePreset(value: string): PdfOcrLanguage[] {
+  if (value === 'chi_sim+eng') return ['chi_sim', 'eng']
+  if (value === 'chi_tra+eng') return ['chi_tra', 'eng']
+  if (value === 'jpn+eng') return ['jpn', 'eng']
+  return ['eng']
+}
+
+function formatOcrProgress(progress: PdfOcrProgress | undefined, locale: AppLocale): string {
+  if (!progress) return locale === 'zh-CN' ? '正在准备 OCR…' : 'Preparing OCR…'
+  const percent = `${Math.round(progress.progress * 100)}%`
+  if (progress.phase === 'model') {
+    return locale === 'zh-CN' ? `载入模型 ${percent}` : `Loading model ${percent}`
+  }
+  return locale === 'zh-CN'
+    ? `识别第 ${progress.page ?? '?'} 页 ${percent}`
+    : `Page ${progress.page ?? '?'} · ${percent}`
+}
+
+function formatOcrReceipt(
+  ocr: NonNullable<SourceIngestionResult['receipt']['ocr']>,
+  locale: AppLocale
+): string {
+  const confidence = ocr.averageConfidence === undefined
+    ? ''
+    : locale === 'zh-CN'
+      ? ` · 平均置信度 ${ocr.averageConfidence}%`
+      : ` · ${ocr.averageConfidence}% average confidence`
+  return locale === 'zh-CN'
+    ? `OCR：${ocr.provider} ${ocr.providerVersion} · ${ocr.recognizedPages}/${ocr.attemptedPages} 页 · ${ocr.languages.join(' + ')}${confidence}`
+    : `OCR: ${ocr.provider} ${ocr.providerVersion} · ${ocr.recognizedPages}/${ocr.attemptedPages} pages · ${ocr.languages.join(' + ')}${confidence}`
+}
+
+function formatConfidence(confidence: number | undefined, locale: AppLocale): string {
+  if (confidence === undefined) return ''
+  return locale === 'zh-CN' ? `，置信度 ${confidence}%` : ` at ${confidence}% confidence`
 }
 
 function quantity(

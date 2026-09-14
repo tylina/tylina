@@ -2,10 +2,12 @@ import type {
   IngestSourceDocumentRequest,
   SourceIngestionResult
 } from './index'
+import type { PdfOcrProgress } from './pdf-ocr'
 
 type IngestionWorkerResponse =
   | { kind: 'result'; result: SourceIngestionResult }
   | { kind: 'error'; message: string }
+  | { kind: 'progress'; progress: PdfOcrProgress }
 
 /** Parse binary source documents away from Document input and rendering. */
 export async function ingestSourceDocumentOffMainThread(
@@ -35,8 +37,9 @@ export async function ingestSourceDocumentOffMainThread(
       request.signal?.reason ?? new DOMException('Source import cancelled', 'AbortError')
     )
     const timeout = setTimeout(() => {
-      finish(new Error('Source document import did not finish within two minutes'))
-    }, 120_000)
+      const duration = request.ocr ? 'ten minutes' : 'two minutes'
+      finish(new Error(`Source document import did not finish within ${duration}`))
+    }, request.ocr ? 600_000 : 120_000)
     request.signal?.addEventListener('abort', abort, { once: true })
     worker.onerror = (event) => {
       event.preventDefault()
@@ -46,8 +49,13 @@ export async function ingestSourceDocumentOffMainThread(
       finish(new Error('The source import worker returned an unreadable result'))
     }
     worker.onmessage = ({ data }: MessageEvent<IngestionWorkerResponse>) => {
-      if (data.kind === 'result') finish(undefined, data.result)
-      else finish(new Error(data.message))
+      if (data.kind === 'progress') {
+        request.onProgress?.(data.progress)
+      } else if (data.kind === 'result') {
+        finish(undefined, data.result)
+      } else {
+        finish(new Error(data.message))
+      }
     }
     if (request.signal?.aborted) {
       abort()
@@ -55,7 +63,7 @@ export async function ingestSourceDocumentOffMainThread(
     }
     try {
       const bytes = request.bytes.slice()
-      worker.postMessage({ name: request.name, bytes }, [bytes.buffer])
+      worker.postMessage({ name: request.name, bytes, ocr: request.ocr }, [bytes.buffer])
     } catch (error) {
       finish(error)
     }

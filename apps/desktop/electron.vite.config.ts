@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite'
 import react from '@vitejs/plugin-react'
 import { bundledTemplatePreviewAssets } from '../../scripts/build/template-preview-assets.mjs'
+import { bundledOcrAssets } from '../../scripts/build/ocr-assets.mjs'
 
 import { createDesktopMainEntryContractPlugin } from './build-config/main-entry-contract'
 
@@ -68,6 +69,7 @@ export default defineConfig({
         }
       }
     },
-    plugins: [react(), bundledTemplatePreviewAssets(resolve('../../integrations/tylina-skill/resources/template-previews'))]
+    plugins: [react(), bundledTemplatePreviewAssets(resolve('../../integrations/tylina-skill/resources/template-previews')),
+      bundledOcrAssets()]
   }
 })

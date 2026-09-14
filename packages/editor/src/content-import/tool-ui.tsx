@@ -15,6 +15,11 @@ import IconMath from '@tabler/icons-react/dist/esm/icons/IconMath.mjs'
 import IconPlus from '@tabler/icons-react/dist/esm/icons/IconPlus.mjs'
 import IconX from '@tabler/icons-react/dist/esm/icons/IconX.mjs'
 import type { ContentInputFormat, MathConversionMode } from '@tylina/document-intelligence'
+import {
+  createBundledPdfOcrRuntimeAssets,
+  type PdfOcrLanguage,
+  type PdfOcrProgress
+} from '@tylina/document-formats/ingestion'
 import type {
   RenderedSvgPage,
   TylinaApi
@@ -30,6 +35,7 @@ import { createWorkspacePathRelative, createWorkspacePathBasename } from '@tylin
 import { useDialogFocus } from '../app/use-dialog-focus'
 import {
   assertContentImportSize,
+  readContentImportSourceDocument,
   readContentImportSourceFile,
   useContentImportLoading
 } from './input-loading'
@@ -235,6 +241,14 @@ export function ContentImportTool({
   const candidateGenerationRef = useRef(0)
   const previewGenerationRef = useRef(0)
   const ownedImagesRef = useRef<WorkspacePastedImagePrepareResult[]>([])
+  const binarySourcesRef = useRef(new Map<string, { name: string; bytes: Uint8Array<ArrayBuffer> }>())
+  const [ocrLanguages, setOcrLanguages] = useState<PdfOcrLanguage[]>(() =>
+    locale === 'zh-CN' ? ['chi_sim', 'eng'] : ['eng']
+  )
+  const [ocrProgress, setOcrProgress] = useState<{
+    sourceId: string
+    value: PdfOcrProgress
+  } | null>(null)
   const activeSource = useMemo(
     () => sources.find((source) => source.id === activeSourceId) ?? sources[0],
     [sources, activeSourceId]
@@ -263,6 +277,7 @@ export function ContentImportTool({
     setPrepared(null)
     setStatus({ kind: 'idle' })
     setPreviewPages([])
+    setOcrProgress(null)
   }, [activeSourceId])
 
   useEffect(() => {
@@ -386,9 +401,37 @@ export function ContentImportTool({
     await sourceLoading.read((signal) => readContentImportSourceFile(file, locale, signal), (loaded) => {
       const source = createFileContentImportSource({ id: createSourceId(), fileName: file.name,
         text: loaded.text, format: loaded.format, ingestion: loaded.ingestion })
+      if (loaded.binarySource && loaded.ingestion?.receipt.sourceFormat === 'pdf' &&
+        loaded.ingestion.receipt.requiresOcr) {
+        binarySourcesRef.current.set(source.id, loaded.binarySource)
+      }
       const replaceBlank = sources.length === 1 && sources[0].mimeType === null && sources[0].text === ''
       setSources(replaceBlank ? [source] : [...sources, source])
       setActiveSourceId(source.id)
+    })
+  }
+
+  const handleOcr = async (): Promise<void> => {
+    if (!activeSource?.ingestion?.receipt.requiresOcr || sourceLoading.pending) return
+    const sourceId = activeSource.id
+    const binarySource = binarySourcesRef.current.get(sourceId)
+    if (!binarySource) return
+    setOcrProgress(null)
+    await sourceLoading.read((signal) => readContentImportSourceDocument({
+      ...binarySource,
+      signal,
+      ocr: {
+        mode: 'missing-pages',
+        languages: ocrLanguages,
+        runtimeAssets: createBundledPdfOcrRuntimeAssets(document.baseURI)
+      },
+      onProgress: (value) => setOcrProgress({ sourceId, value })
+    }), (loaded) => {
+      setSources((current) => current.map((source) => source.id === sourceId
+        ? { ...source, text: loaded.text, ingestion: loaded.ingestion }
+        : source))
+      if (!loaded.ingestion?.receipt.requiresOcr) binarySourcesRef.current.delete(sourceId)
+      setOcrProgress(null)
     })
   }
 
@@ -418,6 +461,7 @@ export function ContentImportTool({
 
   const handleCloseSource = (sourceId: string): void => {
     sourceLoading.invalidate()
+    binarySourcesRef.current.delete(sourceId)
     const index = sources.findIndex((source) => source.id === sourceId)
     if (index < 0) return
     const remaining = sources.filter((source) => source.id !== sourceId)
@@ -565,7 +609,20 @@ export function ContentImportTool({
                   <div className="contentImportReadError" role="alert">{sourceLoading.error}</div>
                 ) : null}
                 {activeSource?.ingestion ? (
-                  <SourceDocumentReport ingestion={activeSource.ingestion} locale={locale} />
+                  <SourceDocumentReport
+                    ingestion={activeSource.ingestion}
+                    locale={locale}
+                    ocrControl={activeSource.ingestion.receipt.requiresOcr &&
+                      binarySourcesRef.current.has(activeSource.id) ? {
+                        languages: ocrLanguages,
+                        pending: sourceLoading.pending,
+                        ...(ocrProgress?.sourceId === activeSource.id
+                          ? { progress: ocrProgress.value }
+                          : {}),
+                        onLanguagesChange: setOcrLanguages,
+                        onRecognize: () => { void handleOcr() }
+                      } : undefined}
+                  />
                 ) : null}
               </div>
             ) : null}
@@ -584,6 +641,7 @@ export function ContentImportTool({
               onChange={(event) => {
                 sourceLoading.invalidate()
                 const text = event.currentTarget.value
+                binarySourcesRef.current.delete(activeSourceId)
                 setSources((current) => current.map((source) =>
                   source.id === activeSourceId
                     ? { ...source, text, ingestion: undefined }

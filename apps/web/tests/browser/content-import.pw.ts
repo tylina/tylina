@@ -150,6 +150,69 @@ test('reports image-only PDF pages as requiring OCR instead of silently importin
   await page.keyboard.press('Escape')
 })
 
+test('recognizes a real image-only PDF locally with the bundled Web OCR runtime', async ({ page }) => {
+  test.setTimeout(120_000)
+  const pageErrors: string[] = []
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+  const jpeg = Buffer.from(await page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1_200
+    canvas.height = 420
+    const context = canvas.getContext('2d')!
+    context.fillStyle = '#ffffff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+    context.fillStyle = '#111111'
+    context.font = 'bold 86px Arial, sans-serif'
+    context.fillText('Tylina OCR works', 96, 245)
+    const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
+      (value) => value ? resolve(value) : reject(new Error('Unable to encode OCR fixture')),
+      'image/jpeg',
+      0.94
+    ))
+    return [...new Uint8Array(await blob.arrayBuffer())]
+  }))
+  const scannedPdf = Buffer.from(createJpegPdf(jpeg, 1_200, 420))
+
+  await webMenuAction(page, 'File', 'Import Content…')
+  const dialog = page.getByRole('dialog', { name: 'Import Content', exact: true })
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'scanned-note.pdf',
+    mimeType: 'application/pdf',
+    buffer: scannedPdf
+  })
+
+  const report = dialog.locator('[data-source-format="pdf"]')
+  await expect(report).toContainText('require OCR', { timeout: 20_000 })
+  await page.screenshot({ path: '../../.benchmarks/web-content-import-ocr-prompt.png' })
+  await report.getByRole('button', { name: 'Recognize scanned pages', exact: true }).click()
+  await expect(dialog.getByRole('textbox', { name: 'Content to import' })).toHaveValue(
+    /Tylina OCR works/iu,
+    { timeout: 90_000 }
+  )
+  await expect(report).toContainText('tesseract.js 7.0.0')
+  await expect(report).not.toContainText('require OCR')
+  await expect(dialog.getByRole('button', { name: 'Insert', exact: true })).toBeEnabled()
+  await page.screenshot({ path: '../../.benchmarks/web-content-import-ocr.png' })
+  await page.keyboard.press('Escape')
+
+  await webMenuAction(page, 'File', 'Import Content…')
+  const cancelledDialog = page.getByRole('dialog', { name: 'Import Content', exact: true })
+  await cancelledDialog.locator('input[type="file"]').setInputFiles({
+    name: 'cancelled-scan.pdf',
+    mimeType: 'application/pdf',
+    buffer: scannedPdf
+  })
+  const cancelledReport = cancelledDialog.locator('[data-source-format="pdf"]')
+  await expect(cancelledReport).toContainText('require OCR')
+  await cancelledReport.getByRole('button', { name: 'Recognize scanned pages', exact: true }).click()
+  await expect(cancelledDialog.locator('.contentImportSourcePane')).toHaveAttribute('aria-busy', 'true')
+  await page.keyboard.press('Escape')
+  await expect(cancelledDialog).toBeHidden()
+  await expect(page.getByTestId('document-input-bridge')).toBeFocused()
+  await page.waitForTimeout(750)
+  expect(pageErrors).toEqual([])
+})
+
 test('reads the real browser clipboard only from the explicit clipboard action', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.evaluate(() => navigator.clipboard.write([new ClipboardItem({
@@ -245,4 +308,43 @@ function createPdf(text: string): Uint8Array {
     .join('')
   source += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
   return new TextEncoder().encode(source)
+}
+
+function createJpegPdf(jpeg: Buffer, width: number, height: number): Uint8Array {
+  const content = Buffer.from(`q 600 0 0 ${Math.round(600 * height / width)} 0 0 cm /Scan Do Q`)
+  const objects = [
+    Buffer.from('<< /Type /Catalog /Pages 2 0 R >>'),
+    Buffer.from('<< /Type /Pages /Kids [3 0 R] /Count 1 >>'),
+    Buffer.from(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 ${Math.round(600 * height / width)}] /Resources << /XObject << /Scan 5 0 R >> >> /Contents 4 0 R >>`),
+    Buffer.concat([
+      Buffer.from(`<< /Length ${content.byteLength} >>\nstream\n`),
+      content,
+      Buffer.from('\nendstream')
+    ]),
+    Buffer.concat([
+      Buffer.from(`<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpeg.byteLength} >>\nstream\n`),
+      jpeg,
+      Buffer.from('\nendstream')
+    ])
+  ]
+  const chunks: Buffer[] = [Buffer.from('%PDF-1.4\n%\xff\xff\xff\xff\n', 'latin1')]
+  const offsets = [0]
+  let length = chunks[0].byteLength
+  for (let index = 0; index < objects.length; index += 1) {
+    offsets.push(length)
+    const object = Buffer.concat([
+      Buffer.from(`${index + 1} 0 obj\n`),
+      objects[index],
+      Buffer.from('\nendobj\n')
+    ])
+    chunks.push(object)
+    length += object.byteLength
+  }
+  const xref = length
+  chunks.push(Buffer.from(
+    `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.slice(1)
+      .map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`)
+      .join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  ))
+  return new Uint8Array(Buffer.concat(chunks))
 }

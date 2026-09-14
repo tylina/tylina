@@ -31,8 +31,10 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 - Export Tool 已提供 Visual PPTX 与 Experimental Editable PPTX；
   前者使用真实 PNG page，后者从 compiled frame 保守提取普通文本与 URL，
   其余内容保留 SVG 与 PNG fallback，两者均保留 provider-backed speaker notes；
-- Import Content 已在 Worker 中接入 PDF text layer 与 DOCX/PPTX/XLSX semantic extraction，
-  并显示 SHA-256 provenance、内容统计、遗漏警告和扫描页 OCR requirement；
+- Import Content 已在 Worker 中接入 PDF text layer、显式本机扫描页 OCR
+  与 DOCX/PPTX/XLSX semantic extraction；
+  OCR 使用随应用提供的固定 worker/WASM/中英日模型、资源预算、进度、置信度和 provenance，
+  普通 PDF 不自动承担 OCR 开销；导入同时显示 SHA-256、内容统计和遗漏警告；
 - stable 官网 manifest、后台静默检查、About 手动检查、更新摘要、官网下载
   和精确版本跳过已接入；
   当前协议不下载或执行更新 artifact；

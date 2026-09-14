@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppLocale } from '@tylina/editor-host/locale'
-import type { SourceIngestionResult } from '@tylina/document-formats/ingestion'
+import type {
+  PdfOcrOptions,
+  PdfOcrProgress,
+  SourceIngestionResult
+} from '@tylina/document-formats/ingestion'
 import { detectSourceDocumentFormat } from '@tylina/document-formats/ingestion'
 import type { ContentImportSourceFormat } from './source-model'
 
@@ -53,6 +57,7 @@ export interface LoadedContentImportFile {
   text: string
   format: ContentImportSourceFormat
   ingestion?: SourceIngestionResult
+  binarySource?: { name: string; bytes: Uint8Array<ArrayBuffer> }
 }
 
 export async function readContentImportSourceFile(
@@ -65,20 +70,39 @@ export async function readContentImportSourceFile(
   assertContentImportSize(bytes.byteLength, locale)
   signal?.throwIfAborted()
   if (detectSourceDocumentFormat(file.name)) {
-    const { ingestSourceDocumentOffMainThread } = await import(
-      '@tylina/document-formats/ingestion-worker'
-    )
-    const ingestion = await ingestSourceDocumentOffMainThread({
-      name: file.name,
-      bytes,
-      signal
-    })
-    return { text: ingestion.markdown, format: 'markdown', ingestion }
+    const loaded = await readContentImportSourceDocument({ name: file.name, bytes, signal })
+    return { ...loaded, binarySource: { name: file.name, bytes } }
   }
   return {
     text: decodeContentImportText(bytes, locale),
     format: formatForTextFileName(file.name)
   }
+}
+
+export async function readContentImportSourceDocument({
+  name,
+  bytes,
+  signal,
+  ocr,
+  onProgress
+}: {
+  name: string
+  bytes: Uint8Array<ArrayBuffer>
+  signal?: AbortSignal
+  ocr?: PdfOcrOptions
+  onProgress?(progress: PdfOcrProgress): void
+}): Promise<LoadedContentImportFile> {
+  const { ingestSourceDocumentOffMainThread } = await import(
+    '@tylina/document-formats/ingestion-worker'
+  )
+  const ingestion = await ingestSourceDocumentOffMainThread({
+    name,
+    bytes,
+    signal,
+    ocr,
+    onProgress
+  })
+  return { text: ingestion.markdown, format: 'markdown', ingestion }
 }
 
 export function assertContentImportSize(bytes: number, locale: AppLocale): void {

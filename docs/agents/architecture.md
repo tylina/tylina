@@ -1711,8 +1711,20 @@ PDF、DOCX、PPTX 与 XLSX 以 bytes 进入共享 `document-formats` adapter；
 Web/Electron 在独立 Worker 中解析，Node/DSH 可复用同一纯 TypeScript 入口。
 OOXML 只通过标准 URL、namespace-aware XML 与 ZIP API 解析 package part 和 relationship，
 并限制压缩输入、单 entry、总展开大小与条目数；不能把压缩包路径或 XML 当作 Typst source 猜测。
-PDF.js 只提取真实 text layer，并在 receipt 中逐页报告无文本和 `requiresOcr`；
-当前没有 OCR provider 时不生成伪文本。Office adapter 输出 conservative Markdown，
+PDF.js 先提取真实 text layer，并在 receipt 中逐页报告无文本和 `requiresOcr`。
+只有用户显式选择语言并启动识别时，缺失页才按原页序进入共享 Tesseract.js provider；
+已有 text layer 永远优先，不能为提高表面覆盖率重复 OCR 或覆盖真实文本。
+Web/Electron 使用随应用构建的固定版本 worker、LSTM WASM core 与语言模型；
+Node/DSH 复用同一 provider API 和 Node canvas rasterizer。
+扫描页只在本机处理，不进入远端 OCR API。
+一次任务只创建并串行复用一个 OCR worker，默认至多 20 页，硬上限 50 页，
+同时限制 raster PPI、单页像素与总像素；外层 ingestion Worker 的终止负责立即取消 Web 任务。
+OCR progress 只作为临时 UI 状态跨 Worker 返回，不能进入 canonical source 或 history。
+receipt 记录 provider/version/model、语言、raster PPI、尝试／成功页数和平均置信度；
+空结果、低置信度、单页失败和预算截断保留结构化 warning，未恢复页继续置 `requiresOcr`。
+原 PDF bytes 只由当前 Import Content Source tab 的临时 owner 保留；
+用户编辑 raw text、关闭 tab 或关闭工具后不得继续用旧 bytes 覆盖当前输入。
+Office adapter 输出 conservative Markdown，
 对图片、图表、嵌入对象和未无损转换的公式返回结构化 warning。
 每次结果携带格式、原始大小、SHA-256、页／slide／sheet 数和提取字符数，
 供 UI、Agent 与后续导入审计复用；这些 metadata 不改变最终 canonical Typst。

@@ -18,6 +18,8 @@ The standalone editor does not require a Tylina account or upload documents to a
 
 Desktop files stay in the locations you open; drafts, preferences and history use Tylina's application-data folder. Web documents, imported project copies and history use the current browser's local storage. Web compilation normally runs locally in a Worker.
 
+When you explicitly recognize scanned PDF pages, Tylina renders and recognizes those pages on this device. Page images are not sent to a remote OCR service. The bundled recognition runtime and selected language models may be cached by the browser.
+
 An embedded editor sends saves to its containing application. The Harness plugin saves to the selected project; its native variant also sends compilation snapshots to the Harness server.
 
 Tylina 0.4.1 does not include advertising, usage analytics, or automatic crash-report uploads.

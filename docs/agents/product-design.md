@@ -1348,8 +1348,18 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
   DOCX 保留正文、可证明的 heading、列表、表格与安全链接；PPTX 保留 slide 顺序、普通文本、
   表格与 speaker notes；XLSX 保留 sheet、单元格值、共享字符串和可见公式 source。
   图片、图表、嵌入对象和无法无损表示的 Office 公式必须明确报告，不能静默宣称已导入。
-  PDF 只读取真实 text layer；没有可提取文本的页逐页标记并声明需要另行 OCR，
-  有其它可读页时仍允许用户审阅并插入部分结果。当前链路不把图片页伪装成 OCR 成功；
+  PDF 先读取真实 text layer；没有可提取文本的页逐页标记，
+  有其它可读页时仍允许用户审阅并插入部分结果。
+  扫描页提供显式的“识别扫描页”操作和英语、简体中文、繁体中文、日语组合选择；
+  不在普通 PDF 导入时自动启动慢任务。
+  OCR 在本机 Worker/WASM 中只处理缺失 text layer 的页面，串行复用一个识别器，
+  并限制页数、分辨率、单页及总像素预算。
+  运行文件和语言模型随应用提供，扫描页字节不上传到第三方；
+  首次使用后允许浏览器缓存模型。
+  结果显示 provider、版本、模型、语言、尝试／成功页数和平均置信度；
+  低置信度、空结果、失败和预算截断继续逐页报告，不能把它们伪装成完成。
+  原 PDF bytes 只在当前 Import Content 会话中为重试保留；
+  用户修改提取文本或关闭 Source tab 后立即失去 OCR 重试资格；
 - Import Content 打开时如果没有 Document caret/selection，也没有有效的 Source/Preamble
   caret/selection，则默认把插入点固定在主文件末尾；
   这是 EOF 处的零长度插入，不替换原文件内容，并继续使用打开时捕获的 source/revision 拒绝过期提交；

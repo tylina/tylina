@@ -286,7 +286,7 @@
 
 .contentImportSourceNotices {
   grid-row: 2;
-  max-height: 168px;
+  max-height: 240px;
   overflow: auto;
   border-bottom: 0.5px solid var(--tylina-border-subtle);
   background: var(--tylina-surface-subtle);
@@ -339,12 +339,73 @@
   white-space: nowrap;
 }
 
+.contentImportOcrReceipt {
+  display: flex;
+  margin: 7px 0 0 23px;
+  align-items: center;
+  gap: 6px;
+  color: var(--tylina-text);
+}
+
 .contentImportDocumentReport p {
   margin: 7px 0 0;
 }
 
 .contentImportDocumentReport.requiresOcr p {
   color: var(--tylina-danger);
+}
+
+.contentImportOcrControls {
+  margin: 8px 0 0 23px;
+}
+
+.contentImportOcrControls > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.contentImportOcrControls select,
+.contentImportOcrControls button {
+  min-height: 27px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 5px;
+  color: var(--tylina-text);
+  background: var(--tylina-surface-raised);
+  font: inherit;
+}
+
+.contentImportOcrControls select {
+  min-width: 0;
+  max-width: 168px;
+  padding: 3px 22px 3px 6px;
+}
+
+.contentImportOcrControls button {
+  display: inline-flex;
+  min-width: 128px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 8px;
+  transition: background-color 100ms ease;
+}
+
+.contentImportOcrControls button:not(:disabled):hover {
+  background: var(--tylina-surface-hover);
+}
+
+.contentImportOcrControls button:disabled {
+  color: var(--tylina-text-faint);
+}
+
+.contentImportOcrControls small {
+  display: block;
+  max-width: 440px;
+  margin-top: 5px;
+  color: var(--tylina-text-faint);
+  line-height: 1.45;
 }
 
 .contentImportDocumentReport details {

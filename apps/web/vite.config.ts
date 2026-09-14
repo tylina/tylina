@@ -6,6 +6,7 @@ import { bundledTemplateAssets } from './config/template-assets'
 import { bundledSkillAssets } from './config/skill-assets'
 import { bundledHelpAssets } from './config/help-assets'
 import { bundledTemplatePreviewAssets } from '../../scripts/build/template-preview-assets.mjs'
+import { bundledOcrAssets } from '../../scripts/build/ocr-assets.mjs'
 
 const runtime = JSON.parse(readFileSync(new URL('../../packages/wasm-runtime/generated/runtime.json', import.meta.url), 'utf8'))
 export default defineConfig({
@@ -14,7 +15,8 @@ export default defineConfig({
   assetsInclude: ['**/*.onnx'],
   define: { __TYLINA_TYPST_VERSION__: JSON.stringify(runtime.typst) },
   plugins: [react(), bundledTemplateAssets(), bundledSkillAssets(), bundledHelpAssets(),
-    bundledTemplatePreviewAssets(fileURLToPath(new URL('../../integrations/tylina-skill/resources/template-previews', import.meta.url)))],
+    bundledTemplatePreviewAssets(fileURLToPath(new URL('../../integrations/tylina-skill/resources/template-previews', import.meta.url))),
+    bundledOcrAssets()],
   optimizeDeps: {
     include: ['fflate', 'pptxgenjs', '@xmldom/xmldom', 'zod',
       '@tylina/browser-host > @earendil-works/pi-agent-core',

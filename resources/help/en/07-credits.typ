@@ -172,6 +172,30 @@ Created by Alexandre Nunes and contributors. It converts MathML during content i
 
 *License:* #link("https://github.com/asnunes/mathml-to-latex/blob/main/LICENSE.md")[MIT]
 
+=== #link("https://github.com/mozilla/pdf.js")[PDF.js 6.3.289]
+
+Created by Mozilla and contributors. PDF.js extracts PDF text layers and renders scanned pages for local recognition.
+
+*License:* #link("https://github.com/mozilla/pdf.js/blob/master/LICENSE")[Apache-2.0]
+
+=== #link("https://github.com/naptha/tesseract.js")[Tesseract.js and Tesseract.js Core 7.0.0]
+
+Created by the Tesseract.js authors and contributors. They recognize scanned PDF pages locally with WebAssembly.
+
+*License:* #link("https://github.com/naptha/tesseract.js/blob/master/LICENSE.md")[Apache-2.0]
+
+=== #link("https://github.com/naptha/tessdata")[Tesseract.js language data 1.0.0]
+
+The bundled English, Simplified Chinese, Traditional Chinese, and Japanese models provide OCR language data.
+
+*License:* #link("https://www.npmjs.com/package/@tesseract.js-data/eng")[MIT]
+
+=== #link("https://github.com/Brooooooklyn/canvas")[\@napi-rs/canvas 1.0.9]
+
+Created by Brooooooklyn and contributors. It renders PDF pages for local OCR in Node-based hosts.
+
+*License:* #link("https://github.com/Brooooooklyn/canvas/blob/main/LICENSE")[MIT]
+
 == Diagrams
 
 === #link("https://github.com/varkor/quiver")[Quiver 1.6.0]

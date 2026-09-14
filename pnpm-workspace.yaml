@@ -19,6 +19,8 @@ allowBuilds:
   koffi: false
   node-pty: true
   protobufjs: false
+  # Its postinstall only prints the OpenCollective message; the runtime is prebuilt.
+  tesseract.js: false
 minimumReleaseAgeExclude:
   - '@playwright/test@1.63.0'
   - playwright-core@1.63.0
