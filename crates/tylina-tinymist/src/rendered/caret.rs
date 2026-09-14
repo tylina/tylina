@@ -32,6 +32,13 @@ struct RenderedCaretCandidate {
     affinity: RenderedCaretAffinity,
 }
 
+#[derive(Debug, Clone, Copy)]
+enum TextCaretProjection {
+    Offset(usize),
+    SpanStart,
+    SpanEnd,
+}
+
 #[derive(Debug, Default)]
 struct CaretOccurrenceState {
     occurrence_id: usize,
@@ -95,7 +102,7 @@ pub(crate) fn rendered_caret_positions_for_source_offset(
     };
 
     let span = node.span();
-    let offset = cursor.saturating_sub(node.offset());
+    let projection = text_caret_projection(&node, cursor);
 
     let TypstDocument::Paged(paged_doc) = document else {
         return Vec::new();
@@ -116,7 +123,7 @@ pub(crate) fn rendered_caret_positions_for_source_offset(
         for candidate in find_carets_in_frame(
             &page.frame,
             span,
-            offset,
+            projection,
             &mut page_distance,
             &mut page_closest_point,
             &mut page_closest_height,
@@ -187,6 +194,18 @@ fn node_ancestor_has_kind(node: &LinkedNode, kind: SyntaxKind) -> bool {
     false
 }
 
+fn text_caret_projection(node: &LinkedNode, cursor: usize) -> TextCaretProjection {
+    if node.kind() != SyntaxKind::Escape {
+        return TextCaretProjection::Offset(cursor.saturating_sub(node.offset()));
+    }
+
+    if cursor >= node.range().end {
+        TextCaretProjection::SpanEnd
+    } else {
+        TextCaretProjection::SpanStart
+    }
+}
+
 pub(crate) fn has_exact_rendered_text_caret_for_source_offset(
     document: &TypstDocument,
     source: &Source,
@@ -196,7 +215,7 @@ pub(crate) fn has_exact_rendered_text_caret_for_source_offset(
         matches!(
             node.kind(),
             SyntaxKind::Text | SyntaxKind::MathText | SyntaxKind::Link
-        )
+        ) || (node.kind() == SyntaxKind::Escape && node_ancestor_has_kind(node, SyntaxKind::Markup))
     }
 
     if !super::raw::rendered_block_raw_caret_positions(document, source, cursor).is_empty() {
@@ -217,11 +236,11 @@ pub(crate) fn has_exact_rendered_text_caret_for_source_offset(
     };
 
     let span = node.span();
-    let offset = cursor.saturating_sub(node.offset());
+    let projection = text_caret_projection(&node, cursor);
     paged_doc
         .pages()
         .iter()
-        .any(|page| find_exact_caret_in_frame(&page.frame, span, offset).is_some())
+        .any(|page| find_exact_projected_caret_in_frame(&page.frame, span, projection).is_some())
 }
 
 pub(super) fn find_exact_caret_in_frame(
@@ -229,15 +248,25 @@ pub(super) fn find_exact_caret_in_frame(
     span: Span,
     offset: usize,
 ) -> Option<(Point, Abs)> {
+    find_exact_projected_caret_in_frame(frame, span, TextCaretProjection::Offset(offset))
+}
+
+fn find_exact_projected_caret_in_frame(
+    frame: &Frame,
+    span: Span,
+    projection: TextCaretProjection,
+) -> Option<(Point, Abs)> {
     for &(mut pos, ref item) in frame.items() {
         match item {
             FrameItem::Group(group) => {
-                if let Some((point, height)) = find_exact_caret_in_frame(&group.frame, span, offset)
+                if let Some((point, height)) =
+                    find_exact_projected_caret_in_frame(&group.frame, span, projection)
                 {
                     return Some((point + pos, height));
                 }
             }
             FrameItem::Text(text) => {
+                let offset = projected_text_item_offset(text, span, projection);
                 for glyph in &text.glyphs {
                     let width = glyph.x_advance.at(text.size);
                     if glyph.span.0 == span {
@@ -531,7 +560,7 @@ fn element_point_for_source_offset(
 fn find_carets_in_frame(
     frame: &Frame,
     span: Span,
-    offset: usize,
+    projection: TextCaretProjection,
     min_distance: &mut u64,
     closest_point: &mut Point,
     closest_height: &mut Abs,
@@ -549,7 +578,7 @@ fn find_carets_in_frame(
                     find_carets_in_frame(
                         &group.frame,
                         span,
-                        offset,
+                        projection,
                         &mut group_distance,
                         &mut group_closest_point,
                         &mut group_closest_height,
@@ -569,10 +598,11 @@ fn find_carets_in_frame(
                 }
             }
             FrameItem::Text(text) => {
-                let occurrence_id =
-                    text_item_span_range(text, span).map(|(minimum_start, maximum_end)| {
-                        occurrence_state.register_text_item(minimum_start, maximum_end)
-                    });
+                let span_range = text_item_span_range(text, span);
+                let occurrence_id = span_range.map(|(minimum_start, maximum_end)| {
+                    occurrence_state.register_text_item(minimum_start, maximum_end)
+                });
+                let offset = projected_offset_for_span_range(projection, span_range);
                 let mut exact_position = None;
                 for glyph in &text.glyphs {
                     let width = glyph.x_advance.at(text.size);
@@ -646,6 +676,27 @@ fn text_item_span_range(text: &TextItem, span: Span) -> Option<(usize, usize)> {
                 (minimum_start.min(start), maximum_end.max(end))
             }))
         })
+}
+
+fn projected_text_item_offset(
+    text: &TextItem,
+    span: Span,
+    projection: TextCaretProjection,
+) -> usize {
+    projected_offset_for_span_range(projection, text_item_span_range(text, span))
+}
+
+fn projected_offset_for_span_range(
+    projection: TextCaretProjection,
+    span_range: Option<(usize, usize)>,
+) -> usize {
+    match (projection, span_range) {
+        (TextCaretProjection::Offset(offset), _) => offset,
+        (TextCaretProjection::SpanStart, Some((start, _))) => start,
+        (TextCaretProjection::SpanEnd, Some((_, end))) => end,
+        (TextCaretProjection::SpanStart, None) => 0,
+        (TextCaretProjection::SpanEnd, None) => usize::MAX,
+    }
 }
 
 fn rendered_caret_affinity(

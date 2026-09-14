@@ -1,6 +1,31 @@
 use super::*;
 
 #[test]
+fn markup_escape_caret_advances_past_the_rendered_glyph() {
+    for source in [r"\<", r"\`"] {
+        let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+        let snapshot = TinymistSourceMapper::compile(workspace).expect("escape should compile");
+
+        let before = snapshot
+            .rendered_positions_for_source_offset(MAIN_FILE, 0)
+            .expect("escape start mapping should run")
+            .into_iter()
+            .find(|position| position.kind == RenderedPositionKind::Text)
+            .expect("escape start should have text caret geometry");
+        let after = snapshot
+            .rendered_positions_for_source_offset(MAIN_FILE, source.len())
+            .expect("escape end mapping should run")
+            .into_iter()
+            .find(|position| position.kind == RenderedPositionKind::Text)
+            .expect("escape end should have text caret geometry");
+        assert!(
+            after.x > before.x,
+            "{source:?} end caret must follow its rendered glyph: before={before:?}, after={after:?}"
+        );
+    }
+}
+
+#[test]
 fn source_backed_inline_marker_projection_has_carets_at_marker_boundaries() {
     for (source, offsets) in [
         (r"\**strong*\*", [0, 3, 9, 12]),

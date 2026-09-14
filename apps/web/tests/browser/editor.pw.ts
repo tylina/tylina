@@ -58,6 +58,32 @@ test('Document input, source undo/redo, saved ZIP, and refresh preserve the same
   expect(errors).toEqual([])
 })
 
+test('Document caret follows the visible glyph after markup escapes', async ({ page }) => {
+  await page.goto('/')
+  const bridge = page.getByTestId('document-input-bridge')
+  await bridge.waitFor()
+  await bridge.focus()
+  await page.keyboard.insertText('A')
+  await expect.poll(() => savedMain(page)).toBe('A')
+  const beforeLessThan = await settledPrimaryCaretLeft(page)
+
+  await page.keyboard.insertText('\\<')
+  const afterLessThanSource = `A${'\\'.repeat(3)}<`
+  await expect.poll(() => savedMain(page)).toBe(afterLessThanSource)
+  const afterLessThan = await settledPrimaryCaretLeft(page)
+  expect(afterLessThan).toBeGreaterThan(beforeLessThan)
+
+  await page.keyboard.insertText('B')
+  await expect.poll(() => savedMain(page)).toBe(`${afterLessThanSource}B`)
+  const beforeBacktick = await settledPrimaryCaretLeft(page)
+
+  await page.keyboard.insertText('\\`')
+  const afterBacktickSource = `${afterLessThanSource}B${'\\'.repeat(3)}\``
+  await expect.poll(() => savedMain(page)).toBe(afterBacktickSource)
+  const afterBacktick = await settledPrimaryCaretLeft(page)
+  expect(afterBacktick).toBeGreaterThan(beforeBacktick)
+})
+
 test('Chinese font loading keeps Source editable and compiles its latest revision', async ({ page }) => {
   let release!: () => void
   const gate = new Promise<void>((resolve) => { release = resolve })
@@ -139,3 +165,13 @@ test('returning to the website saves the latest input and Back restores the loca
   await expect.poll(() => savedMain(page)).toBe('A local document before leaving.')
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
 })
+
+async function settledPrimaryCaretLeft(page: import('@playwright/test').Page): Promise<number> {
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+  const caret = page.locator(
+    '[data-testid="source-caret"][data-primary="true"]'
+  )
+  await expect(caret).toHaveCount(1)
+  await expect(caret).toHaveAttribute('data-mapping-pending', 'false')
+  return caret.evaluate((element) => Number.parseFloat((element as HTMLElement).style.left))
+}
