@@ -20,9 +20,25 @@ export const TYLINA_MCP_CONTROL_CHANNELS = {
   response: 'tylina:mcp-control:response'
 } as const
 
-export const TYLINA_MCP_EXPORT_FORMATS = ['pdf', 'png', 'svg'] as const
+export const TYLINA_MCP_EXPORT_FORMATS = [
+  'pdf',
+  'png',
+  'svg',
+  'pptx-visual',
+  'pptx-editable'
+] as const
 export type TylinaMcpExportFormat =
   (typeof TYLINA_MCP_EXPORT_FORMATS)[number]
+
+export function isTylinaMcpSingleFileExportFormat(
+  format: TylinaMcpExportFormat
+): boolean {
+  return format === 'pdf' || format === 'pptx-visual' || format === 'pptx-editable'
+}
+
+export function tylinaMcpExportExtension(format: TylinaMcpExportFormat): string {
+  return format === 'pptx-visual' || format === 'pptx-editable' ? 'pptx' : format
+}
 
 interface TylinaMcpRendererRequestBase {
   requestId: string

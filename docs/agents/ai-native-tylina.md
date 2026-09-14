@@ -589,7 +589,8 @@ Tylina MCP 的第一阶段提供：
 - 返回 packaged Skills 与内置 Slides themes 的只读 host root，
   让具备文件系统能力的 Agent 可以直接检查稳定资源目录。
 - 编译候选 workspace-relative `.typ` 文件，成功后通过当前 Tylina 窗口切换 main file。
-- 通过既有 Tinymist export pipeline 导出 current main 的 PDF、PNG 或 SVG。
+- 通过既有 Tinymist export pipeline 导出 current main 的 PDF、PNG、SVG、图片型 PPTX
+  或实验性可编辑 PPTX；PDF/PPTX 是单文件，PNG/SVG 是多页目录。
 - 使用真实 Typst/Tinymist compile。
 - 返回 error/warning、message、hints 和真实 source range 组成的有界结构化 diagnostics。
 - 返回 main source 中最多 256 个 provider-derived heading，

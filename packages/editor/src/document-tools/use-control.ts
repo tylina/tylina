@@ -5,6 +5,7 @@ import type { WorkspaceState } from '@tylina/document-intelligence'
 import type { ExportApi, ExportDestination, WriteExportResultRequest } from '@tylina/editor-host/export'
 import type { WorkspaceFileCommandHandler } from '@tylina/editor-host/workspace-file-commands'
 import type { DocumentToolControlApi } from '@tylina/editor-host/tylina-mcp-control'
+import { isTylinaMcpSingleFileExportFormat } from '@tylina/editor-host/tylina-mcp-control'
 import {
   createWorkspacePathChild,
   createWorkspacePathKey,
@@ -14,7 +15,10 @@ import type {
   TylinaMcpRendererRequest,
   TylinaMcpRendererResult
 } from '@tylina/editor-host/tylina-mcp-control'
-import { executeExport } from '../export/execution'
+import {
+  executeExport,
+  type PresentationModelCompiler
+} from '../export/execution'
 import { createDefaultExportSettings } from '../export/model'
 import { listenForDocumentToolRequests } from './request-listener'
 import type {
@@ -37,6 +41,7 @@ interface TylinaMcpRendererHandlerOptions {
   switchMainFile(filePath: string, signal?: AbortSignal): Promise<boolean>
   exportApi: ExportApi | undefined
   languageServiceSession: SourceEditorLanguageServiceSession | null
+  documentIntelligence?: PresentationModelCompiler
 }
 
 export function useDocumentToolControl({
@@ -46,6 +51,7 @@ export function useDocumentToolControl({
   switchMainFile,
   exportApi,
   languageServiceSession,
+  documentIntelligence,
   readEditorContext, viewControl, presenterControl, fileCommand, workspaceInspection
 }: Omit<TylinaMcpRendererHandlerOptions, 'activeWorkspaceRef'> & {
   api: DocumentToolControlApi | undefined
@@ -59,6 +65,7 @@ export function useDocumentToolControl({
     switchMainFile,
     exportApi,
     languageServiceSession,
+    documentIntelligence,
     readEditorContext, viewControl, presenterControl, fileCommand, workspaceInspection
   }))
   handlerRef.current = createTylinaMcpRendererRequestHandler({
@@ -67,6 +74,7 @@ export function useDocumentToolControl({
     switchMainFile,
     exportApi,
     languageServiceSession,
+    documentIntelligence,
     readEditorContext, viewControl, presenterControl, fileCommand, workspaceInspection
   })
 
@@ -82,6 +90,7 @@ export function createTylinaMcpRendererRequestHandler({
   switchMainFile,
   exportApi,
   languageServiceSession,
+  documentIntelligence,
   readEditorContext, viewControl, presenterControl, fileCommand, workspaceInspection
 }: TylinaMcpRendererHandlerOptions): (
   request: TylinaMcpRendererRequest, signal?: AbortSignal
@@ -174,7 +183,7 @@ export function createTylinaMcpRendererRequestHandler({
       workspaceIdentityPath: request.workspaceIdentityPath,
       mainFileRelativePath: request.mainFileRelativePath
     })
-    const destination: ExportDestination = request.format === 'pdf'
+    const destination: ExportDestination = isTylinaMcpSingleFileExportFormat(request.format)
       ? { kind: 'file', path: request.destinationPath }
       : { kind: 'directory', path: request.destinationPath }
     let prepared: WriteExportResultRequest | null = null
@@ -193,7 +202,8 @@ export function createTylinaMcpRendererRequestHandler({
       },
       destination,
       reveal: false,
-      signal
+      signal,
+      documentIntelligence
     })
     if (request.delivery === 'bytes') {
       if (!prepared) throw new Error('Tinymist did not prepare the requested export')
@@ -234,13 +244,13 @@ function createExportRelativePaths({
   if (paths.length === 0 || paths.length > 10_000) {
     throw new Error('Tylina returned an invalid number of exported files')
   }
-  if (request.format === 'pdf') {
+  if (isTylinaMcpSingleFileExportFormat(request.format)) {
     if (
       paths.length !== 1 ||
       createWorkspacePathKey(paths[0] ?? '') !==
         createWorkspacePathKey(request.destinationPath)
     ) {
-      throw new Error('Tylina exported PDF to an unexpected destination')
+      throw new Error('Tylina exported a single file to an unexpected destination')
     }
     return [request.destinationRelativePath]
   }

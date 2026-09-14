@@ -10,6 +10,8 @@ import type {
   WriteExportResultResponse
 } from '@tylina/editor-host/export'
 import { createOutputBaseName } from '@tylina/editor-host/export-filenames'
+import { normalizeTinymistExportResponse } from '@tylina/editor-host/tinymist-export-response'
+import { createVisualPresentationPage } from '@tylina/document-formats/presentation-pages'
 import { createWorkspaceProviderInput } from '../editor/state'
 import { loadPresenterNotes } from '../presenter/notes'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
@@ -22,9 +24,7 @@ import {
   validateExportSettings,
   type ExportSettings
 } from './model'
-import { normalizeTinymistExportResponse } from './tinymist-response'
-
-export { normalizeTinymistExportResponse } from './tinymist-response'
+export { normalizeTinymistExportResponse } from '@tylina/editor-host/tinymist-export-response'
 
 export type ExportPreview =
   | {
@@ -317,16 +317,11 @@ async function createVisualPresentation({
   signal.throwIfAborted()
   const response = normalizeTinymistExportResponse(rawResponse)
   if (!('items' in response)) throw new Error('Tinymist returned a merged PNG instead of pages')
-  const pages = response.items.map((item) => {
-    const pngBase64 = requireExportData(item.data)
-    const pixels = readPngDimensions(pngBase64)
-    return {
-      pageIndex: item.page,
-      width: pixels.width * 72 / settings.ppi,
-      height: pixels.height * 72 / settings.ppi,
-      pngBase64
-    }
-  })
+  const pages = response.items.map((item) => createVisualPresentationPage({
+    pageIndex: item.page,
+    pngBase64: requireExportData(item.data),
+    ppi: settings.ppi
+  }))
   return writer.createVisualPptxOffMainThread({ title, pages, notesByPageIndex: notes }, signal)
 }
 
@@ -465,20 +460,6 @@ function exportPreviewPages(
     pageNumber: item.page + 1,
     imageData: `data:${mimeType};base64,${requireExportData(item.data)}`
   }))
-}
-
-function readPngDimensions(base64: string): { width: number; height: number } {
-  const header = Uint8Array.from(atob(base64.slice(0, 40)), (character) => character.charCodeAt(0))
-  if (
-    header.length < 24 ||
-    ![137, 80, 78, 71, 13, 10, 26, 10]
-      .every((byte, index) => header[index] === byte)
-  ) throw new Error('Tinymist returned invalid PNG page data')
-  const view = new DataView(header.buffer, header.byteOffset, header.byteLength)
-  const width = view.getUint32(16)
-  const height = view.getUint32(20)
-  if (width === 0 || height === 0) throw new Error('Tinymist returned empty PNG page data')
-  return { width, height }
 }
 
 function validateExportDelivery(api: ExportApi, settings: ExportSettings) {

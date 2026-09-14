@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest'
 import {
   createPdfpcNotesByPageIndex,
   parsePdfpcFileMetadata
-} from '../../src/presenter/pdfpc'
+} from '../src/presenter-notes'
 
 describe('PDFPC presenter metadata', () => {
   test('parses Touying physical pages and preserves notes by zero-based idx', () => {
@@ -36,8 +36,13 @@ describe('PDFPC presenter metadata', () => {
     ])
   })
 
-  test.each([null, '{not json', { pages: 'invalid' }, { pages: [null] },
-    ...[-1, 1.5, '2', Number.MAX_SAFE_INTEGER + 1].map((idx) => ({ pages: [{ idx, note: 'invalid' }] })),
+  test.each([
+    null,
+    '{not json',
+    { pages: 'invalid' },
+    { pages: [null] },
+    ...[-1, 1.5, '2', Number.MAX_SAFE_INTEGER + 1]
+      .map((idx) => ({ pages: [{ idx, note: 'invalid' }] })),
     { pages: [{ idx: 0, note: 42 }] }
   ])('rejects invalid PDFPC metadata rather than silently dropping notes: %j', (value) => {
     expect(() => parsePdfpcFileMetadata(value)).toThrow(/Speaker notes/)

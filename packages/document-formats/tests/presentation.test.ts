@@ -6,11 +6,30 @@ import {
   createVisualPptx,
   type PresentationExportModel
 } from '../src/presentation/index'
+import { createVisualPresentationPage } from '../src/presentation/png-page'
 
 const PNG_1X1 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
 
 describe('portable PPTX export', () => {
+  test('derives physical slide geometry from an exact PNG page', () => {
+    expect(createVisualPresentationPage({
+      pageIndex: 0,
+      pngBase64: PNG_1X1,
+      ppi: 72
+    })).toEqual({
+      pageIndex: 0,
+      width: 1,
+      height: 1,
+      pngBase64: PNG_1X1
+    })
+    expect(() => createVisualPresentationPage({
+      pageIndex: 0,
+      pngBase64: btoa('not a png'),
+      ppi: 72
+    })).toThrow('invalid PNG')
+  })
+
   test('creates a visual-fidelity deck with one image per slide and notes', async () => {
     const result = await createVisualPptx({
       title: 'Visual Deck',

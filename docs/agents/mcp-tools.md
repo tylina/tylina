@@ -31,7 +31,7 @@ CLI 也可用 `--workspace` 和可选的 `--main` 创建独立磁盘命令连接
 它与 `TYLINA_MCP_URL` 互斥；`--main` 是工作区相对路径，不扫描仓库猜测入口。
 `tylina-sdk/local` 的 `openTylinaWorkspace` 与 HTTP 连接共用 `TylinaCommandConnection`，
 stdio 只承载该连接的单一命令入口。独立模式不能读取编辑器未保存的输入、选区或 History。
-当前提供主文件选择、真实 Typst expression evaluation、inspection、渲染和 PDF/PNG/SVG 导出，
+当前提供主文件选择、真实 Typst expression evaluation、inspection、渲染和 PDF/PNG/SVG/PPTX 导出，
 安装受信的打包资源后才提供 Skills；不广告尚未接入的视图命令。
 独立模板命令共用 Node registry 与精确包解析：Universe 由 Tinymist 获取，内置主题来自受信资源包。
 创建模板走共享文件事务，不覆盖冲突文件，也不自动切换 main；相同文件在发布时再次检查。
@@ -45,7 +45,8 @@ SDK 可禁用模板能力；取消传至请求独有的下载或 LSP owner，不
 同一进程中的 Node workspace store 和独立连接共享 root 发布队列，避免两个旧 hash 校验后的写入交错。
 外部写入仍逐文件检查；多文件发布不是文件系统级原子事务，恢复冲突时必须检查当前文件，不自动重试。
 只读取请求文件及其父目录 metadata；文件系统模式的 native 编译器按需读取依赖。
-这些能力已在本地 native SDK、独立 tarball CLI/stdio 中验证。
+这些能力已在本地 native SDK、独立 tarball CLI/stdio 中验证；native SDK 的两种 PPTX
+路径分别复用真实 PNG 页面和 compiled frame model，并保留合法的 PDFPC 演讲者备注。
 外部 Codex 已通过独立 stdio 完成报告局部编辑、真实页面图像检查和 PDF/PNG/SVG 导出；
 验收独立重编译输出，确认单页及原始数据保留，不以 Agent 的完成说明代替产物检查。
 这不覆盖 live editor 选区、其它 Agent 客户端或跨平台；匹配版本的发布仍待完成。
@@ -171,8 +172,10 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
 - `tylina_set_main_file`：接收 canonical workspace-relative `.typ` 路径；
   先用真实 Typst/Tinymist 编译候选文档，成功后才请求当前 Tylina 窗口切换 main。
   返回 previous main 与确认后的 current main。
-- `tylina_export_document`：导出 live main，支持 `pdf`、`png` 与 `svg`。
-  PDF destination 是 workspace-relative `.pdf` 文件；PNG/SVG destination 是目录。
+- `tylina_export_document`：导出 live main，支持 `pdf`、`png`、`svg`、`pptx-visual`
+  与 `pptx-editable`。PDF/PPTX destination 是 workspace-relative 单文件；PNG/SVG destination 是目录。
+  图片型 PPTX 保持页面视觉；实验性可编辑 PPTX 只把 compiler 判定安全的普通文本变成文本框，
+  数学公式、裁剪、旋转和复杂绘制保留在同一 frame 生成的矢量背景与 PNG fallback 中。
   默认拒绝已有 destination；只有显式 `overwrite: true` 才允许替换。
 
 ### 文档结构与验证

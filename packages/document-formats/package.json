@@ -8,6 +8,7 @@
     "./ingestion": "./src/ingestion/index.ts",
     "./ingestion-worker": "./src/ingestion/worker-client.ts",
     "./presentation": "./src/presentation/index.ts",
+    "./presentation-pages": "./src/presentation/png-page.ts",
     "./presentation-worker": "./src/presentation/worker-client.ts"
   },
   "scripts": {

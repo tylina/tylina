@@ -11,7 +11,9 @@ import {
   isCanonicalVirtualWorkspaceRelativePath
 } from '@tylina/editor-host/virtual-workspace-path'
 import {
+  isTylinaMcpSingleFileExportFormat,
   TYLINA_MCP_EXPORT_FORMATS,
+  tylinaMcpExportExtension,
   normalizeTylinaMcpRendererResponse,
   type TylinaMcpExportFormat,
   type TylinaMcpRendererRequest,
@@ -672,8 +674,10 @@ async function resolveExportDestination({
   overwrite: boolean
 }): Promise<string> {
   const destinationPath = resolveContainedPath(rootPath, relativePath)
-  if (format === 'pdf' && extname(destinationPath).toLocaleLowerCase() !== '.pdf') {
-    throw new Error('PDF export destination must end in .pdf')
+  const singleFile = isTylinaMcpSingleFileExportFormat(format)
+  const extension = tylinaMcpExportExtension(format)
+  if (singleFile && extname(destinationPath).toLocaleLowerCase() !== `.${extension}`) {
+    throw new Error(`${extension.toUpperCase()} export destination must end in .${extension}`)
   }
   const metadata = await lstat(destinationPath).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return null
@@ -690,7 +694,7 @@ async function resolveExportDestination({
   if (!overwrite) {
     throw new Error('Export destination already exists; set overwrite to replace it')
   }
-  if (format === 'pdf' ? !metadata.isFile() : !metadata.isDirectory()) {
+  if (singleFile ? !metadata.isFile() : !metadata.isDirectory()) {
     throw new Error('Export destination has the wrong kind')
   }
   return destinationPath

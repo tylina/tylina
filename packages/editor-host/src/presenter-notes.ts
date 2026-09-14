@@ -1,3 +1,5 @@
+import { normalizeTinymistExportResponse } from './tinymist-export-response'
+
 export interface PdfpcPageMetadata {
   idx: number
   label?: string
@@ -21,7 +23,11 @@ export function parsePdfpcFileMetadata(candidate: unknown): PdfpcFileMetadata {
   }
 
   const pages = candidate.pages.map((page) => {
-    if (!isRecord(page) || !isNonNegativeInteger(page.idx) || ('note' in page && typeof page.note !== 'string')) {
+    if (
+      !isRecord(page) ||
+      !isNonNegativeInteger(page.idx) ||
+      ('note' in page && typeof page.note !== 'string')
+    ) {
       throw new Error('Speaker notes contain an invalid physical page or note.')
     }
 
@@ -30,9 +36,7 @@ export function parsePdfpcFileMetadata(candidate: unknown): PdfpcFileMetadata {
       parsed.label = String(page.label)
     }
     if (isNonNegativeInteger(page.overlay)) parsed.overlay = page.overlay
-    if (typeof page.forcedOverlay === 'boolean') {
-      parsed.forcedOverlay = page.forcedOverlay
-    }
+    if (typeof page.forcedOverlay === 'boolean') parsed.forcedOverlay = page.forcedOverlay
     if (typeof page.hidden === 'boolean') parsed.hidden = page.hidden
     if (typeof page.note === 'string') parsed.note = page.note
     return parsed
@@ -63,6 +67,31 @@ export function createPdfpcNotesByPageIndex(
     if (page.note !== undefined) notes.set(page.idx, page.note)
   }
   return notes
+}
+
+export function readPresenterNotesResponse(result: unknown): Map<number, string> {
+  const response = normalizeTinymistExportResponse(result)
+  if ('items' in response || !response.data) {
+    throw new Error('Tinymist returned no presenter notes data.')
+  }
+  let values: unknown
+  try {
+    const binary = globalThis.atob(response.data)
+    const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0))
+    values = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+  } catch {
+    throw new Error('Tinymist returned invalid presenter notes data.')
+  }
+  if (!Array.isArray(values)) {
+    throw new Error('Tinymist returned an invalid presenter notes query result.')
+  }
+  if (values.length === 0) return new Map()
+  if (values.length !== 1) {
+    throw new Error('The document contains more than one PDFPC notes record.')
+  }
+  const element: unknown = values[0]
+  const metadata = isRecord(element) && 'value' in element ? element.value : undefined
+  return createPdfpcNotesByPageIndex(parsePdfpcFileMetadata(metadata))
 }
 
 function isNonNegativeInteger(value: unknown): value is number {

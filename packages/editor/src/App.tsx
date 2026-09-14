@@ -837,7 +837,8 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     editorStateRef,
     switchMainFile: handleSwitchWorkspaceMainFile,
     exportApi,
-    languageServiceSession: sourceEditorLanguageServiceSession
+    languageServiceSession: sourceEditorLanguageServiceSession,
+    documentIntelligence
   })
   const renderDocumentChromeSurface = (surface: JSX.Element): JSX.Element => (
     <SourceLensInputHandoffContext.Provider value={{ handoff: sourceLensInputHandoff, commandsPending: documentCommands.pending, compositionActive: documentInputHandlers.compositionActive }}>

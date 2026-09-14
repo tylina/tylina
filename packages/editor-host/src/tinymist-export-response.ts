@@ -1,5 +1,6 @@
-import type { TinymistExportResponse } from '@tylina/editor-host/export'
+import type { TinymistExportResponse } from './export'
 
+/** Validate the untrusted result returned by Tinymist export commands. */
 export function normalizeTinymistExportResponse(value: unknown): TinymistExportResponse {
   if (!isRecord(value)) {
     throw new Error('Tinymist returned no export result')
@@ -17,9 +18,7 @@ export function normalizeTinymistExportResponse(value: unknown): TinymistExportR
         data: asNullableString(item.data)
       }
     })
-    if (items.length === 0) {
-      throw new Error('Tinymist exported no pages')
-    }
+    if (items.length === 0) throw new Error('Tinymist exported no pages')
     return { totalPages, items }
   }
 
@@ -30,12 +29,8 @@ export function normalizeTinymistExportResponse(value: unknown): TinymistExportR
 }
 
 function asNullableString(value: unknown): string | null {
-  if (value === null || value === undefined) {
-    return null
-  }
-  if (typeof value !== 'string') {
-    throw new Error('Tinymist returned invalid export data')
-  }
+  if (value === null || value === undefined) return null
+  if (typeof value !== 'string') throw new Error('Tinymist returned invalid export data')
   return value
 }
 

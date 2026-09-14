@@ -5,6 +5,9 @@ import type {
   PresentationTextElement
 } from '@tylina/document-intelligence'
 import { embedSvgSlideBackgrounds, type SvgSlideBackground } from './svg-background'
+import type { VisualPresentationPage } from './png-page'
+
+export type { VisualPresentationPage } from './png-page'
 
 export type {
   PresentationEditableElement,
@@ -27,13 +30,6 @@ export interface PresentationArtifact {
   editableTextCount: number
   fallbackTextCount: number
   warnings: string[]
-}
-
-export interface VisualPresentationPage {
-  pageIndex: number
-  width: number
-  height: number
-  pngBase64: string
 }
 
 export interface VisualPresentationRequest {

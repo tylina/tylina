@@ -12,6 +12,7 @@ import { createTylinaCommandClient, createTylinaCommandRegistry, TYLINA_COMMANDS
 import { createTylinaMcpSkillResourceReader, loadTylinaMcpCoreSkillInstructions } from '@tylina/agent-tools/node/skills'
 import { createTylinaMcpSessionInstructions } from '@tylina/agent-tools/instructions'
 import type { ToolInvocationContext, ToolResult } from '@tylina/agent-tools/registry'
+import type { TylinaMcpSnapshotRequest } from '@tylina/agent-tools/ports'
 import type { TylinaCommandConnection, TylinaCommandEndpoint } from './commands'
 import { createLocalExport } from '../local-export'
 import { createLocalTemplates } from '../local-templates'
@@ -51,8 +52,10 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
   const intelligence = createTinymistClient(transport)
   const files = createNodeWorkspaceFileCommands(root)
   const sha256 = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex')
+  const loadSnapshot = (request: TylinaMcpSnapshotRequest) =>
+    loadTylinaMcpWorkspaceSnapshot({ ...request, sha256 })
   const service = createTylinaMcpToolService({ rootPath: root, mainFilePath: main, intelligence, sha256,
-    loadSnapshot: (request) => loadTylinaMcpWorkspaceSnapshot({ ...request, sha256 }),
+    loadSnapshot,
     skillsRootPath: skillsRoot, readSkillResource: skillsRoot ? createTylinaMcpSkillResourceReader({ skillsRootPath: skillsRoot }) : undefined,
     appControl: {
       ...(options.templates === false ? {} : createLocalTemplates(root, runtime.lsp, skillsRoot,
@@ -64,7 +67,13 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
         main = nativeWorkspacePath(root, request.mainFile)
         return { kind: 'set-main-file', previousMainFile, mainFile: request.mainFile }
       },
-      exportDocument: createLocalExport(root, runtime.lsp, files)
+      exportDocument: createLocalExport({
+        root,
+        process: runtime.lsp,
+        files,
+        intelligence,
+        loadSnapshot
+      })
     }
   })
   function relativeMain() { return relative(root, main!).split(sep).join('/') }

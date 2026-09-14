@@ -26,6 +26,7 @@
     "@modelcontextprotocol/server": "2.0.0",
     "@tylina/agent-tools": "workspace:*",
     "@tylina/document-intelligence": "workspace:*",
+    "@tylina/document-formats": "workspace:*",
     "@tylina/editor-host": "workspace:*",
     "@tylina/embed": "workspace:*",
     "@tylina/node-runtime": "workspace:*",

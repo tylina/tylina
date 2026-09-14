@@ -178,6 +178,9 @@ describe('shared document tool renderer control', () => {
     })
     const exportApi = {} as ExportApi
     const languageServiceSession = {} as SourceEditorLanguageServiceSession
+    const documentIntelligence = {
+      compilePresentationModel: vi.fn()
+    }
     const handler = createTylinaMcpRendererRequestHandler({
       activeWorkspaceRef: mutableRef({
         rootPath: '/workspace',
@@ -186,7 +189,8 @@ describe('shared document tool renderer control', () => {
       editorStateRef: mutableRef({ workspace }),
       switchMainFile: vi.fn(async () => true),
       exportApi,
-      languageServiceSession
+      languageServiceSession,
+      documentIntelligence
     })
 
     await expect(handler({
@@ -240,6 +244,32 @@ describe('shared document tool renderer control', () => {
         'exports/pages/slides-2.png'
       ]
     })
+
+    vi.mocked(executeExport).mockResolvedValue({
+      paths: ['/workspace/exports/slides.pptx']
+    })
+    await expect(handler({
+      kind: 'export-document',
+      requestId: 'export-pptx',
+      workspaceIdentityPath: '/workspace',
+      mainFileRelativePath: 'slides.typ',
+      format: 'pptx-editable',
+      destinationPath: '/workspace/exports/slides.pptx',
+      destinationRelativePath: 'exports/slides.pptx',
+      overwrite: false,
+      ppi: 144
+    })).resolves.toEqual({
+      kind: 'export-document',
+      format: 'pptx-editable',
+      paths: ['exports/slides.pptx']
+    })
+    expect(executeExport).toHaveBeenLastCalledWith(expect.objectContaining({
+      documentIntelligence,
+      destination: {
+        kind: 'file',
+        path: '/workspace/exports/slides.pptx'
+      }
+    }))
   })
 
   test('rejects stale workspace and main identities', async () => {

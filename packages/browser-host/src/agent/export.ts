@@ -1,6 +1,11 @@
 import { sha256 } from '@tylina/agent-tools/crypto'
 import type { TylinaMcpToolAppControl } from '@tylina/agent-tools/ports'
-import type { TylinaMcpRendererRequest, TylinaMcpRendererResult } from '@tylina/editor-host/tylina-mcp-control'
+import {
+  isTylinaMcpSingleFileExportFormat,
+  tylinaMcpExportExtension,
+  type TylinaMcpRendererRequest,
+  type TylinaMcpRendererResult
+} from '@tylina/editor-host/tylina-mcp-control'
 import { createWorkspacePathChild, createWorkspacePathRelative, createWorkspacePathExtension } from '@tylina/editor-host/workspace-path'
 import { createExportDownloads } from '../export'
 import { agentWorkspaceFileBytes, type createAgentWorkspace } from './workspace'
@@ -10,7 +15,11 @@ export function createAgentExport(workspace: ReturnType<typeof createAgentWorksp
   return async ({ mainFile, format, destination, overwrite, ppi }) => {
     const before = workspace.snapshot(), rootPath = before.rootPath
     const target = createWorkspacePathChild({ rootPath, relativePath: destination })
-    if (format === 'pdf' && createWorkspacePathExtension(target).toLowerCase() !== '.pdf') throw new Error('A PDF export requires a .pdf destination')
+    const singleFile = isTylinaMcpSingleFileExportFormat(format)
+    const extension = tylinaMcpExportExtension(format)
+    if (singleFile && createWorkspacePathExtension(target).toLowerCase() !== `.${extension}`) {
+      throw new Error(`A ${extension.toUpperCase()} export requires a .${extension} destination`)
+    }
     signal.throwIfAborted()
     const result = await control({ kind: 'export-document', requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath,
       mainFileRelativePath: mainFile, format, destinationPath: target, destinationRelativePath: destination, overwrite, ppi, delivery: 'bytes' }, signal)
@@ -22,9 +31,11 @@ export function createAgentExport(workspace: ReturnType<typeof createAgentWorksp
       throw new Error('The workspace changed while export was pending. Export the current document again.')
     }
     const { files } = createExportDownloads(result.prepared)
-    if (format === 'pdf' && Object.keys(files).length !== 1) throw new Error('PDF export returned more than one file')
+    if (singleFile && Object.keys(files).length !== 1) {
+      throw new Error('A single-file export returned more than one file')
+    }
     const changes = await Promise.all(Object.entries(files).map(async ([name, bytes]) => {
-      const path = format === 'pdf' ? target : createWorkspacePathChild({ rootPath: target, relativePath: name })
+      const path = singleFile ? target : createWorkspacePathChild({ rootPath: target, relativePath: name })
       const file = createWorkspacePathRelative({ rootPath, path })!
       const prior = agentWorkspaceFileBytes(before, path)
       if (prior && !overwrite) throw new Error(`The export file already exists: ${file}`)

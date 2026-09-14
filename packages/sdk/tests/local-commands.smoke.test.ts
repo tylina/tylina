@@ -41,14 +41,22 @@ smoke('standalone SDK validates, renders and exports a real workspace edited thr
     expect((await commands.query('document.validate')).valid).toBe(true)
     const page = await commands.execute('render.page', { page: 1, ppi: 72 })
     expect(page.content.some((content) => content.type === 'image' && content.mimeType === 'image/png')).toBe(true)
-    for (const format of ['pdf', 'png', 'svg']) {
+    for (const format of ['pdf', 'png', 'svg', 'pptx-visual', 'pptx-editable']) {
+      const singleFile = format === 'pdf' || format.startsWith('pptx-')
       const exported = await commands.query<{ paths: string[] }>('document.export', {
-        format, destination: format === 'pdf' ? 'exports/document.pdf' : `exports/${format}`, ppi: 72
+        format,
+        destination: singleFile
+          ? format === 'pdf'
+            ? 'exports/document.pdf'
+            : `exports/document-${format.slice('pptx-'.length)}.pptx`
+          : `exports/${format}`,
+        ppi: 72
       })
       const bytes = await readFile(join(root, exported.paths[0]))
       if (format === 'pdf') expect(bytes.subarray(0, 5).toString()).toBe('%PDF-')
       else if (format === 'png') expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a')
-      else expect(bytes.toString()).toContain('<svg')
+      else if (format === 'svg') expect(bytes.toString()).toContain('<svg')
+      else expect(bytes.subarray(0, 4).toString('hex')).toBe('504b0304')
     }
     await expect(commands.query('document.export', { format: 'pdf', destination: 'exports/document.pdf' })).rejects.toThrow('already exists')
     const catalog = await commands.query('skill.list')

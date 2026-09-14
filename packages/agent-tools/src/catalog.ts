@@ -133,8 +133,10 @@ function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
   ))
   server.registerTool(TYLINA_MCP_TOOLS.exportDocument, {
     description:
-      'Export the current main document through Tylina and Tinymist. PDF uses a ' +
-      'workspace-relative .pdf destination file; PNG and SVG use a destination directory.',
+      'Export the current main document through Tylina and Tinymist. PDF and PPTX use a ' +
+      'workspace-relative destination file; PNG and SVG use a destination directory. ' +
+      'PPTX visual preserves layout as page images. PPTX editable is experimental and keeps ' +
+      'complex content in a visual background.',
     inputSchema: z.object({
       format: z.enum(TYLINA_MCP_EXPORT_FORMATS)
         .describe('Export format.'),

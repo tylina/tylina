@@ -203,6 +203,13 @@ describe('Tylina MCP app control', () => {
         overwrite: false,
         ppi: 144
       })).rejects.toThrow('already exists')
+      await expect(client.exportDocument({
+        mainFile: 'main.typ',
+        format: 'pptx-visual',
+        destination: 'exports/slides',
+        overwrite: false,
+        ppi: 144
+      })).rejects.toThrow('.pptx')
       expect(request).not.toHaveBeenCalled()
     } finally {
       await server.dispose()

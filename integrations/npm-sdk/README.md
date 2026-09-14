@@ -208,7 +208,8 @@ To open a workspace before selecting a document, pass `mainFile: null`, `files: 
 The file tree is available immediately. With `tools: true`, an Agent can then call
 `document.setMain` with `{ file: 'paper/main.typ' }`; the editor reads and validates that file
 through the host reader. `document.validate` runs real compilation, and
-`document.export` supports PDF, PNG and SVG. Tool calls use the live source and shared Undo.
+`document.export` supports PDF, PNG, SVG, rendered-image PPTX and experimental editable PPTX.
+Tool calls use the live source and shared Undo.
 
 The workspace download command reads all indexed files before producing a ZIP; an unavailable or
 oversized file produces an error instead of a silently incomplete archive. Folder exports and moves
@@ -300,7 +301,8 @@ The gateway provides editor-specific capabilities, not generic filesystem operat
 read and edit through their harness; the browser Agent host supplies familiar `read`, `edit`, `write`
 and `list` tools. Browser `edit` replaces a unique `oldText` with `newText`; the host performs revision
 checks internally. Models do not supply hashes or offsets. Validate changed source and inspect affected
-pages. `document.export` supports PDF, PNG and SVG; PDF takes a file, PNG/SVG take a directory.
+pages. `document.export` supports PDF, PNG, SVG and both PPTX modes; PDF/PPTX take a file,
+while PNG/SVG take a directory.
 
 ### Retry a save without repeating an edit
 
@@ -457,7 +459,9 @@ History, and no implicit switch to another window. File operations use the share
 per-file atomic publication, hash checks and guarded batch rollback. Reads discover direct directory
 metadata and requested bytes; the native compiler resolves dependencies. Transactions are bounded
 to 4096 files, 64 MiB per file and 128 MiB of old/new bytes. PNG/SVG exports use page files in a
-destination directory; existing outputs require explicit overwrite. Cancellation never replays a write.
+destination directory. PDF and both PPTX modes use one destination file; the editable mode uses the
+real compiled frame model and leaves complex content in its visual background. Existing outputs require
+explicit overwrite. Cancellation never replays a write.
 Standalone view commands are not yet provided; discover capabilities before choosing a workflow.
 Node owners share publication within the process. Other writers are rechecked before each file write;
 a multi-file change is not one filesystem-wide atomic transaction. If recovery reports a conflict,
