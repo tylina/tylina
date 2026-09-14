@@ -145,6 +145,7 @@ export type SidecarQuery =
     }
   | { kind: 'bibliographyEntries' }
   | { kind: 'evaluateExpression'; expression: string }
+  | { kind: 'compilePresentationModel' }
   | { kind: 'inspectBibliographyFile'; source: string }
   | ({ kind: 'documentNodes' } & DocumentNodesRequest)
   | ({ kind: 'documentReuseItems' } & DocumentReuseItemsRequest)

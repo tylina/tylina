@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { unzipSync } from 'fflate'
+import { strFromU8, unzipSync } from 'fflate'
 import { savedMain, webMenuAction } from './helpers'
 
 async function openSource(page: Page, source: string) {
@@ -72,5 +72,47 @@ test('the export tool previews and downloads actual text, query, HTML, Markdown 
     if (format === 'query') expect(JSON.parse(result.bytes.toString())).toHaveLength(1)
     if (format === 'html') expect(result.bytes.toString()).toContain('<html')
   }
+  expect(await savedMain(page)).toBe(source)
+})
+
+test('the Web runtime creates visual and compiler-backed editable PPTX files in workers', async ({ page }) => {
+  const source = [
+    '#set page(width: 160mm, height: 90mm, margin: 12mm)',
+    '= Editable Deck',
+    '',
+    'Ordinary text remains editable.',
+    '',
+    '$alpha + beta$'
+  ].join('\n')
+  await openSource(page, source)
+  await webMenuAction(page, 'File', 'Export Tool…')
+  const dialog = page.getByRole('dialog', { name: 'Export', exact: true })
+
+  await dialog.locator('[data-export-format="pptx-visual"]').click()
+  await expect(dialog.locator('[data-presentation-mode="visual"]')).toBeVisible()
+  const visual = await download(page, () =>
+    dialog.getByRole('button', { name: 'Download', exact: true }).click())
+  expect(visual.name).toBe('Chapter 1.1.pptx')
+  const visualFiles = unzipSync(visual.bytes)
+  expect(strFromU8(visualFiles['[Content_Types].xml'])).toContain('presentationml.presentation')
+  expect(Object.keys(visualFiles).filter((name) => /^ppt\/slides\/slide\d+\.xml$/u.test(name)))
+    .toHaveLength(1)
+  expect(Object.keys(visualFiles).some((name) => /^ppt\/media\/image.*\.png$/u.test(name)))
+    .toBe(true)
+
+  await dialog.locator('[data-export-format="pptx-editable"]').click()
+  const summary = dialog.locator('[data-presentation-mode="editable"]')
+  await expect(summary).toBeVisible({ timeout: 30_000 })
+  await expect(summary).toContainText(/editable/u)
+  const editable = await download(page, () =>
+    dialog.getByRole('button', { name: 'Download', exact: true }).click())
+  expect(editable.name).toBe('Chapter 1.1.pptx')
+  const editableFiles = unzipSync(editable.bytes)
+  const slide = strFromU8(editableFiles['ppt/slides/slide1.xml'])
+  expect(slide).toContain('Ordinary text remains editable.')
+  expect(slide).toContain('asvg:svgBlip')
+  expect(Object.keys(editableFiles).some((name) =>
+    /^ppt\/media\/tylina-background-\d+\.svg$/u.test(name)))
+    .toBe(true)
   expect(await savedMain(page)).toBe(source)
 })

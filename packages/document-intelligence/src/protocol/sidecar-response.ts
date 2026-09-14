@@ -57,6 +57,7 @@ export interface RenderedSelectionBoxResponseItem {
 }
 
 export { expectWorkspaceValidation } from './workspace-validation-response'
+export { expectPresentationExportModel } from './sidecar-response-presentation'
 
 export function expectDocumentEvaluation(response: unknown): DocumentEvaluation {
   if (!isRecord(response) || !isRecord(response.documentEvaluation)) {

@@ -52,6 +52,22 @@ describe('export file service', () => {
     expect(revealPath).toHaveBeenCalledWith(result.paths[0])
   })
 
+  test('writes decoded single-file artifacts without a renderer base64 copy', async () => {
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-export-'))
+    const service = createExportFileService({ draftsDirPath: join(rootPath, 'drafts') })
+    const result = await service.writeResult({
+      workspaceRootPath: rootPath,
+      mainFilePath: join(rootPath, 'slides.typ'),
+      format: 'pptx-editable',
+      extension: 'pptx',
+      response: { path: null, data: null },
+      dataBytes: new TextEncoder().encode('PK presentation'),
+      destination: null,
+      reveal: false
+    })
+    expect(await readFile(result.paths[0], 'utf8')).toBe('PK presentation')
+  })
+
   test('maps a virtual draft to its persisted application directory', async () => {
     const rootPath = await mkdtemp(join(tmpdir(), 'tylina-export-'))
     const draftsDirPath = join(rootPath, 'drafts')

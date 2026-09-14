@@ -460,15 +460,21 @@ Presenter Mode 是当前 canonical workspace 的放映层，不是编辑模式�
 
 这里不是一个“导出 PPTX”开关，而是四种质量目标不同的产品:
 
-| 输出 | 主要路线 | 优点 | 限制 | 初步建议 |
+| 输出 | 主要路线 | 优点 | 限制 | 当前决定 |
 | --- | --- | --- | --- | --- |
 | PDF / PDFPC | Typst/Tinymist query/export | 最接近原始排版；PDFPC 可带 notes | PowerPoint 中不可编辑 | 采纳 |
 | HTML Slides | `touying-exporter` 的 SVG + impress.js | 浏览器放映、GIF、speaker notes | 依赖导出运行时，交互兼容需验证 | 实验后采纳 |
-| PPTX Visual | `touying-exporter` 的 PNG slides | 视觉稳定、PowerPoint 可打开、支持 notes | 每页是图片，正文不可编辑 | 优先采纳 |
-| PPTX Editable | `typ2pptx` 的 SVG -> DrawingML/text | 文本、部分 shapes、tables、links 和 notes 可编辑 | 转换有误差，复杂 math/images 可能变 curves/raster | 实验性 |
+| PPTX Visual | Tinymist PNG pages | 视觉稳定、支持 notes | 每页是图片，正文不可编辑 | 已采纳 |
+| PPTX Editable | compiled frame safe text + visual fallback | 普通文本与 links 可编辑，保留 notes | 其它内容仍是 SVG/PNG；字体替换会产生误差 | Experimental |
 
-`typ2pptx` 当前明确处于活跃开发并承认仍有转换错误。它依赖 typst.ts SVG 的 `foreignObject` 文本层，并使用字体、段落和数学分类启发式。
-这个方法可以作为隔离、可丢弃、带质量警告的导出器，但绝不能用于 Tylina 的 Document source mapping、caret 或 canonical model。
+`typ2pptx` 当前明确处于活跃开发并承认仍有转换错误。
+它依赖 typst.ts SVG 的 `foreignObject` 文本层，并使用字体、段落和数学分类启发式。
+这个方法只能作为研究参考，绝不能用于 Tylina 的 Document source mapping、caret 或 canonical model。
+
+Tylina 同时提供 Visual 与 Editable。Editable 不采用 SVG 文本启发式；
+它只把真实 compiled frame 中满足保守约束的普通 text run 和 URL 转成 PowerPoint 对象，
+其余内容保留为同一 filtered frame 的 SVG，并附 PNG 兼容 fallback。
+导出前必须显示 editable/fallback 数量和逐类警告；输出不回写 canonical source。
 
 建议产品文案明确区分:
 
@@ -476,19 +482,11 @@ Presenter Mode 是当前 canonical workspace 的放映层，不是编辑模式�
 - `Export PPTX (Editable, Experimental)`。
 
 两者都必须在导出前显示能力说明，导出后不能回写 canonical source。
-Editable 路线需要真实 Touying/CJK/math/table/code/image fixture 的视觉 diff 与 PowerPoint/LibreOffice smoke。
+Editable 已通过真实 Typst frame 与浏览器 OOXML structure 回归，
+但真实 Touying/CJK/math/table/code/image 视觉 diff 及 PowerPoint/LibreOffice smoke 尚未完成。
+这些跨客户端 fixture 达到稳定阈值前不得移除 Experimental 标记。
 
-初步建议:
-
-1. 先完成 PDF/PDFPC；
-2. 接入 Visual PPTX 作为稳定 fallback；
-3. 评估 HTML Slides；
-4. 把 Editable PPTX 作为独立实验，不阻塞 Slides mode。
-
-待决定:
-
-- 是否同时提供两种 PPTX；
-- Editable PPTX 达到什么 fixture 通过率后才移除 Experimental 标记。
+HTML Slides 继续独立评估，不阻塞 Slides mode 或两种 PPTX。
 
 参考:
 

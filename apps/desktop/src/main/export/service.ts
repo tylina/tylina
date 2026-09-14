@@ -205,7 +205,7 @@ async function writeExportResponse({
     extension
   })
   await mkdir(dirname(outputPath), { recursive: true })
-  await writeFile(outputPath, decodeExportData(request.response.data))
+  await writeFile(outputPath, decodeSingleExportData(request))
   return [outputPath]
 }
 
@@ -270,6 +270,21 @@ function decodeExportData(data: string | null): Buffer {
     throw new Error('Tinymist returned no export data')
   }
   return Buffer.from(data, 'base64')
+}
+
+function decodeSingleExportData(request: WriteExportResultRequest): Uint8Array {
+  if ('items' in request.response) throw new Error('Paged export data requires separate files')
+  if (!request.dataBytes) return decodeExportData(request.response.data)
+  if (request.response.data !== null) {
+    throw new Error('Export data must have one byte representation')
+  }
+  if (!(request.dataBytes instanceof Uint8Array)) {
+    throw new Error('Decoded export data is not a byte array')
+  }
+  if (request.dataBytes.byteLength > 64 * 1024 * 1024) {
+    throw new Error('An exported file exceeds 64 MB')
+  }
+  return request.dataBytes
 }
 
 function isPagedResponse(

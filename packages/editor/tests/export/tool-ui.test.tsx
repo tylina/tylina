@@ -63,7 +63,10 @@ describe('ExportToolModal', () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 260))
     })
-    expect(onPreview).toHaveBeenCalledWith(expect.objectContaining({ format: 'pdf' }))
+    expect(onPreview).toHaveBeenCalledWith(
+      expect.objectContaining({ format: 'pdf' }),
+      expect.anything()
+    )
     expect(container.querySelector('[data-export-preview-page="1"]')).not.toBeNull()
 
     await act(async () => {
@@ -86,7 +89,8 @@ describe('ExportToolModal', () => {
     expect(onExport).toHaveBeenCalledWith(
       expect.objectContaining({ format: 'png', ppi: 144 }),
       { kind: 'directory', path: '/exports' },
-      true
+      true,
+      expect.anything()
     )
     expect(text(container)).toContain('Exported 1 file')
   })
@@ -100,9 +104,11 @@ describe('ExportToolModal', () => {
       kind: 'pages'
       pages: Array<{ pageNumber: number; imageData: string }>
     }>()
-    const onPreview = vi.fn((settings: { format: string }) =>
-      settings.format === 'pdf' ? pdfPreview.promise : pngPreview.promise
-    )
+    const calls: Array<{ format: string; signal: AbortSignal }> = []
+    const onPreview = vi.fn((settings: { format: string }, signal?: AbortSignal) => {
+      if (signal) calls.push({ format: settings.format, signal })
+      return settings.format === 'pdf' ? pdfPreview.promise : pngPreview.promise
+    })
     const container = document.createElement('div')
     document.body.append(container)
 
@@ -121,18 +127,20 @@ describe('ExportToolModal', () => {
           onPreview={onPreview}
         />
       )
-      await new Promise((resolve) => setTimeout(resolve, 240))
     })
-
+    await vi.waitFor(() => expect(calls.some(({ format }) => format === 'pdf')).toBe(true))
     await act(async () => {
       click(container, '[data-export-format="png"]')
-      await new Promise((resolve) => setTimeout(resolve, 240))
+    })
+    await vi.waitFor(() => expect(calls.some(({ format }) => format === 'png')).toBe(true))
+    await act(async () => {
       pngPreview.resolve({
         kind: 'pages',
         pages: [{ pageNumber: 2, imageData: 'data:image/png;base64,cG5n' }]
       })
       await Promise.resolve()
     })
+    expect(calls.find(({ format }) => format === 'pdf')?.signal.aborted).toBe(true)
     expect(container.querySelector('[data-export-preview-page="2"]')).not.toBeNull()
 
     await act(async () => {
@@ -172,7 +180,8 @@ describe('ExportToolModal', () => {
     await act(async () => {
       click(container, '[data-export-format="html"]')
       await vi.waitFor(() => expect(onPreview).toHaveBeenCalledWith(
-        expect.objectContaining({ format: 'html' })
+        expect.objectContaining({ format: 'html' }),
+        expect.anything()
       ))
     })
 
@@ -193,6 +202,97 @@ describe('ExportToolModal', () => {
     })
 
     expect(container.querySelector('.exportTextPreview')?.textContent).toBe(html)
+  })
+
+  test('states the PPTX editability boundary and reports vector fallbacks', async () => {
+    const onPreview = vi.fn(async (settings: { format: string }) => ({
+      kind: 'pages' as const,
+      pages: [{ pageNumber: 1, imageData: 'data:image/png;base64,cG5n' }],
+      presentation: settings.format === 'pptx-editable'
+        ? {
+            mode: 'editable' as const,
+            editableTextCount: 7,
+            fallbackTextCount: 2,
+            warnings: ['Math stays in the vector background.']
+          }
+        : undefined
+    }))
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    await act(async () => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <ExportToolModal
+          isOpen
+          onClose={vi.fn()}
+          onChooseDestination={vi.fn(async () => null)}
+          onExport={vi.fn(async () => ({ paths: [] }))}
+          onPreview={onPreview}
+        />
+      )
+    })
+
+    await act(async () => {
+      click(container, '[data-export-format="pptx-editable"]')
+      await vi.waitFor(() => expect(onPreview).toHaveBeenCalledWith(
+        expect.objectContaining({ format: 'pptx-editable' }),
+        expect.anything()
+      ))
+    })
+
+    expect(text(container)).toContain('Ordinary text becomes editable')
+    expect(text(container)).toContain('7 editable text runs · 2 vector fallback runs')
+    expect(text(container)).toContain('Math stays in the vector background.')
+  })
+
+  test('lets a long-running export be cancelled without reporting a false failure', async () => {
+    let exportSignal: AbortSignal | undefined
+    const onExport = vi.fn((
+      _settings: unknown,
+      _destination: unknown,
+      _reveal: boolean,
+      signal?: AbortSignal
+    ) => {
+      exportSignal = signal
+      return new Promise<{ paths: string[] }>((_resolve, reject) => {
+        signal?.addEventListener('abort', () => reject(signal.reason), { once: true })
+      })
+    })
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    await act(async () => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <ExportToolModal
+          isOpen
+          onClose={vi.fn()}
+          onChooseDestination={vi.fn(async () => null)}
+          onExport={onExport}
+          onPreview={vi.fn(async () => ({ kind: 'pages' as const, pages: [] }))}
+        />
+      )
+    })
+
+    await act(async () => click(container, '[data-export-action="run"]'))
+    expect(exportSignal?.aborted).toBe(false)
+    expect(text(container)).toContain('Cancel')
+
+    await act(async () => {
+      click(container, '[data-export-action="run"]')
+      await Promise.resolve()
+    })
+    expect(exportSignal?.aborted).toBe(true)
+    expect(text(container)).not.toContain('Presentation export cancelled')
   })
 })
 

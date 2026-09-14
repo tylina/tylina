@@ -519,7 +519,8 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     getWorkspace: () => projectWorkspaceSourceSnapshot(
       editorStateRef.current, editorSourceRuntimeRef.current!.repository.getSnapshot()
     ).workspace,
-    canExport: !isBrowsingWorkspaceWithoutMain && editorState.preview.kind === 'typst'
+    canExport: !isBrowsingWorkspaceWithoutMain && editorState.preview.kind === 'typst',
+    documentIntelligence
   })
   const sourceDocumentMirror = useSourceDocumentMirrorFeedback({
     documentIntelligence,

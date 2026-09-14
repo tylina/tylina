@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { strToU8, zipSync } from 'fflate'
 import { savedMain, webMenuAction } from './helpers'
 
 test.beforeEach(async ({ page }) => {
@@ -105,6 +106,50 @@ test('imports Markdown, TeX, MathML, Typst and plain files through their real pa
   }
 })
 
+test('imports a real DOCX through the portable worker and the existing Typst preview pipeline', async ({ page }) => {
+  await webMenuAction(page, 'File', 'Import Content…')
+  const dialog = page.getByRole('dialog', { name: 'Import Content', exact: true })
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'research-plan.docx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    buffer: Buffer.from(createDocx())
+  })
+
+  const report = dialog.locator('[data-source-format="docx"]')
+  await expect(report).toBeVisible({ timeout: 20_000 })
+  await expect(report).toContainText('DOCX')
+  await expect(report).toContainText('characters')
+  await expect(dialog.getByRole('textbox', { name: 'Content to import' })).toHaveValue(
+    /# Research Plan/u
+  )
+  await expect(dialog.getByRole('combobox', { name: 'Format', exact: true })).toHaveValue(
+    'markdown'
+  )
+  await expect(dialog.locator('.editorToolPreviewPages img').first()).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Insert', exact: true })).toBeEnabled()
+  await page.keyboard.press('Escape')
+  await expect.poll(() => savedMain(page)).toBe('')
+})
+
+test('reports image-only PDF pages as requiring OCR instead of silently importing nothing', async ({ page }) => {
+  await webMenuAction(page, 'File', 'Import Content…')
+  const dialog = page.getByRole('dialog', { name: 'Import Content', exact: true })
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: 'scan.pdf',
+    mimeType: 'application/pdf',
+    buffer: Buffer.from(createPdf(''))
+  })
+
+  const report = dialog.locator('[data-source-format="pdf"]')
+  await expect(report).toBeVisible({ timeout: 20_000 })
+  await expect(report).toContainText('require OCR')
+  await expect(dialog.getByRole('button', { name: 'Insert', exact: true })).toBeDisabled()
+  await dialog.getByRole('textbox', { name: 'Content to import' }).fill('Manual transcription')
+  await expect(report).toHaveCount(0)
+  await expect(dialog.getByRole('button', { name: 'Insert', exact: true })).toBeEnabled()
+  await page.keyboard.press('Escape')
+})
+
 test('reads the real browser clipboard only from the explicit clipboard action', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await page.evaluate(() => navigator.clipboard.write([new ClipboardItem({
@@ -161,3 +206,43 @@ test('delayed and unreadable files preserve newer import input and can recover t
   await dialog.getByRole('button', { name: 'Insert', exact: true }).click()
   await expect.poll(() => savedMain(page)).toBe('Recovered source.')
 })
+
+function createDocx(): Uint8Array {
+  return zipSync({
+    '[Content_Types].xml': strToU8(
+      '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>'
+    ),
+    'word/document.xml': strToU8(`<?xml version="1.0"?>
+      <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+        <w:body>
+          <w:p><w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>Research Plan</w:t></w:r></w:p>
+          <w:p><w:r><w:t>Evidence before claims.</w:t></w:r></w:p>
+        </w:body>
+      </w:document>`)
+  }, { level: 6 })
+}
+
+function createPdf(text: string): Uint8Array {
+  const escaped = text.replaceAll('\\', '\\\\').replaceAll('(', '\\(').replaceAll(')', '\\)')
+  const stream = `BT /F1 12 Tf 72 720 Td (${escaped}) Tj ET`
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+  ]
+  let source = '%PDF-1.4\n'
+  const offsets = [0]
+  for (let index = 0; index < objects.length; index += 1) {
+    offsets.push(new TextEncoder().encode(source).byteLength)
+    source += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`
+  }
+  const xref = new TextEncoder().encode(source).byteLength
+  source += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
+  source += offsets.slice(1)
+    .map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`)
+    .join('')
+  source += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return new TextEncoder().encode(source)
+}

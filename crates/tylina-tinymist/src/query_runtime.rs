@@ -85,6 +85,9 @@ fn run_query(
         QueryInput::EvaluateExpression { expression } => Ok(SidecarResponse::DocumentEvaluation {
             document_evaluation: snapshot.evaluate_expression(&expression)?,
         }),
+        QueryInput::CompilePresentationModel => Ok(SidecarResponse::PresentationExportModel {
+            presentation_export_model: snapshot.presentation_export_model()?,
+        }),
         QueryInput::CompileToIncrementalSvgFrame {
             document_target_probe,
             ..
@@ -421,6 +424,9 @@ impl ServeSession {
                         .evaluate_expression(&expression)?,
                 })
             }
+            QueryInput::CompilePresentationModel => Ok(SidecarResponse::PresentationExportModel {
+                presentation_export_model: self.current_snapshot()?.presentation_export_model()?,
+            }),
             QueryInput::CompileToSvgPages => rendered_svg_pages_response(self.current_snapshot()?),
             QueryInput::RenderPngPage { page_index, ppi } => {
                 rendered_png_page_response(self.current_snapshot()?, page_index, ppi)

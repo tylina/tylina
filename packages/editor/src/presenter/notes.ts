@@ -1,7 +1,7 @@
 import type { WorkspaceState } from '@tylina/document-intelligence'
 import type { ExportApi } from '@tylina/editor-host/export'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
-import { normalizeTinymistExportResponse } from '../export/execution'
+import { normalizeTinymistExportResponse } from '../export/tinymist-response'
 import { createPdfpcNotesByPageIndex, parsePdfpcFileMetadata } from './pdfpc'
 
 /** Absence is an empty Typst query result, never an exception inferred from an engine message. */

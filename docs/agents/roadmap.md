@@ -28,6 +28,11 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 - Source/Lens 已接真实 Tinymist LSP、TextMate syntax 与 semantic tokens；
 - Draft、recent、workspace file tree、main/active file、Template Gallery 与第一版持久化已经存在；
 - 快速 PDF 与 Tinymist-backed Export Tool 已接入，Draft 使用真实持久化路径导出；
+- Export Tool 已提供 Visual PPTX 与 Experimental Editable PPTX；
+  前者使用真实 PNG page，后者从 compiled frame 保守提取普通文本与 URL，
+  其余内容保留 SVG 与 PNG fallback，两者均保留 provider-backed speaker notes；
+- Import Content 已在 Worker 中接入 PDF text layer 与 DOCX/PPTX/XLSX semantic extraction，
+  并显示 SHA-256 provenance、内容统计、遗漏警告和扫描页 OCR requirement；
 - stable 官网 manifest、后台静默检查、About 手动检查、更新摘要、官网下载
   和精确版本跳过已接入；
   当前协议不下载或执行更新 artifact；

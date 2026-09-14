@@ -128,7 +128,7 @@
   display: grid;
   min-width: 0;
   min-height: 0;
-  grid-template-rows: 58px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
 }
 
 .exportPreviewPane {
@@ -294,15 +294,28 @@
 }
 
 .exportOptionsHeading {
+  display: grid;
+  gap: 5px;
+  padding: 17px 34px 13px;
+  border-bottom: 1px solid var(--tylina-border-subtle);
+}
+
+.exportOptionsHeading > div {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  padding: 20px 34px 12px;
 }
 
 .exportOptionsHeading h3 {
   font-size: calc(16px * var(--tylina-ui-scale, 1));
   font-weight: 670;
+}
+
+.exportOptionsHeading p {
+  margin: 0;
+  color: var(--tylina-text-muted);
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
+  line-height: 1.4;
 }
 
 .exportOptionsScroll {
@@ -440,6 +453,47 @@
   font-size: calc(13px * var(--tylina-ui-scale, 1));
 }
 
+.exportPresentationNotice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 9px;
+  margin-top: 18px;
+  padding: 12px;
+  border: 1px solid var(--tylina-border);
+  border-radius: 6px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-subtle);
+  font-size: calc(12px * var(--tylina-ui-scale, 1));
+  line-height: 1.5;
+}
+
+.exportPresentationNotice svg {
+  margin-top: 1px;
+  color: var(--tylina-accent);
+}
+
+.exportPresentationSummary {
+  margin-bottom: 14px;
+  padding: 10px 11px;
+  border: 1px solid var(--tylina-border);
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-raised);
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
+  line-height: 1.45;
+}
+
+.exportPresentationSummary strong {
+  color: var(--tylina-text);
+  font-weight: 620;
+}
+
+.exportPresentationSummary ul {
+  margin: 7px 0 0;
+  padding-left: 17px;
+}
+
 .exportToolFooter {
   display: grid;
   min-width: 0;
@@ -561,15 +615,6 @@
 
 .exportStatus.isError {
   color: var(--tylina-danger);
-}
-
-.exportSpinner {
-  width: 15px;
-  height: 15px;
-  border: 2px solid rgba(255, 255, 255, 0.5);
-  border-top-color: #ffffff;
-  border-radius: 50%;
-  animation: export-spin 700ms linear infinite;
 }
 
 @keyframes export-spin {

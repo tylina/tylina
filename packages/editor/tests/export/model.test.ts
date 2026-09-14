@@ -4,6 +4,7 @@ import {
   createDefaultExportSettings,
   createTinymistExportCommand,
   createTinymistPreviewCommand,
+  selectedPageIndexes,
   validateExportSettings
 } from '../../src/export/model'
 
@@ -84,5 +85,13 @@ describe('export model', () => {
       previewKind: 'pages',
       mimeType: 'image/png'
     })
+  })
+
+  test('resolves page ranges to stable physical page indexes', () => {
+    expect(selectedPageIndexes('', 4)).toEqual([0, 1, 2, 3])
+    expect(selectedPageIndexes('3, 1-2, 2', 4)).toEqual([0, 1, 2])
+    expect(() => selectedPageIndexes('2-5', 4)).toThrow(
+      'outside this 4-page document'
+    )
   })
 })

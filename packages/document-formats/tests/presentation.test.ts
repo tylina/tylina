@@ -1,0 +1,107 @@
+import { strFromU8, unzipSync } from 'fflate'
+import { describe, expect, test } from 'vitest'
+
+import {
+  createEditablePptx,
+  createVisualPptx,
+  type PresentationExportModel
+} from '../src/presentation/index'
+
+const PNG_1X1 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+
+describe('portable PPTX export', () => {
+  test('creates a visual-fidelity deck with one image per slide and notes', async () => {
+    const result = await createVisualPptx({
+      title: 'Visual Deck',
+      pages: [
+        { pageIndex: 0, width: 960, height: 540, pngBase64: PNG_1X1 },
+        { pageIndex: 1, width: 960, height: 540, pngBase64: PNG_1X1 }
+      ],
+      notesByPageIndex: new Map([[0, 'Explain the evidence.']])
+    })
+    const files = unzipSync(result.bytes)
+
+    expect(strFromU8(files['ppt/presentation.xml'])).toContain('<p:sldId')
+    expect(Object.keys(files).filter((name) => name.startsWith('ppt/slides/slide')))
+      .toHaveLength(2)
+    expect(Object.keys(files).some((name) => name.startsWith('ppt/media/image'))).toBe(true)
+    expect(Object.entries(files).some(([name, bytes]) =>
+      name.startsWith('ppt/notesSlides/notesSlide') &&
+      strFromU8(bytes).includes('Explain the evidence.'))).toBe(true)
+    expect(result).toMatchObject({
+      pageCount: 2,
+      editableTextCount: 0,
+      fallbackTextCount: 0
+    })
+  })
+
+  test('creates editable text over a non-text vector background without duplicating text', async () => {
+    const model: PresentationExportModel = {
+      pages: [{
+        pageIndex: 0,
+        width: 960,
+        height: 540,
+        nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"><rect width="960" height="540" fill="#f5f5f5"/></svg>',
+        nonTextPngBase64: PNG_1X1,
+        elements: [{
+          kind: 'text',
+          x: 72,
+          y: 54,
+          width: 420,
+          height: 48,
+          text: 'Editable evidence',
+          fontFamily: 'Arial',
+          fontSize: 28,
+          color: '#123456',
+          bold: true,
+          italic: false
+        }, {
+          kind: 'link',
+          x: 72,
+          y: 54,
+          width: 420,
+          height: 48,
+          url: 'https://example.com/evidence'
+        }],
+        fallbackTextCount: 1
+      }],
+      fonts: ['Arial'],
+      editableTextCount: 1,
+      fallbackTextCount: 1,
+      warnings: ['One transformed run stayed in the vector background.']
+    }
+    const result = await createEditablePptx({ title: 'Editable Deck', model })
+    const files = unzipSync(result.bytes)
+    const slide = strFromU8(files['ppt/slides/slide1.xml'])
+    const background = Object.entries(files).find(([name]) =>
+      name.startsWith('ppt/media/tylina-background-') && name.endsWith('.svg'))
+
+    expect(slide).toContain('Editable evidence')
+    expect(slide).toContain('123456')
+    expect(slide).not.toContain('One transformed run')
+    expect(background && strFromU8(background[1])).not.toContain('Editable evidence')
+    expect(Object.keys(files).some((name) =>
+      name.startsWith('ppt/media/image-') && name.endsWith('.png'))).toBe(true)
+    expect(slide).toContain('asvg:svgBlip')
+    expect(strFromU8(files['ppt/slides/_rels/slide1.xml.rels'])).toContain(
+      'https://example.com/evidence'
+    )
+    expect(result).toMatchObject({
+      pageCount: 1,
+      editableTextCount: 1,
+      fallbackTextCount: 1,
+      warnings: model.warnings
+    })
+  })
+
+  test('rejects mixed page sizes instead of silently cropping slides', async () => {
+    await expect(createVisualPptx({
+      title: 'Mixed',
+      pages: [
+        { pageIndex: 0, width: 960, height: 540, pngBase64: PNG_1X1 },
+        { pageIndex: 1, width: 720, height: 540, pngBase64: PNG_1X1 }
+      ]
+    })).rejects.toThrow('same page size')
+  })
+})

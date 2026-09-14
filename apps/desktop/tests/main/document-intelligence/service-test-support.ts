@@ -36,6 +36,21 @@ export function createDocumentIntelligenceServiceMock({
   const service = {
     validateWorkspace: vi.fn(async () => ({ valid: true })),
     compileToSvgPages: vi.fn(),
+    compilePresentationModel: vi.fn(async () => ({
+      pages: [{
+        pageIndex: 0,
+        width: 240,
+        height: 135,
+        nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+        nonTextPngBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB',
+        elements: [],
+        fallbackTextCount: 0
+      }],
+      fonts: [],
+      editableTextCount: 0,
+      fallbackTextCount: 0,
+      warnings: []
+    })),
     renderPageSummary: vi.fn(),
     renderPngPage: vi.fn(),
     renderPngOverview: vi.fn(),

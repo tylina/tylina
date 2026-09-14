@@ -284,6 +284,82 @@
   font: calc(12px * var(--tylina-ui-scale, 1))/1.65 'SFMono-Regular', 'Cascadia Code', 'Fira Code', Menlo, monospace;
 }
 
+.contentImportSourceNotices {
+  grid-row: 2;
+  max-height: 168px;
+  overflow: auto;
+  border-bottom: 0.5px solid var(--tylina-border-subtle);
+  background: var(--tylina-surface-subtle);
+}
+
+.contentImportDocumentReport {
+  padding: 9px 12px;
+  color: var(--tylina-text-muted);
+  font-size: calc(11px * var(--tylina-ui-scale, 1));
+  line-height: 1.45;
+}
+
+.contentImportDocumentSummary,
+.contentImportDocumentReport p {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+}
+
+.contentImportDocumentSummary {
+  align-items: center;
+}
+
+.contentImportDocumentSummary > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.contentImportDocumentSummary strong {
+  overflow: hidden;
+  color: var(--tylina-text);
+  font-weight: 620;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contentImportDocumentReceipt {
+  display: flex;
+  margin: 5px 0 0 23px;
+  align-items: center;
+  gap: 8px;
+}
+
+.contentImportDocumentReceipt code {
+  overflow: hidden;
+  color: var(--tylina-text-faint);
+  font-family: var(--tylina-font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contentImportDocumentReport p {
+  margin: 7px 0 0;
+}
+
+.contentImportDocumentReport.requiresOcr p {
+  color: var(--tylina-danger);
+}
+
+.contentImportDocumentReport details {
+  margin-top: 7px;
+}
+
+.contentImportDocumentReport summary {
+  cursor: default;
+}
+
+.contentImportDocumentReport ul {
+  margin: 5px 0 0;
+  padding-left: 18px;
+}
+
 .contentImportConvertedSource {
   box-sizing: border-box;
   width: 100%;
@@ -334,7 +410,6 @@
 }
 
 .contentImportReadError {
-  grid-row: 2;
   padding: 8px 12px;
   color: var(--tylina-danger);
   font-size: calc(12px * var(--tylina-ui-scale, 1));

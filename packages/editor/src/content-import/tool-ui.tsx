@@ -28,7 +28,12 @@ import type { EditorClipboardPayload } from '@tylina/editor-host/clipboard'
 import { createEditorClipboardPayload } from '@tylina/editor-host/clipboard-reader'
 import { createWorkspacePathRelative, createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
 import { useDialogFocus } from '../app/use-dialog-focus'
-import { assertContentImportSize, readContentImportFile, useContentImportLoading } from './input-loading'
+import {
+  assertContentImportSize,
+  readContentImportSourceFile,
+  useContentImportLoading
+} from './input-loading'
+import { SourceDocumentReport } from './source-document-report'
 import {
   createWorkspaceProviderInput,
   type EditorState
@@ -127,7 +132,7 @@ interface ContentImportCopy {
 const COPY: Record<AppLocale, ContentImportCopy> = {
   en: {
     title: 'Import Content',
-    subtitle: 'Convert external text into source-backed Typst and preview it in this document.',
+    subtitle: 'Convert text, PDF, Word, PowerPoint, or Excel into source-backed Typst and preview it here.',
     close: 'Close',
     chooseFile: 'Choose file',
     pasteClipboard: 'Paste clipboard contents',
@@ -137,7 +142,7 @@ const COPY: Record<AppLocale, ContentImportCopy> = {
     untitledSource: 'Untitled',
     format: 'Format',
     autoFormat: 'Auto',
-    sourcePlaceholder: 'Paste plain text, Markdown, Typst, HTML, MathML, or TeX…',
+    sourcePlaceholder: 'Paste text or choose Markdown, Typst, HTML, TeX, PDF, Word, PowerPoint, or Excel…',
     sourceInput: 'Content to import',
     typstResult: 'Typst import result',
     empty: 'Choose a file or enter content to preview.',
@@ -152,7 +157,7 @@ const COPY: Record<AppLocale, ContentImportCopy> = {
   },
   'zh-CN': {
     title: '导入内容',
-    subtitle: '将外部内容转换为以源码为准的 Typst，并在当前文档中真实预览。',
+    subtitle: '将文本、PDF、Word、PowerPoint 或 Excel 转换为以源码为准的 Typst，并在此真实预览。',
     close: '关闭',
     chooseFile: '选择文件',
     pasteClipboard: '粘贴全部剪贴板内容',
@@ -162,7 +167,7 @@ const COPY: Record<AppLocale, ContentImportCopy> = {
     untitledSource: '未命名',
     format: '格式',
     autoFormat: '自动识别',
-    sourcePlaceholder: '粘贴纯文本、Markdown、Typst、HTML、MathML 或 TeX…',
+    sourcePlaceholder: '粘贴文本，或选择 Markdown、Typst、HTML、TeX、PDF、Word、PowerPoint、Excel…',
     sourceInput: '要导入的内容',
     typstResult: 'Typst 导入结果',
     empty: '选择文件或输入内容后即可预览。',
@@ -378,9 +383,9 @@ export function ContentImportTool({
     const file = event.currentTarget.files?.[0]
     event.currentTarget.value = ''
     if (!file) return
-    await sourceLoading.read(() => readContentImportFile(file, locale), (text) => {
+    await sourceLoading.read((signal) => readContentImportSourceFile(file, locale, signal), (loaded) => {
       const source = createFileContentImportSource({ id: createSourceId(), fileName: file.name,
-        text, format: formatForFileName(file.name) })
+        text: loaded.text, format: loaded.format, ingestion: loaded.ingestion })
       const replaceBlank = sources.length === 1 && sources[0].mimeType === null && sources[0].text === ''
       setSources(replaceBlank ? [source] : [...sources, source])
       setActiveSourceId(source.id)
@@ -517,7 +522,7 @@ export function ContentImportTool({
                 {copy.chooseFile}
                 <input
                   type="file"
-                  accept=".txt,.md,.markdown,.typ,.html,.htm,.mml,.mathml,.tex,.latex,text/plain,text/markdown,text/html,application/mathml+xml"
+                  accept=".txt,.md,.markdown,.typ,.html,.htm,.mml,.mathml,.tex,.latex,.pdf,.docx,.pptx,.xlsx,text/plain,text/markdown,text/html,application/mathml+xml,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
                   onChange={(event) => void handleFile(event)}
                 />
               </label>
@@ -554,7 +559,16 @@ export function ContentImportTool({
                 </select>
               </label>
             </div>
-            {sourceLoading.error ? <div className="contentImportReadError" role="alert">{sourceLoading.error}</div> : null}
+            {sourceLoading.error || activeSource?.ingestion ? (
+              <div className="contentImportSourceNotices">
+                {sourceLoading.error ? (
+                  <div className="contentImportReadError" role="alert">{sourceLoading.error}</div>
+                ) : null}
+                {activeSource?.ingestion ? (
+                  <SourceDocumentReport ingestion={activeSource.ingestion} locale={locale} />
+                ) : null}
+              </div>
+            ) : null}
             <textarea
               data-dialog-autofocus
               aria-label={copy.sourceInput}
@@ -571,7 +585,9 @@ export function ContentImportTool({
                 sourceLoading.invalidate()
                 const text = event.currentTarget.value
                 setSources((current) => current.map((source) =>
-                  source.id === activeSourceId ? { ...source, text } : source
+                  source.id === activeSourceId
+                    ? { ...source, text, ingestion: undefined }
+                    : source
                 ))
               }}
             />
@@ -860,17 +876,6 @@ function formatForClipboardPayload(
   if (payload?.markdownText !== undefined) return 'markdown'
   if (payload?.texSource !== undefined) return 'tex'
   return richFormatForClipboardPayload(payload)
-}
-
-function formatForFileName(fileName: string): ContentImportSourceFormat {
-  const dot = fileName.lastIndexOf('.')
-  const extension = dot >= 0 ? fileName.slice(dot + 1).toLowerCase() : ''
-  if (extension === 'typ') return 'typst'
-  if (extension === 'md' || extension === 'markdown') return 'markdown'
-  if (extension === 'html' || extension === 'htm') return 'html'
-  if (extension === 'mml' || extension === 'mathml') return 'mathml'
-  if (extension === 'tex' || extension === 'latex') return 'tex'
-  return 'plain'
 }
 
 function errorMessage(error: unknown): string {

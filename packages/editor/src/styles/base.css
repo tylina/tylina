@@ -6,6 +6,12 @@
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
+  --tylina-font-mono:
+    ui-monospace,
+    'SFMono-Regular',
+    Menlo,
+    Consolas,
+    monospace;
   --tylina-surface: #ffffff;
   --tylina-surface-subtle: #f8fafc;
   --tylina-surface-raised: #ffffff;

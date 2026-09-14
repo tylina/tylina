@@ -24,3 +24,20 @@ test('empty text files and query YAML retain their actual format', () => {
   expect(createExportDownloads({ ...request, format: 'text', extension: 'txt', response: { path: null, data: '' } }).files['中文 1.1.txt']).toHaveLength(0)
   expect(createExportDownloads({ ...request, format: 'query', extension: 'yaml', response: { path: null, data: btoa('key: value') } }).mimeType).toBe('application/yaml')
 })
+
+test('editable and visual presentations download as one PPTX file', () => {
+  for (const format of ['pptx-visual', 'pptx-editable'] as const) {
+    const result = createExportDownloads({
+      ...request,
+      format,
+      extension: 'pptx',
+      response: { path: null, data: null },
+      dataBytes: new TextEncoder().encode('PK presentation')
+    })
+    expect(Object.keys(result.files)).toEqual(['中文 1.1.pptx'])
+    expect(result.mimeType).toBe(
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+    )
+    expect(new TextDecoder().decode(result.files['中文 1.1.pptx'])).toBe('PK presentation')
+  }
+})

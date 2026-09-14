@@ -505,6 +505,12 @@ const en = {
   'export.pageCount': '{count} pages',
   'export.rendering': 'Rendering…',
   'export.unavailable': 'Preview unavailable',
+  'export.pptxVisualNotice':
+    'Each slide is a rendered image. The layout is exact, text is not editable, and speaker notes are preserved.',
+  'export.pptxEditableNotice':
+    'Experimental. Ordinary text becomes editable; math, clipping, rotation, and complex effects stay in the vector background.',
+  'export.pptxVisualPreview': 'Rendered-image slides · speaker notes preserved',
+  'export.pptxEditableCounts': '{editable} editable text runs · {fallback} vector fallback runs',
   'export.pdfVersion': 'PDF version',
   'export.automatic': 'Automatic',
   'export.conformance': 'Conformance',

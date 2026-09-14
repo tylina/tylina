@@ -59,6 +59,7 @@ export default defineConfig({
     optimizeDeps: {
       exclude: ['detypify-service', 'onnxruntime-web']
     },
+    worker: { format: 'es' },
     build: {
       rollupOptions: {
         input: {

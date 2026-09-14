@@ -178,6 +178,14 @@ describe('desktop document intelligence service', () => {
     )
 
     await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.compilePresentationModel)?.(
+        {},
+        { workspace }
+      )
+    ).resolves.toMatchObject({ pages: [{ pageIndex: 0 }] })
+    expect(service.compilePresentationModel).toHaveBeenCalledWith({ workspace }, undefined)
+
+    await expect(
       handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries)?.({}, { workspace })
     ).resolves.toEqual([{
       key: 'knuth1984',

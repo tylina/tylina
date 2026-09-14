@@ -19,6 +19,8 @@ export function createDocumentIntelligenceHost(
     ...client,
     cancelRequest: requests.cancel,
     compileToSvgPages: ({ requestId, ...request }) => requests.run(requestId, (signal) => client.compileToSvgPages(request, signal)),
+    compilePresentationModel: ({ requestId, ...request }) =>
+      requests.run(requestId, (signal) => client.compilePresentationModel(request, signal)),
     prepareSourceEdit: (request) => sourceCommands.prepareSourceEdit(request),
     prepareSourceCommand: (request) => sourceCommands.prepareSourceCommand({
       ...request, workspace: sourceCommandWorkspace

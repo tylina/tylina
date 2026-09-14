@@ -138,6 +138,88 @@ fn rejects_invalid_or_oversized_typst_evaluation_requests() {
 }
 
 #[test]
+fn extracts_only_safe_editable_text_from_the_real_typst_frame() {
+    let mut runtime = CompilerRuntime::with_environment(environment());
+    let source = r##"
+#set page(width: 240pt, height: 135pt, margin: 12pt)
+#set text(font: "Libertinus Serif", size: 18pt, fill: rgb("#123456"), weight: "bold")
+#link("https://example.com/evidence")[Editable evidence]
+
+#rotate(20deg)[Rotated stays vector]
+
+$ alpha + beta $
+"##;
+    let response = request(
+        &mut runtime,
+        1,
+        source,
+        json!({ "kind": "compilePresentationModel" }),
+    );
+    let model = &response["result"]["presentationExportModel"];
+
+    assert_eq!(
+        model["pages"].as_array().map(Vec::len),
+        Some(1),
+        "{response}"
+    );
+    assert_eq!(model["editableTextCount"], json!(1), "{response}");
+    assert!(
+        model["fallbackTextCount"]
+            .as_u64()
+            .is_some_and(|count| count >= 2),
+        "{response}"
+    );
+    let elements = model["pages"][0]["elements"].as_array().unwrap();
+    assert!(
+        elements.iter().any(|element| {
+            element["kind"] == "text"
+                && element["text"] == "Editable evidence"
+                && element["fontFamily"] == "Libertinus Serif"
+                && element["fontSize"] == 18.0
+                && element["color"] == "#123456"
+                && element["bold"] == true
+        }),
+        "{response}"
+    );
+    assert!(elements.iter().any(|element| {
+        element["kind"] == "link" && element["url"] == "https://example.com/evidence"
+    }));
+    assert!(
+        !model["pages"][0]["nonTextSvg"]
+            .as_str()
+            .unwrap()
+            .contains("Editable evidence")
+    );
+    assert!(
+        model["pages"][0]["nonTextPngBase64"]
+            .as_str()
+            .is_some_and(|value| value.starts_with("iVBOR")),
+        "{response}"
+    );
+    assert!(
+        model["warnings"]
+            .as_array()
+            .is_some_and(|warnings| !warnings.is_empty())
+    );
+
+    let plain = request(
+        &mut runtime,
+        2,
+        "#set page(width: 240pt, height: 135pt, margin: 12pt)\nPlain editable text",
+        json!({ "kind": "compilePresentationModel" }),
+    );
+    let plain_model = &plain["result"]["presentationExportModel"];
+    assert_eq!(plain_model["editableTextCount"], json!(1), "{plain}");
+    assert_eq!(plain_model["fallbackTextCount"], json!(0), "{plain}");
+    assert!(
+        !plain_model["pages"][0]["nonTextSvg"]
+            .as_str()
+            .unwrap()
+            .contains("<use")
+    );
+}
+
+#[test]
 fn bibliography_file_inspection_uses_the_biblatex_parser_without_compiling_typst() {
     let mut runtime = CompilerRuntime::with_environment(environment());
     let response = request(

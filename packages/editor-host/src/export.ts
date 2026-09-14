@@ -17,6 +17,8 @@ export type ExportFormatId =
   | 'tex'
   | 'text'
   | 'query'
+  | 'pptx-visual'
+  | 'pptx-editable'
 
 export interface TinymistSingleExportResponse {
   path: string | null
@@ -56,6 +58,8 @@ export interface WriteExportResultRequest {
   format: ExportFormatId
   extension?: string
   response: TinymistExportResponse
+  /** Already-decoded bytes for a single generated artifact; avoids a main-thread base64 copy. */
+  dataBytes?: Uint8Array<ArrayBuffer>
   destination: ExportDestination | null
   pageNumberTemplate?: string
   reveal: boolean

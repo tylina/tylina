@@ -12,6 +12,16 @@ import {
 import { createDefaultExportSettings } from '../../src/export/model'
 import type { SourceEditorLanguageServiceSession } from '../../src/source-editor/language-service/session'
 
+const PNG_1X1 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+
+const presenterNotesResponse = (notes: string | null = null) => ({
+  path: null,
+  data: Buffer.from(JSON.stringify(notes === null ? [] : [{
+    value: { pages: [{ idx: 0, note: notes }] }
+  }])).toString('base64')
+})
+
 describe('export execution', () => {
   test('cancellation during compiler work prevents the delayed export from being written', async () => {
     const workspace = createWorkspaceState({ rootPath: '/project', mainFilePath: '/project/main.typ', files: { '/project/main.typ': '= Main' } })
@@ -132,6 +142,97 @@ describe('export execution', () => {
       ]
     })
     expect(api.writeResult).not.toHaveBeenCalled()
+  })
+
+  test('writes a real visual PPTX from rendered PNG pages and presenter notes', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/slides.typ',
+      files: { '/project/slides.typ': '= Slide' }
+    })
+    const exportDocument = vi.fn()
+      .mockResolvedValueOnce(presenterNotesResponse('Explain this slide.'))
+      .mockResolvedValueOnce({
+        total_pages: 1,
+        items: [{ page: 0, path: null, data: PNG_1X1 }]
+      })
+    const session = { exportDocument } as unknown as SourceEditorLanguageServiceSession
+    const api = createExportApi()
+    const settings = { ...createDefaultExportSettings('pptx-visual'), ppi: 1 }
+
+    await executeExport({
+      api,
+      session,
+      workspace,
+      settings,
+      destination: null,
+      reveal: false
+    })
+
+    expect(exportDocument).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      command: 'tinymist.exportPng',
+      options: { fill: '#ffffff', ppi: 1 }
+    }))
+    const written = vi.mocked(api.writeResult).mock.calls[0]![0]
+    expect(written).toMatchObject({ format: 'pptx-visual', extension: 'pptx' })
+    expect(written.dataBytes?.slice(0, 2)).toEqual(Uint8Array.from([80, 75]))
+  })
+
+  test('writes editable PPTX only from the compiler frame model', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/slides.typ',
+      files: { '/project/slides.typ': '= Editable slide' }
+    })
+    const exportDocument = vi.fn().mockResolvedValueOnce(presenterNotesResponse())
+    const session = { exportDocument } as unknown as SourceEditorLanguageServiceSession
+    const compilePresentationModel = vi.fn(async () => ({
+      pages: [{
+        pageIndex: 0,
+        width: 720,
+        height: 405,
+        nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 405"/>',
+        nonTextPngBase64: PNG_1X1,
+        elements: [{
+          kind: 'text' as const,
+          x: 72,
+          y: 54,
+          width: 360,
+          height: 30,
+          text: 'Editable slide',
+          fontFamily: 'Arial',
+          fontSize: 20,
+          color: '#000000',
+          bold: false,
+          italic: false
+        }],
+        fallbackTextCount: 0
+      }],
+      fonts: ['Arial'],
+      editableTextCount: 1,
+      fallbackTextCount: 0,
+      warnings: []
+    }))
+    const api = createExportApi()
+
+    await executeExport({
+      api,
+      session,
+      workspace,
+      settings: createDefaultExportSettings('pptx-editable'),
+      destination: null,
+      reveal: false,
+      documentIntelligence: { compilePresentationModel }
+    })
+
+    expect(compilePresentationModel).toHaveBeenCalledWith({ workspace }, expect.anything())
+    expect(exportDocument).toHaveBeenCalledTimes(1)
+    expect(exportDocument).toHaveBeenCalledWith(expect.objectContaining({
+      command: 'tinymist.exportQuery'
+    }))
+    const written = vi.mocked(api.writeResult).mock.calls[0]![0]
+    expect(written).toMatchObject({ format: 'pptx-editable', extension: 'pptx' })
+    expect(written.dataBytes?.slice(0, 2)).toEqual(Uint8Array.from([80, 75]))
   })
 })
 

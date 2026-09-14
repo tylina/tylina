@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { createWorkspaceState } from '../index'
 import { createTinymistClient } from './tinymist-client'
 import { createSidecarRequest } from './sidecar-request'
+import { expectPresentationExportModel } from './sidecar-response'
 import { utf16OffsetToUtf8Offset, utf8OffsetToUtf16Offset } from './source-offset'
 import { expectWorkspaceValidation } from './workspace-validation-response'
 
@@ -69,6 +70,90 @@ test('the shared client preserves bounded Typst evaluation values', async () => 
     expression: 'query(heading).map(it => it.body)'
   })
   client.dispose()
+})
+
+test('the shared client validates and returns the real presentation frame model', async () => {
+  const workspace = createWorkspaceState({
+    rootPath: '/project',
+    mainFilePath: '/project/main.typ',
+    files: { '/project/main.typ': '= Slide' }
+  })
+  const request = vi.fn(async (_request: ReturnType<typeof createSidecarRequest>) => ({
+    presentationExportModel: {
+      pages: [{
+        pageIndex: 0,
+        width: 720,
+        height: 405,
+        nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+        nonTextPngBase64: 'iVBORw0KGgo=',
+        elements: [{
+          kind: 'text', x: 72, y: 54, width: 300, height: 30,
+          text: 'Slide', fontFamily: 'Arial', fontSize: 20,
+          color: '#000000', bold: false, italic: false
+        }],
+        fallbackTextCount: 0
+      }],
+      fonts: ['Arial'],
+      editableTextCount: 1,
+      fallbackTextCount: 0,
+      warnings: []
+    }
+  }))
+  const client = createTinymistClient({ request, dispose() {} })
+
+  await expect(client.compilePresentationModel({ workspace })).resolves.toMatchObject({
+    editableTextCount: 1,
+    pages: [{ pageIndex: 0 }]
+  })
+  expect(request.mock.calls[0]![0].query).toEqual({ kind: 'compilePresentationModel' })
+  client.dispose()
+})
+
+test('presentation model validation matches frame tolerance and rejects unbounded page counts', () => {
+  const page = {
+    pageIndex: 0,
+    width: 720,
+    height: 405,
+    nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    nonTextPngBase64: 'iVBORw0KGgo=',
+    elements: [{
+      kind: 'text',
+      x: 719.995,
+      y: 10,
+      width: 0.01,
+      height: 10,
+      text: 'x',
+      fontFamily: 'Arial',
+      fontSize: 10,
+      color: '#000000',
+      bold: false,
+      italic: false
+    }],
+    fallbackTextCount: 0
+  }
+  expect(() => expectPresentationExportModel({
+    presentationExportModel: {
+      pages: [page],
+      fonts: ['Arial'],
+      editableTextCount: 1,
+      fallbackTextCount: 0,
+      warnings: []
+    }
+  })).not.toThrow()
+
+  expect(() => expectPresentationExportModel({
+    presentationExportModel: {
+      pages: Array.from({ length: 1_001 }, (_, pageIndex) => ({
+        ...page,
+        pageIndex,
+        elements: []
+      })),
+      fonts: [],
+      editableTextCount: 0,
+      fallbackTextCount: 0,
+      warnings: []
+    }
+  })).toThrow('page budget')
 })
 
 test('browser protocol cannot accept disk-only diagnostics without a native ownership policy', () => {

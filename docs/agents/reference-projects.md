@@ -170,13 +170,23 @@ Tylina Web 复用自己的 Document-first renderer 与编译语义；Electron �
 
 ### Slides 与 PPTX 导出
 
+- [ppt-master](https://github.com/hugohe3/ppt-master) 的本地研究 checkout 固定在
+  `c6ae4896da10497464ad7e87f5833bfc14321621`，上游为 MIT。
+  `source_to_md`、`image_sources`、SVG mapping、OOXML budget 与视觉复核文档可用于验证输入／输出边界；
+  其 Python runtime、LibreOffice automation、SVG metadata contract 和 PowerPoint-specific source model
+  不进入 Tylina Web 产品依赖。Tylina-owned adapter 必须用共享 TypeScript 或 Rust/WASM 实现，
+  并继续以 Typst source 为 canonical state。
 - [touying-exporter](https://github.com/touying-typ/touying-exporter): HTML 使用 SVG + impress.js，PPTX 使用每页 PNG；
   两者可以保留 speaker notes，PPTX 偏视觉保真而非内容可编辑。
-- [typ2pptx](https://github.com/touying-typ/typ2pptx): 把 typst.ts SVG 转成可编辑 PowerPoint text/DrawingML，支持部分 math、shape、
-  table、link 和 speaker notes，但仍明确存在转换错误与 edge cases。
+- [typ2pptx](https://github.com/touying-typ/typ2pptx) 的本地研究 checkout 固定在
+  `181f5433f00bae09b58080c1ff12ea6020a45f60`，上游为 MIT。
+  它把 typst.ts SVG 转成可编辑 PowerPoint text/DrawingML，
+  支持部分 math、shape、table、link 和 speaker notes，但仍明确存在转换错误与 edge cases。
 
-`typ2pptx` 的 `foreignObject` 文本和布局启发式只允许用于隔离的 lossy export，不能进入 Tylina 的 source mapping、caret、
-selection 或 Document model。具体产品选择见 `product-decisions.md`。
+`typ2pptx` 的 `foreignObject` 文本和布局启发式只允许用于对照 isolated lossy export，
+不能进入 Tylina 的 source mapping、caret、selection 或 Document model。
+当前 Tylina Editable PPTX 不移植该转换器：只消费真实 compiled frame 的保守 element model，
+复杂内容留在 SVG/PNG background。具体产品选择见 `product-decisions.md`。
 
 ### Agent Skills
 
@@ -209,6 +219,10 @@ selection 或 Document model。具体产品选择见 `product-decisions.md`。
   overview 只用于定位异常页，不能替代目标页的高分辨率复核。
 - Typst 与 Touying 官方文档可以作为有版本、有许可证的 packaged text mirror，
   但 Agent 必须通过 index 渐进读取一个相关页面，不能把整个 manual 注入 session。
+- [Scoryst](https://github.com/bernsteining/scoryst) 的本地研究 checkout 固定在
+  `6b2fa734e3f7360696e8684fc076d18d66a99c73`，上游代码为 LGPL-3.0。
+  Tylina Skill 只记录当前 Universe recipe、API 和可编译 fixture；
+  product runtime 通过 Typst package 加载，不复制或重新许可上游实现。
 
 ## 输入与局部编辑参考
 

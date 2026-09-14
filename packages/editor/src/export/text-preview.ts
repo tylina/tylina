@@ -46,6 +46,8 @@ export function createRenderedExportTextDocument({
     case 'pdf':
     case 'png':
     case 'svg':
+    case 'pptx-visual':
+    case 'pptx-editable':
       return null
   }
 }

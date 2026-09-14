@@ -19,6 +19,7 @@ import type {
   LinkEditorInspection,
   MarkdownPastePlan,
   MermaidEditorInspection,
+  PresentationExportModel,
   RenderedHit,
   RenderedPosition,
   RenderedSelectionBox,
@@ -82,6 +83,7 @@ export interface TinymistSidecarProvider
   }): Promise<RenderedPngOverview>
   bibliographyEntries(): Promise<BibliographyEntry[]>
   evaluateExpression(expression: string): Promise<DocumentEvaluation>
+  compilePresentationModel(): Promise<PresentationExportModel>
   inspectBibliographyFile(source: string): Promise<BibliographyFileInspection>
   documentNodes(request: DocumentNodesRequest): Promise<DocumentNode[]>
   documentReuseItems(request: DocumentReuseItemsRequest): Promise<DocumentReuseItem[]>
@@ -175,6 +177,9 @@ export interface TinymistSidecarClient {
     workspace: WorkspaceState
     expression: string
   }, signal?: AbortSignal): Promise<DocumentEvaluation>
+  compilePresentationModel(request: {
+    workspace: WorkspaceState
+  }, signal?: AbortSignal): Promise<PresentationExportModel>
   inspectBibliographyFile(request: {
     workspace: WorkspaceState
     source: string

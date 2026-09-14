@@ -15,6 +15,7 @@ import type {
   DocumentStandaloneCopyCandidate,
   DocumentSetupModel,
   PackagePrefixModel,
+  PresentationExportModel,
   DocumentTarget,
   DocumentTargetContext,
   DocumentVisualNavigationGranularity,
@@ -70,6 +71,8 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   validateWorkspace: 'tylina:document-intelligence:validate-workspace',
   cancelRequest: 'tylina:document-intelligence:cancel-request',
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
+  compilePresentationModel:
+    'tylina:document-intelligence:compile-presentation-model',
   bibliographyEntries: 'tylina:document-intelligence:bibliography-entries',
   inspectBibliographyFile: 'tylina:document-intelligence:inspect-bibliography-file',
   documentNodes: 'tylina:document-intelligence:document-nodes',
@@ -163,6 +166,11 @@ export interface RenderedSelectionBox {
 }
 
 export interface CompileToSvgPagesRequest {
+  requestId?: string
+  workspace: WorkspaceState
+}
+
+export interface CompilePresentationModelRequest {
   requestId?: string
   workspace: WorkspaceState
 }
@@ -441,6 +449,9 @@ export interface TylinaApi {
     validateWorkspace(request: ValidateWorkspaceRequest): Promise<WorkspaceValidation>
     cancelRequest(requestId: string): Promise<void>
     compileToSvgPages(request: CompileToSvgPagesRequest): Promise<RenderedSvgPage[]>
+    compilePresentationModel(
+      request: CompilePresentationModelRequest
+    ): Promise<PresentationExportModel>
     bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
     inspectBibliographyFile(
       request: InspectBibliographyFileRequest

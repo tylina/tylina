@@ -16,6 +16,12 @@ export function createDocumentIntelligencePreloadApi(
     compileToSvgPages(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, request)
     },
+    compilePresentationModel(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.compilePresentationModel,
+        request
+      )
+    },
     bibliographyEntries(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries, request)
     },

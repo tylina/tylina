@@ -23,6 +23,7 @@ import {
   expectBibliographyFileInspection,
   expectContentPastePlan,
   expectDocumentEvaluation,
+  expectPresentationExportModel,
   expectDocumentLinkTarget,
   expectDocumentNodes,
   expectDocumentReuseItems,
@@ -153,6 +154,11 @@ export function createTinymistClient(
         expression
       }, signal)
       return expectDocumentEvaluation(response)
+    },
+
+    async compilePresentationModel({ workspace }, signal) {
+      const response = await runQuery(workspace, { kind: 'compilePresentationModel' }, signal)
+      return expectPresentationExportModel(response)
     },
 
     async inspectBibliographyFile({ workspace, source }) {

@@ -7,6 +7,7 @@ import IconDownload from '@tabler/icons-react/dist/esm/icons/IconDownload.mjs'
 import IconEye from '@tabler/icons-react/dist/esm/icons/IconEye.mjs'
 import IconFileCode from '@tabler/icons-react/dist/esm/icons/IconFileCode.mjs'
 import IconFileTypePdf from '@tabler/icons-react/dist/esm/icons/IconFileTypePdf.mjs'
+import IconFileTypePpt from '@tabler/icons-react/dist/esm/icons/IconFileTypePpt.mjs'
 import IconFileTypePng from '@tabler/icons-react/dist/esm/icons/IconFileTypePng.mjs'
 import IconFileTypeSvg from '@tabler/icons-react/dist/esm/icons/IconFileTypeSvg.mjs'
 import IconFileTypeTxt from '@tabler/icons-react/dist/esm/icons/IconFileTypeTxt.mjs'
@@ -49,9 +50,10 @@ export function ExportToolModal({
   onExport: (
     settings: ExportSettings,
     destination: ExportDestination | null,
-    reveal: boolean
+    reveal: boolean,
+    signal?: AbortSignal
   ) => Promise<WriteExportResultResponse>
-  onPreview: (settings: ExportSettings) => Promise<ExportPreview>
+  onPreview: (settings: ExportSettings, signal?: AbortSignal) => Promise<ExportPreview>
 }): JSX.Element | null {
   const { t } = useI18n()
   const [settings, setSettings] = useState(() => createDefaultExportSettings())
@@ -67,6 +69,7 @@ export function ExportToolModal({
   useDialogFocus(isOpen, dialog, () => { if (status.kind !== 'running') onClose() })
   const [previewState, setPreviewState] = useState<ExportPreviewState>({ kind: 'idle' })
   const previewRequestRef = useRef(0)
+  const exportAbortRef = useRef<AbortController | null>(null)
   const onPreviewRef = useRef(onPreview)
   onPreviewRef.current = onPreview
   const validationErrors = localizeExportValidationErrors(
@@ -96,16 +99,17 @@ export function ExportToolModal({
             ? current.previous
             : undefined
     }))
+    const controller = new AbortController()
     const timeoutId = window.setTimeout(() => {
       void onPreviewRef
-        .current(settings)
+        .current(settings, controller.signal)
         .then((preview) => {
-          if (previewRequestRef.current === requestId) {
+          if (previewRequestRef.current === requestId && !controller.signal.aborted) {
             setPreviewState({ kind: 'ready', format: settings.format, preview })
           }
         })
         .catch((error) => {
-          if (previewRequestRef.current === requestId) {
+          if (previewRequestRef.current === requestId && !controller.signal.aborted) {
             setPreviewState({
               kind: 'error',
               format: settings.format,
@@ -115,8 +119,15 @@ export function ExportToolModal({
         })
     }, 220)
 
-    return () => window.clearTimeout(timeoutId)
+    return () => {
+      window.clearTimeout(timeoutId)
+      controller.abort(new DOMException('Export preview changed', 'AbortError'))
+    }
   }, [isOpen, settings])
+
+  useEffect(() => () => {
+    exportAbortRef.current?.abort(new DOMException('Export tool closed', 'AbortError'))
+  }, [])
 
   if (!isOpen) {
     return null
@@ -151,7 +162,11 @@ export function ExportToolModal({
           </button>
         </header>
 
-        <div className="exportToolBody">
+        <div
+          className="exportToolBody"
+          aria-busy={status.kind === 'running'}
+          inert={status.kind === 'running'}
+        >
           <nav className="exportFormatRail" aria-label={t('export.format')}>
             {EXPORT_FORMATS.map((format) => (
               <button
@@ -172,8 +187,11 @@ export function ExportToolModal({
 
           <div className="exportOptionsPane">
             <div className="exportOptionsHeading">
-              <h3>{definition.label}</h3>
-              <span>.{definition.extension}</span>
+              <div>
+                <h3>{definition.label}</h3>
+                <span>.{definition.extension}</span>
+              </div>
+              <p>{definition.description}</p>
             </div>
             <div className="exportOptionsScroll">
               <ExportFormatOptions
@@ -188,7 +206,11 @@ export function ExportToolModal({
         </div>
 
         <footer className="exportToolFooter">
-          {delivery === 'download' ? <p className="exportDownloadDestination">{t('export.browserDownload')}</p> : <div className="exportDestination">
+          {delivery === 'download' ? <p className="exportDownloadDestination">{t(
+            isPagedFileExport(settings)
+              ? 'export.browserDownloadPages'
+              : 'export.browserDownload'
+          )}</p> : <div className="exportDestination">
             <button
               type="button"
               data-export-action="destination"
@@ -216,15 +238,20 @@ export function ExportToolModal({
               className="exportRunButton"
               type="button"
               data-export-action="run"
-              disabled={status.kind === 'running' || hasValidationError}
-              onClick={() => void handleExport()}
+              disabled={status.kind !== 'running' && hasValidationError}
+              onClick={() => {
+                if (status.kind === 'running') cancelExport()
+                else void handleExport()
+              }}
             >
               {status.kind === 'running' ? (
-                <span className="exportSpinner" aria-hidden="true" />
+                <IconX size={18} stroke={1.9} />
               ) : (
                 <IconDownload size={18} stroke={1.9} />
               )}
-              <span>{status.kind === 'running' ? t('export.exporting') : t(delivery === 'download' ? 'export.download' : 'export.run')}</span>
+              <span>{status.kind === 'running'
+                ? t('common.cancel')
+                : t(delivery === 'download' ? 'export.download' : 'export.run')}</span>
             </button>
           </div>
         </footer>
@@ -250,13 +277,25 @@ export function ExportToolModal({
   }
 
   async function handleExport(): Promise<void> {
+    const controller = new AbortController()
+    exportAbortRef.current = controller
     setStatus({ kind: 'running' })
     try {
-      const result = await onExport(settings, destination, reveal)
+      const result = await onExport(settings, destination, reveal, controller.signal)
+      if (controller.signal.aborted) return
       setStatus({ kind: 'success', count: result.paths.length })
     } catch (error) {
+      if (controller.signal.aborted) return
       setStatus({ kind: 'error', message: createErrorMessage(error, t('export.failed')) })
+    } finally {
+      if (exportAbortRef.current === controller) exportAbortRef.current = null
     }
+  }
+
+  function cancelExport(): void {
+    exportAbortRef.current?.abort(new DOMException('Presentation export cancelled', 'AbortError'))
+    exportAbortRef.current = null
+    setStatus({ kind: 'idle' })
   }
 }
 
@@ -325,14 +364,19 @@ function ExportPreviewPane({
         className={`exportPreviewContent${renderedTextDocument && activeTextView === 'preview' ? ' hasRenderedDocument' : ''}`}
       >
         {preview?.kind === 'pages' ? (
-          <div className="exportPreviewPages">
-            {preview.pages.map((page) => (
-              <figure key={page.pageNumber} data-export-preview-page={page.pageNumber}>
-                <img src={page.imageData} alt={`${t('export.preview')} ${page.pageNumber}`} />
-                <figcaption>{page.pageNumber}</figcaption>
-              </figure>
-            ))}
-          </div>
+          <>
+            {preview.presentation ? (
+              <PresentationPreviewSummary presentation={preview.presentation} />
+            ) : null}
+            <div className="exportPreviewPages">
+              {preview.pages.map((page) => (
+                <figure key={page.pageNumber} data-export-preview-page={page.pageNumber}>
+                  <img src={page.imageData} alt={`${t('export.preview')} ${page.pageNumber}`} />
+                  <figcaption>{page.pageNumber}</figcaption>
+                </figure>
+              ))}
+            </div>
+          </>
         ) : preview?.kind === 'text' && activeTextView === 'preview' && renderedTextDocument ? (
           <iframe
             className="exportRenderedTextPreview"
@@ -358,6 +402,31 @@ function ExportPreviewPane({
         )}
       </div>
     </aside>
+  )
+}
+
+function PresentationPreviewSummary({
+  presentation
+}: {
+  presentation: NonNullable<Extract<ExportPreview, { kind: 'pages' }>['presentation']>
+}): JSX.Element {
+  const { t } = useI18n()
+  return (
+    <div className="exportPresentationSummary" data-presentation-mode={presentation.mode}>
+      <strong>
+        {presentation.mode === 'visual'
+          ? t('export.pptxVisualPreview')
+          : t('export.pptxEditableCounts', {
+              editable: presentation.editableTextCount,
+              fallback: presentation.fallbackTextCount
+            })}
+      </strong>
+      {presentation.warnings.length > 0 ? (
+        <ul>
+          {presentation.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+        </ul>
+      ) : null}
+    </div>
   )
 }
 
@@ -483,6 +552,29 @@ function ExportFormatOptions({
           ) : null}
         </>
       )
+    case 'pptx-visual':
+      return (
+        <>
+          <PageRangeField settings={settings} error={errors.pages} onChange={onChange} />
+          <Field label={t('export.resolution')} suffix="PPI" error={errors.ppi}>
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value={settings.ppi}
+              onChange={(event) => onChange({ ppi: Number(event.currentTarget.value) })}
+            />
+          </Field>
+          <PresentationNotice text={t('export.pptxVisualNotice')} />
+        </>
+      )
+    case 'pptx-editable':
+      return (
+        <>
+          <PageRangeField settings={settings} error={errors.pages} onChange={onChange} />
+          <PresentationNotice text={t('export.pptxEditableNotice')} />
+        </>
+      )
     case 'markdown':
     case 'tex':
       return (
@@ -563,6 +655,15 @@ function ExportFormatOptions({
     case 'text':
       return <div className="exportNoOptions">{t('export.noOptions')}</div>
   }
+}
+
+function PresentationNotice({ text }: { text: string }): JSX.Element {
+  return (
+    <div className="exportPresentationNotice" role="note">
+      <IconAlertCircle size={17} stroke={1.7} />
+      <span>{text}</span>
+    </div>
+  )
 }
 
 function PageRangeField({
@@ -664,6 +765,8 @@ function ExportFormatIcon({ format }: { format: ExportSettings['format'] }): JSX
     case 'pdf': return <IconFileTypePdf {...props} />
     case 'png': return <IconFileTypePng {...props} />
     case 'svg': return <IconFileTypeSvg {...props} />
+    case 'pptx-visual':
+    case 'pptx-editable': return <IconFileTypePpt {...props} />
     case 'html': return <IconBrandHtml5 {...props} />
     case 'markdown': return <IconMarkdown {...props} />
     case 'tex': return <IconFileCode {...props} />

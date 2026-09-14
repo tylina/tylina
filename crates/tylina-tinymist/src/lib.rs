@@ -29,6 +29,7 @@ mod package_archive;
 mod package_registry;
 mod package_tools;
 mod png;
+mod presentation_export;
 mod query_responses;
 mod query_runtime;
 mod rendered;
@@ -86,6 +87,9 @@ pub use package_registry::TylinaPackageRegistry;
 pub use package_tools::{
     MermanMode, PackagePrefixModel, PackagePrefixPreset, TheorionBlockKind, TheorionVariant,
     ZebrawTheme, create_package_prefix_source, create_theorem_source, create_theorion_block_source,
+};
+pub use presentation_export::{
+    PresentationEditableElement, PresentationExportModel, PresentationPageModel,
 };
 pub use session::{CompiledMappingSnapshot, TinymistSourceMapper, TinymistSourceSession};
 pub use slides::{

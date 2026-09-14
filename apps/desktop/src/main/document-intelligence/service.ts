@@ -21,6 +21,7 @@ import type {
   LinkEditorInspection,
   MarkdownPastePlan,
   MermaidEditorInspection,
+  PresentationExportModel,
   SourceCommandPlan,
   SourceEditPlan,
   SourceRange,
@@ -44,6 +45,7 @@ import {
   type BibliographyEntriesRequest,
   type InspectBibliographyFileRequest,
   type CompileToIncrementalSvgFrameRequest,
+  type CompilePresentationModelRequest,
   type CompileToSvgPagesRequest,
   type DocumentLinkTargetForHitRequest,
   type DocumentTargetForHitRequest,
@@ -129,6 +131,9 @@ export interface DocumentIntelligenceService {
     workspace: WorkspaceState
     expression: string
   }, signal?: AbortSignal): Promise<DocumentEvaluation>
+  compilePresentationModel(request: {
+    workspace: WorkspaceState
+  }, signal?: AbortSignal): Promise<PresentationExportModel>
   inspectBibliographyFile(
     request: InspectBibliographyFileRequest
   ): Promise<BibliographyFileInspection>
@@ -296,6 +301,10 @@ export function createDocumentIntelligenceService(
 
     async evaluateExpression(request, signal) {
       return client.evaluateExpression(request, signal)
+    },
+
+    async compilePresentationModel(request, signal) {
+      return client.compilePresentationModel(request, signal)
     },
 
     async inspectBibliographyFile(request) {
@@ -567,6 +576,11 @@ export function registerDocumentIntelligenceIpc(
   handle(DOCUMENT_INTELLIGENCE_CHANNELS.compileToSvgPages, (event, request) => {
     const message = request as CompileToSvgPagesRequest
     return requests.run(event, message.requestId, (signal) => service.compileToSvgPages(message, signal))
+  })
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.compilePresentationModel, (event, request) => {
+    const message = request as CompilePresentationModelRequest
+    return requests.run(event, message.requestId, (signal) =>
+      service.compilePresentationModel(message, signal))
   })
   handle(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries, (_event, request) =>
     service.bibliographyEntries(request as BibliographyEntriesRequest)

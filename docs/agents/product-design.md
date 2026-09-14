@@ -985,7 +985,8 @@ Template Gallery 是新建真实 Typst 项目的入口，不复刻 Typst Univers
 “文件 → 导出”子菜单提供两个层级:
 
 - `Export as PDF` 直接导出当前 main，在 source 所在实体目录生成同名 PDF，并让 Finder 或系统文件浏览器定位该文件；
-- `Export Tool…` 打开独立 modal，提供 PDF、PNG、SVG、HTML、Markdown、TeX、Text 与 Query。
+- `Export Tool…` 打开独立 modal，提供 PDF、PNG、SVG、HTML、Markdown、TeX、Text、Query、
+  PPTX Visual 与 PPTX Editable。
 
 导出读取当前 canonical workspace，而不是重新读取可能过期的磁盘 source。
 Renderer 在执行前同步全部内存 `.typ` 文件与 resources、pin main，再调用真实 Tinymist export command；
@@ -1001,13 +1002,28 @@ Export Tool 管理 Tab 与 Escape，关闭后回到启动入口；
 Draft 在产品状态中保留 `/drafts/<id>` 身份，但导出前由 main 映射到 `Application Support/Tylina/v1/drafts/<id>` 的真实路径，
 并仍以当前内存内容覆盖 Tinymist workspace。这个转换是存储边界，不允许扩散成 UI 路径特判。
 
-Export Tool 使用格式侧栏、参数表单、真实 preview 和固定底部操作区，不复制 Tinymist 的卡片布局。PDF preview 通过 Tinymist PNG export 生成，PNG/SVG 显示真实页面；
-HTML、Markdown、Text 与 Query 提供 Preview/Source 切换，HTML 在无脚本 sandbox 中显示 Tinymist 生成的页面，Markdown 使用 CommonMark 渲染，
-Source 始终保留 Tinymist 返回的 exact UTF-8 text。TeX 在没有受控 TeX engine 时只显示源码，不用原 Typst 页面冒充导出结果。
-preview 不写盘，参数变化只接受最新 generation，并在同格式刷新时保留上一版结果避免闪白。PNG/SVG 支持页范围、分页文件名与合并；PDF 支持版本、conformance、timestamp 与 tags；
-转换格式和 Query 使用 Tinymist 原生参数。多页结果选择目录，单文件结果选择文件；默认写到 source 同目录。
+Export Tool 使用格式侧栏、参数表单、真实 preview 和固定底部操作区，
+不复制 Tinymist 的卡片布局。PDF preview 通过 Tinymist PNG export 生成，PNG/SVG 显示真实页面；
+HTML、Markdown、Text 与 Query 提供 Preview/Source 切换，
+HTML 在无脚本 sandbox 中显示 Tinymist 生成的页面，Markdown 使用 CommonMark 渲染，
+Source 始终保留 Tinymist 返回的 exact UTF-8 text。
+TeX 在没有受控 TeX engine 时只显示源码，不用原 Typst 页面冒充导出结果。
+preview 不写盘，参数变化会取消仍在进行的专属 provider 请求，只接受最新 generation；
+同格式刷新时保留上一版结果，避免闪白。
+PNG/SVG 支持页范围、分页文件名与合并；
+PDF 支持版本、conformance、timestamp 与 tags；转换格式和 Query 使用 Tinymist 原生参数。
+多页结果选择目录，单文件结果选择文件；默认写到 source 同目录。
 
-Tinymist 当前不能把 Bundle 导出到内存，因此 Tylina 不伪造 Bundle 支持。PDFPC、HTML Slides 与 PPTX 继续按 `product-decisions.md` 的独立质量路线评估。
+PPTX Visual 把真实 Tinymist PNG 页面铺满同尺寸 slide，并保留 provider 查询到的 speaker notes；
+它以视觉保真为目标，正文不可编辑。PPTX Editable 明确标为 Experimental：
+只把真实 Typst compiled frame 中可安全证明为普通、水平、未裁剪且无复杂 paint 的文本转成文本框，
+把 URL 作为透明可点击区域；数学、变换、描边及其它不可靠内容留在逐页 SVG 背景中，
+并提供同一过滤 frame 的 PNG 兼容 fallback。面板在导出前显示可编辑文本与 fallback 数量及具体警告，
+不能把未转换内容宣称为可编辑。两种 PPTX 都在独立 Worker 中组装，单文件直接交给宿主写入或下载，
+不把 Base64 PPTX 放回 renderer 状态。
+
+Tinymist 当前不能把 Bundle 导出到内存，因此 Tylina 不伪造 Bundle 支持。
+PDFPC 与 HTML Slides 继续按 `product-decisions.md` 的独立质量路线评估。
 
 ## 演示者模式
 
@@ -1325,6 +1341,15 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
   右侧结果区左侧为默认打开的 Preview，右侧为 Source，两者切换显示且不同时挤出第三个内容栏；
   默认 Preview 把候选投影到原 workspace，也可勾选 Blank document 只替换临时 preview workspace 的 target file，不能改变最终插入位置或内容。
   编译失败时显示错误并禁用 Insert。导入和 paste 共用转换、全局公式转换偏好、图片下载、stale rejection 与原子 source/resource transaction；
+- Import Content 的文件入口接受 UTF-8 文本及 PDF、DOCX、PPTX、XLSX；
+  二进制文件在独立 Worker 中按受限大小、条目数和展开体积读取，
+  转成带 provenance receipt 的 Markdown Source tab，再走同一真实 parser、workspace preview 与插入事务。
+  receipt 显示原文件名、格式、字节数、SHA-256、页／slide／sheet 数量、提取字符数与警告。
+  DOCX 保留正文、可证明的 heading、列表、表格与安全链接；PPTX 保留 slide 顺序、普通文本、
+  表格与 speaker notes；XLSX 保留 sheet、单元格值、共享字符串和可见公式 source。
+  图片、图表、嵌入对象和无法无损表示的 Office 公式必须明确报告，不能静默宣称已导入。
+  PDF 只读取真实 text layer；没有可提取文本的页逐页标记并声明需要另行 OCR，
+  有其它可读页时仍允许用户审阅并插入部分结果。当前链路不把图片页伪装成 OCR 成功；
 - Import Content 打开时如果没有 Document caret/selection，也没有有效的 Source/Preamble
   caret/selection，则默认把插入点固定在主文件末尾；
   这是 EOF 处的零长度插入，不替换原文件内容，并继续使用打开时捕获的 source/revision 拒绝过期提交；

@@ -329,8 +329,13 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       Source/Document/Preamble 目标、一次 Undo、暗色模式与键盘焦点；
       通过使用频率和生成源码质量验收后再决定产品化或 round-trip reopen。
 - [ ] 继续参考 Tinymist 完成 on-enter、lint、resource drop 与文件选择导入，避免前端复制 Typst 语义。
-- [ ] 为 Import Content 增加真实 TeX parser/converter 与 Word/PowerPoint/Excel 二进制文件解析；未接入前对应格式必须明确 unavailable，不能用正则或纯文本冒充转换。
+- [ ] 为 Import Content 增加真实 TeX parser/converter；
+      未接入前 TeX 解释必须明确 unavailable，不能用正则或原文回贴冒充转换。
+- [ ] 为 PDF 扫描页接入可取消、有资源预算和 provenance 的 Web-compatible OCR provider；
+      为 DOCX/PPTX/XLSX 补图片、图表、Office 公式和其它 embedded resources 的受控导入事务。
 - [ ] 用 CJK、math、table、code、image、font、package 与多页 fixture 验收 PDF/PNG/SVG/HTML/Markdown/TeX/Text/Query 输出质量、错误提示和命名覆盖。
+      同时用 PowerPoint 与 LibreOffice 验收 Visual/Editable PPTX 的 notes、字体替换、链接、
+      mixed page size、SVG fallback 与 Experimental 警告；浏览器 OOXML structure 回归不能替代真实客户端。
 - [ ] 完成外部 package/source 的只读 navigation UX，不允许 Document 或 lens 编辑 workspace 外文件。
 
 ## P2: Typst 写作结构

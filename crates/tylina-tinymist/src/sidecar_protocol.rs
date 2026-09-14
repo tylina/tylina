@@ -7,8 +7,8 @@ use crate::{
     DocumentTargetDirection, DocumentVisualNavigationGranularity, DocumentVisualTarget,
     LinkEditorInspection, LinkEditorModel, MarkdownPastePlan, MathConversionMode, MathPlacement,
     MermaidEditorInspection, MermaidEditorModel, PackagePrefixModel, PagePoint,
-    RenderedHitResolutionMode, RenderedPageSummary, RenderedPngOverview, RenderedPngPage,
-    RenderedSelectionBox, RenderedSvgPage, RenderedVisualNavigationOrigin,
+    PresentationExportModel, RenderedHitResolutionMode, RenderedPageSummary, RenderedPngOverview,
+    RenderedPngPage, RenderedSelectionBox, RenderedSvgPage, RenderedVisualNavigationOrigin,
     SlideConstructorCandidate, SlideConstructorInsertion, SlideDeckInspection, SlideEditAction,
     SourceCommandKind, SourceCommandPlan, SourceEditPlan, SourceRange, TableEditorInspection,
     TableEditorModel, TheorionBlockKind, TheorionVariant, WorkspaceValidation,
@@ -120,6 +120,8 @@ pub(crate) enum QueryInput {
     BibliographyEntries,
     #[serde(rename = "evaluateExpression")]
     EvaluateExpression { expression: String },
+    #[serde(rename = "compilePresentationModel")]
+    CompilePresentationModel,
     #[serde(rename = "inspectBibliographyFile")]
     InspectBibliographyFile { source: String },
     #[serde(rename = "documentNodes")]
@@ -509,6 +511,10 @@ pub(crate) enum SidecarResponse {
     DocumentEvaluation {
         #[serde(rename = "documentEvaluation")]
         document_evaluation: DocumentEvaluation,
+    },
+    PresentationExportModel {
+        #[serde(rename = "presentationExportModel")]
+        presentation_export_model: PresentationExportModel,
     },
     BibliographyFileInspection {
         #[serde(rename = "bibliographyFileInspection")]

@@ -1,5 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import type { WorkspaceState } from '@tylina/document-intelligence'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  compilerFeaturesKey,
+  type WorkspaceState
+} from '@tylina/document-intelligence'
 
 import type {
   ExportApi,
@@ -11,7 +14,8 @@ import {
   chooseExportDestination,
   executeExport,
   executeExportPreview,
-  type ExportPreview
+  type ExportPreview,
+  type PresentationModelCompiler
 } from './execution'
 import { createDefaultExportSettings, type ExportSettings } from './model'
 
@@ -25,22 +29,25 @@ export function useExportController({
   api,
   session,
   getWorkspace,
-  canExport
+  canExport,
+  documentIntelligence
 }: {
   api: ExportApi | undefined
   session: SourceEditorLanguageServiceSession | null
   getWorkspace(): WorkspaceState
   canExport: boolean
+  documentIntelligence?: PresentationModelProvider
 }): {
   isExportToolOpen: boolean
   quickExportNotice: QuickExportNoticeState
   closeExportTool(): void
   chooseDestination(settings: ExportSettings): Promise<ExportDestination | null>
-  previewExport(settings: ExportSettings): Promise<ExportPreview>
+  previewExport(settings: ExportSettings, signal?: AbortSignal): Promise<ExportPreview>
   runExport(
     settings: ExportSettings,
     destination: ExportDestination | null,
-    reveal: boolean
+    reveal: boolean,
+    signal?: AbortSignal
   ): Promise<WriteExportResultResponse>
 } {
   const [isExportToolOpen, setIsExportToolOpen] = useState(false)
@@ -48,6 +55,12 @@ export function useExportController({
   const getWorkspaceRef = useRef(getWorkspace)
   const canExportRef = useRef(canExport)
   const noticeTimerRef = useRef<number | null>(null)
+  const presentationCompiler = useMemo(
+    () => documentIntelligence
+      ? createCachedPresentationCompiler(documentIntelligence)
+      : undefined,
+    [documentIntelligence]
+  )
   getWorkspaceRef.current = getWorkspace
   canExportRef.current = canExport
 
@@ -98,16 +111,18 @@ export function useExportController({
         settings
       })
     },
-    async previewExport(settings) {
+    async previewExport(settings, signal) {
       const ready = requireExportDependencies({ api, session, canExport })
       return executeExportPreview({
         api: ready.api,
         session: ready.session,
         workspace: getWorkspaceRef.current(),
-        settings
+        settings,
+        documentIntelligence: presentationCompiler,
+        signal
       })
     },
-    async runExport(settings, destination, reveal) {
+    async runExport(settings, destination, reveal, signal) {
       const ready = requireExportDependencies({ api, session, canExport })
       return executeExport({
         api: ready.api,
@@ -115,7 +130,9 @@ export function useExportController({
         workspace: getWorkspaceRef.current(),
         settings,
         destination,
-        reveal
+        reveal,
+        documentIntelligence: presentationCompiler,
+        signal
       })
     }
   }
@@ -133,6 +150,93 @@ export function useExportController({
       }, notice.kind === 'error' ? 4500 : 2600)
     }
   }
+}
+
+export function createCachedPresentationCompiler(
+  provider: PresentationModelProvider
+): PresentationModelCompiler {
+  interface CacheEntry {
+    key: string
+    requestId: string
+    promise: ReturnType<PresentationModelCompiler['compilePresentationModel']>
+    consumers: Set<symbol>
+    settled: boolean
+  }
+  let cached: CacheEntry | null = null
+  let requestSerial = 0
+  return {
+    compilePresentationModel(request, signal) {
+      signal?.throwIfAborted()
+      const key = presentationModelCacheKey(request.workspace)
+      let entry = cached?.key === key ? cached : null
+      if (!entry) {
+        const requestId = `export-presentation-${Date.now().toString(36)}-${++requestSerial}`
+        const promise = provider.compilePresentationModel({ ...request, requestId })
+        entry = { key, requestId, promise, consumers: new Set(), settled: false }
+        cached = entry
+        void promise.then(
+          () => { entry!.settled = true },
+          () => {
+            entry!.settled = true
+            if (cached === entry) cached = null
+          }
+        )
+      }
+      return observePresentationPromise(entry, signal, () => {
+        if (entry!.settled || entry!.consumers.size > 0) return
+        if (cached === entry) cached = null
+        void provider.cancelRequest?.(entry!.requestId).catch(() => undefined)
+      })
+    }
+  }
+}
+
+export interface PresentationModelProvider {
+  compilePresentationModel(request: {
+    workspace: WorkspaceState
+    requestId?: string
+  }): ReturnType<PresentationModelCompiler['compilePresentationModel']>
+  cancelRequest?(requestId: string): Promise<void>
+}
+
+function observePresentationPromise<T>(
+  entry: { promise: Promise<T>; consumers: Set<symbol> },
+  signal?: AbortSignal,
+  abandoned?: () => void
+): Promise<T> {
+  signal?.throwIfAborted()
+  const consumer = Symbol('presentation-consumer')
+  entry.consumers.add(consumer)
+  return new Promise<T>((resolve, reject) => {
+    let finished = false
+    const finish = (error: unknown, value?: T) => {
+      if (finished) return
+      finished = true
+      signal?.removeEventListener('abort', abort)
+      entry.consumers.delete(consumer)
+      if (error) reject(error)
+      else resolve(value as T)
+    }
+    const abort = () => {
+      finish(signal?.reason ?? new DOMException('Export preview cancelled', 'AbortError'))
+      abandoned?.()
+    }
+    signal?.addEventListener('abort', abort, { once: true })
+    void entry.promise.then(
+      (value) => finish(null, value),
+      (error) => finish(error)
+    )
+  })
+}
+
+function presentationModelCacheKey(workspace: WorkspaceState): string {
+  return [
+    workspace.rootPath,
+    workspace.mainFilePath,
+    workspace.sourceRevision,
+    workspace.diskRevision ?? '',
+    compilerFeaturesKey(workspace.experimentalFeatures)
+  ].join('\u0000')
 }
 
 async function runQuickPdf({

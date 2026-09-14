@@ -1215,7 +1215,8 @@ Tylina 不为这些能力写正则替代物。服务未声明某个 capability �
 
 ## 导出链路
 
-导出复用 Tinymist LSP 的 `tinymist.export*` commands，不在 renderer 或 Rust sidecar 重写 PDF/image/conversion 引擎:
+PDF、image 与文本转换复用 Tinymist LSP 的 `tinymist.export*` commands，
+不在 renderer 或 Rust sidecar 重写对应引擎：
 
 ```text
 canonical workspace
@@ -1234,6 +1235,25 @@ Tinymist 当前分页响应使用 Rust 字段 `total_pages`，边界层规范化
 文件名与扩展名策略由共享 host 契约提供，按标准 URI/path helper 处理主文件与文件名。
 浏览器在发布下载前校验整份结果，拒绝缺失 bytes、重复文件名和超限输出；
 ZIP 压缩属于独立 Worker，销毁宿主会终止尚未完成的压缩。
+
+PPTX 是独立的 presentation adapter，仍从同一个 canonical workspace snapshot 出发：
+
+```text
+Visual:   Tinymist PNG pages + provider-backed notes
+          -> presentation Worker -> image-per-slide PPTX
+Editable: real compiled Typst frame -> Rust safe-text/link extraction
+          -> SVG background + PNG compatibility fallback + text/link model
+          -> presentation Worker -> OOXML PPTX
+```
+
+Editable adapter 不从 SVG 文本、DOM、source 函数名或视觉顺序恢复结构。
+Rust 只移出可以从真实 frame 证明为水平、正比例、未裁剪、无描边和实色的普通 text run，
+数学字体与任何不确定 run 留在过滤后的 frame；同一 frame 同时生成 exact SVG 和受限像素数的 PNG fallback。
+Writer 先建立 PNG picture，再通过 XML namespace API 添加 Office SVG blip，
+不能依赖 Dedicated Worker 中不存在的 DOM image/canvas。元素、页数、背景和最终 ZIP 都有独立预算。
+生成的单文件 bytes 直接转移给 browser/native host，不经 Base64 IPC，也不进入 canonical source 或 history。
+preview settings 变化会取消专属 Tinymist request 与 presentation Worker；
+共享且仍被其它 caller 使用的 compile promise 不能被单一 consumer 误取消。
 
 文本导出结果保留 Tinymist 返回的 exact UTF-8 source。HTML preview 只进入无脚本、无同源权限并限制资源来源的 sandbox iframe；
 Markdown preview 由固定版本 CommonMark parser 生成同样受限的 HTML document。TeX 没有受控 engine 时不生成伪 preview。
@@ -1687,6 +1707,17 @@ File → Import Content 复用同一候选模型，但每个获准的原始 clip
 Source tabs 只展示这次 clipboard 真实提供的获准 representations，不伪造空 MIME。
 异步文件与剪贴板读取受独立 generation 约束；新的输入、IME、tab 或格式选择使旧读取失效。
 读取失败保留当前 raw source，并显示独立错误；超限文件在读取前拒绝，文本必须是有效 UTF-8。
+PDF、DOCX、PPTX 与 XLSX 以 bytes 进入共享 `document-formats` adapter；
+Web/Electron 在独立 Worker 中解析，Node/DSH 可复用同一纯 TypeScript 入口。
+OOXML 只通过标准 URL、namespace-aware XML 与 ZIP API 解析 package part 和 relationship，
+并限制压缩输入、单 entry、总展开大小与条目数；不能把压缩包路径或 XML 当作 Typst source 猜测。
+PDF.js 只提取真实 text layer，并在 receipt 中逐页报告无文本和 `requiresOcr`；
+当前没有 OCR provider 时不生成伪文本。Office adapter 输出 conservative Markdown，
+对图片、图表、嵌入对象和未无损转换的公式返回结构化 warning。
+每次结果携带格式、原始大小、SHA-256、页／slide／sheet 数和提取字符数，
+供 UI、Agent 与后续导入审计复用；这些 metadata 不改变最终 canonical Typst。
+提取结果成为当前 tab 的 exact raw Markdown，随后仍经过 provider conversion、真实 workspace compile、
+captured target 与 stale rejection，不能绕过原有候选模型直接写 source。
 原始输入变化时同步使旧候选失效；只有匹配当前候选、格式、目标与 workspace 的成功预览才能插入。
 tab 自己持有 raw text、MIME 与 format intent，active tab identity 必须进入 conversion generation scope，
 不能用另一个 representation 的 text 生成当前候选。Import Content 的 Plain/Markdown/Typst/HTML/TeX/MathML 解释格式始终可选；

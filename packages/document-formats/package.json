@@ -1,0 +1,29 @@
+{
+  "name": "@tylina/document-formats",
+  "version": "0.15.0-alpha.2",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./ingestion": "./src/ingestion/index.ts",
+    "./ingestion-worker": "./src/ingestion/worker-client.ts",
+    "./presentation": "./src/presentation/index.ts",
+    "./presentation-worker": "./src/presentation/worker-client.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests"
+  },
+  "dependencies": {
+    "@tylina/document-intelligence": "workspace:*",
+    "@xmldom/xmldom": "0.9.12",
+    "fflate": "0.8.3",
+    "pdfjs-dist": "6.3.289",
+    "pptxgenjs": "4.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.0",
+    "typescript": "^6.0.3",
+    "vitest": "4.1.9"
+  }
+}

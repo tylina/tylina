@@ -2,6 +2,7 @@ import type { ExperimentalCompilerFeature } from './compiler-features'
 export { compilerFeaturesKey, normalizeExperimentalCompilerFeatures, EXPERIMENTAL_COMPILER_FEATURES, type ExperimentalCompilerFeature } from './compiler-features'
 export * from './document-input'
 export * from './document-inline-markup-break'
+export * from './presentation-export'
 
 export interface PagePoint {
   x: number
