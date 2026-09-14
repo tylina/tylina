@@ -76,6 +76,21 @@ describe('workspace Agent Skill picker', () => {
     }).map((skill) => skill.id)).toEqual(['write-assignment'])
 
     expect(filterWorkspaceAgentSkills({
+      query: 'music notation',
+      target: 'document',
+      translate: (key) => translate('en', key)
+    }).map((skill) => skill.id)).toEqual([
+      'review-music',
+      'engrave-music'
+    ])
+
+    expect(filterWorkspaceAgentSkills({
+      query: 'create notes',
+      target: 'blank',
+      translate: (key) => translate('en', key)
+    }).map((skill) => skill.id)).toEqual(['write-notes'])
+
+    expect(filterWorkspaceAgentSkills({
       query: 'diagram',
       target: 'insertion',
       translate: (key) => translate('en', key)

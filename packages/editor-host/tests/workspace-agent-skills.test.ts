@@ -177,6 +177,14 @@ describe('workspace Agent built-in Skills', () => {
       'typst-authoring',
       'typst-music'
     ])
+    expect(getWorkspaceAgentSkillResourceIds('review-music')).toEqual([
+      'typst-authoring',
+      'typst-music'
+    ])
+    expect(getWorkspaceAgentSkillResourceIds('write-notes')).toEqual([
+      'typst-authoring',
+      'typst-longform'
+    ])
     expect(getWorkspaceAgentSkillResourceIds('write-book')).toEqual([
       'typst-authoring',
       'typst-longform'

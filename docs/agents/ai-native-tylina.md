@@ -300,7 +300,9 @@ Skills 内容遵守以下边界：
   有界搜索，包括非 template package。
   工具按 category、discipline 与 exact package name 把结果路由到领域 Skill；
   路由表覆盖审阅时官方 index 的 category 与 discipline 词汇，
-  并为已经核查的具体 package 提供更精确的领域与 recipe 路径；
+  并为已经核查的具体 package 提供更精确的领域与 recipe 路径。
+  exact package route 替代宽泛 category/discipline route，避免为已知包加载无关领域 Skill；
+  未知包才组合通用分类与学科 route；
   `_shared/packages/index.json` 只维护少量固定版本、真实编译的 recipe，
   不能把静态名单冒充当前 Universe，也不能把所有 package 文档预加载进 session instructions。
 - 始终加载的 `typst-authoring` core 不超过 10 KiB；
@@ -331,6 +333,8 @@ Skills 内容遵守以下边界：
 
 当前内置 catalog 显式区分创作与审阅：
 通用 Typst 创作、数学证明创作和语义表格创建不再由对应的 review/clarify 入口代替。
+`write-notes` 可以从充分 brief 创建或扩展笔记，`organize-notes` 只整理已有或用户提供的材料；
+乐谱创作与审阅也分别使用 `engrave-music` 和 `review-music`。
 选择 Skill 后，共享 composer 只组合当前 target、一个 validation workflow，
 以及该领域需要的 packaged Skill resource。
 每个入口同时声明一种有界 intent，短路由在领域 Skill 读取失败前也能保持安全默认值：

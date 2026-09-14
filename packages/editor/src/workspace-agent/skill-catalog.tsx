@@ -90,6 +90,13 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   promptKey: 'agent.skill.organize-notes.prompt',
   rank: { blank: 9, insertion: 1, selection: 2, document: 2 }
 }, {
+  id: 'write-notes',
+  icon: 'notes',
+  titleKey: 'agent.skill.write-notes.title',
+  descriptionKey: 'agent.skill.write-notes.description',
+  promptKey: 'agent.skill.write-notes.prompt',
+  rank: { blank: 4, insertion: 5, selection: 7, document: 5 }
+}, {
   id: 'typst-authoring',
   icon: 'writing',
   titleKey: 'agent.skill.typst-authoring.title',
@@ -194,6 +201,13 @@ export const WORKSPACE_AGENT_SKILLS: WorkspaceAgentSkillPresentation[] = [{
   descriptionKey: 'agent.skill.engrave-music.description',
   promptKey: 'agent.skill.engrave-music.prompt',
   rank: { blank: 6, insertion: 4, selection: 5, document: 7 }
+}, {
+  id: 'review-music',
+  icon: 'music',
+  titleKey: 'agent.skill.review-music.title',
+  descriptionKey: 'agent.skill.review-music.description',
+  promptKey: 'agent.skill.review-music.prompt',
+  rank: { blank: 10, insertion: 6, selection: 4, document: 4 }
 }, {
   id: 'write-book',
   icon: 'book',

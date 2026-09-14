@@ -73,7 +73,6 @@ test('searches package metadata and returns focused Skill routes', async () => {
       name: 'scoryst',
       skillPaths: [
         'typst-authoring/SKILL.md',
-        'typst-charts/SKILL.md',
         'typst-music/SKILL.md'
       ],
       recipePath: '_shared/packages/scoryst/README.md'
@@ -96,6 +95,43 @@ test('searches package metadata and returns focused Skill routes', async () => {
   await tools.listPackages({ category: 'paper', offset: 0, limit: 12 })
   expect(loadPackageCatalog).toHaveBeenCalledTimes(1)
   expect(readSkillResource).toHaveBeenCalledTimes(1)
+})
+
+test('uses broad category and discipline routes only without an exact package route', async () => {
+  const tools = createTylinaMcpPackageToolMethods({
+    loadPackageCatalog: async () => [entry('melody-kit', {
+      categories: ['visualization'],
+      disciplines: ['music']
+    })],
+    readSkillResource: async () => ({
+      available: true as const,
+      path: '_shared/packages/skill-map.json',
+      mediaType: 'application/json' as const,
+      bytes: 1,
+      sha256: 'hash',
+      content: JSON.stringify({
+        default_paths: ['typst-authoring/SKILL.md'],
+        category_routes: { visualization: ['typst-charts/SKILL.md'] },
+        discipline_routes: { music: ['typst-music/SKILL.md'] },
+        package_routes: {}
+      })
+    })
+  })
+
+  await expect(tools.listPackages({
+    query: 'melody-kit',
+    offset: 0,
+    limit: 1
+  })).resolves.toMatchObject({
+    available: true,
+    packages: [{
+      skillPaths: [
+        'typst-authoring/SKILL.md',
+        'typst-charts/SKILL.md',
+        'typst-music/SKILL.md'
+      ]
+    }]
+  })
 })
 
 test('reports package index failures without fabricating an empty catalog', async () => {

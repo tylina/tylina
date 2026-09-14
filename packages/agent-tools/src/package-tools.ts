@@ -184,13 +184,16 @@ function packageSkillHints(
   if (!map) return { skillPaths: [] }
   const exact = map.packageRoutes[entry.name.toLocaleLowerCase()]
   const paths = new Set(map.defaultPaths)
-  for (const category of entry.categories) {
-    for (const path of map.categoryRoutes[category.toLocaleLowerCase()] ?? []) paths.add(path)
+  if (exact) {
+    for (const path of exact.skillPaths) paths.add(path)
+  } else {
+    for (const category of entry.categories) {
+      for (const path of map.categoryRoutes[category.toLocaleLowerCase()] ?? []) paths.add(path)
+    }
+    for (const discipline of entry.disciplines) {
+      for (const path of map.disciplineRoutes[discipline.toLocaleLowerCase()] ?? []) paths.add(path)
+    }
   }
-  for (const discipline of entry.disciplines) {
-    for (const path of map.disciplineRoutes[discipline.toLocaleLowerCase()] ?? []) paths.add(path)
-  }
-  for (const path of exact?.skillPaths ?? []) paths.add(path)
   return {
     skillPaths: [...paths],
     ...(exact?.recipePath ? { recipePath: exact.recipePath } : {})

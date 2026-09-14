@@ -46,6 +46,11 @@ export const SKILLS_EN = {
     'Turn source material into concise, navigable notes.',
   'agent.skill.organize-notes.prompt':
     'Organize this material into clear notes with a useful hierarchy. ',
+  'agent.skill.write-notes.title': 'Create notes',
+  'agent.skill.write-notes.description':
+    'Start or extend reusable notes with navigation, references, and stable structure.',
+  'agent.skill.write-notes.prompt':
+    'Create or improve a reusable Typst note collection for this subject and audience: ',
   'agent.skill.typst-authoring.title': 'Author a Typst document',
   'agent.skill.typst-authoring.description':
     'Create maintainable semantic source, reusable styling, and verified layout.',
@@ -121,6 +126,11 @@ export const SKILLS_EN = {
     'Render supplied notation faithfully without guessing musical content.',
   'agent.skill.engrave-music.prompt':
     'Engrave this supplied notation and verify every affected system or page: ',
+  'agent.skill.review-music.title': 'Review music notation',
+  'agent.skill.review-music.description':
+    'Check source fidelity, notation layout, accessibility, and page flow without guessing music.',
+  'agent.skill.review-music.prompt':
+    'Review this supplied notation and separate source uncertainty from engraving defects: ',
   'agent.skill.write-book.title': 'Write a book or manual',
   'agent.skill.write-book.description':
     'Structure a long document with reusable chapters, navigation, references, and pagination.',
@@ -250,6 +260,9 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.organize-notes.title': '整理笔记',
   'agent.skill.organize-notes.description': '把原始资料整理成简洁、易于浏览的笔记。',
   'agent.skill.organize-notes.prompt': '把这些内容整理成层次清晰、方便查阅的笔记：',
+  'agent.skill.write-notes.title': '创建笔记',
+  'agent.skill.write-notes.description': '创建或扩展具有导航、引用与稳定结构的可复用笔记。',
+  'agent.skill.write-notes.prompt': '为以下主题与读者创建或改进一组可复用的 Typst 笔记：',
   'agent.skill.typst-authoring.title': '创作 Typst 文档',
   'agent.skill.typst-authoring.description':
     '创建可维护的语义源码、可复用样式和经过验证的版式。',
@@ -310,6 +323,9 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.engrave-music.title': '排版乐谱',
   'agent.skill.engrave-music.description': '忠实渲染给定谱面，不猜测音高、节奏、歌词或和声。',
   'agent.skill.engrave-music.prompt': '忠实排版以下乐谱，并检查所有受影响的乐行或页面：',
+  'agent.skill.review-music.title': '审阅乐谱',
+  'agent.skill.review-music.description': '检查谱面来源忠实度、版式、无障碍与分页，不猜测音乐内容。',
+  'agent.skill.review-music.prompt': '审阅这份给定谱面，并区分来源疑点与排版缺陷：',
   'agent.skill.write-book.title': '撰写书籍或手册',
   'agent.skill.write-book.description': '用可复用章节、导航、引用与分页组织长篇文档。',
   'agent.skill.write-book.prompt': '为指定读者和成品形式创建或改进这份长篇 Typst 文档：',

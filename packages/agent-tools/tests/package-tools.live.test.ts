@@ -37,6 +37,8 @@ liveTest('searches the live official package index and applies packaged Skill ro
   if (!music.available) throw new Error(music.error)
   expect(music.packages[0]?.spec).toMatch(/^@preview\/scoryst:/u)
   expect(music.packages[0]?.skillPaths).toContain('typst-music/SKILL.md')
+  expect(music.packages[0]?.skillPaths).not.toContain('typst-charts/SKILL.md')
+  expect(music.packages[0]?.skillPaths).not.toContain('typst-diagrams/SKILL.md')
 
   const education = await tools.listPackages({
     query: 'exam',
