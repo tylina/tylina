@@ -239,7 +239,12 @@ Electron 的本地 Git 由 `packages/node-runtime/src/git` 调用系统 Git，�
 显式比较、暂存、取消暂存和提交先持久化当前 canonical workspace，
 再使用最新 Git status revision，不能让自动保存防抖把点击前的输入留在操作之外。
 本地分支切换要求工作区和暂存区干净，不隐式丢弃改动；界面仅提供已接入的本地能力。
-当前提交使用 Git plumbing，不执行 commit hooks 或签名；远程同步继续由各宿主显式提供。
+当前提交使用 Git plumbing，不执行 commit hooks 或签名。
+存在明确 tracked upstream 时，Electron 只把当前本地分支非强制推送到该远端分支，
+认证沿用系统 Git 凭据；不猜测 remote、不运行 pre-push hook，也不把其它分支一起推送。
+tracking commit、远端分支或唯一 push URL 在审阅后变化时要求刷新，不静默推送到多个地址。
+推送可取消，但远端可能已在取消回执前接收提交；后续刷新或重试必须安全收敛。
+拉取仍需先接入审阅与冲突解决，不能用直接 `git pull` 代替。
 
 Browser 的 Git index 与对象放在 workspace IndexedDB 的独立 stores；
 状态和新对象在同一事务提交，以 revision 校验拒绝另一标签页的过期写入。

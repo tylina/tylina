@@ -25,7 +25,7 @@ export function GitPanel({ api, rootPath, prepareMutation, headerActions }: {
   api: WorkspaceGitApi; rootPath: string; prepareMutation(rootPath: string): Promise<boolean>
   headerActions: HTMLElement | null
 }) {
-  const t = useGitLocale(), { status, busy, error, run, refresh } = useGitPanel(api, rootPath)
+  const t = useGitLocale(), { status, busy, error, cancellable, run, refresh } = useGitPanel(api, rootPath)
   const openHistory = useGitHistoryNavigation()
   const messageKey = `tylina:git-message:${rootPath}`
   const [message, updateMessage] = useState(() => { try { return sessionStorage.getItem(messageKey) ?? '' } catch { return '' } })
@@ -92,7 +92,7 @@ export function GitPanel({ api, rootPath, prepareMutation, headerActions }: {
       onHistory={api.history && openHistory ? () => openHistory(rootPath) : undefined} />
     {error ? <p className="gitError" role="alert">{error}</p> : null}
     {busy ? <div className="gitOperation" role="status"><span aria-hidden="true" className="gitProgress" />
-      {!api.localNative ? <button type="button" onClick={() => api.cancel()}>{t.cancel}</button> : null}
+      {cancellable ? <button type="button" onClick={() => api.cancel()}>{t.cancel}</button> : null}
     </div> : null}
     {!status ? <p className="gitHint">{t.loading}</p> : status.availability === 'workspace-required'
       ? <p className="gitInitializeHint">{t.workspaceRequiredHint}</p>

@@ -61,6 +61,30 @@ describe('native Git panel', () => {
     expect(api.stage).not.toHaveBeenCalled()
     expect(container?.textContent).toContain('Save or resolve the current workspace before using Git.')
   })
+
+  test('offers cancellation while a native upstream push is running', async () => {
+    const current = status(2, [])
+    current.remote = 'https://example.test/repository.git'
+    current.outgoing = true
+    current.commits = [{ oid: 'b'.repeat(40), message: 'local\n', timestamp: 1 }]
+    const api = createApi(current)
+    let finish!: () => void
+    api.push = vi.fn(() => new Promise<void>((resolve) => { finish = resolve }))
+    await render(api, vi.fn(async () => true))
+
+    await act(async () => {
+      button('Push (1)').click()
+      await flushPromises()
+    })
+    expect(api.push).toHaveBeenCalledWith('/workspace')
+
+    await act(async () => {
+      button('Cancel').click()
+      finish()
+      await flushPromises()
+    })
+    expect(api.cancel).toHaveBeenCalledOnce()
+  })
 })
 
 async function render(
@@ -120,7 +144,7 @@ function change(after: string): WorkspaceGitChange {
 
 function button(name: string): HTMLButtonElement {
   return Array.from(container!.querySelectorAll('button'))
-    .find((item) => item.getAttribute('aria-label') === name)!
+    .find((item) => item.getAttribute('aria-label') === name || item.textContent === name)!
 }
 
 async function flushPromises(): Promise<void> {

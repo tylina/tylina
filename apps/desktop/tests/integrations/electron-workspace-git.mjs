@@ -11,6 +11,7 @@ const require = createRequire(join(root, 'apps/desktop/package.json'))
 const { _electron, expect } = require('@playwright/test')
 const temporary = await mkdtemp(join(tmpdir(), 'tylina-electron-git-'))
 const directory = join(temporary, 'repo')
+const remote = join(temporary, 'remote.git')
 await mkdir(directory)
 const mainFile = join(directory, 'main.typ')
 const initial = '= Main branch\n\nThe original document.\n'
@@ -24,11 +25,14 @@ function git(...args) {
 }
 
 try {
+  execFileSync('git', ['init', '--quiet', '--bare', remote], { stdio: 'ignore' })
   git('init', '-b', 'main')
   git('config', 'user.name', 'Tylina Test')
   git('config', 'user.email', 'tylina@example.test')
   await writeFile(mainFile, initial)
   git('add', 'main.typ'); git('commit', '-m', 'Initial document')
+  git('remote', 'add', 'origin', remote)
+  git('push', '--quiet', '--set-upstream', 'origin', 'main')
   git('switch', '-c', 'feature')
   await writeFile(mainFile, feature)
   git('add', 'main.typ'); git('commit', '-m', 'Feature version')
@@ -109,6 +113,14 @@ try {
   await panel.getByRole('button', { name: 'Commit staged changes', exact: true }).click()
   await expect(panel.locator('.gitChangeGroup[aria-label="Changes"]')).toHaveCount(0)
   await expect(panel.locator('.gitChangeGroup[aria-label="Staged changes"]')).toHaveCount(0)
+  const localHead = execFileSync('git', ['-C', directory, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+  const push = panel.getByRole('button', { name: 'Push (1)', exact: true })
+  await expect(push).toBeEnabled()
+  await push.click()
+  await expect.poll(() => execFileSync('git', [
+    '--git-dir', remote, 'rev-parse', 'refs/heads/main'
+  ], { encoding: 'utf8' }).trim()).toBe(localHead)
+  await expect(panel.locator('.gitLocalCommits')).toHaveCount(0)
   await page.screenshot({ path: join(root, '.benchmarks/electron-git-panel.png') })
 
   await panel.getByRole('button', { name: 'View commit history', exact: true }).click()
@@ -145,7 +157,7 @@ try {
   await expect(panel.locator('.gitChangeGroup[aria-label="Changes"] [data-git-path="main.typ"]')).toBeVisible({ timeout: 15_000 })
   await expect(source).toContainText('External file update.', { timeout: 15_000 })
   assert.deepEqual(errors, [])
-  console.log('PASS: real Electron local Git, canonical-save staging, branch guard, stage/unstage/commit/history, create/switch, workspace refresh and focus')
+  console.log('PASS: real Electron Native Git, canonical-save staging, guarded branch operations, local commit/history, upstream push and refresh')
 } finally {
   await application?.close()
   await rm(temporary, { recursive: true, force: true })

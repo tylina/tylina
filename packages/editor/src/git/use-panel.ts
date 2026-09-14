@@ -4,6 +4,7 @@ import type { WorkspaceGitApi, WorkspaceGitStatus } from '@tylina/editor-host/wo
 export function useGitPanel(api: WorkspaceGitApi, rootPath: string) {
   const [status, setStatus] = useState<WorkspaceGitStatus | null>(null)
   const [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const [cancellable, setCancellable] = useState(false)
   const refreshRef = useRef<() => void>(() => undefined)
   const generation = useRef(0)
   useEffect(() => {
@@ -43,13 +44,13 @@ export function useGitPanel(api: WorkspaceGitApi, rootPath: string) {
     }
   }, [api, rootPath])
   const refresh = useCallback(() => { setError(''); refreshRef.current() }, [])
-  const run = async (task: () => Promise<void>) => {
+  const run = async (task: () => Promise<void>, options?: { cancellable?: boolean }) => {
     if (busy) return false
     const key = generation.current
-    setBusy(true); setError('')
+    setBusy(true); setCancellable(options?.cancellable ?? !api.localNative); setError('')
     try { await task(); return key === generation.current }
     catch (error) { if (key === generation.current && !(error instanceof Error && error.name === 'AbortError')) setError(error instanceof Error ? error.message : String(error)); return false }
-    finally { if (key === generation.current) { setBusy(false); refreshRef.current() } }
+    finally { if (key === generation.current) { setBusy(false); setCancellable(false); refreshRef.current() } }
   }
-  return { status, error, busy, run, refresh }
+  return { status, error, busy, cancellable, run, refresh }
 }

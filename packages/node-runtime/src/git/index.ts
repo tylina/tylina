@@ -18,6 +18,7 @@ import {
   readGitStatus,
   readWorkingGitlink,
   readWorkingContents,
+  readTrackedUpstream,
   requireStatus,
   sameChange,
   validateGitPath,
@@ -28,9 +29,10 @@ const BRANCH_PAGE_SIZE = 25
 const MAX_DIFF_TEXT_BYTES = 2 * 1024 * 1024
 
 export interface NodeWorkspaceGitService extends Required<Pick<WorkspaceGitApi,
-  'status' | 'initialize' | 'stage' | 'unstage' | 'commit' | 'diff' | 'author' | 'branches' | 'openBranch'>> {
+  'status' | 'initialize' | 'stage' | 'unstage' | 'commit' | 'diff' | 'author' | 'push' | 'branches' | 'openBranch'>> {
   history: WorkspaceGitHistoryApi
   createBranch(request: { rootPath: string; name: string }): Promise<void>
+  cancel(): void
   localNative: true
 }
 
@@ -38,6 +40,7 @@ interface LastStatus {
   revision: number
   head: string | null
   branch: string | null
+  upstream?: { remote: string; remoteRef: string; oid: string; pushUrl: string | null } | null
 }
 
 interface BranchView extends LastStatus {
@@ -49,13 +52,14 @@ export function createNodeWorkspaceGitService(): NodeWorkspaceGitService {
   const lastStatus = new Map<string, LastStatus>()
   const branchViews = new Map<string, BranchView>()
   const history = createNodeGitHistory()
+  let remoteOperation: AbortController | null = null
 
   return {
     localNative: true,
     history,
 
     async status(rootPath): Promise<WorkspaceGitStatus> {
-      const status = await gitStatus(rootPath)
+      const { status, upstream } = await gitStatus(rootPath)
       if (!status.repository) {
         lastStatus.delete(status.rootPath)
         branchViews.delete(status.rootPath)
@@ -68,7 +72,17 @@ export function createNodeWorkspaceGitService(): NodeWorkspaceGitService {
         optionalConfig(repoRootPath, 'user.email')
       ])
       cachedAuthor = name?.trim() && email?.trim() ? { name: name.trim(), email: email.trim() } : null
-      lastStatus.set(status.rootPath, { revision: status.revision, head: status.head, branch: status.branch })
+      lastStatus.set(status.rootPath, {
+        revision: status.revision,
+        head: status.head,
+        branch: status.branch,
+        upstream: upstream ? {
+          remote: upstream.remote,
+          remoteRef: upstream.remoteRef,
+          oid: upstream.oid,
+          pushUrl: upstream.pushUrl
+        } : null
+      })
       return status
     },
 
@@ -211,6 +225,48 @@ export function createNodeWorkspaceGitService(): NodeWorkspaceGitService {
 
     author() { return cachedAuthor ? { ...cachedAuthor } : null },
 
+    async push(rootPath) {
+      if (remoteOperation) throw new Error('Wait for the current Git network operation to finish')
+      const snapshot = await requireStatus(rootPath)
+      const key = snapshot.location.workspaceRoot
+      const reviewed = lastStatus.get(key)
+      assertStatusFresh(snapshot, reviewed)
+      if (!snapshot.head || !snapshot.headRef?.startsWith('refs/heads/')) {
+        throw new Error('Push requires a local branch with a tracked upstream')
+      }
+      const upstream = await readTrackedUpstream(snapshot.location.rootPath, snapshot.headRef)
+      if (!samePushTarget(reviewed.upstream, upstream)) {
+        throw new Error('The tracked upstream changed while you were reviewing it. Refresh and try again.')
+      }
+      if (!upstream || !upstream.pushUrl || upstream.remote === '.' || upstream.remote.startsWith('-') ||
+        !upstream.remoteRef.startsWith('refs/heads/')) {
+        throw new Error('Set one push destination for the tracked remote branch before pushing')
+      }
+      const unpublished = (await runGit(snapshot.location.rootPath, [
+        'rev-list', '--max-count=1', `${upstream.oid}..${snapshot.head}`
+      ])).toString('ascii').trim()
+      if (!unpublished) throw new Error('No local commits are ready to push')
+
+      const operation = new AbortController()
+      remoteOperation = operation
+      try {
+        await runGit(snapshot.location.rootPath, [
+          'push',
+          '--porcelain',
+          '--no-verify',
+          upstream.remote,
+          `${snapshot.headRef}:${upstream.remoteRef}`
+        ], undefined, {}, operation.signal)
+        lastStatus.delete(key)
+      } finally {
+        if (remoteOperation === operation) remoteOperation = null
+      }
+    },
+
+    cancel() {
+      remoteOperation?.abort()
+    },
+
     async branches(rootPath, page) {
       if (!Number.isSafeInteger(page) || page < 1) throw new Error('Choose a valid branch page')
       const snapshot = await requireStatus(rootPath)
@@ -349,6 +405,15 @@ function sameRefs(left: Map<string, string>, right: Map<string, string>): boolea
   if (left.size !== right.size) return false
   for (const [name, oid] of left) if (right.get(name) !== oid) return false
   return true
+}
+
+function samePushTarget(
+  expected: LastStatus['upstream'],
+  current: { remote: string; remoteRef: string; oid: string; pushUrl: string | null } | null
+): boolean {
+  if (!expected || !current) return expected === null && current === null
+  return expected.remote === current.remote && expected.remoteRef === current.remoteRef &&
+    expected.oid === current.oid && expected.pushUrl === current.pushUrl
 }
 
 async function validateBranchName(rootPath: string, name: string): Promise<void> {

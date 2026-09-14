@@ -104,6 +104,20 @@ export function registerWorkspaceGitIpc(
     await access.runMutation(root, () => service.commit({ rootPath: root.realRootPath, revision, message, author }))
     notifyChanged(event, root.workspaceRootPath)
   })
+  ipcMain.handle(WORKSPACE_GIT_CHANNELS.push, async (event, input: unknown) => {
+    const request = asObject(input)
+    const root = await authorized(event, request.rootPath)
+    try {
+      await access.runMutation(root, () => service.push(root.realRootPath))
+    } catch (error) {
+      if (!isAbortError(error)) throw error
+    }
+    notifyChanged(event, root.workspaceRootPath)
+  })
+  ipcMain.handle(WORKSPACE_GIT_CHANNELS.cancel, async (event) => {
+    assertTrustedMainFrame(event, getEditorWindow)
+    service.cancel()
+  })
   ipcMain.handle(WORKSPACE_GIT_CHANNELS.diff, async (event, input: unknown) => {
     const request = asObject(input)
     const root = await authorized(event, request.rootPath)
@@ -279,4 +293,8 @@ function asPage(value: unknown): number {
 
 function invalid(name: string): never {
   throw new Error(`Invalid workspace Git ${name}`)
+}
+
+function isAbortError(error: unknown): boolean {
+  return Boolean(error && typeof error === 'object' && 'name' in error && error.name === 'AbortError')
 }

@@ -56,6 +56,25 @@ describe('workspace Git IPC', () => {
     })
     expect(handlers.service.stage).toHaveBeenCalledWith({ rootPath: await realpath(rootPath), revision: 3, changes: [change] })
     expect(handlers.sent).toContainEqual([WORKSPACE_GIT_CHANNELS.changed, rootPath])
+
+    await handlers.get(WORKSPACE_GIT_CHANNELS.push)!(event as never, { rootPath })
+    expect(handlers.service.push).toHaveBeenCalledWith(await realpath(rootPath))
+    await handlers.get(WORKSPACE_GIT_CHANNELS.cancel)!(event as never, undefined)
+    expect(handlers.service.cancel).toHaveBeenCalledOnce()
+  })
+
+  test('treats a cancelled push as a refresh boundary instead of a renderer error', async () => {
+    const rootPath = await createWorkspace()
+    const handlers = await register({ rootPath })
+    const cancelled = new Error('The operation was aborted')
+    cancelled.name = 'AbortError'
+    vi.mocked(handlers.service.push).mockRejectedValueOnce(cancelled)
+
+    await expect(handlers.get(WORKSPACE_GIT_CHANNELS.push)!(
+      invokeEvent(handlers.webContents) as never,
+      { rootPath }
+    )).resolves.toBeUndefined()
+    expect(handlers.sent).toContainEqual([WORKSPACE_GIT_CHANNELS.changed, rootPath])
   })
 })
 
@@ -74,6 +93,8 @@ async function register({ rootPath }: { rootPath: string }) {
     stage: vi.fn(async () => undefined),
     unstage: vi.fn(async () => undefined),
     commit: vi.fn(async () => undefined),
+    push: vi.fn(async () => undefined),
+    cancel: vi.fn(),
     diff: vi.fn(async () => ({ path: 'main.typ', before: null, after: null })),
     branches: vi.fn(async () => ({ names: [], more: false })),
     openBranch: vi.fn(async () => undefined),

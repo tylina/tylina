@@ -13,7 +13,8 @@ import { useGitLocale } from './locale'
 
 export function GitSync({ api, status, busy, run, refresh, connect, onHistory, prepareBranchSwitch, headerActions }: {
   api: WorkspaceGitApi; status: WorkspaceGitStatus | null; busy: boolean
-  run(task: () => Promise<void>): Promise<boolean>; refresh(): void; connect(): void; onHistory?(): void
+  run(task: () => Promise<void>, options?: { cancellable?: boolean }): Promise<boolean>
+  refresh(): void; connect(): void; onHistory?(): void
   prepareBranchSwitch(rootPath: string): Promise<boolean>
   headerActions: HTMLElement | null
 }) {
@@ -40,12 +41,12 @@ export function GitSync({ api, status, busy, run, refresh, connect, onHistory, p
         const returnFocus = event.currentTarget
         setNotice('')
         void run(async () => { const preview = await api.preparePull!(status.rootPath)
-          if (preview) setPull({ preview, returnFocus }); else setNotice(t.upToDate) })
+          if (preview) setPull({ preview, returnFocus }); else setNotice(t.upToDate) }, { cancellable: true })
       }}><IconArrowDown size={15} /></button> : null}
       {api.push && status.remoteCapabilities?.push !== false ? <button type="button" aria-label={`${t.push}${status.commits.length ? ` (${status.commits.length})` : ''}`} title={t.push} disabled={busy || !status.outgoing} onClick={() => {
         setNotice('')
         if (api.account && !api.account.current()) connect()
-        else void run(() => api.push!(status.rootPath))
+        else void run(() => api.push!(status.rootPath), { cancellable: true })
       }}><IconArrowUp size={15} />{status.commits.length ? <small>{status.commits.length}</small> : null}</button> : null}
     </div> : null}
     </div>

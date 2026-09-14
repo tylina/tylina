@@ -7,6 +7,8 @@ export const WORKSPACE_GIT_CHANNELS = {
   stage: 'tylina:workspace-git:stage',
   unstage: 'tylina:workspace-git:unstage',
   commit: 'tylina:workspace-git:commit',
+  push: 'tylina:workspace-git:push',
+  cancel: 'tylina:workspace-git:cancel',
   diff: 'tylina:workspace-git:diff',
   historyList: 'tylina:workspace-git:history-list',
   historyRead: 'tylina:workspace-git:history-read',

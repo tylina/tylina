@@ -9,6 +9,14 @@ export interface GitFileEntry {
   mode: string
 }
 
+export interface GitTrackedUpstream {
+  trackingRef: string
+  remote: string
+  remoteRef: string
+  oid: string
+  pushUrl: string | null
+}
+
 export interface GitStatusSnapshot {
   location: GitLocation
   revision: number
@@ -143,27 +151,32 @@ export async function readGitStatus(input: string): Promise<GitStatusSnapshot | 
   }
 }
 
-export async function gitStatus(input: string): Promise<WorkspaceGitStatus> {
+export async function gitStatus(input: string): Promise<{
+  status: WorkspaceGitStatus
+  upstream: GitTrackedUpstream | null
+}> {
   const snapshot = await readGitStatus(input)
   if (!snapshot) {
-    return {
+    return { status: {
       rootPath: await canonicalDirectory(input), revision: -1, repository: false, branch: null, remote: null,
       head: null, staged: [], unstaged: [], commits: []
-    }
+    }, upstream: null }
   }
-  const commits = await readUnpublishedCommits(snapshot)
-  return {
+  const { commits, upstream } = await readUnpublishedState(snapshot)
+  const remote = upstream?.pushUrl ? sanitizeRemoteUrl(upstream.pushUrl) : snapshot.remote
+  return { status: {
     rootPath: snapshot.location.workspaceRoot,
     repoRootPath: snapshot.location.rootPath,
     revision: snapshot.revision,
     repository: true,
     branch: snapshot.branch,
-    remote: snapshot.remote,
+    remote,
     head: snapshot.head,
+    outgoing: Boolean(upstream?.pushUrl && upstream.remoteRef.startsWith('refs/heads/') && commits.length),
     staged: snapshot.staged,
     unstaged: snapshot.unstaged,
     commits
-  }
+  }, upstream }
 }
 
 export async function requireStatus(input: string): Promise<GitStatusSnapshot> {
@@ -349,27 +362,26 @@ export async function readOptionalFile(path: string): Promise<Buffer | null> {
   catch (error) { if (isMissing(error)) return null; throw error }
 }
 
-async function readRemote(rootPath: string): Promise<string | null> {
+async function readRemote(rootPath: string, preferred?: string): Promise<string | null> {
   const names = (await optionalGit(rootPath, ['remote']))?.toString('utf8').trim().split(/\r?\n/).filter(Boolean) ?? []
-  const name = names.includes('origin') ? 'origin' : names[0]
+  const name = preferred
+    ? names.includes(preferred) ? preferred : null
+    : names.includes('origin') ? 'origin' : names[0]
   if (!name) return null
   const value = (await optionalGit(rootPath, ['remote', 'get-url', name]))?.toString('utf8').trim()
   if (!value) return null
-  try {
-    const url = new URL(value)
-    if (url.username || url.password) { url.username = ''; url.password = '' }
-    return url.toString()
-  } catch {
-    return value.replace(/^[^@/:]+:[^@/]*@/, '***@')
-  }
+  return sanitizeRemoteUrl(value)
 }
 
-async function readUnpublishedCommits(snapshot: GitStatusSnapshot): Promise<WorkspaceGitStatus['commits']> {
-  if (!snapshot.head) return []
+async function readUnpublishedState(snapshot: GitStatusSnapshot): Promise<{
+  commits: WorkspaceGitStatus['commits']
+  upstream: GitTrackedUpstream | null
+}> {
+  if (!snapshot.head) return { commits: [], upstream: null }
   const upstream = snapshot.headRef
-    ? await readTrackedUpstreamOid(snapshot.location.rootPath, snapshot.headRef)
+    ? await readTrackedUpstream(snapshot.location.rootPath, snapshot.headRef)
     : null
-  const revision = upstream ? `${upstream}..${snapshot.head}` : snapshot.head
+  const revision = upstream ? `${upstream.oid}..${snapshot.head}` : snapshot.head
   const ids = (await runGit(snapshot.location.rootPath, ['rev-list', '--first-parent', '--max-count=10', revision]))
     .toString('ascii').trim().split(/\r?\n/).filter(Boolean)
   const commits = []
@@ -378,17 +390,53 @@ async function readUnpublishedCommits(snapshot: GitStatusSnapshot): Promise<Work
     const parsed = parseCommit(bytes, oid)
     commits.push({ oid, message: parsed.message, timestamp: parsed.timestamp })
   }
-  return commits
+  return { commits, upstream }
 }
 
-async function readTrackedUpstreamOid(rootPath: string, headRef: string): Promise<string | null> {
+export async function readTrackedUpstream(
+  rootPath: string,
+  headRef: string
+): Promise<GitTrackedUpstream | null> {
   if (!headRef.startsWith('refs/heads/')) return null
-  const upstreamRef = (await runGit(rootPath, [
-    'for-each-ref', '--format=%(upstream)', '--count=1', headRef
-  ])).toString('utf8').trim()
-  if (!upstreamRef) return null
-  const oid = await optionalGit(rootPath, ['rev-parse', '--verify', `${upstreamRef}^{commit}`])
-  return oid?.toString('ascii').trim() || null
+  const output = (await runGit(rootPath, [
+    'for-each-ref',
+    '--format=%(upstream)%00%(upstream:remotename)%00%(upstream:remoteref)',
+    '--count=1',
+    headRef
+  ])).toString('utf8').replace(/[\r\n]+$/, '')
+  if (!output) return null
+  const [trackingRef, remote, remoteRef, ...extra] = output.split('\0')
+  if (extra.length || !trackingRef || !remote || !remoteRef ||
+    [trackingRef, remote, remoteRef].some((value) => /[\r\n\0]/.test(value))) return null
+  const oid = await optionalGit(rootPath, ['rev-parse', '--verify', `${trackingRef}^{commit}`])
+  const value = oid?.toString('ascii').trim()
+  if (!value) return null
+  const pushUrl = remote === '.' || remote.startsWith('-')
+    ? null
+    : await readSinglePushUrl(rootPath, remote)
+  return { trackingRef, remote, remoteRef, oid: value, pushUrl }
+}
+
+async function readSinglePushUrl(rootPath: string, remote: string): Promise<string | null> {
+  const names = (await optionalGit(rootPath, ['remote']))?.toString('utf8').trim().split(/\r?\n/).filter(Boolean) ?? []
+  if (!names.includes(remote)) return null
+  const output = await optionalGit(rootPath, ['remote', 'get-url', '--push', '--all', remote])
+  if (!output) return null
+  const lines = output.toString('utf8').replace(/\r?\n$/, '').split(/\r?\n/)
+  if (lines.length !== 1 || !lines[0] || /[\r\n\0]/.test(lines[0])) return null
+  return lines[0]
+}
+
+function sanitizeRemoteUrl(value: string): string {
+  try {
+    const url = new URL(value)
+    if (url.username || url.password) { url.username = ''; url.password = '' }
+    url.search = ''
+    url.hash = ''
+    return url.toString()
+  } catch {
+    return value.replace(/^[^@/:]+:[^@/]*@/, '***@')
+  }
 }
 
 export interface ParsedCommit {

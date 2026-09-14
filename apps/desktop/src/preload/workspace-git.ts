@@ -77,6 +77,9 @@ export function createWorkspaceGitPreloadApi(
     commit(request) {
       return invokeWorkspaceOperation<void>(WORKSPACE_GIT_CHANNELS.commit, request, ipcRenderer)
     },
+    push(rootPath) {
+      return invokeWorkspaceOperation<void>(WORKSPACE_GIT_CHANNELS.push, { rootPath }, ipcRenderer)
+    },
     diff(request) {
       return invokeWorkspaceOperation<WorkspaceGitDiff>(WORKSPACE_GIT_CHANNELS.diff, request, ipcRenderer)
     },
@@ -93,7 +96,7 @@ export function createWorkspaceGitPreloadApi(
       return invokeWorkspaceOperation<void>(WORKSPACE_GIT_CHANNELS.createBranch, request, ipcRenderer)
     },
     cancel() {
-      // Node Git operations are serialized and currently do not expose cancellation.
+      void ipcRenderer.invoke(WORKSPACE_GIT_CHANNELS.cancel).catch(() => undefined)
     }
   }
 }
