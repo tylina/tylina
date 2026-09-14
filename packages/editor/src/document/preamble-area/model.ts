@@ -46,6 +46,24 @@ export function isSourceRangeWithinDocumentPrefixEditingRange(
   )
 }
 
+export function shouldPreambleOwnSourceEdit({
+  candidate,
+  prefix,
+  hasInitialEdit
+}: {
+  candidate: SourceRange
+  prefix: SourceRange
+  hasInitialEdit: boolean
+}): boolean {
+  if (!isSourceRangeWithinDocumentPrefixEditingRange(candidate, prefix)) {
+    return false
+  }
+
+  return !hasInitialEdit ||
+    candidate.start.offset !== candidate.end.offset ||
+    candidate.end.offset < prefix.end.offset
+}
+
 export function shouldOpenDocumentPrefixForTarget(
   target: DocumentTarget | null,
   prefix: SourceRange

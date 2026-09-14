@@ -33,7 +33,8 @@ import {
   isSourceRangeInsideDocumentPrefix,
   isSourceRangeWithinDocumentPrefixEditingRange,
   shouldOpenDocumentPrefixForBoundaryMove,
-  shouldOpenDocumentPrefixForTarget
+  shouldOpenDocumentPrefixForTarget,
+  shouldPreambleOwnSourceEdit
 } from './model'
 
 interface SuccessfulPreambleDraft {
@@ -64,8 +65,16 @@ interface PreambleDraftSession {
   lastSuccessful: SuccessfulPreambleDraft
 }
 
+type PendingPreambleOpenAction =
+  | { kind: 'selection'; selection: SourceSelection }
+  | { kind: 'initial-edit'; initialEdit: PreambleInitialEdit }
+  | { kind: 'temporary-opening' }
+
 interface PendingPreambleOpenPrompt {
   range: SourceRange
+  originRange: SourceRange
+  action: PendingPreambleOpenAction
+  acceptsDirectInput: boolean
   rootPath: string
   sourceRevision: number
 }
@@ -74,6 +83,7 @@ export interface DocumentPreambleAreaController {
   inputModel: DocumentPreambleInputModel | null
   hasSession(): boolean
   hasPendingOpenPrompt(): boolean
+  preparePendingOpenInput(): boolean
   insertText(text: string): boolean
   insertPendingOpenText(text: string): boolean
   handleOpenPromptKeyDown(event: ReactKeyboardEvent<HTMLElement>): boolean
@@ -455,7 +465,7 @@ export function useDocumentPreambleArea({
       state.activeEditingSurface !== 'document' ||
       state.workspace.rootPath !== pending.rootPath ||
       state.workspace.sourceRevision !== pending.sourceRevision ||
-      !isSameSourceRange(state.selectedSourceRange, pending.range) ||
+      !isSameSourceRange(state.selectedSourceRange, pending.originRange) ||
       !prefix ||
       !isSourceRangeWithinDocumentPrefixEditingRange(pending.range, prefix)
     ) {
@@ -471,6 +481,25 @@ export function useDocumentPreambleArea({
     updatePendingOpenPrompt
   ])
 
+  const queueOpenPrompt = useCallback((
+    range: SourceRange,
+    action: PendingPreambleOpenAction,
+    acceptsDirectInput: boolean
+  ): boolean => {
+    const current = stateRef.current
+    if (!available || current.activeEditingSurface !== 'document' ||
+        !current.selectedSourceRange) return false
+    updatePendingOpenPrompt({
+      range: cloneSourceRange(range),
+      originRange: cloneSourceRange(current.selectedSourceRange),
+      action: clonePendingOpenAction(action),
+      acceptsDirectInput,
+      rootPath: current.workspace.rootPath,
+      sourceRevision: current.workspace.sourceRevision
+    })
+    return true
+  }, [available, stateRef, updatePendingOpenPrompt])
+
   const confirmOpenPrompt = useCallback((): boolean => {
     const pending = pendingOpenPromptRef.current
     const prefix = canonicalRangeRef.current
@@ -482,7 +511,7 @@ export function useDocumentPreambleArea({
       current.activeEditingSurface !== 'document' ||
       current.workspace.rootPath !== pending.rootPath ||
       current.workspace.sourceRevision !== pending.sourceRevision ||
-      !isSameSourceRange(current.selectedSourceRange, pending.range) ||
+      !isSameSourceRange(current.selectedSourceRange, pending.originRange) ||
       !isSourceRangeWithinDocumentPrefixEditingRange(pending.range, prefix)
     ) {
       updatePendingOpenPrompt(null)
@@ -490,12 +519,13 @@ export function useDocumentPreambleArea({
     }
 
     updatePendingOpenPrompt(null)
-    return openSession(prefix, {
-      selection: {
-        start: pending.range.start.offset,
-        end: pending.range.end.offset
-      }
-    })
+    if (pending.action.kind === 'temporary-opening') {
+      return openSession(prefix, { temporaryOpening: true })
+    }
+    if (pending.action.kind === 'initial-edit') {
+      return openSession(prefix, { initialEdit: pending.action.initialEdit })
+    }
+    return openSession(prefix, { selection: pending.action.selection })
   }, [available, openSession, stateRef, updatePendingOpenPrompt])
 
   const dismissOpenPrompt = useCallback((): void => {
@@ -505,14 +535,29 @@ export function useDocumentPreambleArea({
   }, [updatePendingOpenPrompt])
 
   const insertPendingOpenText = useCallback((text: string): boolean => {
-    if (!text || !pendingOpenPromptRef.current || !confirmOpenPrompt()) return false
+    const pending = pendingOpenPromptRef.current
+    if (!text || !pending) return false
+    if (!pending.acceptsDirectInput) {
+      updatePendingOpenPrompt(null)
+      return false
+    }
+    if (!confirmOpenPrompt()) return false
     return sessionRef.current?.inputModel.insertText(text) ?? false
-  }, [confirmOpenPrompt])
+  }, [confirmOpenPrompt, updatePendingOpenPrompt])
+
+  const preparePendingOpenInput = useCallback((): boolean => {
+    const pending = pendingOpenPromptRef.current
+    if (!pending) return false
+    if (pending.acceptsDirectInput) return true
+    updatePendingOpenPrompt(null)
+    return false
+  }, [updatePendingOpenPrompt])
 
   const handleOpenPromptKeyDown = useCallback((
     event: ReactKeyboardEvent<HTMLElement>
   ): boolean => {
-    if (!pendingOpenPromptRef.current) return false
+    const pending = pendingOpenPromptRef.current
+    if (!pending) return false
     if (event.key === 'Escape') {
       event.preventDefault()
       dismissOpenPrompt()
@@ -524,10 +569,14 @@ export function useDocumentPreambleArea({
       return true
     }
     if (event.key.length !== 1 || event.altKey || event.ctrlKey || event.metaKey) return false
+    if (!pending.acceptsDirectInput) {
+      updatePendingOpenPrompt(null)
+      return false
+    }
     event.preventDefault()
     insertPendingOpenText(event.key)
     return true
-  }, [confirmOpenPrompt, dismissOpenPrompt, insertPendingOpenText])
+  }, [confirmOpenPrompt, dismissOpenPrompt, insertPendingOpenText, updatePendingOpenPrompt])
 
   function changeDraft(source: string, endOffset: number, selection: SourceSelection): void {
     const active = sessionRef.current
@@ -556,6 +605,7 @@ export function useDocumentPreambleArea({
     inputModel: session?.inputModel ?? null,
     hasSession: () => sessionRef.current !== null,
     hasPendingOpenPrompt: () => pendingOpenPromptRef.current !== null,
+    preparePendingOpenInput,
     insertText: (text) => sessionRef.current?.inputModel.insertText(text) ?? false,
     insertPendingOpenText,
     handleOpenPromptKeyDown,
@@ -581,46 +631,44 @@ export function useDocumentPreambleArea({
       if (!prefix || !shouldOpenDocumentPrefixForBoundaryMove({
         candidate, direction, prefix
       })) return false
-      updatePendingOpenPrompt(null)
-      return openSession(prefix, { temporaryOpening: true })
+      return queueOpenPrompt(prefix, { kind: 'temporary-opening' }, false)
     },
     openForDocumentMove(candidate, target) {
       const prefix = canonicalRangeRef.current
-      if (!prefix || !isSourceRangeInsideDocumentPrefix(candidate, prefix) ||
+      if (!prefix || !target || !isSourceRangeInsideDocumentPrefix(candidate, prefix) ||
           !shouldOpenDocumentPrefixForTarget(target, prefix)) return false
-      updatePendingOpenPrompt(null)
-      return openSession(prefix, {
+      return queueOpenPrompt(target.range, {
+        kind: 'selection',
         selection: { start: candidate.start.offset, end: candidate.start.offset }
-      })
+      }, false)
     },
     openForSourceEdit(request) {
       const prefix = canonicalRangeRef.current
-      if (!prefix || !isSourceRangeWithinDocumentPrefixEditingRange(
-        request.range, prefix
-      )) return false
+      if (!prefix || !shouldPreambleOwnSourceEdit({
+        candidate: request.range,
+        prefix,
+        hasInitialEdit: Boolean(request.initialEdit)
+      })) return false
       if (request.activation === 'automatic-document-feedback') {
         const current = stateRef.current
         if (!available || current.activeEditingSurface !== 'document' ||
             !isSameSourceRange(current.selectedSourceRange, request.range)) return false
-        updatePendingOpenPrompt({
-          range: cloneSourceRange(request.range),
-          rootPath: current.workspace.rootPath,
-          sourceRevision: current.workspace.sourceRevision
-        })
-        return true
+        return queueOpenPrompt(request.range, request.initialEdit
+          ? {
+              kind: 'initial-edit',
+              initialEdit: createPreambleInitialEdit(request.range, request.initialEdit)
+            }
+          : {
+              kind: 'selection',
+              selection: {
+                start: request.range.start.offset,
+                end: request.range.end.offset
+              }
+            }, true)
       }
       updatePendingOpenPrompt(null)
       return openSession(prefix, request.initialEdit
-        ? {
-            initialEdit: {
-              range: {
-                start: request.range.start.offset,
-                end: request.range.end.offset
-              },
-              replacement: request.initialEdit.replacement,
-              selection: request.initialEdit.selection
-            }
-          }
+        ? { initialEdit: createPreambleInitialEdit(request.range, request.initialEdit) }
         : {
             selection: {
               start: request.range.start.offset,
@@ -701,6 +749,35 @@ function normalizedSelection(selection: SourceSelection): SourceSelection {
 
 function sameSelection(left: SourceSelection, right: SourceSelection): boolean {
   return left.start === right.start && left.end === right.end
+}
+
+function createPreambleInitialEdit(
+  range: SourceRange,
+  initialEdit: NonNullable<SourceEditSurfaceRequest['initialEdit']>
+): PreambleInitialEdit {
+  return {
+    range: {
+      start: range.start.offset,
+      end: range.end.offset
+    },
+    replacement: initialEdit.replacement,
+    selection: { ...initialEdit.selection }
+  }
+}
+
+function clonePendingOpenAction(action: PendingPreambleOpenAction): PendingPreambleOpenAction {
+  if (action.kind === 'temporary-opening') return action
+  if (action.kind === 'selection') {
+    return { kind: 'selection', selection: { ...action.selection } }
+  }
+  return {
+    kind: 'initial-edit',
+    initialEdit: {
+      range: { ...action.initialEdit.range },
+      replacement: action.initialEdit.replacement,
+      selection: { ...action.initialEdit.selection }
+    }
+  }
 }
 
 function createSelectionForInitialEdit(

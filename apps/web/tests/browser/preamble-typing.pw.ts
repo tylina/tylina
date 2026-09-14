@@ -19,3 +19,54 @@ for (const body of ['', 'Body.']) test(`Preamble caret follows typing, IME and h
   await expect(preamble).toHaveCount(0)
   await expect.poll(() => savedMain(page)).toBe(body)
 })
+
+test('Document boundary triggers stay in a local Lens instead of opening Preamble', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+  await page.goto('./')
+  const bridge = page.getByTestId('document-input-bridge')
+  await bridge.focus()
+
+  for (const trigger of ['$', '#']) {
+    await page.keyboard.type(trigger)
+    const lens = page.getByTestId('source-lens')
+    await expect(lens).toBeVisible()
+    await expect(page.getByTestId('document-preamble-area')).toHaveCount(0)
+    await expect(page.locator('[data-preamble-open-suggestion]')).toHaveCount(0)
+    await expect.poll(() => savedMain(page)).toBe('')
+    await page.keyboard.press('Escape')
+    await expect(lens).toHaveCount(0)
+    await expect(bridge).toBeFocused()
+  }
+
+  await page.keyboard.insertText('Body.')
+  await expect.poll(() => savedMain(page)).toBe('Body.')
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+  await page.keyboard.press('ArrowUp')
+  await expect(page.locator('[data-preamble-open-suggestion]')).toBeVisible()
+  await page.keyboard.type('$')
+  await expect(page.getByTestId('source-lens')).toBeVisible()
+  await expect(page.getByTestId('document-preamble-area')).toHaveCount(0)
+  await expect(page.locator('[data-preamble-open-suggestion]')).toHaveCount(0)
+  await expect.poll(() => savedMain(page)).toBe('Body.')
+})
+
+test('Up asks before crossing from the first Document line into Preamble', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+  await page.goto('./')
+  const bridge = page.getByTestId('document-input-bridge')
+  await bridge.focus()
+  await page.keyboard.insertText('Body.')
+  await expect.poll(() => savedMain(page)).toBe('Body.')
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+
+  await page.keyboard.press('ArrowUp')
+  const suggestion = page.locator('[data-preamble-open-suggestion]')
+  await expect(suggestion).toBeVisible()
+  await expect(page.getByTestId('document-preamble-area')).toHaveCount(0)
+  await expect(bridge).toBeFocused()
+
+  await page.keyboard.press('Enter')
+  await expect(suggestion).toHaveCount(0)
+  await expect(page.getByTestId('document-preamble-area')).toBeVisible()
+  await expect.poll(() => savedMain(page)).toBe('Body.')
+})

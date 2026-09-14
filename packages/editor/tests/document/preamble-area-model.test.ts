@@ -7,6 +7,7 @@ import {
   shouldApplyDocumentPreambleSelection,
   shouldOpenDocumentPrefixForBoundaryMove,
   shouldOpenDocumentPrefixForTarget,
+  shouldPreambleOwnSourceEdit,
   shouldRequestDocumentPreambleExitAfterDown
 } from '../../src/document/preamble-area/model'
 
@@ -40,6 +41,35 @@ describe('Document Preamble Area model', () => {
       { ...range(12, 12), filePath: '/workspace/other.typ' },
       range(0, 24)
     )).toBe(false)
+  })
+
+  test('keeps a collapsed insertion at the Prefix body boundary in Document', () => {
+    const prefix = range(0, 24)
+    expect(shouldPreambleOwnSourceEdit({
+      candidate: range(24, 24),
+      prefix,
+      hasInitialEdit: true
+    })).toBe(false)
+    expect(shouldPreambleOwnSourceEdit({
+      candidate: range(24, 24),
+      prefix,
+      hasInitialEdit: false
+    })).toBe(true)
+    expect(shouldPreambleOwnSourceEdit({
+      candidate: range(12, 12),
+      prefix,
+      hasInitialEdit: true
+    })).toBe(true)
+    expect(shouldPreambleOwnSourceEdit({
+      candidate: range(20, 24),
+      prefix,
+      hasInitialEdit: true
+    })).toBe(true)
+    expect(shouldPreambleOwnSourceEdit({
+      candidate: range(0, 0),
+      prefix: range(0, 0),
+      hasInitialEdit: true
+    })).toBe(false)
   })
 
   test('keeps the first visual line outside the Prefix viewport', () => {

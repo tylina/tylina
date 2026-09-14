@@ -692,7 +692,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     resolveLabelAttachTrigger
   } = documentTargetResolution
   const scheduleDocumentInput = (action: () => unknown, onSourceLens?: () => unknown): void => {
-    if (documentPreambleArea.hasPendingOpenPrompt() && onSourceLens) { onSourceLens(); return }
+    if (documentPreambleArea.preparePendingOpenInput() && onSourceLens) { onSourceLens(); return }
     documentTargetResolution.runAfterPendingDocumentCommands(action, onSourceLens)
   }
   resolveDocumentTargetMoveRef.current = resolveDocumentTargetMove

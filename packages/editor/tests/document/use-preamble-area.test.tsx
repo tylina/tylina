@@ -156,6 +156,46 @@ describe('Document Preamble Area controller', () => {
     expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
   })
 
+  test('retains a prompted initial edit before handing continuation input to Preamble', async () => {
+    const prefixSource = '#set text(size: 10pt)\n'
+    const source = `${prefixSource}= Introduction\n`
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    const prefix = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: 0, end: prefixSource.length }
+    })!
+    const caret = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: 0, end: 0 }
+    })!
+    const state = applySelectedSourceRange(rendered, caret)
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+    const mounted = await renderController({ state, prefix })
+
+    act(() => {
+      expect(mounted.getController().openForSourceEdit({
+        range: caret,
+        activation: 'automatic-document-feedback',
+        initialEdit: {
+          replacement: '$$',
+          selection: { start: 1, end: 1 }
+        }
+      })).toBe(true)
+      expect(mounted.getController().insertPendingOpenText('x')).toBe(true)
+    })
+
+    expect(mounted.getController().pendingOpenPrompt).toBeNull()
+    expect(mounted.getController().inputModel?.model.getValue()).toBe(`$x$${source}`)
+    expect(mounted.getState().activeEditingSurface).toBe('preamble')
+    expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
+  })
+
   test('queries Prefix only after external animation returns to the canonical preview', async () => {
     const source = '#let title = "Hello"\n= #title'
     const pages = [{ pageIndex: 0, pageSize: { width: 595, height: 842 },
@@ -202,13 +242,21 @@ describe('Document Preamble Area controller', () => {
 
   test('leaves an untouched temporary Preamble without waiting for its compile-only preview', async () => {
     const source = 'Body.'
-    const state = applyRenderedSvgPages(createInitialEditorState(source), [{ pageIndex: 0,
+    const renderedState = applyRenderedSvgPages(createInitialEditorState(source), [{ pageIndex: 0,
       pageSize: { width: 595, height: 842 }, svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' }])
-    const prefix = createSourceRangeForSelection({ source, mainFilePath: state.workspace.mainFilePath,
+    const prefix = createSourceRangeForSelection({ source, mainFilePath: renderedState.workspace.mainFilePath,
       selection: { start: 0, end: 0 } })!
+    const state = applySelectedSourceRange(renderedState, prefix)
     runtime = new EditorSourceRuntime({ workspace: state.workspace })
     const rendered = await renderController({ state, prefix })
-    act(() => { rendered.getController().openForDocumentBoundaryMove(prefix, 'up') })
+    act(() => {
+      expect(rendered.getController().openForDocumentBoundaryMove(prefix, 'up')).toBe(true)
+    })
+    expect(rendered.getController().hasSession()).toBe(false)
+    expect(rendered.getController().pendingOpenPrompt).toEqual(prefix)
+    act(() => {
+      expect(rendered.getController().confirmOpenPrompt()).toBe(true)
+    })
     expect(rendered.getState().preamblePreview?.draftSource).toBe('\nBody.')
     act(() => rendered.getController().exitToDocument('right'))
     expect(rendered.getController().hasSession()).toBe(false)
@@ -372,6 +420,11 @@ describe('Document Preamble Area controller', () => {
     expect(controller.getController().range).toEqual(prefix)
     expect(controller.getController().openForDocumentBoundaryMove(blankLineCaret, 'up'))
       .toBe(true)
+    expect(controller.getController().hasSession()).toBe(false)
+    expect(controller.getState().activeEditingSurface).toBe('document')
+    act(() => {
+      expect(controller.getController().confirmOpenPrompt()).toBe(true)
+    })
 
     await act(async () => {
       await Promise.resolve()
@@ -475,7 +528,13 @@ describe('Document Preamble Area controller', () => {
       await Promise.resolve()
     })
 
-    expect(rendered.controller.openForDocumentBoundaryMove(boundary, 'up')).toBe(true)
+    act(() => {
+      expect(rendered.controller.openForDocumentBoundaryMove(boundary, 'up')).toBe(true)
+    })
+    expect(rendered.getController().hasSession()).toBe(false)
+    act(() => {
+      expect(rendered.getController().confirmOpenPrompt()).toBe(true)
+    })
     await act(async () => {
       await Promise.resolve()
     })
@@ -483,9 +542,15 @@ describe('Document Preamble Area controller', () => {
     expect(rendered.getController().visible).toBe(true)
     expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
 
+    act(() => rendered.getController().exitToDocument('down'))
     act(() => {
-      rendered.getController().exitToDocument('down')
       expect(rendered.getController().openForDocumentBoundaryMove(boundary, 'up')).toBe(true)
+    })
+
+    expect(rendered.getState().activeEditingSurface).toBe('document')
+    expect(rendered.getController().pendingOpenPrompt).toEqual(prefix)
+    act(() => {
+      expect(rendered.getController().confirmOpenPrompt()).toBe(true)
     })
 
     expect(rendered.getState().activeEditingSurface).toBe('preamble')
@@ -494,16 +559,18 @@ describe('Document Preamble Area controller', () => {
   })
   test('accepts queued input before the Preamble window mounts and commits it with one canonical Undo', async () => {
     const source = 'Body.'
-    const state = applyRenderedSvgPages(createInitialEditorState(source), [{ pageIndex: 0,
+    const renderedState = applyRenderedSvgPages(createInitialEditorState(source), [{ pageIndex: 0,
       pageSize: { width: 595, height: 842 }, svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>' }])
-    const prefix = createSourceRangeForSelection({ source, mainFilePath: state.workspace.mainFilePath,
+    const prefix = createSourceRangeForSelection({ source, mainFilePath: renderedState.workspace.mainFilePath,
       selection: { start: 0, end: 0 } })!
+    const state = applySelectedSourceRange(renderedState, prefix)
     runtime = new EditorSourceRuntime({ workspace: state.workspace })
     const rendered = await renderController({ state, prefix })
     const controller = rendered.getController()
     act(() => {
       expect(controller.openForDocumentBoundaryMove(prefix, 'up')).toBe(true)
-      expect(controller.hasSession()).toBe(true)
+      expect(controller.hasSession()).toBe(false)
+      expect(controller.confirmOpenPrompt()).toBe(true)
       expect(controller.insertText('中文')).toBe(true)
       expect(controller.insertText(' 😀')).toBe(true)
     })
@@ -518,6 +585,129 @@ describe('Document Preamble Area controller', () => {
     expect(draft.model.isDisposed()).toBe(true)
     expect(controller.insertText('Late')).toBe(false)
     await act(async () => { await runtime?.repository.undo(state.workspace.mainFilePath) })
+    expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
+  })
+
+  test('keeps direct input in Document while a directional Preamble prompt is pending', async () => {
+    const source = 'Body.'
+    const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    const caret = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: source.length, end: source.length }
+    })!
+    const prefix = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: 0, end: 0 }
+    })!
+    const state = applySelectedSourceRange(initial, caret)
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+    const rendered = await renderController({ state, prefix })
+
+    act(() => {
+      expect(rendered.getController().openForDocumentBoundaryMove(caret, 'up')).toBe(true)
+    })
+    const preventDefault = vi.fn()
+    act(() => {
+      expect(rendered.getController().handleOpenPromptKeyDown({
+        key: '$', altKey: false, ctrlKey: false, metaKey: false,
+        preventDefault
+      } as unknown as ReactKeyboardEvent<HTMLElement>)).toBe(false)
+    })
+
+    expect(preventDefault).not.toHaveBeenCalled()
+    expect(rendered.getController().pendingOpenPrompt).toBeNull()
+    expect(rendered.getController().hasSession()).toBe(false)
+    expect(rendered.getState().activeEditingSurface).toBe('document')
+
+    act(() => {
+      expect(rendered.getController().openForDocumentBoundaryMove(caret, 'up')).toBe(true)
+      expect(rendered.getController().preparePendingOpenInput()).toBe(false)
+    })
+    expect(rendered.getController().pendingOpenPrompt).toBeNull()
+  })
+
+  test('opens a prompted semantic move at its requested Prefix offset', async () => {
+    const prefixSource = '#let title = "Hello"\n'
+    const source = `${prefixSource}= #title\n`
+    const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    const origin = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: prefixSource.length, end: prefixSource.length }
+    })!
+    const candidate = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: 5, end: 5 }
+    })!
+    const targetRange = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: 0, end: prefixSource.length }
+    })!
+    const state = applySelectedSourceRange(initial, origin)
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+    const rendered = await renderController({ state, prefix: targetRange })
+
+    act(() => {
+      expect(rendered.getController().openForDocumentMove(candidate, {
+        kind: 'invisibleSource',
+        range: targetRange
+      })).toBe(true)
+    })
+    expect(rendered.getState().activeEditingSurface).toBe('document')
+    expect(rendered.getController().pendingOpenPrompt).toEqual(targetRange)
+
+    act(() => {
+      expect(rendered.getController().confirmOpenPrompt()).toBe(true)
+    })
+
+    expect(rendered.getState().activeEditingSurface).toBe('preamble')
+    expect(rendered.getState().selectedSourceRange?.start.offset).toBe(5)
+    expect(rendered.getState().selectedSourceRange?.end.offset).toBe(5)
+  })
+
+  test('leaves triggered insertions at an empty Prefix body boundary in Document', async () => {
+    const source = 'Body.'
+    const initial = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    const prefix = createSourceRangeForSelection({
+      source,
+      mainFilePath: initial.workspace.mainFilePath,
+      selection: { start: 0, end: 0 }
+    })!
+    const state = applySelectedSourceRange(initial, prefix)
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+    const rendered = await renderController({ state, prefix })
+
+    for (const replacement of ['$$', '#']) {
+      act(() => {
+        expect(rendered.getController().openForSourceEdit({
+          range: prefix,
+          initialEdit: {
+            replacement,
+            selection: { start: 1, end: 1 }
+          }
+        })).toBe(false)
+      })
+    }
+
+    expect(rendered.getController().hasSession()).toBe(false)
+    expect(rendered.getController().pendingOpenPrompt).toBeNull()
+    expect(rendered.getState().activeEditingSurface).toBe('document')
     expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
   })
 })
