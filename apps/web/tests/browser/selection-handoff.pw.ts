@@ -39,7 +39,10 @@ test('selection Lens waits for native IME composition to finish before taking fo
     await expect(bridge).toBeFocused()
     await expect.poll(() => savedMain(page)).toBe(original)
     await input.send('Input.insertText', { text: '测试' })
-    await expect(lens.locator('textarea')).toBeFocused()
+    await expect(lens.getByRole('textbox', {
+      name: 'Editor content',
+      exact: true
+    })).toBeFocused()
     await expect(lens).toContainText('测试')
     await page.keyboard.insertText(' next')
     await expect(lens).toContainText('测试 next')
@@ -84,7 +87,7 @@ test('mounted Lens owns native IME without replay through the Document bridge', 
   await page.keyboard.press('Enter')
   const lens = page.getByTestId('source-lens-monaco-editor')
   await expect(lens).toBeVisible()
-  await lens.locator('textarea').focus()
+  await lens.getByRole('textbox', { name: 'Editor content', exact: true }).focus()
   await page.keyboard.press('ControlOrMeta+a')
   const input = await page.context().newCDPSession(page)
   try {

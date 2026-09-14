@@ -50,6 +50,45 @@ test('Document boundary triggers stay in a local Lens instead of opening Preambl
   await expect.poll(() => savedMain(page)).toBe('Body.')
 })
 
+test('Typst-native math Lens preserves plain symbol names and native editing keys', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+  await page.goto('./')
+  const bridge = page.getByTestId('document-input-bridge')
+  await bridge.focus()
+
+  await page.keyboard.type('$')
+  const lens = page.getByTestId('source-lens')
+  const editor = page.getByTestId('source-lens-monaco-editor')
+  await expect(lens).toHaveCount(1)
+  await expect(editor).toBeVisible()
+  await expect(page.getByTestId('source-selection-box')).toHaveCount(0)
+
+  await page.keyboard.type('alpha + beta')
+  await expect(editor).toContainText('$alpha + beta$')
+  await expect(editor.getByRole('textbox', {
+    name: 'Editor content',
+    exact: true
+  })).toBeFocused()
+  await expect.poll(() => savedMain(page)).toBe('')
+
+  for (let index = 0; index < 4; index++) await page.keyboard.press('Shift+ArrowLeft')
+  await page.keyboard.type('gamma')
+  await expect(editor).toContainText('$alpha + gamma$')
+  for (let index = 0; index < 5; index++) await page.keyboard.press('Backspace')
+  await expect(editor).toContainText('$alpha + $')
+  await page.keyboard.type('beta')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowRight')
+  await expect(editor).toContainText('$alpha + beta$')
+
+  const commit = page.getByTestId('source-lens-commit')
+  await expect(commit).toBeEnabled()
+  await commit.click()
+  await expect(lens).toHaveCount(0)
+  await expect.poll(() => savedMain(page)).toBe('$alpha + beta$')
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+})
+
 test('Up asks before crossing from the first Document line into Preamble', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
   await page.goto('./')

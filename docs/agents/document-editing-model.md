@@ -1197,6 +1197,9 @@ Lens text 变化生成完整 workspace draft，走真实 compile queue:
 
 Source Monaco 仍显示 committed source，不显示 lens draft。
 
+Lens 不覆盖 Monaco 对当前平台 native editing context 的选择；
+它与 Source、Preamble 使用同一输入通道，使 selection replacement、IME 与快速连续输入保持同步。
+
 Lens 的测量态只是布局过程，不能成为 Document 自动滚动目标。完成 viewport-aware 布局前保持当前 selection/caret 的滚动位置；
 完成后才允许使用 Lens 的真实 rect 做最小 reveal，不能因初始测量坐标位于 Typst page 顶部而把视口拉回页首。
 

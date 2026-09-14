@@ -221,7 +221,6 @@ export function SourceLensMonacoEditor({
         ...TYLINA_MONACO_CARET_ANIMATION_OPTIONS,
         automaticLayout: true,
         contextmenu: false,
-        editContext: false,
         fixedOverflowWidgets: true,
         folding: false,
         fontFamily: typography.sourceFontFamily,
