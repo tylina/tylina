@@ -57,6 +57,8 @@ export function createLayoutTestPaths() {
     sourceLensMonacoLanguageProvidersPath: join(rendererSrcPath, 'source-lens/monaco/language-providers.ts'),
     sourceLensMonacoLanguageProviderCachePath: join(rendererSrcPath, 'source-lens/monaco/language-provider-cache.ts'),
     workspaceSidebarUiPath: join(rendererSrcPath, 'workspace/sidebar-ui.tsx'),
+    workspaceCollectionsUiPath: join(rendererSrcPath, 'workspace/collections-ui.tsx'),
+    workspaceRecentItemPath: join(rendererSrcPath, 'workspace/recent-item.tsx'),
     workspaceSidebarResizePath: join(
       rendererSrcPath,
       'workspace/sidebar-resize-handle.tsx'

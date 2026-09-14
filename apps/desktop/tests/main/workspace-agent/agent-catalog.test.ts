@@ -1,6 +1,7 @@
 import { describe, expect, test, vi } from 'vitest'
-import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 
+import { findRepoRootPath } from '../../../../../tests/repo-root'
 import {
   CODEX_AGENT_ID,
   createWorkspaceAgentCatalogService,
@@ -316,10 +317,7 @@ describe('workspace Agent catalog', () => {
         id: 'custom-fixture',
         name: 'Fixture',
         command: process.execPath,
-        args: [fileURLToPath(new URL(
-          '../../fixtures/acp-resume-agent.mjs',
-          import.meta.url
-        ))]
+        args: [resolve(findRepoRootPath(), 'tests/fixtures/acp-resume-agent.mjs')]
       }]),
       testCwd: process.cwd()
     })

@@ -1,10 +1,10 @@
 import type { McpServer } from '@agentclientprotocol/sdk'
 import { mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join, resolve } from 'node:path'
 import { describe, expect, test, vi } from 'vitest'
 
+import { findRepoRootPath } from '../../../../../tests/repo-root'
 import {
   createAcpRuntime
 } from '../../../src/main/workspace-agent/acp-runtime'
@@ -29,10 +29,7 @@ describe('ACP runtime MCP session setup', () => {
         }))
       },
       executablePath: process.execPath,
-      args: [fileURLToPath(new URL(
-        '../../fixtures/acp-mcp-agent.mjs',
-        import.meta.url
-      ))],
+      args: [resolve(findRepoRootPath(), 'tests/fixtures/acp-mcp-agent.mjs')],
       fallbackAgentName: 'Fixture',
       env: {
         ...process.env,

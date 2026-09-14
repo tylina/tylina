@@ -38,6 +38,11 @@ describe('Typst preview layout CSS: workspace split', () => {
     const workspaceViewCommandsSource = readFileSync(paths.workspaceViewCommandsPath, 'utf8')
     const styles = readRendererStyles(paths)
     const workspaceSidebarUiSource = readFileSync(paths.workspaceSidebarUiPath, 'utf8')
+    const workspaceCollectionsUiSource = readFileSync(
+      paths.workspaceCollectionsUiPath,
+      'utf8'
+    )
+    const workspaceRecentItemSource = readFileSync(paths.workspaceRecentItemPath, 'utf8')
     const workspaceSidebarResizeSource = readFileSync(
       paths.workspaceSidebarResizePath,
       'utf8'
@@ -45,7 +50,7 @@ describe('Typst preview layout CSS: workspace split', () => {
     const workspaceFileTreeSource = readFileSync(paths.workspaceFileTreePath, 'utf8')
     const titlebarButtonStyles =
       styles.match(
-        /\.workspaceSidebarTopToggle,\n\.agentButton,\n\.historyButton,\n\.previewZoomResetButton,\n\.slidesModeButton,\n\.modeButton \{[\s\S]+?\n\}/
+        /\.workspaceSidebarTopToggle,\n\.workspaceSidebarCornerToggle,\n\.agentButton,\n\.historyButton,\n\.previewZoomResetButton,\n\.slidesModeButton,\n\.modeButton \{[\s\S]+?\n\}/
       )?.[0] ??
       ''
 
@@ -86,7 +91,7 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(appChromeSource).toContain('titlebarRevealTimeoutRef')
     expect(appSource).not.toContain('<AppTitlebar')
     expect(appSource).toContain('const renderDocumentChromeSurface =')
-    expect(appChromeSource).toContain('<AppTitlebar dock={chrome.titlebarChromeDock}')
+    expect(appChromeSource).toContain("dock={hosted ? 'right' : chrome.titlebarChromeDock}")
     expect(appSource).toContain('onSwitchMainFile')
     expect(workspaceSidebarUiSource).toContain('data-testid="workspace-sidebar"')
     expect(workspaceSidebarUiSource).toContain('data-collapsed={model.isCollapsed ?')
@@ -143,11 +148,12 @@ describe('Typst preview layout CSS: workspace split', () => {
     expect(workspaceSidebarUiSource).not.toContain('data-workspace-action="open-folder"')
     expect(workspaceSidebarUiSource).toContain('data-workspace-action="new-draft"')
     expect(workspaceSidebarUiSource).not.toContain('data-workspace-action="new-draft-row"')
-    expect(workspaceSidebarUiSource).toContain('filteredRecentEntries.map')
-    expect(workspaceSidebarUiSource).toContain('workspaceRecentKind')
-    expect(workspaceSidebarUiSource).toContain('workspaceRecentTitle')
-    expect(workspaceSidebarUiSource).toContain('workspaceRecentPath')
-    expect(workspaceSidebarUiSource).toContain('workspaceRecentSummary')
+    expect(workspaceSidebarUiSource).toContain('entries={filteredRecentEntries}')
+    expect(workspaceCollectionsUiSource).toContain('section.entries.map')
+    expect(workspaceRecentItemSource).toContain('workspaceRecentKind')
+    expect(workspaceRecentItemSource).toContain('workspaceRecentTitle')
+    expect(workspaceRecentItemSource).toContain('workspaceRecentPath')
+    expect(workspaceRecentItemSource).toContain('workspaceRecentSummary')
     expect(workspaceFileTreeSource).toContain(
       'data-unsaved={workspace.hasUnsavedChanges ?'
     )

@@ -1,7 +1,8 @@
 import type { McpServerStdio } from '@agentclientprotocol/sdk'
-import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 import { describe, expect, test, vi } from 'vitest'
 
+import { findRepoRootPath } from '../../../../../tests/repo-root'
 import {
   createWorkspaceAgentMcpService,
   probeMcpServerConnection
@@ -133,10 +134,7 @@ describe('workspace Agent MCP service', () => {
   })
 
   test('performs a real MCP initialize and tools/list probe', async () => {
-    const fixturePath = fileURLToPath(new URL(
-      '../../fixtures/mcp-tool-server.mjs',
-      import.meta.url
-    ))
+    const fixturePath = resolve(findRepoRootPath(), 'tests/fixtures/mcp-tool-server.mjs')
     await expect(probeMcpServerConnection({
       name: 'Fallback fixture',
       executablePath: process.execPath,

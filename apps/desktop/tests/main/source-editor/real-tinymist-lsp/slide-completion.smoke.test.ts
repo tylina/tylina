@@ -55,7 +55,7 @@ smoke('real Tinymist slide constructor completion smoke', () => {
   test('validates the real completion batch through the release sidecar', async () => {
     const candidates = await requestFixtureCandidates('touying.typ')
     const source = readFileSync(
-      new URL('../../../fixtures/performance/touying.typ', import.meta.url),
+      resolve(findRepoRootPath(), 'tests/fixtures/performance/touying.typ'),
       'utf8'
     )
     const rootPath = mkdtempSync(join(tmpdir(), 'tylina-slide-sidecar-'))
@@ -115,7 +115,7 @@ async function requestFixtureCandidates(fixtureName: string) {
     const mainFilePath = join(rootPath, 'main.typ')
     const probeFilePath = join(rootPath, '.tylina-slide-completion.typ')
     const mainSource = readFileSync(
-      new URL(`../../../fixtures/performance/${fixtureName}`, import.meta.url),
+      resolve(findRepoRootPath(), 'tests/fixtures/performance', fixtureName),
       'utf8'
     )
     const probeSource = `${mainSource}#none`

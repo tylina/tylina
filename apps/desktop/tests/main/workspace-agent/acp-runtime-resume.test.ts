@@ -1,6 +1,7 @@
-import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
 import { describe, expect, test, vi } from 'vitest'
 
+import { findRepoRootPath } from '../../../../../tests/repo-root'
 import {
   createAcpRuntime
 } from '../../../src/main/workspace-agent/acp-runtime'
@@ -17,10 +18,7 @@ describe('ACP runtime session resume', () => {
         }))
       },
       executablePath: process.execPath,
-      args: [fileURLToPath(new URL(
-        '../../fixtures/acp-resume-agent.mjs',
-        import.meta.url
-      ))],
+      args: [resolve(findRepoRootPath(), 'tests/fixtures/acp-resume-agent.mjs')],
       fallbackAgentName: 'Fixture'
     })
 
