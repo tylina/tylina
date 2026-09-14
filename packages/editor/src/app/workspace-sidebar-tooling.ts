@@ -24,7 +24,7 @@ export function createAppWorkspaceSidebarTooling({
   bibliography,
   navigation,
   sourceLens,
-  prepareGitBranchSwitch,
+  prepareGitMutation,
   copyText
 }: {
   session: SourceEditorLanguageServiceSession | null
@@ -42,7 +42,7 @@ export function createAppWorkspaceSidebarTooling({
     finish(): void
     cancel(): void
   }
-  prepareGitBranchSwitch(rootPath: string): Promise<boolean>
+  prepareGitMutation(rootPath: string): Promise<boolean>
   copyText(text: string): void
 }): WorkspaceSidebarTooling {
   return {
@@ -51,7 +51,7 @@ export function createAppWorkspaceSidebarTooling({
     document,
     bibliographyApi: documentIntelligence,
     documentNodesApi: documentIntelligence,
-    prepareGitBranchSwitch,
+    prepareGitMutation,
     bibliographyInsertionState: bibliography.insertionState,
     selectedDocumentSourceRange:
       navigation.documentNodes.selectedDocumentSourceRange,

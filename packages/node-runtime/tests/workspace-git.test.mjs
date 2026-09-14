@@ -50,6 +50,8 @@ test('local Git preserves reviewed bytes, executable modes, and real history obj
   await writeFile(join(root, newlineName), Buffer.from('newline path\r\n'))
   const oddName = '-draft;$(touch nope).typ'
   await writeFile(join(root, oddName), Buffer.from('literal path\r\n'))
+  const platformNames = process.platform === 'win32' ? [] : ['back\\slash.typ']
+  await Promise.all(platformNames.map((name) => writeFile(join(root, name), Buffer.from('native filename\n'))))
 
   let status = await service.status(root)
   assert.equal(status.repository, false)
@@ -117,7 +119,8 @@ test('local Git preserves reviewed bytes, executable modes, and real history obj
   assert.equal(page.commits[0].oid, head)
   const detail = await service.history.read({ rootPath: root, oid: head })
   assert.equal(detail.commit.message, 'Keep exact workspace bytes\n')
-  assert.deepEqual(new Set(detail.changes.map(({ path }) => path)), new Set(['main.typ', 'image.dat', 'run.sh', 'main-link.typ', newlineName, oddName]))
+  assert.deepEqual(new Set(detail.changes.map(({ path }) => path)),
+    new Set(['main.typ', 'image.dat', 'run.sh', 'main-link.typ', newlineName, oddName, ...platformNames]))
   const historical = await service.history.diff({ rootPath: root, oid: head, path: 'main.typ' })
   assert.equal(historical.after.text, '\ufeffchanged\r\n')
   const historicalBinary = await service.history.diff({ rootPath: root, oid: head, path: 'image.dat' })
@@ -170,6 +173,33 @@ test('an opened repository subfolder and a .git-file worktree keep their actual 
   await service.commit({ rootPath: worktree, revision: staged.revision, message: 'worktree edit', author: { name: 'T', email: 't@example.invalid' } })
   assert.equal(git(worktree, 'rev-parse', '--show-toplevel'), await realpath(worktree))
   assert.equal(git(repo, 'rev-parse', 'HEAD'), baseHead)
+})
+
+test('native status only reports commits that are unpublished from the tracked branch', async () => {
+  const temporary = await temporaryDirectory()
+  const remote = join(temporary, 'remote.git')
+  const root = join(temporary, 'repo')
+  await mkdir(root)
+  git(temporary, 'init', '--quiet', '--bare', remote)
+  git(root, 'init', '--quiet', '-b', 'main')
+  await setAuthor(root)
+  await writeFile(join(root, 'main.typ'), 'published\n')
+  git(root, 'add', '--', 'main.typ')
+  git(root, 'commit', '-m', 'published')
+  git(root, 'remote', 'add', 'origin', remote)
+  git(root, 'push', '--quiet', '--set-upstream', 'origin', 'main')
+
+  const service = createNodeWorkspaceGitService()
+  let status = await service.status(root)
+  assert.deepEqual(status.commits, [])
+  const published = git(root, 'rev-parse', 'HEAD')
+  assert.equal((await service.history.read({ rootPath: root, oid: published })).commit.unpublished, false)
+
+  await writeFile(join(root, 'main.typ'), 'local\n')
+  git(root, 'commit', '-am', 'local')
+  status = await service.status(root)
+  assert.deepEqual(status.commits.map(({ message }) => message), ['local\n'])
+  assert.equal((await service.history.read({ rootPath: root, oid: status.head })).commit.unpublished, true)
 })
 
 test('local branches paginate and only switch or create from a clean committed snapshot', async () => {

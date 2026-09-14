@@ -16,6 +16,7 @@ const mainFile = join(directory, 'main.typ')
 const initial = '= Main branch\n\nThe original document.\n'
 const feature = '= Feature branch\n\nThe feature version.\n'
 const edited = '= Main branch\n\nSaved before switching.\n'
+const stagedEdit = '= Main branch\n\nCurrent when staging.\n'
 let application
 
 function git(...args) {
@@ -97,8 +98,13 @@ try {
   await expect(panel.locator('.gitChangeGroup[aria-label="Staged changes"] [data-git-path="main.typ"]')).toBeVisible()
   await panel.getByRole('button', { name: 'Unstage main.typ', exact: true }).click()
   await expect(panel.locator('.gitChangeGroup[aria-label="Changes"] [data-git-path="main.typ"]')).toBeVisible()
+  await source.click({ position: { x: 170, y: 12 } })
+  await page.keyboard.press('ControlOrMeta+A')
+  await page.keyboard.type(stagedEdit)
   await panel.getByRole('button', { name: 'Stage all changes', exact: true }).click()
+  await expect.poll(() => readFile(mainFile, 'utf8')).toBe(stagedEdit)
   await expect(panel.locator('.gitChangeGroup[aria-label="Staged changes"] [data-git-path="main.typ"]')).toBeVisible()
+  await expect(panel.locator('.gitChangeGroup[aria-label="Changes"]')).toHaveCount(0)
   await panel.getByLabel('Commit message', { exact: true }).fill('Save pending editor change')
   await panel.getByRole('button', { name: 'Commit staged changes', exact: true }).click()
   await expect(panel.locator('.gitChangeGroup[aria-label="Changes"]')).toHaveCount(0)
@@ -139,7 +145,7 @@ try {
   await expect(panel.locator('.gitChangeGroup[aria-label="Changes"] [data-git-path="main.typ"]')).toBeVisible({ timeout: 15_000 })
   await expect(source).toContainText('External file update.', { timeout: 15_000 })
   assert.deepEqual(errors, [])
-  console.log('PASS: real Electron local Git, unsaved-edit branch guard, stage/unstage/commit/history, create/switch, workspace refresh, focus and manual refresh')
+  console.log('PASS: real Electron local Git, canonical-save staging, branch guard, stage/unstage/commit/history, create/switch, workspace refresh and focus')
 } finally {
   await application?.close()
   await rm(temporary, { recursive: true, force: true })

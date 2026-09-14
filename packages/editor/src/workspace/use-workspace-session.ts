@@ -429,8 +429,8 @@ export function useWorkspaceSession({
     workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow), [
     persistWorkspaceSessionNow, workspaceDurability.prepareWorkspaceSwitch
   ])
-  const prepareGitBranchSwitch = useCallback(async (rootPath: string): Promise<boolean> => {
-    const canSwitch = (): boolean => {
+  const prepareGitMutation = useCallback(async (rootPath: string): Promise<boolean> => {
+    const canMutate = (): boolean => {
       const state = editorStateRef.current
       return currentRecentEntryRef.current?.kind === 'workspace' &&
         activeRecentEntryKindRef.current === 'workspace' &&
@@ -438,11 +438,11 @@ export function useWorkspaceSession({
         !(state.sourceComposition || state.documentComposition || state.sourceLensPreview ||
           state.preamblePreview || state.documentNodeDragPreview || state.documentInlineMarkupProjection)
     }
-    if (!canSwitch()) return false
+    if (!canMutate()) return false
     await workspaceWriteQueue.waitForIdle()
-    if (!canSwitch()) return false
+    if (!canMutate()) return false
     const prepared = await workspaceDurability.prepareWorkspaceSwitch(persistWorkspaceSessionNow)
-    return prepared && canSwitch()
+    return prepared && canMutate()
   }, [editorStateRef, persistWorkspaceSessionNow, workspaceDurability.prepareWorkspaceSwitch, workspaceWriteQueue])
   const prepareApplicationClose = useCallback((): Promise<boolean> =>
     workspaceDurability.prepareApplicationClose(persistWorkspaceSessionNow), [
@@ -945,7 +945,7 @@ export function useWorkspaceSession({
     handleOpenPreparedWorkspace: opening.handleOpenPreparedWorkspace,
     prepareApplicationClose,
     prepareWorkspaceSave,
-    prepareGitBranchSwitch,
+    prepareGitMutation,
     handleOpenTypstPath,
     handleRequestOpenItem,
     handleSaveWorkspace: workspaceDurability.save,

@@ -271,8 +271,6 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       保留当前 source 供 ZIP 恢复，不覆盖工作副本，覆盖资源、History 和模板流程。
 - [ ] 完成自包含导出的关联资源与转换产物收集；用真实 HTML/Markdown/TeX 输出核对资源保真。
       其余导出、语言工具与恢复流程沿下文 Source、Split 与 Tinymist 工具任务验收。
-- [ ] 为 Electron 接入实际 Native Git adapter，复用共享 Git 面板与提交历史；
-      当前桌面宿主未提供 `workspaceGit`，不能把 Web Git 验收算作桌面能力。
 - [ ] 验收浏览器 profiling 的真实 provider 与 UI 闭环；菜单入口存在不代表功能对齐。
 - [ ] 对照 Electron 验收 Web 菜单与上下文操作：模板浏览、内置 Slides、插入模板、History、
       Presenter 和 Help；保持紧凑工具栏、caret、selection、键盘访问与焦点恢复。
@@ -287,8 +285,8 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       未支持或超过预算时明确返回错误，私有仓库路径纳入认证流程验收。
 - [ ] 完成 GitLab 账户与认证同步，保留精确本地 Git 历史并在应用远端修改前供用户审阅；
       各 provider 独立验收，尚未支持的账户、pull、push 由 host capability 隐藏。
-- [ ] 通过共享 host contract 接入 Native Git、本地分支创建与新仓库发布；
-      用实际 GitHub 仓库和 Electron 本地仓库验收同步，HTTP fixture 不代替线上验收。
+- [ ] 为 Electron 接入新仓库发布与远程同步；
+      用实际 GitHub 仓库验收系统 Git 凭据、非快进保护、取消和失败恢复，HTTP fixture 不代替线上验收。
 - [ ] 完成离线缓存升级与未版本化静态资源的命名空间策略；
       验收跨部署更新和离线复用期间按需加载的工具与资源。
 

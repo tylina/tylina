@@ -29,7 +29,7 @@ export interface WorkspaceSessionController {
   handleOpenPreparedWorkspace(result: PersistedWorkspaceOpenResult): void
   prepareApplicationClose(): Promise<boolean>
   prepareWorkspaceSave(): Promise<boolean>
-  prepareGitBranchSwitch(rootPath: string): Promise<boolean>
+  prepareGitMutation(rootPath: string): Promise<boolean>
   handleOpenTypstPath(path: string): void
   handleRequestOpenItem(kind?: 'file' | 'workspace'): Promise<'file' | 'workspace' | null>
   handleSaveWorkspace(): Promise<boolean>

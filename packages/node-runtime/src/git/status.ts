@@ -151,7 +151,7 @@ export async function gitStatus(input: string): Promise<WorkspaceGitStatus> {
       head: null, staged: [], unstaged: [], commits: []
     }
   }
-  const commits = await readRecentCommits(snapshot)
+  const commits = await readUnpublishedCommits(snapshot)
   return {
     rootPath: snapshot.location.workspaceRoot,
     repoRootPath: snapshot.location.rootPath,
@@ -186,7 +186,8 @@ export function sameChange(left: WorkspaceGitChange, right: WorkspaceGitChange):
 }
 
 export function validateGitPath(rootPath: string, path: string): string {
-  if (!path || path.includes('\0') || path.startsWith('/') || isAbsolute(path) || path.includes('\\')) {
+  if (!path || path.includes('\0') || path.startsWith('/') || isAbsolute(path) ||
+    sep === '\\' && path.includes('\\')) {
     throw new Error('Invalid path in Git status')
   }
   const segments = path.split('/')
@@ -363,9 +364,13 @@ async function readRemote(rootPath: string): Promise<string | null> {
   }
 }
 
-async function readRecentCommits(snapshot: GitStatusSnapshot): Promise<WorkspaceGitStatus['commits']> {
+async function readUnpublishedCommits(snapshot: GitStatusSnapshot): Promise<WorkspaceGitStatus['commits']> {
   if (!snapshot.head) return []
-  const ids = (await runGit(snapshot.location.rootPath, ['rev-list', '--first-parent', '--max-count=10', snapshot.head]))
+  const upstream = snapshot.headRef
+    ? await readTrackedUpstreamOid(snapshot.location.rootPath, snapshot.headRef)
+    : null
+  const revision = upstream ? `${upstream}..${snapshot.head}` : snapshot.head
+  const ids = (await runGit(snapshot.location.rootPath, ['rev-list', '--first-parent', '--max-count=10', revision]))
     .toString('ascii').trim().split(/\r?\n/).filter(Boolean)
   const commits = []
   for (const oid of ids) {
@@ -374,6 +379,16 @@ async function readRecentCommits(snapshot: GitStatusSnapshot): Promise<Workspace
     commits.push({ oid, message: parsed.message, timestamp: parsed.timestamp })
   }
   return commits
+}
+
+async function readTrackedUpstreamOid(rootPath: string, headRef: string): Promise<string | null> {
+  if (!headRef.startsWith('refs/heads/')) return null
+  const upstreamRef = (await runGit(rootPath, [
+    'for-each-ref', '--format=%(upstream)', '--count=1', headRef
+  ])).toString('utf8').trim()
+  if (!upstreamRef) return null
+  const oid = await optionalGit(rootPath, ['rev-parse', '--verify', `${upstreamRef}^{commit}`])
+  return oid?.toString('ascii').trim() || null
 }
 
 export interface ParsedCommit {

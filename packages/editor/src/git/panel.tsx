@@ -4,7 +4,12 @@ import IconHistory from '@tabler/icons-react/dist/esm/icons/IconHistory.mjs'
 import IconUser from '@tabler/icons-react/dist/esm/icons/IconUser.mjs'
 import IconChevronRight from '@tabler/icons-react/dist/esm/icons/IconChevronRight.mjs'
 import IconBrandGithub from '@tabler/icons-react/dist/esm/icons/IconBrandGithub.mjs'
-import type { WorkspaceGitApi, WorkspaceGitChange, WorkspaceGitDiff } from '@tylina/editor-host/workspace-git'
+import type {
+  WorkspaceGitApi,
+  WorkspaceGitChange,
+  WorkspaceGitDiff,
+  WorkspaceGitStatus
+} from '@tylina/editor-host/workspace-git'
 import { useGitHistoryNavigation } from '../history/navigation'
 import { useGitLocale } from './locale'
 import { useGitPanel } from './use-panel'
@@ -16,8 +21,8 @@ import { GitSync } from './sync'
 import './style.css'
 import './history.css'
 
-export function GitPanel({ api, rootPath, prepareBranchSwitch, headerActions }: {
-  api: WorkspaceGitApi; rootPath: string; prepareBranchSwitch(rootPath: string): Promise<boolean>
+export function GitPanel({ api, rootPath, prepareMutation, headerActions }: {
+  api: WorkspaceGitApi; rootPath: string; prepareMutation(rootPath: string): Promise<boolean>
   headerActions: HTMLElement | null
 }) {
   const t = useGitLocale(), { status, busy, error, run, refresh } = useGitPanel(api, rootPath)
@@ -46,20 +51,43 @@ export function GitPanel({ api, rootPath, prepareBranchSwitch, headerActions }: 
     ;(row?.querySelector<HTMLButtonElement>('.gitFileAction') ?? panel.current?.querySelector<HTMLButtonElement>('.gitGroupToggle'))?.focus()
   }, [status])
   const account = api.account?.current()
+  const prepareStatus = async (): Promise<WorkspaceGitStatus> => {
+    if (!status) throw new Error(t.gitChanged)
+    if (!api.localNative) return status
+    if (!await prepareMutation(rootPath)) throw new Error(t.gitSaveBlocked)
+    return api.status(rootPath)
+  }
+  const latestChanges = (
+    current: WorkspaceGitStatus,
+    area: 'staged' | 'unstaged',
+    selected: WorkspaceGitChange[]
+  ): WorkspaceGitChange[] => selected.map((change) => {
+    const latest = current[area].find((candidate) => candidate.path === change.path)
+    if (!latest) throw new Error(t.gitChanged)
+    return latest
+  })
   const compare = (change: WorkspaceGitChange, area: 'staged' | 'unstaged') => {
     const returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    void run(async () => { const value = await api.diff({ rootPath, change, area }); setDiff({ value, area, returnFocus }) })
+    void run(async () => {
+      const current = await prepareStatus()
+      const [latest] = latestChanges(current, area, [change])
+      const value = await api.diff({ rootPath, change: latest!, area })
+      setDiff({ value, area, returnFocus })
+    })
   }
   const commit = () => {
     if (!status || !message.trim() || !status.staged.length || busy) return
     if (!author.name.trim() || !author.email.trim()) { setEditingAuthor(true); return }
-    void run(() => api.commit({ rootPath, revision: status.revision, author, message })).then((done) => {
+    void run(async () => {
+      const current = await prepareStatus()
+      await api.commit({ rootPath, revision: current.revision, author, message })
+    }).then((done) => {
       if (done) { setMessage(''); setEditingAuthor(false); panel.current?.querySelector('textarea')?.focus() }
     })
   }
   return <div className="gitPanel" ref={panel} aria-busy={busy}>
     <GitSync api={api} status={status} busy={busy} run={run} refresh={refresh} connect={() => setAccountOpen(true)}
-      prepareBranchSwitch={prepareBranchSwitch}
+      prepareBranchSwitch={prepareMutation}
       headerActions={headerActions}
       onHistory={api.history && openHistory ? () => openHistory(rootPath) : undefined} />
     {error ? <p className="gitError" role="alert">{error}</p> : null}
@@ -83,9 +111,15 @@ export function GitPanel({ api, rootPath, prepareBranchSwitch, headerActions }: 
       </form>
       {(['staged', 'unstaged'] as const).map((area) => <GitChanges key={area} area={area} changes={status[area]} busy={busy}
         onCompare={(change) => compare(change, area)} onStage={(changes) => {
-          pendingFocus.current = { element: document.activeElement instanceof HTMLElement ? document.activeElement : null, revision: status.revision, path: changes[0]?.path }
-          void run(() => area === 'staged' ? api.unstage({ rootPath, revision: status.revision, paths: changes.map((change) => change.path) })
-            : api.stage({ rootPath, revision: status.revision, changes }))
+          const element = document.activeElement instanceof HTMLElement ? document.activeElement : null
+          void run(async () => {
+            const current = await prepareStatus()
+            const latest = latestChanges(current, area, changes)
+            pendingFocus.current = { element, revision: current.revision, path: changes[0]?.path }
+            await (area === 'staged'
+              ? api.unstage({ rootPath, revision: current.revision, paths: latest.map((change) => change.path) })
+              : api.stage({ rootPath, revision: current.revision, changes: latest }))
+          })
         }} />)}
       {!status.staged.length && !status.unstaged.length ? <div className="gitClean"><IconCheck size={18} /><strong>{t.cleanTitle}</strong><p>{t.cleanHint}</p></div> : null}
       {status.commits.length ? <section className="gitLocalCommits" aria-label={t.pending}><header><span>{t.pending}</span><small>{status.commits.length}</small></header>

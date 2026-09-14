@@ -38,6 +38,7 @@ export interface WorkspaceGitStatus {
   remoteCapabilities?: { pull: boolean; push: boolean; account: boolean }
   staged: WorkspaceGitChange[]
   unstaged: WorkspaceGitChange[]
+  /** Commits reachable from HEAD but not from the current branch's tracked upstream. */
   commits: { oid: string; message: string; timestamp: number }[]
 }
 export interface WorkspaceGitDiff {

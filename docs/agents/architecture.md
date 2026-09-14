@@ -236,6 +236,8 @@ Electron 的本地 Git 由 `packages/node-runtime/src/git` 调用系统 Git，�
 主进程只接受当前已打开 workspace 文件夹的请求；Draft 和单文件显示打开文件夹的提示。
 打开仓库子目录时保留 workspace 身份，并单独显示实际仓库根目录。
 暂存与取消暂存校验状态快照并原子更新 index；提交使用真实 Git 对象与分支条件更新。
+显式比较、暂存、取消暂存和提交先持久化当前 canonical workspace，
+再使用最新 Git status revision，不能让自动保存防抖把点击前的输入留在操作之外。
 本地分支切换要求工作区和暂存区干净，不隐式丢弃改动；界面仅提供已接入的本地能力。
 当前提交使用 Git plumbing，不执行 commit hooks 或签名；远程同步继续由各宿主显式提供。
 

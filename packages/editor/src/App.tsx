@@ -176,7 +176,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     handleOpenPreparedWorkspace,
     prepareApplicationClose,
     prepareWorkspaceSave,
-    prepareGitBranchSwitch,
+    prepareGitMutation,
     handleOpenTypstPath,
     handleRequestOpenItem,
     handleSaveWorkspace,
@@ -509,7 +509,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
       finish: requestSourceLensFinish,
       cancel: handleCancelSourceLens
     },
-    prepareGitBranchSwitch,
+    prepareGitMutation,
     copyText: handleCopyWorkspaceText
   })
   const exportController = useExportController({
