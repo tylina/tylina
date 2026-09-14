@@ -213,6 +213,66 @@ test('can close while an online lookup is still pending', async () => {
   expect(onClose).toHaveBeenCalledOnce()
 })
 
+test('discards validation results when the citation manager changes workspace', async () => {
+  const first = createWorkspaceState({
+    rootPath: '/first',
+    mainFilePath: '/first/main.typ',
+    files: { '/first/main.typ': '@missing' }
+  })
+  const second = createWorkspaceState({
+    rootPath: '/second',
+    mainFilePath: '/second/main.typ',
+    files: { '/second/main.typ': '= Clean' }
+  })
+  let finishValidation!: (value: {
+    valid: false
+    diagnostics: Array<{
+      severity: 'error'
+      message: string
+    }>
+  }) => void
+  const validateWorkspace = vi.fn(() => new Promise<{
+    valid: false
+    diagnostics: Array<{
+      severity: 'error'
+      message: string
+    }>
+  }>((resolve) => { finishValidation = resolve }))
+  const intelligence = {
+    inspectBibliographyFile: vi.fn(async () => ({ entries: [] })),
+    bibliographyEntries: vi.fn(async () => []),
+    validateWorkspace
+  }
+  const props = {
+    intelligence,
+    compiledEntries: [],
+    returnFocus: document.createElement('button'),
+    onInsert: vi.fn(async () => undefined),
+    onNavigate: vi.fn(),
+    onCopy: vi.fn(),
+    onClose: vi.fn()
+  }
+  const container = document.createElement('div')
+  document.body.append(container, props.returnFocus)
+  root = createRoot(container)
+
+  await act(async () => root?.render(<CitationManager {...props} workspace={first} />))
+  act(() => button('Check document').click())
+  expect(validateWorkspace).toHaveBeenCalledWith({ workspace: first })
+
+  await act(async () => root?.render(<CitationManager {...props} workspace={second} />))
+  await act(async () => {
+    finishValidation({
+      valid: false,
+      diagnostics: [{ severity: 'error', message: 'old workspace citation error' }]
+    })
+    await Promise.resolve()
+  })
+
+  expect(document.body.textContent).not.toContain('old workspace citation error')
+  expect(button('Check document').disabled).toBe(false)
+})
+
 function setInput(input: HTMLInputElement, value: string): void {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
   input.dispatchEvent(new Event('input', { bubbles: true }))

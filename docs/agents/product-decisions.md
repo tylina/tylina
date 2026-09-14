@@ -213,6 +213,8 @@ canonical workspace-relative `.bib` 路径。导入前通过真实 BibLaTeX side
 编译失败时只说明无法确认激活状态，不猜测或改写 main。
 缺失引用检查运行完整 `validateWorkspace` 并保留 provider 的精确诊断与范围，
 不按诊断文字筛选“看起来像引用”的错误。Renderer 不自行解析 BibLaTeX/YAML。
+Manager 保持打开时若 workspace identity 改变，清空旧查询、回执与诊断；
+旧 workspace 的异步结果不能在新 workspace 中显示或提供插入。
 
 ### D6: Document Summary 与资源检查
 

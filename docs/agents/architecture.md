@@ -1031,6 +1031,8 @@ Citation import 先顺序 materialize 已知 `.bib`，再通过 source-only side
 编译失败时不宣称文献未激活，也不允许插入。
 Renderer 不猜 main 中的 bibliography call。
 引用检查直接返回完整 Typst validation diagnostics。
+Manager 的 lookup、import、validation 与回执绑定打开时的 workspace identity；
+切换 workspace 会失效仍在途的 UI generation，旧诊断、错误或插入入口不能落入新 workspace。
 
 Long-lived sidecar client 把进程退出、stdin 管道失败和无效 JSON/protocol shape 视为 lifecycle failure：
 当前 generation 的 pending request 一起失败并在新进程上重放，最多自动重启三次；并发 request 共享同一个新进程。Sidecar 返回的 Typst 编译错误和其它 domain error 不触发重启。

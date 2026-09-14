@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import IconAlertTriangle from '@tabler/icons-react/dist/esm/icons/IconAlertTriangle.mjs'
 import IconCheck from '@tabler/icons-react/dist/esm/icons/IconCheck.mjs'
@@ -60,14 +60,16 @@ export function CitationManager({
 }) {
   const { t } = useI18n()
   const dialog = useRef<HTMLElement>(null)
-  const bibliographyPaths = useMemo(
-    () => collectBibliographyPaths(owner?.snapshot() ?? workspace),
-    [owner, workspace]
-  )
+  const bibliographyPaths = collectBibliographyPaths(owner?.snapshot() ?? workspace)
+  const defaultTarget = bibliographyPaths[0] ?? 'references.bib'
+  const workspaceIdentity = owner?.identity() ??
+    `${workspace.rootPath}\u0000${workspace.mainFilePath}`
+  const workspaceIdentityRef = useRef(workspaceIdentity)
+  const operationRef = useRef(0)
   const [identifier, setIdentifier] = useState('')
   const [metadata, setMetadata] = useState<CitationMetadata | null>(null)
   const [key, setKey] = useState('')
-  const [target, setTarget] = useState(() => bibliographyPaths[0] ?? 'references.bib')
+  const [target, setTarget] = useState(defaultTarget)
   const [busy, setBusy] = useState<'lookup' | 'add' | 'check' | null>(null)
   const [issue, setIssue] = useState('')
   const [result, setResult] = useState<CitationImportResult | null>(null)
@@ -75,19 +77,39 @@ export function CitationManager({
   const [diagnosticsTruncated, setDiagnosticsTruncated] = useState(false)
   const closeLocked = busy === 'add'
   useDialogFocus(true, dialog, () => { if (!closeLocked) onClose() }, returnFocus)
+  useEffect(() => () => { operationRef.current++ }, [])
+  useLayoutEffect(() => {
+    if (Object.is(workspaceIdentityRef.current, workspaceIdentity)) return
+    workspaceIdentityRef.current = workspaceIdentity
+    operationRef.current++
+    setIdentifier('')
+    setMetadata(null)
+    setKey('')
+    setTarget(defaultTarget)
+    setBusy(null)
+    setIssue('')
+    setResult(null)
+    setDiagnostics(null)
+    setDiagnosticsTruncated(false)
+  }, [defaultTarget, workspaceIdentity])
 
   const lookup = async () => {
     setIssue(''); setResult(null); setDiagnostics(null)
     if (!metadataApi) { setIssue(t('citation.lookupUnavailable')); return }
+    const operation = ++operationRef.current
     setBusy('lookup')
     try {
       const next = await metadataApi.lookup(parseCitationIdentifier(identifier))
+      if (operationRef.current !== operation) return
       setMetadata(next)
       setKey(suggestCitationKey(next, compiledEntries.map((entry) => entry.key)))
     } catch (error) {
+      if (operationRef.current !== operation) return
       setMetadata(null)
       setIssue(errorMessage(error))
-    } finally { setBusy(null) }
+    } finally {
+      if (operationRef.current === operation) setBusy(null)
+    }
   }
 
   const add = async () => {
@@ -105,30 +127,41 @@ export function CitationManager({
       setIssue(t('citation.invalidKey'))
       return
     }
+    const operation = ++operationRef.current
     setBusy('add'); setIssue(''); setResult(null)
     try {
-      setResult(await importCitation({
+      const next = await importCitation({
         intelligence,
         owner,
         workspace,
         metadata,
         key,
         relativePath
-      }))
+      })
+      if (operationRef.current === operation) setResult(next)
     } catch (error) {
-      setIssue(citationImportErrorMessage(error, t))
-    } finally { setBusy(null) }
+      if (operationRef.current === operation) {
+        setIssue(citationImportErrorMessage(error, t))
+      }
+    } finally {
+      if (operationRef.current === operation) setBusy(null)
+    }
   }
 
   const check = async () => {
     if (!intelligence) { setIssue(t('citation.checkUnavailable')); return }
+    const operation = ++operationRef.current
     setBusy('check'); setIssue(''); setDiagnostics(null)
     try {
       const validation = await intelligence.validateWorkspace({ workspace })
+      if (operationRef.current !== operation) return
       setDiagnostics(validation.diagnostics ?? [])
       setDiagnosticsTruncated(validation.diagnosticsTruncated === true)
-    } catch (error) { setIssue(errorMessage(error)) }
-    finally { setBusy(null) }
+    } catch (error) {
+      if (operationRef.current === operation) setIssue(errorMessage(error))
+    } finally {
+      if (operationRef.current === operation) setBusy(null)
+    }
   }
 
   return createPortal(<div className="editorToolOverlay">
