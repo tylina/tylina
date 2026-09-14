@@ -72,7 +72,7 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
 
 ## Release Versions
 
-- Electron, Web/WASM, SDK, Native and DSH share one version; major/minor follow Typst/Tinymist (`0.15.x`).
+- Electron, Web/WASM, SDK, Native, DSH and VS Code share one version; major/minor follow Typst/Tinymist (`0.15.x`).
 - Patch numbers advance with formal releases verified by complete cross-platform CI, starting at `0.15.0`.
 - Development starts at `0.15.0-alpha.1`. After `0.15.2`, local updates use `0.15.3-alpha.N` until formal `0.15.3`.
 - Root `package.json` owns the version. Use `pnpm release:version <version>` and `pnpm verify:version`.

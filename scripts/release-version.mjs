@@ -11,6 +11,8 @@ export function parseReleaseVersion(version) {
 
 export function coreManifestPaths(root) {
   const paths = ['package.json', 'integrations/npm-sdk/package.json']
+  const vscode = 'integrations/tinymist-tylina/package.json'
+  if (existsSync(join(root, vscode))) paths.push(vscode)
   for (const directory of ['apps', 'packages']) {
     for (const entry of readdirSync(join(root, directory), { withFileTypes: true })) {
       const path = join(directory, entry.name, 'package.json')

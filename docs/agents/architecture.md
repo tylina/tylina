@@ -355,6 +355,17 @@ Node 实现不保留目录句柄或全部索引，续页略过此前名称，只
 可执行文件发现、uv 管理与 Skill 文件读取也通过共享 Node 模块提供；
 Electron 只注入其网络和路径适配，宿主销毁必须等待自己启动的安装进程收口。
 
+### VS Code 集成
+
+`integrations/tinymist-tylina` 独立维护扩展适配器，打包时消费共享 Web 编辑器和原生运行时。
+Tinymist 的 previewer provider 提供主文件与任务生命周期，Tylina 提供可编辑 Document。
+VS Code TextDocument 与版本化 WorkspaceEdit 拥有源码、未保存修改、保存和正式 Undo/Redo；
+扩展只给编译器提供虚拟快照，不另建磁盘写入通道。
+Split 与明确的源码导航交给 VS Code，临时 Lens 和工具草稿保留局部撤销。
+外部源码修改通过 SDK refresh 更新同一视图，旧 revision 不能覆盖新 buffer。
+预览 websocket 不承担语义编辑协议，Document 编辑使用匹配版本的 Tylina 原生引擎。
+本地资源服务仅提供已打包的静态 assets，工作区与引擎请求走 webview message bridge。
+
 ### DeepSeek Harness
 
 `integrations/dsh-tylina` 是 `tylina/dsh-tylina` 的独立 submodule，

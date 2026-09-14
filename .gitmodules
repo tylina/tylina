@@ -11,3 +11,6 @@
 [submodule "integrations/website"]
 	path = integrations/website
 	url = https://github.com/tylina/tylina.github.io.git
+[submodule "integrations/tinymist-tylina"]
+	path = integrations/tinymist-tylina
+	url = https://github.com/tylina/tinymist-tylina.git
