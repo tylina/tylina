@@ -84,6 +84,55 @@ test('Document caret follows the visible glyph after markup escapes', async ({ p
   expect(afterBacktick).toBeGreaterThan(beforeBacktick)
 })
 
+test('Document pair-exit caret follows the visible inline raw marker', async ({ page }) => {
+  await page.goto('/')
+  const bridge = page.getByTestId('document-input-bridge')
+  await bridge.waitFor()
+  await bridge.focus()
+  await page.keyboard.insertText('test')
+  await expect.poll(() => savedMain(page)).toBe('test')
+
+  for (let index = 0; index < 4; index++) {
+    await page.keyboard.press('Shift+ArrowLeft')
+  }
+  await webMenuAction(page, 'Format', 'Raw Text')
+  await expect.poll(() => savedMain(page)).toBe('`test`')
+
+  await bridge.focus()
+  await page.keyboard.press('ArrowRight')
+  const caret = page.locator(
+    '[data-testid="source-caret"][data-primary="true"]'
+  )
+  await expect(caret).toHaveCount(1)
+  await expect(caret).toHaveAttribute('data-mapping-pending', 'false')
+
+  const caretBounds = await caret.boundingBox()
+  const renderedText = page.locator('.typst-text')
+  await expect(renderedText).not.toHaveCount(0)
+  const renderedRight = await renderedText
+    .evaluateAll((elements) => Math.max(...elements.map((element) => {
+      const bounds = element.getBoundingClientRect()
+      return bounds.right
+    })))
+  if (!caretBounds) throw new Error('the projected raw caret has no bounds')
+  expect(caretBounds.x).toBeGreaterThan(renderedRight - 1)
+})
+
+test('Shift+Up selects to the start of the first visual line', async ({ page }) => {
+  await page.goto('/')
+  const bridge = page.getByTestId('document-input-bridge')
+  await bridge.waitFor()
+  await bridge.focus()
+  await page.keyboard.insertText('test')
+  await expect.poll(() => savedMain(page)).toBe('test')
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+
+  await page.keyboard.press('Shift+ArrowUp')
+  await page.keyboard.insertText('selected')
+
+  await expect.poll(() => savedMain(page)).toBe('selected')
+})
+
 test('Chinese font loading keeps Source editable and compiles its latest revision', async ({ page }) => {
   let release!: () => void
   const gate = new Promise<void>((resolve) => { release = resolve })

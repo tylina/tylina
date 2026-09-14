@@ -1,6 +1,123 @@
 use super::*;
 
 #[test]
+fn selection_up_on_the_first_visual_line_clamps_to_its_start() {
+    let source = "test";
+    let workspace = MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source);
+    let snapshot = TinymistSourceMapper::compile(workspace).expect("fixture should compile");
+    let origin = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, source.len())
+        .expect("origin mapping should run")
+        .into_iter()
+        .find(|position| position.kind == RenderedPositionKind::Text)
+        .expect("line end should have rendered text geometry");
+
+    let selected = snapshot
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            source.len(),
+            DocumentTargetDirection::Up,
+            DocumentVisualNavigationGranularity::Character,
+            Some(RenderedVisualNavigationOrigin::from(origin)),
+            Some(origin.x),
+            None,
+            Some(DocumentTargetContext {
+                selected_start_offset: source.len(),
+                selected_end_offset: source.len(),
+                origin_start_offset: Some(source.len()),
+                origin_end_offset: Some(source.len()),
+                direction: DocumentTargetDirection::Up,
+                intent: Some(DocumentTargetIntent::Select),
+            }),
+        )
+        .expect("visual navigation query should run")
+        .expect("Shift+Up should resolve the first visual line start");
+
+    assert_eq!(selected.target.kind, DocumentTargetKind::Text);
+    assert_eq!(selected.target.range.start.offset, 0);
+    assert_eq!(selected.target.range.end.offset, 0);
+
+    let start = snapshot
+        .rendered_positions_for_source_offset(MAIN_FILE, 0)
+        .expect("start mapping should run")
+        .into_iter()
+        .find(|position| position.kind == RenderedPositionKind::Text)
+        .expect("line start should have rendered text geometry");
+    let selected_down = snapshot
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            0,
+            DocumentTargetDirection::Down,
+            DocumentVisualNavigationGranularity::Character,
+            Some(RenderedVisualNavigationOrigin::from(start)),
+            Some(start.x),
+            None,
+            Some(DocumentTargetContext {
+                selected_start_offset: 0,
+                selected_end_offset: 0,
+                origin_start_offset: Some(0),
+                origin_end_offset: Some(0),
+                direction: DocumentTargetDirection::Down,
+                intent: Some(DocumentTargetIntent::Select),
+            }),
+        )
+        .expect("visual navigation query should run")
+        .expect("Shift+Down should resolve the last visual line end");
+    assert_eq!(selected_down.target.range.start.offset, source.len());
+    assert_eq!(selected_down.target.range.end.offset, source.len());
+
+    let source_with_prefix = "#let x = 1\n\ntest";
+    let body_start = source_with_prefix
+        .find("test")
+        .expect("fixture has body text");
+    let prefixed = TinymistSourceMapper::compile(
+        MemoryWorkspace::new("/workspace", MAIN_FILE).with_file(MAIN_FILE, source_with_prefix),
+    )
+    .expect("prefixed fixture should compile");
+    let prefixed_origin = prefixed
+        .rendered_positions_for_source_offset(MAIN_FILE, source_with_prefix.len())
+        .expect("prefixed origin mapping should run")
+        .into_iter()
+        .find(|position| position.kind == RenderedPositionKind::Text)
+        .expect("prefixed line end should have rendered text geometry");
+    let prefixed_selected = prefixed
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            source_with_prefix.len(),
+            DocumentTargetDirection::Up,
+            DocumentVisualNavigationGranularity::Character,
+            Some(RenderedVisualNavigationOrigin::from(prefixed_origin)),
+            Some(prefixed_origin.x),
+            None,
+            Some(DocumentTargetContext {
+                selected_start_offset: source_with_prefix.len(),
+                selected_end_offset: source_with_prefix.len(),
+                origin_start_offset: Some(source_with_prefix.len()),
+                origin_end_offset: Some(source_with_prefix.len()),
+                direction: DocumentTargetDirection::Up,
+                intent: Some(DocumentTargetIntent::Select),
+            }),
+        )
+        .expect("prefixed visual navigation should run")
+        .expect("Shift+Up should stop at the first visible body line start");
+    assert_eq!(prefixed_selected.target.range.start.offset, body_start);
+
+    let moving = snapshot
+        .document_target_for_visual_navigation(
+            MAIN_FILE,
+            source.len(),
+            DocumentTargetDirection::Up,
+            DocumentVisualNavigationGranularity::Character,
+            Some(RenderedVisualNavigationOrigin::from(origin)),
+            Some(origin.x),
+            None,
+            None,
+        )
+        .expect("visual navigation query should run");
+    assert!(moving.is_none(), "plain Up should remain a boundary move");
+}
+
+#[test]
 fn moves_through_a_blank_block_raw_line_at_the_raw_text_inset() {
     let source = "#set page(width: 260pt, height: 260pt, margin: 12pt)\n\
 #show raw.where(block: true): block.with(inset: 12pt, fill: luma(240))\n\

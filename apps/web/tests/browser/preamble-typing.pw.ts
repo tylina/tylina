@@ -70,3 +70,43 @@ test('Up asks before crossing from the first Document line into Preamble', async
   await expect(page.getByTestId('document-preamble-area')).toBeVisible()
   await expect.poll(() => savedMain(page)).toBe('Body.')
 })
+
+test('repeated Shift+Up selects the first body line before offering Preamble', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+  await page.goto('./')
+  const source = '#let x = 1\n\ntest'
+  const picker = page.waitForEvent('filechooser')
+  await webMenuAction(page, 'File', 'Open…')
+  await (await picker).setFiles({
+    name: 'main.typ',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(source)
+  })
+  await expect.poll(() => savedMain(page)).toBe(source)
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+
+  const text = page.locator('.typst-text').last()
+  const bounds = await text.boundingBox()
+  if (!bounds) throw new Error('the body text has no rendered bounds')
+  await page.mouse.click(bounds.x + bounds.width - 1, bounds.y + bounds.height / 2)
+  const bridge = page.getByTestId('document-input-bridge')
+  await expect(bridge).toBeFocused()
+  const caret = page.locator('[data-testid="source-caret"][data-primary="true"]')
+  await expect(caret).toHaveCount(1)
+  await expect(caret).toHaveAttribute('data-mapping-pending', 'false')
+
+  await page.evaluate(() => navigator.clipboard.writeText('not selected'))
+  await page.keyboard.press('Shift+ArrowUp')
+  await expect(page.getByTestId('source-selection-box')).toHaveCount(1)
+  await page.keyboard.press('ControlOrMeta+c')
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('test')
+
+  await page.keyboard.press('Shift+ArrowUp')
+  const suggestion = page.locator('[data-preamble-open-suggestion]')
+  await expect(suggestion).toBeVisible()
+  await expect(page.getByTestId('document-preamble-area')).toHaveCount(0)
+  await expect(bridge).toBeFocused()
+  await page.keyboard.press('ControlOrMeta+c')
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('test')
+})

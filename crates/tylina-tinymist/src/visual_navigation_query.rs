@@ -12,7 +12,7 @@ use crate::{
         visual_navigation_hit,
     },
     types::{
-        DocumentTargetContext, DocumentTargetDirection, DocumentTargetKind,
+        DocumentTargetContext, DocumentTargetDirection, DocumentTargetIntent, DocumentTargetKind,
         DocumentVisualNavigationGranularity, DocumentVisualTarget, PagePoint, RenderedPositionKind,
         RenderedVisualNavigationOrigin,
     },
@@ -71,6 +71,7 @@ impl CompiledMappingSnapshot {
             return Ok(Some(result));
         }
 
+        let mut clamped_to_origin_line = false;
         let hit = visual_navigation_hit(
             world,
             &rendered_document,
@@ -79,7 +80,37 @@ impl CompiledMappingSnapshot {
             direction,
             granularity,
             allowed_source_ids.as_ref(),
-        );
+        )
+        .or_else(|| {
+            let boundary_direction =
+                match (granularity, direction, context.and_then(|it| it.intent)) {
+                    (
+                        DocumentVisualNavigationGranularity::Character,
+                        DocumentTargetDirection::Up,
+                        Some(DocumentTargetIntent::Select),
+                    ) => DocumentTargetDirection::Left,
+                    (
+                        DocumentVisualNavigationGranularity::Character,
+                        DocumentTargetDirection::Down,
+                        Some(DocumentTargetIntent::Select),
+                    ) => DocumentTargetDirection::Right,
+                    _ => return None,
+                };
+            visual_navigation_hit(
+                world,
+                &rendered_document,
+                origin,
+                preferred_x,
+                boundary_direction,
+                DocumentVisualNavigationGranularity::VisualLine,
+                allowed_source_ids.as_ref(),
+            )
+            .map(|mut hit| {
+                clamped_to_origin_line = true;
+                hit.preferred_x = preferred_x.filter(|x| x.is_finite()).unwrap_or(origin.x);
+                hit
+            })
+        });
         let Some(hit) = hit else {
             return Ok(None);
         };
@@ -106,14 +137,16 @@ impl CompiledMappingSnapshot {
             ) {
                 return Ok(None);
             }
-            if !rendered_text_path_stays_on_adjacent_rows(
-                &rendered_document,
-                &source,
-                source_offset,
-                target_offset,
-                hit.origin_position,
-                hit.position,
-            ) {
+            if !clamped_to_origin_line
+                && !rendered_text_path_stays_on_adjacent_rows(
+                    &rendered_document,
+                    &source,
+                    source_offset,
+                    target_offset,
+                    hit.origin_position,
+                    hit.position,
+                )
+            {
                 return Ok(None);
             }
         }

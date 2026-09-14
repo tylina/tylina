@@ -302,9 +302,16 @@ fn leaves_a_selected_inline_style_pair_instead_of_reentering_its_text_end() {
                     intent: None,
                 }),
             )
-            .expect("selected pair exit query should run");
+            .expect("selected pair exit query should run")
+            .expect("selected pair boundary should remain text-editable");
 
-        assert_placeholder_target(target, expression.len());
+        assert_eq!(target.kind, DocumentTargetKind::Text);
+        assert_eq!(target.range.start.offset, expression.len());
+        assert_eq!(target.range.end.offset, expression.len());
+        assert!(!target.placeholder_anchor);
+        assert_eq!(target.inline_markups.len(), 1);
+        assert_eq!(target.inline_markups[0].range.start.offset, 0);
+        assert_eq!(target.inline_markups[0].range.end.offset, expression.len());
     }
 }
 

@@ -347,28 +347,19 @@ export function projectDocumentInlineMarkupOffset(
   projection: DocumentInlineMarkupSourceProjection,
   canonicalOffset: number
 ): number {
-  return projectDocumentInlineMarkupOffsetWithAffinity(
-    projection,
-    canonicalOffset,
-    'range'
-  )
+  return projectDocumentInlineMarkupOffsetValue(projection, canonicalOffset)
 }
 
 export function projectDocumentInlineMarkupCaretOffset(
   projection: DocumentInlineMarkupSourceProjection,
   canonicalOffset: number
 ): number {
-  return projectDocumentInlineMarkupOffsetWithAffinity(
-    projection,
-    canonicalOffset,
-    'caret'
-  )
+  return projectDocumentInlineMarkupOffsetValue(projection, canonicalOffset)
 }
 
-function projectDocumentInlineMarkupOffsetWithAffinity(
+function projectDocumentInlineMarkupOffsetValue(
   projection: DocumentInlineMarkupSourceProjection,
-  canonicalOffset: number,
-  affinity: 'range' | 'caret'
+  canonicalOffset: number
 ): number {
   let projectedDelta = 0
   for (const segment of projection.segments) {
@@ -380,14 +371,6 @@ function projectDocumentInlineMarkupOffsetWithAffinity(
         return segment.projectedStartOffset
       }
       if (canonicalOffset === segment.canonicalEndOffset) {
-        if (
-          affinity === 'caret' &&
-          segment.role === 'closing' &&
-          segment.projectedVisibleEndOffset >
-            segment.projectedVisibleStartOffset
-        ) {
-          return segment.projectedVisibleEndOffset - 1
-        }
         return segment.projectedEndOffset
       }
       return segment.projectedVisibleStartOffset +

@@ -205,7 +205,40 @@ pub(crate) fn document_inline_markup_navigation_boundary_target(
     context: DocumentTargetContext,
 ) -> Result<Option<DocumentTarget>, SourceMappingError> {
     if context.selected_start_offset != context.selected_end_offset {
-        return Ok(None);
+        let selected_range = context
+            .selected_start_offset
+            .min(context.selected_end_offset)
+            ..context
+                .selected_start_offset
+                .max(context.selected_end_offset);
+        let Some(target_node) = document_inline_markup_node_for_selection(root, &selected_range)
+        else {
+            return Ok(None);
+        };
+        let pair_range = document_target_source_range(&target_node);
+        let candidate_offset = nearest_char_boundary(source.text(), candidate_offset);
+        let collapses_to_pair_boundary = selected_range == pair_range
+            && match context.direction {
+                DocumentTargetDirection::Left | DocumentTargetDirection::Up => {
+                    candidate_offset == pair_range.start
+                }
+                DocumentTargetDirection::Right | DocumentTargetDirection::Down => {
+                    candidate_offset == pair_range.end
+                }
+            };
+        if !collapses_to_pair_boundary {
+            return Ok(None);
+        }
+
+        return Ok(Some(DocumentTarget {
+            kind: DocumentTargetKind::Text,
+            range: collapsed_source_range(source, file_path, candidate_offset)?,
+            text_edit_range: None,
+            inline_markups: document_inline_markups_for_node(source, file_path, &target_node)?,
+            open_ended: false,
+            placeholder_anchor: false,
+            text_input_planning: false,
+        }));
     }
     let caret_offset = nearest_char_boundary(source.text(), context.selected_start_offset);
     let candidate_offset = nearest_char_boundary(source.text(), candidate_offset);

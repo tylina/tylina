@@ -662,6 +662,11 @@ pointer movement 只做本地 boxes proximity 判断，不能触发 provider。
 - Shift 版本先产生方向/word probe，再由 provider 返回 exact text/structure target；
   visible structure 与 invisible source 都以完整原子 source range 并入连续 selection。
   Invisible source 没有伪造的 rendered boxes，但可以随跨行、跨结构扩选一起被 Copy、Cut、Delete 或 Lens 处理，直至选中整篇 canonical source。
+- Shift+Up/Down 找不到相邻 rendered row 时，
+  provider 先把 focus 限制到当前 visual row 的起点或终点；
+  focus 已在该边界后，下一次同向扩选才进入普通 target boundary policy。
+  若目标是 leading prefix，保留当前 selection 并显示 Preamble 确认，不能让 source-line fallback
+  把 invisible prefix 直接并入 selection。
 
 当前 source 行列只能作为明确标注的过渡实现，不能成为最终 visual navigation。
 
@@ -763,6 +768,8 @@ Collapsed caret 输入 `*`、`_` 或 inline backtick 时先以同步 source acti
 
 Marker 编辑态按 canonical source 顺序移动。Content 终点 Right 穿过 closing marker 到 pair 右边界，
 Left 必须准确返回 closing marker 内侧；opening 侧对称。
+Pair 右边界的 forward mapping 必须落在可见 closing marker 之后，不能用 escaped segment
+内部的 source offset 代替，否则可视 caret 会回到 marker 左侧。
 到达 pair 边界不会触发 structure selection 或 Lens；
 下一次移动到 pair 外的 target 才清除 marker segment，并恢复普通编译显示。
 Backspace 或 Delete 直接删除命中的真实 marker。

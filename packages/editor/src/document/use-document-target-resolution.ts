@@ -640,6 +640,18 @@ export function useDocumentTargetResolution({
           return
         }
         if (!resolution) {
+          const boundaryCandidate = createDocumentSelectionMoveTargetRange(
+            currentState,
+            direction,
+            granularity
+          )
+          if (boundaryCandidate && openDocumentPreambleForBoundaryMove?.(
+            boundaryCandidate,
+            direction
+          )) {
+            onSettled()
+            return
+          }
           resolveDocumentSemanticSelectionMove(
             currentState,
             direction,
@@ -744,17 +756,18 @@ export function useDocumentTargetResolution({
           cancelPendingDocumentCommands('dependency-failed')
           return
         }
-        updateEditorStateSynchronously((currentState) => {
-          if (!canApplyDocumentTargetMoveResolution(currentState, {
-            requestKey,
-            workspace,
-            previousRange
-          })) {
-            cancelPendingDocumentCommands('dependency-failed')
-            return currentState
-          }
-          return applyResolvedDocumentSelectionMove(currentState, direction, target)
-        })
+        const currentState = editorStateRef.current
+        if (!canApplyDocumentTargetMoveResolution(currentState, {
+          requestKey,
+          workspace,
+          previousRange
+        })) {
+          cancelPendingDocumentCommands('dependency-failed')
+          return
+        }
+        if (openDocumentPreambleForMove?.(candidateRange, target)) return
+        updateEditorStateSynchronously((state) =>
+          applyResolvedDocumentSelectionMove(state, direction, target))
       })
       .catch(() => {
         cancelPendingDocumentCommands('dependency-failed')

@@ -91,7 +91,7 @@ describe('document inline markup source projection', () => {
       [2, 6],
       [5, 9],
       [6, 13],
-      [7, 14]
+      [7, 15]
     ] as const) {
       const projected = projectDocumentInlineMarkupSourceRange({
         projection,
@@ -104,6 +104,33 @@ describe('document inline markup source projection', () => {
         range: projected!
       })).toEqual(sourceRange(source, canonicalOffset, canonicalOffset))
     }
+  })
+
+  test('projects a pair-exit caret after the visible closing marker', () => {
+    const source = '`test`'
+    const markup = inlineMarkup(source, 'raw', 0, 1, 5, 6)
+    const projection = createDocumentInlineMarkupSourceProjection({
+      source,
+      filePath: FILE_PATH,
+      sourceRevision: 1,
+      inlineMarkups: [markup]
+    })!
+
+    const projectedCaret = projectDocumentInlineMarkupSourceRange({
+      projection,
+      range: sourceRange(source, source.length, source.length)
+    })
+
+    expect(projectedCaret).toEqual(sourceRange(
+      projection.projectedSource,
+      projection.projectedSource.length,
+      projection.projectedSource.length
+    ))
+    expect(restoreDocumentInlineMarkupSourceRange({
+      projection,
+      canonicalSource: source,
+      range: projectedCaret!
+    })).toEqual(sourceRange(source, source.length, source.length))
   })
 
   test('refuses raw marker escaping without a provider-confirmed markup projection', () => {
@@ -185,7 +212,7 @@ describe('document inline markup source projection', () => {
       [0, 0],
       [1, 3],
       [7, 9],
-      [8, 11]
+      [8, 12]
     ] as const) {
       const canonicalCaret = sourceRange(
         source,

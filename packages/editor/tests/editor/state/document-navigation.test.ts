@@ -116,6 +116,31 @@ describe('desktop editor document navigation state', () => {
     })
   })
 
+  test.each([
+    ['left', 0],
+    ['up', 0],
+    ['right', 6],
+    ['down', 6]
+  ] as const)(
+    'passes the selected pair context when %s collapses to its boundary',
+    (direction, originOffset) => {
+      const source = '`test`'
+      const initial = createInitialEditorState(source)
+      const state = applySelectedSourceRange(
+        initial,
+        createSourceRangeForOffsets(initial, 0, source.length)
+      )
+
+      expect(createDocumentTargetMoveContext(state, direction)).toEqual({
+        selectedStartOffset: 0,
+        selectedEndOffset: source.length,
+        originStartOffset: originOffset,
+        originEndOffset: originOffset,
+        direction
+      })
+    }
+  )
+
   test('continues past a structure when navigation entered it from the interior', () => {
     const source = 'Before\n\n#theorem[Body]'
     const state = createInitialEditorState(source)

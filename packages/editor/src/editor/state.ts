@@ -229,8 +229,10 @@ export {
   createDocumentDeletionTargetContext,
   createDocumentDeletionTargetProbeRange,
   createDocumentSelectionMoveTargetRange,
-  createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent
 } from './state/document-targets'
+export {
+  createDocumentTargetMoveContext
+} from './state/document-target-move-context'
 export { applyDocumentEmptySourcePlaceholderAnchor } from './state/document-empty-source-target'
 export { createDocumentOpenEndedExitSourceRange } from './state/document-target-boundaries'
