@@ -82,7 +82,14 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
     '',
     'Ordinary text remains editable.',
     '',
-    '$alpha + beta$'
+    '#link(<second>)[Next slide]',
+    '',
+    '$alpha + beta$',
+    '',
+    '#pagebreak()',
+    '= Second <second>',
+    '',
+    '#link((page: 1, x: 0pt, y: 0pt))[Back to first slide]'
   ].join('\n')
   await openSource(page, source)
   await webMenuAction(page, 'File', 'Export Tool…')
@@ -96,7 +103,7 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
   const visualFiles = unzipSync(visual.bytes)
   expect(strFromU8(visualFiles['[Content_Types].xml'])).toContain('presentationml.presentation')
   expect(Object.keys(visualFiles).filter((name) => /^ppt\/slides\/slide\d+\.xml$/u.test(name)))
-    .toHaveLength(1)
+    .toHaveLength(2)
   expect(Object.keys(visualFiles).some((name) => /^ppt\/media\/image.*\.png$/u.test(name)))
     .toBe(true)
 
@@ -104,13 +111,21 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
   const summary = dialog.locator('[data-presentation-mode="editable"]')
   await expect(summary).toBeVisible({ timeout: 30_000 })
   await expect(summary).toContainText(/editable/u)
+  await expect(summary).toContainText('2 editable links')
   const editable = await download(page, () =>
     dialog.getByRole('button', { name: 'Download', exact: true }).click())
   expect(editable.name).toBe('Chapter 1.1.pptx')
   const editableFiles = unzipSync(editable.bytes)
-  const slide = strFromU8(editableFiles['ppt/slides/slide1.xml'])
-  expect(slide).toContain('Ordinary text remains editable.')
-  expect(slide).toContain('asvg:svgBlip')
+  const firstSlide = strFromU8(editableFiles['ppt/slides/slide1.xml'])
+  const secondSlide = strFromU8(editableFiles['ppt/slides/slide2.xml'])
+  expect(firstSlide).toContain('Ordinary text remains editable.')
+  expect(firstSlide).toContain('asvg:svgBlip')
+  expect(firstSlide).toContain('ppaction://hlinksldjump')
+  expect(secondSlide).toContain('ppaction://hlinksldjump')
+  expect(strFromU8(editableFiles['ppt/slides/_rels/slide1.xml.rels']))
+    .toContain('Target="slide2.xml"')
+  expect(strFromU8(editableFiles['ppt/slides/_rels/slide2.xml.rels']))
+    .toContain('Target="slide1.xml"')
   expect(Object.keys(editableFiles).some((name) =>
     /^ppt\/media\/tylina-background-\d+\.svg$/u.test(name)))
     .toBe(true)

@@ -212,6 +212,7 @@ describe('ExportToolModal', () => {
         ? {
             mode: 'editable' as const,
             editableTextCount: 7,
+            editableLinkCount: 3,
             fallbackTextCount: 2,
             warnings: ['Math stays in the vector background.']
           }
@@ -245,8 +246,8 @@ describe('ExportToolModal', () => {
       ))
     })
 
-    expect(text(container)).toContain('Ordinary text becomes editable')
-    expect(text(container)).toContain('7 editable text runs · 2 vector fallback runs')
+    expect(text(container)).toContain('Ordinary text and supported links become editable')
+    expect(text(container)).toContain('7 editable text runs · 3 editable links · 2 vector fallback runs')
     expect(text(container)).toContain('Math stays in the vector background.')
   })
 

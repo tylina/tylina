@@ -2,9 +2,15 @@ import PptxGenJS from 'pptxgenjs'
 import type {
   PresentationExportModel,
   PresentationLinkElement,
+  PresentationSlideLinkElement,
   PresentationTextElement
 } from '@tylina/document-intelligence'
 import { embedSvgSlideBackgrounds, type SvgSlideBackground } from './svg-background'
+import {
+  countEditablePresentationLinks,
+  omittedSlideLinkWarning,
+  supportedPresentationExternalUrl
+} from './model'
 import type { VisualPresentationPage } from './png-page'
 
 export type { VisualPresentationPage } from './png-page'
@@ -14,6 +20,7 @@ export type {
   PresentationExportModel,
   PresentationLinkElement,
   PresentationPageModel,
+  PresentationSlideLinkElement,
   PresentationTextElement
 } from '@tylina/document-intelligence'
 
@@ -28,6 +35,7 @@ export interface PresentationArtifact {
   bytes: Uint8Array<ArrayBuffer>
   pageCount: number
   editableTextCount: number
+  editableLinkCount: number
   fallbackTextCount: number
   warnings: string[]
 }
@@ -67,6 +75,7 @@ export async function createVisualPptx(
     bytes,
     pageCount: pages.length,
     editableTextCount: 0,
+    editableLinkCount: 0,
     fallbackTextCount: 0,
     warnings: []
   }
@@ -82,6 +91,11 @@ export async function createEditablePptx(
     throw new Error(`Editable PPTX exceeds the ${MAX_ELEMENTS}-element budget`)
   }
   const pptx = createPresentation(request.title, pages[0].width, pages[0].height)
+  const slideNumbers = new Map(pages.map((page, index) => [page.pageIndex, index + 1]))
+  const editableLinkCount = countEditablePresentationLinks(pages)
+  const omittedSlideLinkCount = pages.reduce((count, page) => count + page.elements
+    .filter((element) => element.kind === 'slideLink' && !slideNumbers.has(element.pageIndex))
+    .length, 0)
   const backgrounds: SvgSlideBackground[] = []
   for (const page of pages) {
     if (new TextEncoder().encode(page.nonTextSvg).byteLength > MAX_VECTOR_BYTES_PER_PAGE) {
@@ -105,6 +119,9 @@ export async function createEditablePptx(
     }
     for (const element of page.elements) {
       if (element.kind === 'link') addLinkOverlay(pptx, slide, element)
+      if (element.kind === 'slideLink') {
+        addSlideLinkOverlay(pptx, slide, element, slideNumbers)
+      }
     }
     addNotes(slide, request.notesByPageIndex?.get(page.pageIndex))
   }
@@ -117,8 +134,14 @@ export async function createEditablePptx(
     bytes,
     pageCount: pages.length,
     editableTextCount: request.model.editableTextCount,
+    editableLinkCount,
     fallbackTextCount: request.model.fallbackTextCount,
-    warnings: [...request.model.warnings]
+    warnings: [...new Set([
+      ...request.model.warnings,
+      ...(omittedSlideLinkCount > 0
+        ? [omittedSlideLinkWarning(omittedSlideLinkCount)]
+        : [])
+    ])]
   }
 }
 
@@ -200,7 +223,7 @@ function addLinkOverlay(
   element: PresentationLinkElement
 ): void {
   validateElementBounds(element)
-  const url = safeHyperlink(element.url)
+  const url = supportedPresentationExternalUrl(element.url)
   if (!url) return
   slide.addShape(pptx.ShapeType.rect, {
     x: toInches(element.x),
@@ -211,6 +234,27 @@ function addLinkOverlay(
     line: { color: 'FFFFFF', transparency: 100 },
     hyperlink: { url },
     objectName: 'Typst hyperlink'
+  })
+}
+
+function addSlideLinkOverlay(
+  pptx: PptxGenJS,
+  slide: PptxGenJS.Slide,
+  element: PresentationSlideLinkElement,
+  slideNumbers: ReadonlyMap<number, number>
+): void {
+  validateElementBounds(element)
+  const target = slideNumbers.get(element.pageIndex)
+  if (target === undefined) return
+  slide.addShape(pptx.ShapeType.rect, {
+    x: toInches(element.x),
+    y: toInches(element.y),
+    w: toInches(element.width),
+    h: toInches(element.height),
+    fill: { color: 'FFFFFF', transparency: 100 },
+    line: { color: 'FFFFFF', transparency: 100 },
+    hyperlink: { slide: target },
+    objectName: 'Typst slide hyperlink'
   })
 }
 
@@ -230,15 +274,6 @@ function validateElementBounds(element: {
   }
   if (element.width <= 0 || element.height <= 0) {
     throw new Error('PPTX element width and height must be positive')
-  }
-}
-
-function safeHyperlink(value: string): string | null {
-  try {
-    const url = new URL(value)
-    return ['http:', 'https:', 'mailto:'].includes(url.protocol) ? url.toString() : null
-  } catch {
-    return null
   }
 }
 

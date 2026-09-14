@@ -12,6 +12,10 @@ import type {
 import { createOutputBaseName } from '@tylina/editor-host/export-filenames'
 import { normalizeTinymistExportResponse } from '@tylina/editor-host/tinymist-export-response'
 import { createVisualPresentationPage } from '@tylina/document-formats/presentation-pages'
+import {
+  countEditablePresentationLinks,
+  omittedSlideLinkWarning
+} from '@tylina/document-formats/presentation-model'
 import { createWorkspaceProviderInput } from '../editor/state'
 import { loadPresenterNotes } from '../presenter/notes'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
@@ -33,6 +37,7 @@ export type ExportPreview =
       presentation?: {
         mode: 'visual' | 'editable'
         editableTextCount: number
+        editableLinkCount: number
         fallbackTextCount: number
         warnings: string[]
       }
@@ -395,6 +400,7 @@ async function executePresentationPreview({
       presentation: {
         mode: 'visual',
         editableTextCount: 0,
+        editableLinkCount: 0,
         fallbackTextCount: 0,
         warnings: []
       }
@@ -411,6 +417,7 @@ async function executePresentationPreview({
     presentation: {
       mode: 'editable',
       editableTextCount: model.editableTextCount,
+      editableLinkCount: countEditablePresentationLinks(model.pages),
       fallbackTextCount: model.fallbackTextCount,
       warnings: model.warnings
     }
@@ -426,6 +433,9 @@ function selectPresentationPages(
   const editableTextCount = pages.reduce((count, page) =>
     count + page.elements.filter((element) => element.kind === 'text').length, 0)
   const fallbackTextCount = pages.reduce((count, page) => count + page.fallbackTextCount, 0)
+  const omittedSlideLinkCount = pages.reduce((count, page) => count + page.elements
+    .filter((element) => element.kind === 'slideLink' && !selected.has(element.pageIndex))
+    .length, 0)
   const fonts = [...new Set(pages.flatMap((page) => page.elements
     .filter((element) => element.kind === 'text')
     .map((element) => element.fontFamily)))]
@@ -436,9 +446,14 @@ function selectPresentationPages(
     fallbackTextCount,
     warnings: pages.length === model.pages.length
       ? model.warnings
-      : fallbackTextCount > 0
-        ? [`Selected pages keep ${fallbackTextCount} complex text run(s) in the vector background.`]
-        : []
+      : [
+          ...(fallbackTextCount > 0
+            ? [`Selected pages keep ${fallbackTextCount} complex text run(s) in the vector background.`]
+            : []),
+          ...(omittedSlideLinkCount > 0
+            ? [omittedSlideLinkWarning(omittedSlideLinkCount)]
+            : [])
+        ]
   }
 }
 

@@ -10,6 +10,7 @@
     "./ingestion-worker": "./src/ingestion/worker-client.ts",
     "./node-ocr": "./src/ingestion/pdf-ocr-node.ts",
     "./presentation": "./src/presentation/index.ts",
+    "./presentation-model": "./src/presentation/model.ts",
     "./presentation-pages": "./src/presentation/png-page.ts",
     "./presentation-worker": "./src/presentation/worker-client.ts"
   },

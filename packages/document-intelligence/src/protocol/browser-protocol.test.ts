@@ -90,6 +90,9 @@ test('the shared client validates and returns the real presentation frame model'
           kind: 'text', x: 72, y: 54, width: 300, height: 30,
           text: 'Slide', fontFamily: 'Arial', fontSize: 20,
           color: '#000000', bold: false, italic: false
+        }, {
+          kind: 'slideLink', x: 72, y: 90, width: 100, height: 20,
+          pageIndex: 0
         }],
         fallbackTextCount: 0
       }],
@@ -154,6 +157,21 @@ test('presentation model validation matches frame tolerance and rejects unbounde
       warnings: []
     }
   })).toThrow('page budget')
+
+  expect(() => expectPresentationExportModel({
+    presentationExportModel: {
+      pages: [{
+        ...page,
+        elements: [{
+          kind: 'slideLink', x: 10, y: 10, width: 20, height: 20, pageIndex: 1
+        }]
+      }],
+      fonts: [],
+      editableTextCount: 0,
+      fallbackTextCount: 0,
+      warnings: []
+    }
+  })).toThrow('inconsistent')
 })
 
 test('browser protocol cannot accept disk-only diagnostics without a native ownership policy', () => {

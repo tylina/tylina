@@ -64,7 +64,8 @@ export function expectPresentationExportModel(response: unknown): PresentationEx
       element.x >= 0 &&
       element.y >= 0 &&
       element.x + element.width <= page.width + FRAME_BOUNDS_TOLERANCE &&
-      element.y + element.height <= page.height + FRAME_BOUNDS_TOLERANCE
+      element.y + element.height <= page.height + FRAME_BOUNDS_TOLERANCE &&
+      (element.kind !== 'slideLink' || pageIndexes.has(element.pageIndex))
     )) ||
     editableTextCount !== model.editableTextCount ||
     fallbackTextCount !== model.fallbackTextCount
@@ -97,6 +98,7 @@ function isPresentationElement(value: unknown): value is PresentationEditableEle
     !isPositiveFinite(value.height)
   ) return false
   if (value.kind === 'link') return typeof value.url === 'string'
+  if (value.kind === 'slideLink') return isNonNegativeInteger(value.pageIndex)
   return value.kind === 'text' &&
     typeof value.text === 'string' &&
     typeof value.fontFamily === 'string' &&

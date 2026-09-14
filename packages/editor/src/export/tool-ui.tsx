@@ -418,6 +418,7 @@ function PresentationPreviewSummary({
           ? t('export.pptxVisualPreview')
           : t('export.pptxEditableCounts', {
               editable: presentation.editableTextCount,
+              links: presentation.editableLinkCount,
               fallback: presentation.fallbackTextCount
             })}
       </strong>

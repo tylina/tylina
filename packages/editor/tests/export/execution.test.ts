@@ -144,6 +144,62 @@ describe('export execution', () => {
     expect(api.writeResult).not.toHaveBeenCalled()
   })
 
+  test('warns before editable PPTX export when a selected page omits an internal link target', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/slides.typ',
+      files: { '/project/slides.typ': '= First\n#pagebreak()\n= Second' }
+    })
+    const session = {
+      exportDocument: vi.fn(async () => ({
+        total_pages: 1,
+        items: [{ page: 0, path: null, data: PNG_1X1 }]
+      }))
+    } as unknown as SourceEditorLanguageServiceSession
+    const page = (pageIndex: number) => ({
+      pageIndex,
+      width: 720,
+      height: 405,
+      nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+      nonTextPngBase64: PNG_1X1,
+      elements: pageIndex === 0 ? [{
+        kind: 'slideLink' as const,
+        x: 10,
+        y: 10,
+        width: 100,
+        height: 20,
+        pageIndex: 1
+      }] : [],
+      fallbackTextCount: 0
+    })
+    const settings = { ...createDefaultExportSettings('pptx-editable'), pages: '1' }
+
+    const preview = await executeExportPreview({
+      api: createExportApi(),
+      session,
+      workspace,
+      settings,
+      documentIntelligence: {
+        compilePresentationModel: vi.fn(async () => ({
+          pages: [page(0), page(1)],
+          fonts: [],
+          editableTextCount: 0,
+          fallbackTextCount: 0,
+          warnings: []
+        }))
+      }
+    })
+
+    expect(preview).toMatchObject({
+      kind: 'pages',
+      presentation: {
+        mode: 'editable',
+        editableLinkCount: 0,
+        warnings: [expect.stringMatching(/Omitted 1 internal link/u)]
+      }
+    })
+  })
+
   test('writes a real visual PPTX from rendered PNG pages and presenter notes', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/project',

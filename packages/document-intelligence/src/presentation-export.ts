@@ -21,7 +21,19 @@ export interface PresentationLinkElement {
   url: string
 }
 
-export type PresentationEditableElement = PresentationTextElement | PresentationLinkElement
+export interface PresentationSlideLinkElement {
+  kind: 'slideLink'
+  x: number
+  y: number
+  width: number
+  height: number
+  pageIndex: number
+}
+
+export type PresentationEditableElement =
+  | PresentationTextElement
+  | PresentationLinkElement
+  | PresentationSlideLinkElement
 
 export interface PresentationPageModel {
   pageIndex: number

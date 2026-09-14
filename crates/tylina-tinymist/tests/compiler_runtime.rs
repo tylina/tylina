@@ -220,6 +220,49 @@ $ alpha + beta $
 }
 
 #[test]
+fn resolves_real_typst_internal_links_to_presentation_pages() {
+    let mut runtime = CompilerRuntime::with_environment(environment());
+    let source = r#"
+#set page(width: 240pt, height: 135pt, margin: 12pt)
+= First <first>
+#link(<second>)[Next by label]
+#link((page: 2, x: 0pt, y: 0pt))[Next by position]
+#pagebreak()
+= Second <second>
+#link(<first>)[Back]
+"#;
+    let response = request(
+        &mut runtime,
+        1,
+        source,
+        json!({ "kind": "compilePresentationModel" }),
+    );
+    let model = &response["result"]["presentationExportModel"];
+
+    assert_eq!(
+        model["pages"].as_array().map(Vec::len),
+        Some(2),
+        "{response}"
+    );
+    let first = model["pages"][0]["elements"].as_array().unwrap();
+    let second = model["pages"][1]["elements"].as_array().unwrap();
+    assert!(
+        first
+            .iter()
+            .filter(|element| { element["kind"] == "slideLink" && element["pageIndex"] == 1 })
+            .count()
+            >= 2,
+        "{response}"
+    );
+    assert!(
+        second
+            .iter()
+            .any(|element| { element["kind"] == "slideLink" && element["pageIndex"] == 0 }),
+        "{response}"
+    );
+}
+
+#[test]
 fn bibliography_file_inspection_uses_the_biblatex_parser_without_compiling_typst() {
     let mut runtime = CompilerRuntime::with_environment(environment());
     let response = request(

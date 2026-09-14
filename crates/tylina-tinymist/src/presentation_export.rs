@@ -67,6 +67,13 @@ pub enum PresentationEditableElement {
         height: f64,
         url: String,
     },
+    SlideLink {
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
+        page_index: usize,
+    },
 }
 
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -128,6 +135,15 @@ impl CompiledMappingSnapshot {
                 &page.frame,
                 Transform::identity(),
                 false,
+                &|destination| match destination {
+                    Destination::Position(position) => Some(position.page.get() - 1),
+                    Destination::Location(location) => document
+                        .introspector()
+                        .position(*location)
+                        .map(|position| position.page.get() - 1),
+                    Destination::Url(_) => None,
+                },
+                document.pages().len(),
                 &mut extraction,
                 &mut element_count,
             );
@@ -205,6 +221,8 @@ fn filter_frame_for_presentation(
     frame: &Frame,
     transform: Transform,
     clipped: bool,
+    resolve_internal_page: &impl Fn(&Destination) -> Option<usize>,
+    page_count: usize,
     extraction: &mut PageExtraction,
     element_count: &mut usize,
 ) -> Frame {
@@ -223,6 +241,8 @@ fn filter_frame_for_presentation(
                     &group.frame,
                     child_transform,
                     clipped || group.clip.is_some(),
+                    resolve_internal_page,
+                    page_count,
                     extraction,
                     element_count,
                 );
@@ -253,20 +273,40 @@ fn filter_frame_for_presentation(
                     }
                 }
             }
-            FrameItem::Link(Destination::Url(url), size)
+            FrameItem::Link(destination, size)
                 if !clipped
                     && axis_aligned_positive(transform)
                     && *element_count < MAX_PRESENTATION_ELEMENTS =>
             {
-                if let Some(element) = editable_link_element(
-                    url.to_string(),
-                    *position,
-                    *size,
-                    transform,
-                    extraction.page_size,
-                ) {
-                    extraction.elements.push(element);
-                    *element_count += 1;
+                if let Some(bounds) =
+                    editable_link_bounds(*position, *size, transform, extraction.page_size)
+                {
+                    let element = match destination {
+                        Destination::Url(url) => Some(PresentationEditableElement::Link {
+                            x: bounds.x,
+                            y: bounds.y,
+                            width: bounds.width,
+                            height: bounds.height,
+                            url: url.to_string(),
+                        }),
+                        Destination::Position(_) | Destination::Location(_) => {
+                            resolve_internal_page(destination)
+                                .filter(|page_index| *page_index < page_count)
+                                .map(|page_index| PresentationEditableElement::SlideLink {
+                                    x: bounds.x,
+                                    y: bounds.y,
+                                    width: bounds.width,
+                                    height: bounds.height,
+                                    page_index,
+                                })
+                        }
+                    };
+                    if let Some(element) = element {
+                        extraction.elements.push(element);
+                        *element_count += 1;
+                    } else {
+                        background.push(*position, item.clone());
+                    }
                 } else {
                     background.push(*position, item.clone());
                 }
@@ -341,24 +381,29 @@ fn editable_text_element(
     })
 }
 
-fn editable_link_element(
-    url: String,
+struct EditableBounds {
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+}
+
+fn editable_link_bounds(
     position: Point,
     size: Size,
     transform: Transform,
     page_size: Size,
-) -> Option<PresentationEditableElement> {
+) -> Option<EditableBounds> {
     let origin = position.transform_inf(transform);
     let x = origin.x.to_pt();
     let y = origin.y.to_pt();
     let width = size.x.to_pt() * transform.sx.get();
     let height = size.y.to_pt() * transform.sy.get();
-    valid_page_bounds(x, y, width, height, page_size).then_some(PresentationEditableElement::Link {
+    valid_page_bounds(x, y, width, height, page_size).then_some(EditableBounds {
         x,
         y,
         width,
         height,
-        url,
     })
 }
 

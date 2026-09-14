@@ -51,6 +51,7 @@ describe('portable PPTX export', () => {
     expect(result).toMatchObject({
       pageCount: 2,
       editableTextCount: 0,
+      editableLinkCount: 0,
       fallbackTextCount: 0
     })
   })
@@ -82,8 +83,23 @@ describe('portable PPTX export', () => {
           width: 420,
           height: 48,
           url: 'https://example.com/evidence'
+        }, {
+          kind: 'slideLink',
+          x: 72,
+          y: 110,
+          width: 160,
+          height: 30,
+          pageIndex: 1
         }],
         fallbackTextCount: 1
+      }, {
+        pageIndex: 1,
+        width: 960,
+        height: 540,
+        nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"/>',
+        nonTextPngBase64: PNG_1X1,
+        elements: [],
+        fallbackTextCount: 0
       }],
       fonts: ['Arial'],
       editableTextCount: 1,
@@ -106,9 +122,14 @@ describe('portable PPTX export', () => {
     expect(strFromU8(files['ppt/slides/_rels/slide1.xml.rels'])).toContain(
       'https://example.com/evidence'
     )
+    expect(slide).toContain('ppaction://hlinksldjump')
+    expect(strFromU8(files['ppt/slides/_rels/slide1.xml.rels'])).toContain(
+      'Target="slide2.xml"'
+    )
     expect(result).toMatchObject({
-      pageCount: 1,
+      pageCount: 2,
       editableTextCount: 1,
+      editableLinkCount: 2,
       fallbackTextCount: 1,
       warnings: model.warnings
     })
@@ -122,5 +143,34 @@ describe('portable PPTX export', () => {
         { pageIndex: 1, width: 720, height: 540, pngBase64: PNG_1X1 }
       ]
     })).rejects.toThrow('same page size')
+  })
+
+  test('omits internal links whose target slide is outside the exported page set', async () => {
+    const result = await createEditablePptx({
+      title: 'Selected page',
+      model: {
+        pages: [{
+          pageIndex: 3,
+          width: 960,
+          height: 540,
+          nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"/>',
+          nonTextPngBase64: PNG_1X1,
+          elements: [{
+            kind: 'slideLink', x: 10, y: 10, width: 100, height: 30, pageIndex: 4
+          }],
+          fallbackTextCount: 0
+        }],
+        fonts: [],
+        editableTextCount: 0,
+        fallbackTextCount: 0,
+        warnings: []
+      }
+    })
+    const files = unzipSync(result.bytes)
+
+    expect(strFromU8(files['ppt/slides/slide1.xml'])).not.toContain('hlinksldjump')
+    expect(result.warnings).toEqual([
+      'Omitted 1 internal link(s) whose target pages are not included in this PPTX.'
+    ])
   })
 })
