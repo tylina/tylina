@@ -244,10 +244,12 @@ Document-only 与 Split 右侧必须共享同一套点击、输入、IME、方�
    对已有 source-backed selection 再双击时，同样用该 exact selection 打开 Lens。
    普通未选文本的第一次双击仍只选择单词，不把正文强制升级为外层结构。
 3. 目标是不可见源码，就打开局部 Lens；只有完整落在文件开头连续 prefix 内的 Lens edit entry
-   改由 Preamble Area 持有。普通 pointer 单击 leading prefix 时先保留 Document selection，
-   并用 non-modal 提示询问是否打开 Preamble；提示不能夺取键盘焦点。
-   用户确认、按 Enter、直接输入、显式打开或用方向键进入时，
-   才把编辑 ownership 交给 Preamble。
+   改由 Preamble Area 持有。普通 pointer 单击或方向键导航请求进入 leading prefix 时，
+   先保留当前 Document selection，并用 non-modal 提示询问是否打开 Preamble；
+   提示不能夺取键盘焦点。用户确认提示、在已有 Preamble-owned range 上按 Enter 或直接输入、
+   或使用显式入口时，才把 editing ownership 交给 Preamble。
+   方向键导航提示出现后继续输入，应取消该导航请求并在原 Document selection 编辑；
+   不能把输入当成确认提示。
    Preamble 内仍可映射的 text caret 和 structure selection 保持正常 Document 交互，
    structure selection 仅在 Enter 进入源码编辑时切换到 Preamble。
 4. 范围太长、跨文件或需要自由源码操作时，进入 Split 并定位到对应 source range。
@@ -255,15 +257,18 @@ Document-only 与 Split 右侧必须共享同一套点击、输入、IME、方�
 Preamble Area 面向中文用户称为“前导源码区”；
 显式入口位于“显示 → 显示/隐藏前导源码区”，
 快捷键为 `Cmd/Ctrl+P`。若非空文档第一行从 offset 0 就是 visual/coarse content，显式入口或
-第一行 Up 只在本次 Preamble local draft 中加入临时 leading line；未输入就退出时 canonical source
-和 history 始终不变。编辑期间持续编译完整 draft 并保留最近成功版本；
+第一行 Up 经用户确认后，只在本次 Preamble local draft 中加入临时 leading line；
+未输入就退出时 canonical source 和 history 始终不变。
+编辑期间持续编译完整 draft 并保留最近成功版本；
 正常离开只把最近成功版本
 作为一次 canonical transaction，当前失败版本自动丢弃，Escape 丢弃整个会话。
 不能凭“源码以空行开头”删除用户原本存在的空行，也不显示无法稳定编辑的零宽浮层。
 
-空文档或其它 Preamble-owned caret 输入 `#`、`$`、`@` 时，不弹出悬浮 Lens；触发字符与 selection
-先进入 Preamble local draft，数学触发仍保留成对 marker 与中间 caret。
-该行为来自 Lens source-edit entry 的统一 ownership 分流，不为单个字符建立 UI 特判。
+文件还没有 Preamble 内容，或折叠 caret 精确位于 `prefix.end` 的正文边界时，
+新的触发输入属于 Document；`#`、`$`、`@` 分别打开对应的局部 Lens，
+数学触发保留成对 marker 与中间 caret。
+只有折叠 caret 严格位于已有 leading prefix 内部时，触发输入才进入 Preamble local draft。
+该分流只依据 provider prefix 与 source range，不为单个字符建立 UI 特判。
 
 不能可靠完成时，应保留反馈并明确限制，不用假 caret、假 selection、常驻按钮或自动切模式伪装成可用。
 

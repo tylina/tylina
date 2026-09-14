@@ -1719,7 +1719,8 @@ Document Preamble Area 使用独立 provider query，在 exact canonical workspa
 offset 0 到首个 visible/coarse target 的连续 syntax-backed leading range。
 `DocumentTarget.kind === invisibleSource` 只回答单个 target，不能由前端反复 probe 后拼出 leading
 range；只有完整 target range 已由 provider range 持有时，原 Lens source-edit entry 才能切换为
-Preamble。
+Preamble。带 initial replacement 的折叠 source edit 若精确位于 `prefix.end`，归 Document Lens
+所有；只有严格位于非空 prefix 内部时才由 Preamble 接管。
 
 Preamble 打开后创建 session-local full-file Monaco model；tracked leading range 限制可见和可编辑范围，
 隐藏 suffix 只提供 Typst/LSP 上下文。Draft content、selection 与 local undo stack 不进入 repository、
@@ -1733,9 +1734,13 @@ canonical WorkspaceEdit。Escape 丢弃整个 session。Preamble active 时应�
 symbol、bibliography、Quiver 与其它纯文本工具都路由到 active transient Monaco，不能落入 repository。
 图片或其它 resource action 在 Preamble 具备联合 draft transaction 前必须拒绝。
 
-真实 leading blank 已属于非空 provider range，Up 直接打开。只有非空文件的 provider range 为
-`[0, 0)` 时，显式命令和第一行 Up 才在 local draft 中加入当前 Monaco EOL；未输入退出时 canonical
-source/history 从未改变。Preamble 显隐、active surface 和同步导航 ref 必须在同一转换中更新，
+普通 pointer 或方向键请求进入 leading prefix 时，controller 保存原 Document selection、目标 range
+与准确 opening action，并先显示不抢焦点的确认提示；selection、workspace 或 source revision 改变时
+丢弃请求。方向键提示期间的新输入先取消请求，再走原 Document input pipeline；
+pointer feedback 提示中的直接输入仍可确认当前 source-backed target。显式命令仍可直接打开。
+只有非空文件的 provider range 为 `[0, 0)` 时，确认第一行 Up
+或执行显式命令才在 local draft 中加入当前 Monaco EOL；未输入退出时 canonical source/history
+从未改变。Preamble 显隐、active surface 和同步导航 ref 必须在同一转换中更新，
 不能让 React commit 前的旧状态吞掉边界方向键。
 文件中段、页间与 suffix invisible source 仍由 Lens
 持有。

@@ -342,7 +342,10 @@ rendered boxes 后才能把 node exact range 交给 Lens；invisible、无几何
 
 ### Text caret
 
-Provider 能证明当前位置属于可直接编辑文本，并返回 exact rendered position。Caret 位置与高度来自真实 glyph/text geometry。
+Provider 能证明当前位置属于可直接编辑文本，并返回 exact rendered position。
+Caret 位置与高度来自真实 glyph/text geometry。`Markup` 直属的 `Escape` syntax node
+把 token 起点和内部 offset 投影到可见 glyph 起点，把 node 终点投影到 glyph 终点；
+不能按 source token 长度插值，也不能让最近 span fallback 把终点放回 glyph 前方。
 
 Styled container 内的普通文本仍是 text caret，
 例如 table cell、figure caption、theorem body 或 showybox body。
@@ -448,9 +451,10 @@ provider 排除它并在允许文件的真实 rendered geometry 中继续求最�
   URL 交给系统打开，内部 `Position/Location` 使用编译产物解析出的 physical page position 滚动或切换 Slides page，不改变 canonical selection。
   链接命中必须遵守真实 group transform 与 clip，不能读取 SVG `<a>`、解析 `#link` 源码、匹配可见文字或让普通单击触发导航；
 - non-text visible hit: structure selection；
-- provider-confirmed invisible affordance: 普通位置打开 Lens；leading prefix 的普通 pointer 单击保留
-  source-backed selection，并显示不夺焦点的 Preamble 确认提示；
-  确认、Enter、直接输入、显式入口或方向键进入才打开 Preamble Area；
+- provider-confirmed invisible affordance: 普通位置打开 Lens；leading prefix 的普通 pointer 单击或
+  方向键导航请求保留 source-backed selection，并显示不夺焦点的 Preamble 确认提示；
+  用户确认提示、在已有 Preamble-owned range 上按 Enter 或直接输入、或使用显式入口时，
+  才打开 Preamble Area；
 - Document 空白: 普通单击请求同一 physical page 上最近的 provider-backed rendered target，不直接把坐标换算成任意 source offset。
   Provider 先按点击点到真实渲染边界的垂直距离选择最近 visual row，再在同一 row 内按二维距离选择 target；
   text glyph 落到最近 caret edge，带真实 span 的 shape/image 等非文本输出继续交给统一 semantic point target，因此可以选择完整 visible structure，
@@ -782,7 +786,8 @@ provider 必须保持安全字面 source，不能按距离猜测配对。
 
 ### Invisible source
 
-方向键从第一个 visible/coarse target 向左或向上进入 leading prefix 时打开 Preamble Area；
+方向键从第一个 visible/coarse target 向左或向上请求进入 leading prefix 时，
+先保留当前 Document selection 并提示；用户确认后才打开 Preamble Area；
 其它 visible target 边界遇到 invisible segment 时打开 Lens。
 Lens 内方向键先编辑源码；到边界再次向外时执行 finish，并从 invisible range 外侧继续解析 Document target，不能立刻重开同一段。
 Preamble Area 在末端按 Right 或末行按 Down 回到第一个 Document target 并关闭。
@@ -1297,14 +1302,20 @@ text caret 仍是普通 Document 文本编辑；visible structure 仍先显示�
 source edit 时，才改为展开 Preamble。分流同时依据 provider target kind 与完整 target range，
 不能只因 candidate offset 落入 leading range 就截走 text 或 structure selection。
 
-Preamble-owned caret 输入 `#`、`$`、`@` 等 Lens trigger 时，同一个 source-edit surface resolver
-把初始 replacement 与相对 selection 写入 local draft，再聚焦 Preamble；例如空文档 `#` 得到
-`#|`，`$` 得到 `$|$`。不能吞掉触发字符，也不能提前写 canonical source/history。
+折叠 caret 严格位于已有 leading prefix 内部时，`#`、`$`、`@` 等 Lens trigger 由同一个
+source-edit surface resolver 把初始 replacement 与相对 selection 写入 Preamble local draft。
+若文件没有 Preamble 内容，或 caret 精确位于 `prefix.end` 的正文边界，resolver 必须拒绝接管，
+让 Document 打开对应局部 Lens；`$` 得到 `$|$`。该规则不能检查触发字符，
+也不能吞掉输入或提前写 canonical source/history。
 
 从第一个 Document target 按 Left/Up 且 provider 解析到 Preamble-owned invisible/coarse target 时，
-Preamble Area 展开并聚焦对应 source offset；第一条 source 行按 Up 与显式命令走同一条路径。
-Provider 已返回真实 leading blank range 时直接打开。若非空文件的 range 为 `[0, 0)`，只在 local
-draft 中加入当前 Monaco EOL 作为临时 leading line；未输入退出时原文和 history 从未改变。
+先保留当前 Document selection，并显示不抢焦点的确认提示；用户确认后，Preamble Area 才展开并
+聚焦请求的准确 source offset。第一条 source 行按 Up 也先提示，显式命令仍可直接打开。
+提示期间继续输入或开始 IME composition 会取消导航请求，并在原 Document selection 编辑；
+不能把输入当成确认。
+Provider 已返回的真实 leading blank range 遵循相同提示规则。若非空文件的 range 为 `[0, 0)`，
+确认后只在 local draft 中加入当前 Monaco EOL 作为临时 leading line；
+未输入退出时原文和 history 从未改变。
 未修改的会话直接返回 canonical Document，不等待临时 leading line 的 preview 编译。
 
 在 Preamble 末端按 Right，或在最后一行按 Down，从 canonical leading boundary 恢复正常 Document
