@@ -33,6 +33,7 @@ import { GettingStarted } from './getting-started'
 import { SuggestionNotices } from './suggestion-notice'
 import { ExternalEditTransitionStatus } from '../workspace/external-edit-transition-status'
 import { MainlessSourceSurface } from '../workspace/mainless-source-surface'
+import { DocumentPreambleOpenSuggestion } from '../document/preamble-area/open-suggestion'
 
 export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Element {
   const host = useEditorHost()
@@ -40,7 +41,7 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
     workspaceEntryIssue, dismissWorkspaceEntryIssue,
     activeWorkspaceTitle, applicationUpdate, applyPersistedWorkspaceOpenResult, browsingWorkspaceRecord,
     clipboardController, colorThemePreference, contentImportApi,
-    document, documentIntelligence, documentPane,
+    document, documentIntelligence, documentPane, documentPreambleArea,
     documentSourceCommandsRef, editorSettings, editorSourceRuntimeRef,
     editorState, editorStateRef, editorTools,
     exportApi, exportController, handleCopyWorkspacePath,
@@ -309,6 +310,11 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
         onKeepCurrentChanges={() => void handleKeepCurrentConflictVersion()}
       />
       <SuggestionNotices>
+        <DocumentPreambleOpenSuggestion
+          visible={Boolean(documentPreambleArea.pendingOpenPrompt)}
+          onOpen={documentPreambleArea.confirmOpenPrompt}
+          onStay={documentPreambleArea.dismissOpenPrompt}
+        />
         {workspaceSessionSurfaceKind === 'editor' ? <GettingStarted locale={locale}
           onWorkspace={host?.workspaceNavigation === false ? undefined : () => setWorkspaceSidebarCollapsed(false)}
           onTemplates={templateGallery ? () => {

@@ -14,6 +14,7 @@ import { CHROME_ZH } from './locale-chrome'
 import { WORKSPACE_COLLECTIONS_ZH } from './locale-workspace-collections'
 import { FONT_WORKFLOWS_ZH } from './locale-document-tools'
 import { BIBLIOGRAPHY_ZH } from './locale-bibliography'
+import { PREAMBLE_ZH } from './locale-preamble'
 
 export const zh: Record<TranslationKey, string> = {
   ...ENGINE_OPERATIONS_ZH,
@@ -65,7 +66,7 @@ export const zh: Record<TranslationKey, string> = {
   'externalEdit.adding': '正在加入新内容…',
   'externalEdit.typing': '正在输入新内容…',
   ...SLIDES_ZH,
-  'menu.preambleArea': '显示/隐藏前导源码区',
+  ...PREAMBLE_ZH,
   'menu.appearance': '外观',
   'menu.language': '语言', 'menu.whitespace': '空白提示',
   'menu.blockControls': '块控件',

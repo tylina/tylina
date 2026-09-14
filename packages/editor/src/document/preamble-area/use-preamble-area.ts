@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
+import type {
+  Dispatch,
+  KeyboardEvent as ReactKeyboardEvent,
+  MutableRefObject,
+  SetStateAction
+} from 'react'
 import type { DocumentTarget, SourceRange } from '@tylina/document-intelligence'
 
 import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import type { MonacoWorkspaceSourceRepository } from '../../editor/source-repository/monaco-workspace-source-repository'
 import { projectWorkspaceSourceSnapshot } from '../../editor/source-repository/editor-state-projection'
 import type { SourceEditSurfaceRequest } from '../../editor/source-edit-surface'
+import { cloneSourceRange, isSameSourceRange } from '../../editor/source-range'
 import { DocumentPreambleInputModel } from './input-model'
 import {
   activateDocumentEditingSurface,
@@ -58,11 +64,21 @@ interface PreambleDraftSession {
   lastSuccessful: SuccessfulPreambleDraft
 }
 
+interface PendingPreambleOpenPrompt {
+  range: SourceRange
+  rootPath: string
+  sourceRevision: number
+}
+
 export interface DocumentPreambleAreaController {
   inputModel: DocumentPreambleInputModel | null
   hasSession(): boolean
+  hasPendingOpenPrompt(): boolean
   insertText(text: string): boolean
+  insertPendingOpenText(text: string): boolean
+  handleOpenPromptKeyDown(event: ReactKeyboardEvent<HTMLElement>): boolean
   range: SourceRange | null
+  pendingOpenPrompt: SourceRange | null
   draftSource: string | null
   sessionId: number | null
   visible: boolean
@@ -78,6 +94,8 @@ export interface DocumentPreambleAreaController {
     target: DocumentTarget | null
   ): boolean
   openForSourceEdit(request: SourceEditSurfaceRequest): boolean
+  confirmOpenPrompt(): boolean
+  dismissOpenPrompt(): void
   activate(selection: SourceSelection): void
   changeDraft(source: string, endOffset: number, selection: SourceSelection): void
   requestFocus(): void
@@ -106,11 +124,20 @@ export function useDocumentPreambleArea({
   const [focusRequest, setFocusRequest] = useState(0)
   const [documentFocusRequest, setDocumentFocusRequest] = useState(0)
   const [pendingFinish, setPendingFinish] = useState(false)
+  const [pendingOpenPrompt, setPendingOpenPrompt] =
+    useState<PendingPreambleOpenPrompt | null>(null)
   const sessionSequenceRef = useRef(0)
   const canonicalRangeRef = useRef(canonicalRange)
   const sessionRef = useRef(session)
+  const pendingOpenPromptRef = useRef(pendingOpenPrompt)
   canonicalRangeRef.current = canonicalRange
   sessionRef.current = session
+  pendingOpenPromptRef.current = pendingOpenPrompt
+
+  const updatePendingOpenPrompt = useCallback((next: PendingPreambleOpenPrompt | null): void => {
+    pendingOpenPromptRef.current = next
+    setPendingOpenPrompt(next)
+  }, [])
 
   const updateState = useCallback((update: (current: EditorState) => EditorState): void => {
     setState((current) => {
@@ -125,7 +152,8 @@ export function useDocumentPreambleArea({
     sessionRef.current = null
     setSession(null)
     setPendingFinish(false)
-  }, [])
+    updatePendingOpenPrompt(null)
+  }, [updatePendingOpenPrompt])
 
   useEffect(() => () => { sessionRef.current?.inputModel.dispose() }, [])
 
@@ -245,10 +273,11 @@ export function useDocumentPreambleArea({
         selection: clampSelection(requested, prefix.end.offset)
       }
     }
+    updatePendingOpenPrompt(null)
     applySession(nextSession)
     setFocusRequest((request) => request + 1)
     return true
-  }, [applySession, available, repository, stateRef])
+  }, [applySession, available, repository, stateRef, updatePendingOpenPrompt])
 
   const finishSession = useCallback((): void => {
     const active = sessionRef.current
@@ -337,7 +366,7 @@ export function useDocumentPreambleArea({
     setPendingFinish(true)
   }, [finishSession, stateRef])
 
-  const cancel = useCallback((): void => {
+  const cancelSession = useCallback((): void => {
     const active = sessionRef.current
     if (!active) return
     discardSession(active)
@@ -349,9 +378,9 @@ export function useDocumentPreambleArea({
     if (state.workspace.rootPath !== active.rootPath ||
         state.workspace.mainFilePath !== active.filePath ||
         state.workspace.sourceRevision !== active.sourceRevision) {
-      cancel()
+      cancelSession()
     }
-  }, [cancel, state.workspace.mainFilePath, state.workspace.rootPath,
+  }, [cancelSession, state.workspace.mainFilePath, state.workspace.rootPath,
     state.workspace.sourceRevision, stateRef])
 
   useEffect(() => {
@@ -417,6 +446,89 @@ export function useDocumentPreambleArea({
     state.preview.snapshot.sourceRevision, state.workspace.mainFilePath,
     state.workspace.sourceRevision, state.preamblePreview?.draftRevision, stateRef])
 
+  useEffect(() => {
+    const pending = pendingOpenPromptRef.current
+    if (!pending) return
+    const prefix = canonicalRangeRef.current
+    if (
+      !available ||
+      state.activeEditingSurface !== 'document' ||
+      state.workspace.rootPath !== pending.rootPath ||
+      state.workspace.sourceRevision !== pending.sourceRevision ||
+      !isSameSourceRange(state.selectedSourceRange, pending.range) ||
+      !prefix ||
+      !isSourceRangeWithinDocumentPrefixEditingRange(pending.range, prefix)
+    ) {
+      updatePendingOpenPrompt(null)
+    }
+  }, [
+    available,
+    canonicalRange,
+    state.activeEditingSurface,
+    state.selectedSourceRange,
+    state.workspace.rootPath,
+    state.workspace.sourceRevision,
+    updatePendingOpenPrompt
+  ])
+
+  const confirmOpenPrompt = useCallback((): boolean => {
+    const pending = pendingOpenPromptRef.current
+    const prefix = canonicalRangeRef.current
+    const current = stateRef.current
+    if (!pending) return false
+    if (
+      !prefix ||
+      !available ||
+      current.activeEditingSurface !== 'document' ||
+      current.workspace.rootPath !== pending.rootPath ||
+      current.workspace.sourceRevision !== pending.sourceRevision ||
+      !isSameSourceRange(current.selectedSourceRange, pending.range) ||
+      !isSourceRangeWithinDocumentPrefixEditingRange(pending.range, prefix)
+    ) {
+      updatePendingOpenPrompt(null)
+      return false
+    }
+
+    updatePendingOpenPrompt(null)
+    return openSession(prefix, {
+      selection: {
+        start: pending.range.start.offset,
+        end: pending.range.end.offset
+      }
+    })
+  }, [available, openSession, stateRef, updatePendingOpenPrompt])
+
+  const dismissOpenPrompt = useCallback((): void => {
+    if (!pendingOpenPromptRef.current) return
+    updatePendingOpenPrompt(null)
+    setDocumentFocusRequest((request) => request + 1)
+  }, [updatePendingOpenPrompt])
+
+  const insertPendingOpenText = useCallback((text: string): boolean => {
+    if (!text || !pendingOpenPromptRef.current || !confirmOpenPrompt()) return false
+    return sessionRef.current?.inputModel.insertText(text) ?? false
+  }, [confirmOpenPrompt])
+
+  const handleOpenPromptKeyDown = useCallback((
+    event: ReactKeyboardEvent<HTMLElement>
+  ): boolean => {
+    if (!pendingOpenPromptRef.current) return false
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      dismissOpenPrompt()
+      return true
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      confirmOpenPrompt()
+      return true
+    }
+    if (event.key.length !== 1 || event.altKey || event.ctrlKey || event.metaKey) return false
+    event.preventDefault()
+    insertPendingOpenText(event.key)
+    return true
+  }, [confirmOpenPrompt, dismissOpenPrompt, insertPendingOpenText])
+
   function changeDraft(source: string, endOffset: number, selection: SourceSelection): void {
     const active = sessionRef.current
     if (!active) return
@@ -443,16 +555,21 @@ export function useDocumentPreambleArea({
   return {
     inputModel: session?.inputModel ?? null,
     hasSession: () => sessionRef.current !== null,
+    hasPendingOpenPrompt: () => pendingOpenPromptRef.current !== null,
     insertText: (text) => sessionRef.current?.inputModel.insertText(text) ?? false,
+    insertPendingOpenText,
+    handleOpenPromptKeyDown,
     range: session?.draftRange ?? (
       canonicalRange?.filePath === state.workspace.mainFilePath ? canonicalRange : null
     ),
+    pendingOpenPrompt: pendingOpenPrompt?.range ?? null,
     draftSource: session?.draftSource ?? null,
     sessionId: session?.id ?? null,
     visible: session !== null,
     focusRequest,
     documentFocusRequest,
     toggle() {
+      updatePendingOpenPrompt(null)
       if (sessionRef.current) requestFinish()
       else {
         const prefix = canonicalRangeRef.current
@@ -464,12 +581,14 @@ export function useDocumentPreambleArea({
       if (!prefix || !shouldOpenDocumentPrefixForBoundaryMove({
         candidate, direction, prefix
       })) return false
+      updatePendingOpenPrompt(null)
       return openSession(prefix, { temporaryOpening: true })
     },
     openForDocumentMove(candidate, target) {
       const prefix = canonicalRangeRef.current
       if (!prefix || !isSourceRangeInsideDocumentPrefix(candidate, prefix) ||
           !shouldOpenDocumentPrefixForTarget(target, prefix)) return false
+      updatePendingOpenPrompt(null)
       return openSession(prefix, {
         selection: { start: candidate.start.offset, end: candidate.start.offset }
       })
@@ -479,6 +598,18 @@ export function useDocumentPreambleArea({
       if (!prefix || !isSourceRangeWithinDocumentPrefixEditingRange(
         request.range, prefix
       )) return false
+      if (request.activation === 'automatic-document-feedback') {
+        const current = stateRef.current
+        if (!available || current.activeEditingSurface !== 'document' ||
+            !isSameSourceRange(current.selectedSourceRange, request.range)) return false
+        updatePendingOpenPrompt({
+          range: cloneSourceRange(request.range),
+          rootPath: current.workspace.rootPath,
+          sourceRevision: current.workspace.sourceRevision
+        })
+        return true
+      }
+      updatePendingOpenPrompt(null)
       return openSession(prefix, request.initialEdit
         ? {
             initialEdit: {
@@ -497,6 +628,8 @@ export function useDocumentPreambleArea({
             }
           })
     },
+    confirmOpenPrompt,
+    dismissOpenPrompt,
     activate(selection) {
       const active = sessionRef.current
       if (!active) return
@@ -524,13 +657,17 @@ export function useDocumentPreambleArea({
     },
     exitToDocument() { requestFinish() },
     activateDocument() {
+      updatePendingOpenPrompt(null)
       if (sessionRef.current) {
         requestFinish()
         return
       }
       updateState(activateDocumentEditingSurface)
     },
-    cancel
+    cancel() {
+      if (sessionRef.current) cancelSession()
+      else dismissOpenPrompt()
+    }
   }
 }
 

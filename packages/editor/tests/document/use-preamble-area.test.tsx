@@ -2,6 +2,7 @@
 
 import { act, useRef, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
@@ -39,6 +40,122 @@ afterEach(() => {
 })
 
 describe('Document Preamble Area controller', () => {
+  test('defers automatic Document feedback until the user confirms Preamble', async () => {
+    const prefixSource = '#set text(size: 10pt)\n'
+    const source = `${prefixSource}= Introduction\n`
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    const prefix = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: 0, end: prefixSource.length }
+    })!
+    const state = applySelectedSourceRange(rendered, prefix)
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+    const mounted = await renderController({ state, prefix })
+
+    act(() => {
+      expect(mounted.getController().openForSourceEdit({
+        range: prefix,
+        activation: 'automatic-document-feedback'
+      })).toBe(true)
+    })
+
+    expect(mounted.getController().pendingOpenPrompt).toEqual(prefix)
+    expect(mounted.getController().hasSession()).toBe(false)
+    expect(mounted.getController().visible).toBe(false)
+    expect(mounted.getState().activeEditingSurface).toBe('document')
+
+    act(() => {
+      expect(mounted.getController().confirmOpenPrompt()).toBe(true)
+    })
+
+    expect(mounted.getController().pendingOpenPrompt).toBeNull()
+    expect(mounted.getController().visible).toBe(true)
+    expect(mounted.getState().activeEditingSurface).toBe('preamble')
+  })
+
+  test('dismisses a stale automatic Preamble prompt without changing the source', async () => {
+    const prefixSource = '#set text(size: 10pt)\n'
+    const source = `${prefixSource}= Introduction\n`
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    const prefix = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: 0, end: prefixSource.length }
+    })!
+    const body = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: source.indexOf('Introduction'), end: source.indexOf('Introduction') }
+    })!
+    const state = applySelectedSourceRange(rendered, prefix)
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+    const mounted = await renderController({ state, prefix })
+
+    act(() => {
+      mounted.getController().openForSourceEdit({
+        range: prefix,
+        activation: 'automatic-document-feedback'
+      })
+      mounted.setState((current) => applySelectedSourceRange(current, body))
+    })
+    await act(async () => { await Promise.resolve() })
+
+    expect(mounted.getController().pendingOpenPrompt).toBeNull()
+    expect(mounted.getController().hasSession()).toBe(false)
+    expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
+  })
+
+  test('hands typed text from the prompt into a Preamble draft without touching canonical source', async () => {
+    const prefixSource = '#set text(size: 10pt)\n'
+    const source = `${prefixSource}= Introduction\n`
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    const prefix = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: 0, end: prefixSource.length }
+    })!
+    const state = applySelectedSourceRange(rendered, prefix)
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+    const mounted = await renderController({ state, prefix })
+
+    act(() => {
+      mounted.getController().openForSourceEdit({
+        range: prefix,
+        activation: 'automatic-document-feedback'
+      })
+      const arrowPreventDefault = vi.fn()
+      expect(mounted.getController().handleOpenPromptKeyDown({
+        key: 'ArrowRight', altKey: false, ctrlKey: false, metaKey: false,
+        preventDefault: arrowPreventDefault
+      } as unknown as ReactKeyboardEvent<HTMLElement>)).toBe(false)
+      expect(arrowPreventDefault).not.toHaveBeenCalled()
+      const textPreventDefault = vi.fn()
+      expect(mounted.getController().handleOpenPromptKeyDown({
+        key: 'X', altKey: false, ctrlKey: false, metaKey: false,
+        preventDefault: textPreventDefault
+      } as unknown as ReactKeyboardEvent<HTMLElement>)).toBe(true)
+      expect(textPreventDefault).toHaveBeenCalledTimes(1)
+    })
+
+    expect(mounted.getController().pendingOpenPrompt).toBeNull()
+    expect(mounted.getController().inputModel?.model.getValue()).toBe('X\n= Introduction\n')
+    expect(mounted.getState().activeEditingSurface).toBe('preamble')
+    expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
+  })
+
   test('queries Prefix only after external animation returns to the canonical preview', async () => {
     const source = '#let title = "Hello"\n= #title'
     const pages = [{ pageIndex: 0, pageSize: { width: 595, height: 842 },

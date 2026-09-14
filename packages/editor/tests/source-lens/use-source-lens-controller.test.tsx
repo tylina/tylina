@@ -617,7 +617,10 @@ describe('source lens controller finish lifecycle', () => {
     await renderHarness(initialState)
 
     expect(openDocumentPreambleForSourceEdit).toHaveBeenCalledWith(
-      { range: createSourceRangeForOffsets(initialState, 0, end) }
+      {
+        range: createSourceRangeForOffsets(initialState, 0, end),
+        activation: 'automatic-document-feedback'
+      }
     )
     expect(harness?.controller.sourceLensDraft).toBeNull()
   })

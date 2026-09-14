@@ -33,6 +33,16 @@ describe('host source navigation', () => {
     expect(local).toHaveBeenCalledExactlyOnceWith(request)
   })
 
+  test('offers automatic Document feedback to the local surface before host navigation', () => {
+    const open = vi.fn()
+    const local = vi.fn(() => true)
+    const request = { range, activation: 'automatic-document-feedback' as const }
+
+    expect(createHostSourceSurfaceResolver({ open }, local)(request)).toBe(true)
+    expect(local).toHaveBeenCalledExactlyOnceWith(request)
+    expect(open).not.toHaveBeenCalled()
+  })
+
   test('preserves local resolver acceptance and rejection when the host owns no source editor', () => {
     const local = vi.fn(() => false)
     const resolve = createHostSourceSurfaceResolver(undefined, local)

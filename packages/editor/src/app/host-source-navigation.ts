@@ -1,12 +1,18 @@
 import type { SourceNavigationApi } from '@tylina/editor-host/source-navigation'
 import type { SourceEditSurfaceResolver } from '../editor/source-edit-surface'
 
-/** Explicit source navigation belongs to the host; pending typed edits stay in the editor. */
+/** Preamble feedback gets first refusal; host navigation never steals pending typed edits. */
 export function createHostSourceSurfaceResolver(
   sourceNavigation: SourceNavigationApi | undefined,
   resolveEditorSurface: SourceEditSurfaceResolver
 ): SourceEditSurfaceResolver {
   return (request) => {
+    if (
+      request.activation === 'automatic-document-feedback' &&
+      resolveEditorSurface(request)
+    ) {
+      return true
+    }
     if (sourceNavigation && !request.initialEdit) {
       sourceNavigation.open({
         filePath: request.range.filePath,
@@ -14,6 +20,7 @@ export function createHostSourceSurfaceResolver(
       })
       return true
     }
+    if (request.activation === 'automatic-document-feedback') return false
     return resolveEditorSurface(request)
   }
 }

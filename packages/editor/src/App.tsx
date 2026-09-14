@@ -411,9 +411,9 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     sourceNavigation, documentPreambleArea.openForSourceEdit
   )
   const insertQueuedSourceSurfaceText = (text: string): boolean =>
-    documentPreambleArea.hasSession() && !sourceLensInputHandoff.isActive()
-      ? documentPreambleArea.insertText(text)
-      : insertQueuedSourceLensText(text)
+    (!sourceLensInputHandoff.isActive() && (
+      documentPreambleArea.insertText(text) || documentPreambleArea.insertPendingOpenText(text)
+    )) || insertQueuedSourceLensText(text)
   const imagePasteController = useImagePasteController({
     workspacePersistence,
     languageServiceSession: sourceEditorLanguageServiceSession,
@@ -691,6 +691,10 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     toggleDocumentInlineStyle,
     resolveLabelAttachTrigger
   } = documentTargetResolution
+  const scheduleDocumentInput = (action: () => unknown, onSourceLens?: () => unknown): void => {
+    if (documentPreambleArea.hasPendingOpenPrompt() && onSourceLens) { onSourceLens(); return }
+    documentTargetResolution.runAfterPendingDocumentCommands(action, onSourceLens)
+  }
   resolveDocumentTargetMoveRef.current = resolveDocumentTargetMove
   const clipboardController = createEditorClipboardController({
     editorState: () => editorStateRef.current,
@@ -711,7 +715,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     },
     isInlineRawInputActive: documentPlannedInput.isInlineRawInputActive,
     pasteInlineRawText: (text) => Boolean(documentPlannedInput.pasteText(text)),
-    scheduleDocumentAction: documentTargetResolution.runAfterPendingDocumentCommands
+    scheduleDocumentAction: scheduleDocumentInput
   })
   const insertMarkup = useInsertMarkupAction({
     editorStateRef, sourceLensDraftRef, documentSourceCommandsRef
@@ -777,7 +781,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     insertText: documentPlannedInput.insertText,
     commitComposition: documentPlannedInput.commitComposition,
     insertSourceLensText: insertQueuedSourceSurfaceText,
-    scheduleDocumentInput: documentTargetResolution.runAfterPendingDocumentCommands,
+    scheduleDocumentInput,
     pendingAnchoredSourceLensTriggerRef,
     hasSourceLensInput: sourceLensInputHandoff.isActive
   })
@@ -910,7 +914,11 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
       onPageDragStart={handlePreviewPageDragStart} onPageDragMove={handlePreviewPageDragMove}
       onPageDragEnd={handlePreviewPageDragEnd} onPageDragCancel={handlePreviewPageDragCancel}
       onPageDoubleClick={handlePreviewPageDoubleClick}
-      onKeyDown={documentInputHandlers.handleDocumentKeyDown}
+      onKeyDown={(event) => {
+        if (!documentPreambleArea.handleOpenPromptKeyDown(event)) {
+          documentInputHandlers.handleDocumentKeyDown(event)
+        }
+      }}
       onCopy={clipboardController.handleCopyCapture} onCut={clipboardController.handleCutCapture}
       onPaste={clipboardController.handlePasteCapture}
       onCompositionStart={documentInputHandlers.handleDocumentCompositionStart}
@@ -953,7 +961,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     workspaceEntryIssue, dismissWorkspaceEntryIssue,
     activeWorkspaceTitle, applicationUpdate, applyPersistedWorkspaceOpenResult, browsingWorkspaceRecord,
     clipboardController, colorThemePreference, contentImportApi,
-    document, documentIntelligence, documentPane,
+    document, documentIntelligence, documentPane, documentPreambleArea,
     documentSourceCommandsRef, editorSettings, editorSourceRuntimeRef,
     editorState, editorStateRef, editorTools,
     exportApi, exportController, handleCopyWorkspacePath,

@@ -14,6 +14,7 @@ import { SLIDES_EN } from './locale-slides'
 import { CHROME_EN } from './locale-chrome'
 import { WORKSPACE_COLLECTIONS_EN } from './locale-workspace-collections'
 import { BIBLIOGRAPHY_EN } from './locale-bibliography'
+import { PREAMBLE_EN } from './locale-preamble'
 
 export type LocalePreference = 'system' | 'en' | 'zh-CN'
 export type AppLocale = 'en' | 'zh-CN'
@@ -91,7 +92,7 @@ const en = {
   'externalEdit.adding': 'Adding changed blocks…',
   'externalEdit.typing': 'Typing new content…',
   ...SLIDES_EN,
-  'menu.preambleArea': 'Toggle Preamble Area',
+  ...PREAMBLE_EN,
   'menu.appearance': 'Appearance',
   'menu.language': 'Language',
   'menu.whitespace': 'Whitespace Hints',

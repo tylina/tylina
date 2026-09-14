@@ -196,6 +196,10 @@ exact rendered text span
   > preview-only placeholder anchor
 ```
 
+这里的 exact rendered text span 必须解析到可编辑 text leaf。
+Glyph 携带的非文本变换 provenance 只说明物理渲染来源，不能先于 tagged semantic owner
+把正文点击改投到生成它的 show rule、wrapper 或 template。
+
 Pointer target resolution 必须在同一个 current compiled snapshot 中原子返回 rendered owner 与最终
 semantic target。Rendered owner 只保存 physical occurrence affinity；semantic target 是点击、双击、
 hover、selection 与 Lens 分类的唯一依据。Renderer 不得把 hit range 再转换成自选 source offset，
@@ -444,7 +448,9 @@ provider 排除它并在允许文件的真实 rendered geometry 中继续求最�
   URL 交给系统打开，内部 `Position/Location` 使用编译产物解析出的 physical page position 滚动或切换 Slides page，不改变 canonical selection。
   链接命中必须遵守真实 group transform 与 clip，不能读取 SVG `<a>`、解析 `#link` 源码、匹配可见文字或让普通单击触发导航；
 - non-text visible hit: structure selection；
-- provider-confirmed invisible affordance: 普通位置打开 Lens，leading prefix 打开 Preamble Area；
+- provider-confirmed invisible affordance: 普通位置打开 Lens；leading prefix 的普通 pointer 单击保留
+  source-backed selection，并显示不夺焦点的 Preamble 确认提示；
+  确认、Enter、直接输入、显式入口或方向键进入才打开 Preamble Area；
 - Document 空白: 普通单击请求同一 physical page 上最近的 provider-backed rendered target，不直接把坐标换算成任意 source offset。
   Provider 先按点击点到真实渲染边界的垂直距离选择最近 visual row，再在同一 row 内按二维距离选择 target；
   text glyph 落到最近 caret edge，带真实 span 的 shape/image 等非文本输出继续交给统一 semantic point target，因此可以选择完整 visible structure，

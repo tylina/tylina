@@ -562,7 +562,8 @@ export function useSourceLensController({
     }
 
     if (documentTargetSourceSurfaceResolverRef.current?.({
-      range: documentTargetDraft.range
+      range: documentTargetDraft.range,
+      activation: 'automatic-document-feedback'
     })) {
       return true
     }

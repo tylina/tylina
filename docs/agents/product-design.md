@@ -244,8 +244,12 @@ Document-only 与 Split 右侧必须共享同一套点击、输入、IME、方�
    对已有 source-backed selection 再双击时，同样用该 exact selection 打开 Lens。
    普通未选文本的第一次双击仍只选择单词，不把正文强制升级为外层结构。
 3. 目标是不可见源码，就打开局部 Lens；只有完整落在文件开头连续 prefix 内的 Lens edit entry
-   改由 Preamble Area 持有。Preamble 内仍可映射的 text caret 和 structure selection 保持正常
-   Document 交互，structure selection 仅在 Enter 进入源码编辑时切换到 Preamble。
+   改由 Preamble Area 持有。普通 pointer 单击 leading prefix 时先保留 Document selection，
+   并用 non-modal 提示询问是否打开 Preamble；提示不能夺取键盘焦点。
+   用户确认、按 Enter、直接输入、显式打开或用方向键进入时，
+   才把编辑 ownership 交给 Preamble。
+   Preamble 内仍可映射的 text caret 和 structure selection 保持正常 Document 交互，
+   structure selection 仅在 Enter 进入源码编辑时切换到 Preamble。
 4. 范围太长、跨文件或需要自由源码操作时，进入 Split 并定位到对应 source range。
 
 Preamble Area 面向中文用户称为“前导源码区”；
