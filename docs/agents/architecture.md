@@ -1241,14 +1241,16 @@ PPTX 是独立的 presentation adapter，仍从同一个 canonical workspace sna
 ```text
 Visual:   Tinymist PNG pages + provider-backed notes
           -> presentation Worker -> image-per-slide PPTX
-Editable: real compiled Typst frame -> Rust safe-text/external-or-page-link extraction
-          -> SVG background + PNG compatibility fallback + text/link model
+Editable: real compiled Typst frame -> Rust safe-text/rectangle/external-or-page-link extraction
+          -> SVG background + PNG compatibility fallback + text/rectangle/link model
           -> presentation Worker -> OOXML PPTX
 ```
 
 Editable adapter 不从 SVG 文本、DOM、source 函数名或视觉顺序恢复结构。
 Rust 只移出可以从真实 frame 证明为水平、正比例、未裁剪、无描边和实色的普通 text run，
-数学字体与任何不确定 run 留在过滤后的 frame；同一 frame 同时生成 exact SVG 和受限像素数的 PNG fallback。
+以及可追踪到 source、轴对齐、正比例、未裁剪、无描边、完全不透明并位于页面内的实色矩形。
+数学字体、不支持的几何与任何不确定 item 留在过滤后的 frame；
+同一 frame 同时生成 exact SVG 和受限像素数的 PNG fallback。
 Frame 中的 URL link 转成受控外链 overlay；Position 或可由 introspector 解析的 Location
 转成以物理页为目标的 PowerPoint slide link。导出页范围不含目标页时，导出前告警并省略该 link。
 Writer 先建立 PNG picture，再通过 XML namespace API 添加 Office SVG blip，

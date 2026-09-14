@@ -44,11 +44,14 @@ export function createDocumentIntelligenceServiceMock({
         nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
         nonTextPngBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB',
         elements: [],
-        fallbackTextCount: 0
+        fallbackTextCount: 0,
+        fallbackShapeCount: 0
       }],
       fonts: [],
       editableTextCount: 0,
+      editableShapeCount: 0,
       fallbackTextCount: 0,
+      fallbackShapeCount: 0,
       warnings: []
     })),
     renderPageSummary: vi.fn(),

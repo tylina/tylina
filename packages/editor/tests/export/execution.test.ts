@@ -170,7 +170,8 @@ describe('export execution', () => {
         height: 20,
         pageIndex: 1
       }] : [],
-      fallbackTextCount: 0
+      fallbackTextCount: 0,
+      fallbackShapeCount: 0
     })
     const settings = { ...createDefaultExportSettings('pptx-editable'), pages: '1' }
 
@@ -184,7 +185,9 @@ describe('export execution', () => {
           pages: [page(0), page(1)],
           fonts: [],
           editableTextCount: 0,
+          editableShapeCount: 0,
           fallbackTextCount: 0,
+          fallbackShapeCount: 0,
           warnings: []
         }))
       }
@@ -262,11 +265,14 @@ describe('export execution', () => {
           bold: false,
           italic: false
         }],
-        fallbackTextCount: 0
+        fallbackTextCount: 0,
+        fallbackShapeCount: 0
       }],
       fonts: ['Arial'],
       editableTextCount: 1,
+      editableShapeCount: 0,
       fallbackTextCount: 0,
+      fallbackShapeCount: 0,
       warnings: []
     }))
     const api = createExportApi()

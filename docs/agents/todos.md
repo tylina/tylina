@@ -338,7 +338,8 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       以及独立 npm SDK tarball 的相同导入链路已经通过；Windows、Linux、CJK 与压力边界仍需验证。
 - [ ] 用 CJK、math、table、code、image、font、package 与多页 fixture 验收 PDF/PNG/SVG/HTML/Markdown/TeX/Text/Query 输出质量、错误提示和命名覆盖。
       同时用 PowerPoint 与 LibreOffice 验收 Visual/Editable PPTX 的 notes、字体替换、链接、
-      mixed page size、SVG fallback 与 Experimental 警告；浏览器 OOXML structure 回归不能替代真实客户端。
+      editable rectangle、mixed page size、SVG fallback 与 Experimental 警告；
+      浏览器 OOXML structure 回归不能替代真实客户端。
 - [ ] 完成外部 package/source 的只读 navigation UX，不允许 Document 或 lens 编辑 workspace 外文件。
 
 ## P2: Typst 写作结构

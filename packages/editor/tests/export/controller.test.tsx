@@ -53,9 +53,10 @@ test('editable presentation previews and exports share one model per source revi
       pageIndex: 0, width: 720, height: 405,
       nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
       nonTextPngBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB',
-      elements: [], fallbackTextCount: 0
+      elements: [], fallbackTextCount: 0, fallbackShapeCount: 0
     }],
-    fonts: [], editableTextCount: 0, fallbackTextCount: 0, warnings: []
+    fonts: [], editableTextCount: 0, editableShapeCount: 0,
+    fallbackTextCount: 0, fallbackShapeCount: 0, warnings: []
   }
   const compilePresentationModel = vi.fn(async () => model)
   const compiler = createCachedPresentationCompiler({ compilePresentationModel })
@@ -116,7 +117,9 @@ test('one cancelled observer does not stop a presentation model still used by ex
     pages: [],
     fonts: [],
     editableTextCount: 0,
+    editableShapeCount: 0,
     fallbackTextCount: 0,
+    fallbackShapeCount: 0,
     warnings: []
   })
   await expect(exported).resolves.toMatchObject({ editableTextCount: 0 })

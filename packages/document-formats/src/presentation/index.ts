@@ -2,6 +2,7 @@ import PptxGenJS from 'pptxgenjs'
 import type {
   PresentationExportModel,
   PresentationLinkElement,
+  PresentationRectangleElement,
   PresentationSlideLinkElement,
   PresentationTextElement
 } from '@tylina/document-intelligence'
@@ -20,6 +21,7 @@ export type {
   PresentationExportModel,
   PresentationLinkElement,
   PresentationPageModel,
+  PresentationRectangleElement,
   PresentationSlideLinkElement,
   PresentationTextElement
 } from '@tylina/document-intelligence'
@@ -35,8 +37,10 @@ export interface PresentationArtifact {
   bytes: Uint8Array<ArrayBuffer>
   pageCount: number
   editableTextCount: number
+  editableShapeCount: number
   editableLinkCount: number
   fallbackTextCount: number
+  fallbackShapeCount: number
   warnings: string[]
 }
 
@@ -75,8 +79,10 @@ export async function createVisualPptx(
     bytes,
     pageCount: pages.length,
     editableTextCount: 0,
+    editableShapeCount: 0,
     editableLinkCount: 0,
     fallbackTextCount: 0,
+    fallbackShapeCount: 0,
     warnings: []
   }
 }
@@ -116,6 +122,7 @@ export async function createEditablePptx(
     backgrounds.push({ slideNumber: backgrounds.length + 1, objectName, svg: page.nonTextSvg })
     for (const element of page.elements) {
       if (element.kind === 'text') addEditableText(slide, element)
+      if (element.kind === 'rectangle') addEditableRectangle(pptx, slide, element)
     }
     for (const element of page.elements) {
       if (element.kind === 'link') addLinkOverlay(pptx, slide, element)
@@ -134,8 +141,10 @@ export async function createEditablePptx(
     bytes,
     pageCount: pages.length,
     editableTextCount: request.model.editableTextCount,
+    editableShapeCount: request.model.editableShapeCount,
     editableLinkCount,
     fallbackTextCount: request.model.fallbackTextCount,
+    fallbackShapeCount: request.model.fallbackShapeCount,
     warnings: [...new Set([
       ...request.model.warnings,
       ...(omittedSlideLinkCount > 0
@@ -214,6 +223,24 @@ function addEditableText(
     valign: 'top',
     isTextBox: true,
     objectName: 'Editable Typst text'
+  })
+}
+
+function addEditableRectangle(
+  pptx: PptxGenJS,
+  slide: PptxGenJS.Slide,
+  element: PresentationRectangleElement
+): void {
+  validateElementBounds(element)
+  const color = cleanHexColor(element.fillColor)
+  slide.addShape(pptx.ShapeType.rect, {
+    x: toInches(element.x),
+    y: toInches(element.y),
+    w: toInches(element.width),
+    h: toInches(element.height),
+    fill: { color },
+    line: { color, transparency: 100, width: 0.01 },
+    objectName: 'Editable Typst rectangle'
   })
 }
 

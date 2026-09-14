@@ -86,6 +86,9 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
     '',
     '$alpha + beta$',
     '',
+    '#place(top + left, dx: 15mm, dy: 60mm, rect(width: 25mm, height: 8mm, fill: rgb("#abcdef")))',
+    '#place(top + left, dx: 45mm, dy: 60mm, rect(width: 25mm, height: 8mm, fill: blue, stroke: 1pt + black))',
+    '',
     '#pagebreak()',
     '= Second <second>',
     '',
@@ -110,8 +113,9 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
   await dialog.locator('[data-export-format="pptx-editable"]').click()
   const summary = dialog.locator('[data-presentation-mode="editable"]')
   await expect(summary).toBeVisible({ timeout: 30_000 })
-  await expect(summary).toContainText(/editable/u)
-  await expect(summary).toContainText('2 editable links')
+  await expect(summary).toContainText('Editable shapes: 1')
+  await expect(summary).toContainText('Editable links: 2')
+  await expect(summary).toContainText(/Vector fallback · Text: \d+ · Shapes: 1/u)
   const editable = await download(page, () =>
     dialog.getByRole('button', { name: 'Download', exact: true }).click())
   expect(editable.name).toBe('Chapter 1.1.pptx')
@@ -119,6 +123,8 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
   const firstSlide = strFromU8(editableFiles['ppt/slides/slide1.xml'])
   const secondSlide = strFromU8(editableFiles['ppt/slides/slide2.xml'])
   expect(firstSlide).toContain('Ordinary text remains editable.')
+  expect(firstSlide).toContain('Editable Typst rectangle')
+  expect(firstSlide).toContain('ABCDEF')
   expect(firstSlide).toContain('asvg:svgBlip')
   expect(firstSlide).toContain('ppaction://hlinksldjump')
   expect(secondSlide).toContain('ppaction://hlinksldjump')

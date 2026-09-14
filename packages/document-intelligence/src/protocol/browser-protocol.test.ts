@@ -91,14 +91,20 @@ test('the shared client validates and returns the real presentation frame model'
           text: 'Slide', fontFamily: 'Arial', fontSize: 20,
           color: '#000000', bold: false, italic: false
         }, {
+          kind: 'rectangle', x: 72, y: 130, width: 200, height: 40,
+          fillColor: '#abcdef'
+        }, {
           kind: 'slideLink', x: 72, y: 90, width: 100, height: 20,
           pageIndex: 0
         }],
-        fallbackTextCount: 0
+        fallbackTextCount: 0,
+        fallbackShapeCount: 0
       }],
       fonts: ['Arial'],
       editableTextCount: 1,
+      editableShapeCount: 1,
       fallbackTextCount: 0,
+      fallbackShapeCount: 0,
       warnings: []
     }
   }))
@@ -106,6 +112,7 @@ test('the shared client validates and returns the real presentation frame model'
 
   await expect(client.compilePresentationModel({ workspace })).resolves.toMatchObject({
     editableTextCount: 1,
+    editableShapeCount: 1,
     pages: [{ pageIndex: 0 }]
   })
   expect(request.mock.calls[0]![0].query).toEqual({ kind: 'compilePresentationModel' })
@@ -132,14 +139,17 @@ test('presentation model validation matches frame tolerance and rejects unbounde
       bold: false,
       italic: false
     }],
-    fallbackTextCount: 0
+    fallbackTextCount: 0,
+    fallbackShapeCount: 0
   }
   expect(() => expectPresentationExportModel({
     presentationExportModel: {
       pages: [page],
       fonts: ['Arial'],
       editableTextCount: 1,
+      editableShapeCount: 0,
       fallbackTextCount: 0,
+      fallbackShapeCount: 0,
       warnings: []
     }
   })).not.toThrow()
@@ -153,7 +163,9 @@ test('presentation model validation matches frame tolerance and rejects unbounde
       })),
       fonts: [],
       editableTextCount: 0,
+      editableShapeCount: 0,
       fallbackTextCount: 0,
+      fallbackShapeCount: 0,
       warnings: []
     }
   })).toThrow('page budget')
@@ -168,7 +180,9 @@ test('presentation model validation matches frame tolerance and rejects unbounde
       }],
       fonts: [],
       editableTextCount: 0,
+      editableShapeCount: 0,
       fallbackTextCount: 0,
+      fallbackShapeCount: 0,
       warnings: []
     }
   })).toThrow('inconsistent')

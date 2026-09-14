@@ -37,8 +37,10 @@ export type ExportPreview =
       presentation?: {
         mode: 'visual' | 'editable'
         editableTextCount: number
+        editableShapeCount: number
         editableLinkCount: number
         fallbackTextCount: number
+        fallbackShapeCount: number
         warnings: string[]
       }
     }
@@ -400,8 +402,10 @@ async function executePresentationPreview({
       presentation: {
         mode: 'visual',
         editableTextCount: 0,
+        editableShapeCount: 0,
         editableLinkCount: 0,
         fallbackTextCount: 0,
+        fallbackShapeCount: 0,
         warnings: []
       }
     }
@@ -417,8 +421,10 @@ async function executePresentationPreview({
     presentation: {
       mode: 'editable',
       editableTextCount: model.editableTextCount,
+      editableShapeCount: model.editableShapeCount,
       editableLinkCount: countEditablePresentationLinks(model.pages),
       fallbackTextCount: model.fallbackTextCount,
+      fallbackShapeCount: model.fallbackShapeCount,
       warnings: model.warnings
     }
   }
@@ -432,7 +438,10 @@ function selectPresentationPages(
   const pages = model.pages.filter((page) => selected.has(page.pageIndex))
   const editableTextCount = pages.reduce((count, page) =>
     count + page.elements.filter((element) => element.kind === 'text').length, 0)
+  const editableShapeCount = pages.reduce((count, page) =>
+    count + page.elements.filter((element) => element.kind === 'rectangle').length, 0)
   const fallbackTextCount = pages.reduce((count, page) => count + page.fallbackTextCount, 0)
+  const fallbackShapeCount = pages.reduce((count, page) => count + page.fallbackShapeCount, 0)
   const omittedSlideLinkCount = pages.reduce((count, page) => count + page.elements
     .filter((element) => element.kind === 'slideLink' && !selected.has(element.pageIndex))
     .length, 0)
@@ -443,12 +452,17 @@ function selectPresentationPages(
     pages,
     fonts,
     editableTextCount,
+    editableShapeCount,
     fallbackTextCount,
+    fallbackShapeCount,
     warnings: pages.length === model.pages.length
       ? model.warnings
       : [
           ...(fallbackTextCount > 0
             ? [`Selected pages keep ${fallbackTextCount} complex text run(s) in the vector background.`]
+            : []),
+          ...(fallbackShapeCount > 0
+            ? [`Selected pages keep ${fallbackShapeCount} complex shape(s) in the vector background.`]
             : []),
           ...(omittedSlideLinkCount > 0
             ? [omittedSlideLinkWarning(omittedSlideLinkCount)]

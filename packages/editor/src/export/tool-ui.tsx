@@ -418,8 +418,10 @@ function PresentationPreviewSummary({
           ? t('export.pptxVisualPreview')
           : t('export.pptxEditableCounts', {
               editable: presentation.editableTextCount,
+              shapes: presentation.editableShapeCount,
               links: presentation.editableLinkCount,
-              fallback: presentation.fallbackTextCount
+              fallback: presentation.fallbackTextCount,
+              shapeFallback: presentation.fallbackShapeCount
             })}
       </strong>
       {presentation.warnings.length > 0 ? (

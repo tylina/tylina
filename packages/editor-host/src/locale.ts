@@ -508,9 +508,10 @@ const en = {
   'export.pptxVisualNotice':
     'Each slide is a rendered image. The layout is exact, text is not editable, and speaker notes are preserved.',
   'export.pptxEditableNotice':
-    'Experimental. Ordinary text and supported links become editable; math, clipping, rotation, and complex effects stay in the vector background.',
+    'Experimental. Ordinary text, safe filled rectangles, and supported links become editable; math, clipping, rotation, strokes, and complex effects stay in the vector background.',
   'export.pptxVisualPreview': 'Rendered-image slides · speaker notes preserved',
-  'export.pptxEditableCounts': '{editable} editable text runs · {links} editable links · {fallback} vector fallback runs',
+  'export.pptxEditableCounts':
+    'Editable text runs: {editable} · Editable shapes: {shapes} · Editable links: {links} · Vector fallback · Text: {fallback} · Shapes: {shapeFallback}',
   'export.pdfVersion': 'PDF version',
   'export.automatic': 'Automatic',
   'export.conformance': 'Conformance',

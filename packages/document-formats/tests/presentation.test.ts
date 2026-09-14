@@ -51,8 +51,10 @@ describe('portable PPTX export', () => {
     expect(result).toMatchObject({
       pageCount: 2,
       editableTextCount: 0,
+      editableShapeCount: 0,
       editableLinkCount: 0,
-      fallbackTextCount: 0
+      fallbackTextCount: 0,
+      fallbackShapeCount: 0
     })
   })
 
@@ -65,6 +67,13 @@ describe('portable PPTX export', () => {
         nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"><rect width="960" height="540" fill="#f5f5f5"/></svg>',
         nonTextPngBase64: PNG_1X1,
         elements: [{
+          kind: 'rectangle',
+          x: 40,
+          y: 36,
+          width: 480,
+          height: 84,
+          fillColor: '#abcdef'
+        }, {
           kind: 'text',
           x: 72,
           y: 54,
@@ -91,7 +100,8 @@ describe('portable PPTX export', () => {
           height: 30,
           pageIndex: 1
         }],
-        fallbackTextCount: 1
+        fallbackTextCount: 1,
+        fallbackShapeCount: 2
       }, {
         pageIndex: 1,
         width: 960,
@@ -99,12 +109,18 @@ describe('portable PPTX export', () => {
         nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"/>',
         nonTextPngBase64: PNG_1X1,
         elements: [],
-        fallbackTextCount: 0
+        fallbackTextCount: 0,
+        fallbackShapeCount: 0
       }],
       fonts: ['Arial'],
       editableTextCount: 1,
+      editableShapeCount: 1,
       fallbackTextCount: 1,
-      warnings: ['One transformed run stayed in the vector background.']
+      fallbackShapeCount: 2,
+      warnings: [
+        'One transformed run stayed in the vector background.',
+        'Two complex shapes stayed in the vector background.'
+      ]
     }
     const result = await createEditablePptx({ title: 'Editable Deck', model })
     const files = unzipSync(result.bytes)
@@ -114,6 +130,8 @@ describe('portable PPTX export', () => {
 
     expect(slide).toContain('Editable evidence')
     expect(slide).toContain('123456')
+    expect(slide).toContain('Editable Typst rectangle')
+    expect(slide).toContain('ABCDEF')
     expect(slide).not.toContain('One transformed run')
     expect(background && strFromU8(background[1])).not.toContain('Editable evidence')
     expect(Object.keys(files).some((name) =>
@@ -129,8 +147,10 @@ describe('portable PPTX export', () => {
     expect(result).toMatchObject({
       pageCount: 2,
       editableTextCount: 1,
+      editableShapeCount: 1,
       editableLinkCount: 2,
       fallbackTextCount: 1,
+      fallbackShapeCount: 2,
       warnings: model.warnings
     })
   })
@@ -158,11 +178,14 @@ describe('portable PPTX export', () => {
           elements: [{
             kind: 'slideLink', x: 10, y: 10, width: 100, height: 30, pageIndex: 4
           }],
-          fallbackTextCount: 0
+          fallbackTextCount: 0,
+          fallbackShapeCount: 0
         }],
         fonts: [],
         editableTextCount: 0,
+        editableShapeCount: 0,
         fallbackTextCount: 0,
+        fallbackShapeCount: 0,
         warnings: []
       }
     })

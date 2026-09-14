@@ -220,6 +220,60 @@ $ alpha + beta $
 }
 
 #[test]
+fn extracts_only_safe_filled_rectangles_from_the_real_typst_frame() {
+    let mut runtime = CompilerRuntime::with_environment(environment());
+    let source = r##"
+#set page(width: 240pt, height: 135pt, margin: 0pt)
+#place(top + left, dx: 24pt, dy: 20pt, rect(width: 48pt, height: 24pt, fill: rgb("#abcdef")))
+#place(top + left, dx: 96pt, dy: 20pt, rect(width: 48pt, height: 24pt, fill: blue, stroke: 1pt + black))
+"##;
+    let response = request(
+        &mut runtime,
+        1,
+        source,
+        json!({ "kind": "compilePresentationModel" }),
+    );
+    let model = &response["result"]["presentationExportModel"];
+
+    assert_eq!(model["editableShapeCount"], json!(1), "{response}");
+    assert_eq!(model["fallbackShapeCount"], json!(1), "{response}");
+    assert_eq!(
+        model["pages"][0]["fallbackShapeCount"],
+        json!(1),
+        "{response}"
+    );
+    assert!(
+        model["pages"][0]["elements"]
+            .as_array()
+            .is_some_and(|elements| elements.iter().any(|element| {
+                element["kind"] == "rectangle"
+                    && element["fillColor"] == "#abcdef"
+                    && element["x"] == 24.0
+                    && element["y"] == 20.0
+                    && element["width"] == 48.0
+                    && element["height"] == 24.0
+            })),
+        "{response}"
+    );
+    assert!(
+        !model["pages"][0]["nonTextSvg"]
+            .as_str()
+            .unwrap()
+            .to_ascii_lowercase()
+            .contains("abcdef"),
+        "{response}"
+    );
+    assert!(
+        model["warnings"]
+            .as_array()
+            .is_some_and(|warnings| warnings.iter().any(|warning| warning
+                .as_str()
+                .is_some_and(|message| message.contains("stroke")))),
+        "{response}"
+    );
+}
+
+#[test]
 fn resolves_real_typst_internal_links_to_presentation_pages() {
     let mut runtime = CompilerRuntime::with_environment(environment());
     let source = r#"

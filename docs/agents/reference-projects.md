@@ -189,8 +189,9 @@ Tylina Web 复用自己的 Document-first renderer 与编译语义；Electron �
 
 `typ2pptx` 的 `foreignObject` 文本和布局启发式只允许用于对照 isolated lossy export，
 不能进入 Tylina 的 source mapping、caret、selection 或 Document model。
-当前 Tylina Editable PPTX 不移植该转换器：只消费真实 compiled frame 的保守 text、external link
-与 resolved physical-page link model，复杂内容留在 SVG/PNG background。
+当前 Tylina Editable PPTX 不移植该转换器：只消费真实 compiled frame 的保守 text、
+source-backed 实色矩形、external link 与 resolved physical-page link model，
+复杂内容留在 SVG/PNG background。
 具体产品选择见 `product-decisions.md`。
 
 ### Agent Skills

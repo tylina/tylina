@@ -6,7 +6,7 @@ use typst::{
     layout::{Frame, FrameItem, Point, Size, Transform},
     model::Destination,
     text::{FontFlags, FontStretch, FontStyle, TextItem},
-    visualize::Paint,
+    visualize::{Geometry, Paint, Shape},
 };
 use typst_svg::SvgOptions;
 
@@ -25,7 +25,9 @@ pub struct PresentationExportModel {
     pub pages: Vec<PresentationPageModel>,
     pub fonts: Vec<String>,
     pub editable_text_count: usize,
+    pub editable_shape_count: usize,
     pub fallback_text_count: usize,
+    pub fallback_shape_count: usize,
     pub warnings: Vec<String>,
 }
 
@@ -39,6 +41,7 @@ pub struct PresentationPageModel {
     pub non_text_png_base64: String,
     pub elements: Vec<PresentationEditableElement>,
     pub fallback_text_count: usize,
+    pub fallback_shape_count: usize,
 }
 
 #[derive(Debug, Serialize)]
@@ -59,6 +62,13 @@ pub enum PresentationEditableElement {
         color: String,
         bold: bool,
         italic: bool,
+    },
+    Rectangle {
+        x: f64,
+        y: f64,
+        width: f64,
+        height: f64,
+        fill_color: String,
     },
     Link {
         x: f64,
@@ -86,6 +96,13 @@ enum FallbackReason {
     OffPage,
     StretchedFont,
     TextStroke,
+    ShapeClipped,
+    ShapeComplexPaint,
+    ShapeOffPage,
+    ShapeStroke,
+    ShapeTransform,
+    ShapeUnsupportedGeometry,
+    ShapeElementBudget,
     ElementBudget,
 }
 
@@ -93,6 +110,7 @@ struct PageExtraction {
     elements: Vec<PresentationEditableElement>,
     fonts: BTreeSet<String>,
     fallback_text_count: usize,
+    fallback_shape_count: usize,
     fallback_reasons: BTreeMap<FallbackReason, usize>,
     page_size: Size,
 }
@@ -115,7 +133,9 @@ impl CompiledMappingSnapshot {
         let mut fonts = BTreeSet::new();
         let mut fallback_reasons = BTreeMap::new();
         let mut editable_text_count = 0;
+        let mut editable_shape_count = 0;
         let mut fallback_text_count = 0;
+        let mut fallback_shape_count = 0;
         let mut element_count = 0;
         let mut total_background_bytes = 0;
         let options = SvgOptions {
@@ -128,6 +148,7 @@ impl CompiledMappingSnapshot {
                 elements: vec![],
                 fonts: BTreeSet::new(),
                 fallback_text_count: 0,
+                fallback_shape_count: 0,
                 fallback_reasons: BTreeMap::new(),
                 page_size: page.frame.size(),
             };
@@ -188,7 +209,13 @@ impl CompiledMappingSnapshot {
                 .iter()
                 .filter(|element| matches!(element, PresentationEditableElement::Text { .. }))
                 .count();
+            editable_shape_count += extraction
+                .elements
+                .iter()
+                .filter(|element| matches!(element, PresentationEditableElement::Rectangle { .. }))
+                .count();
             fallback_text_count += extraction.fallback_text_count;
+            fallback_shape_count += extraction.fallback_shape_count;
             fonts.extend(extraction.fonts);
             for (reason, count) in extraction.fallback_reasons {
                 *fallback_reasons.entry(reason).or_insert(0) += count;
@@ -201,6 +228,7 @@ impl CompiledMappingSnapshot {
                 non_text_png_base64,
                 elements: extraction.elements,
                 fallback_text_count: extraction.fallback_text_count,
+                fallback_shape_count: extraction.fallback_shape_count,
             });
         }
 
@@ -208,7 +236,9 @@ impl CompiledMappingSnapshot {
             pages,
             fonts: fonts.into_iter().collect(),
             editable_text_count,
+            editable_shape_count,
             fallback_text_count,
+            fallback_shape_count,
             warnings: fallback_reasons
                 .into_iter()
                 .map(|(reason, count)| fallback_warning(reason, count))
@@ -264,11 +294,33 @@ fn filter_frame_for_presentation(
                         *element_count += 1;
                     }
                     Ok(_) => {
-                        record_fallback(extraction, FallbackReason::ElementBudget);
+                        record_text_fallback(extraction, FallbackReason::ElementBudget);
                         background.push(*position, item.clone());
                     }
                     Err(reason) => {
-                        record_fallback(extraction, reason);
+                        record_text_fallback(extraction, reason);
+                        background.push(*position, item.clone());
+                    }
+                }
+            }
+            FrameItem::Shape(shape, span) if span.id().is_some() => {
+                match editable_rectangle_element(
+                    shape,
+                    *position,
+                    transform,
+                    clipped,
+                    extraction.page_size,
+                ) {
+                    Ok(element) if *element_count < MAX_PRESENTATION_ELEMENTS => {
+                        extraction.elements.push(element);
+                        *element_count += 1;
+                    }
+                    Ok(_) => {
+                        record_shape_fallback(extraction, FallbackReason::ShapeElementBudget);
+                        background.push(*position, item.clone());
+                    }
+                    Err(reason) => {
+                        record_shape_fallback(extraction, reason);
                         background.push(*position, item.clone());
                     }
                 }
@@ -381,6 +433,51 @@ fn editable_text_element(
     })
 }
 
+fn editable_rectangle_element(
+    shape: &Shape,
+    position: Point,
+    transform: Transform,
+    clipped: bool,
+    page_size: Size,
+) -> Result<PresentationEditableElement, FallbackReason> {
+    if clipped {
+        return Err(FallbackReason::ShapeClipped);
+    }
+    if !axis_aligned_positive(transform) {
+        return Err(FallbackReason::ShapeTransform);
+    }
+    let Geometry::Rect(size) = shape.geometry else {
+        return Err(FallbackReason::ShapeUnsupportedGeometry);
+    };
+    if shape.stroke.is_some() {
+        return Err(FallbackReason::ShapeStroke);
+    }
+    let Some(Paint::Solid(fill)) = &shape.fill else {
+        return Err(FallbackReason::ShapeComplexPaint);
+    };
+    let fill_color = fill.to_hex().to_string();
+    if fill_color.len() != 7 {
+        return Err(FallbackReason::ShapeComplexPaint);
+    }
+
+    let origin = position.transform_inf(transform);
+    let x = origin.x.to_pt();
+    let y = origin.y.to_pt();
+    let width = size.x.to_pt() * transform.sx.get();
+    let height = size.y.to_pt() * transform.sy.get();
+    if !valid_page_bounds(x, y, width, height, page_size) {
+        return Err(FallbackReason::ShapeOffPage);
+    }
+
+    Ok(PresentationEditableElement::Rectangle {
+        x,
+        y,
+        width,
+        height,
+        fill_color,
+    })
+}
+
 struct EditableBounds {
     x: f64,
     y: f64,
@@ -428,22 +525,41 @@ fn valid_page_bounds(x: f64, y: f64, width: f64, height: f64, page_size: Size) -
         && y + height <= page_size.y.to_pt() + 0.01
 }
 
-fn record_fallback(extraction: &mut PageExtraction, reason: FallbackReason) {
+fn record_text_fallback(extraction: &mut PageExtraction, reason: FallbackReason) {
     extraction.fallback_text_count += 1;
     *extraction.fallback_reasons.entry(reason).or_insert(0) += 1;
 }
 
+fn record_shape_fallback(extraction: &mut PageExtraction, reason: FallbackReason) {
+    extraction.fallback_shape_count += 1;
+    *extraction.fallback_reasons.entry(reason).or_insert(0) += 1;
+}
+
 fn fallback_warning(reason: FallbackReason, count: usize) -> String {
-    let detail = match reason {
-        FallbackReason::Clipped => "clipped text",
-        FallbackReason::ComplexPaint => "transparent, gradient, or tiled text",
-        FallbackReason::MathFont => "mathematical text",
-        FallbackReason::NonHorizontalGlyphs => "vertical text",
-        FallbackReason::NonUniformTransform => "rotated, reflected, or stretched text",
-        FallbackReason::OffPage => "text crossing a page boundary",
-        FallbackReason::StretchedFont => "condensed or expanded font text",
-        FallbackReason::TextStroke => "outlined text",
-        FallbackReason::ElementBudget => "text beyond the editable-element budget",
+    let (unit, detail) = match reason {
+        FallbackReason::Clipped => ("text run(s)", "clipped text"),
+        FallbackReason::ComplexPaint => ("text run(s)", "transparent, gradient, or tiled text"),
+        FallbackReason::MathFont => ("text run(s)", "mathematical text"),
+        FallbackReason::NonHorizontalGlyphs => ("text run(s)", "vertical text"),
+        FallbackReason::NonUniformTransform => {
+            ("text run(s)", "rotated, reflected, or stretched text")
+        }
+        FallbackReason::OffPage => ("text run(s)", "text crossing a page boundary"),
+        FallbackReason::StretchedFont => ("text run(s)", "condensed or expanded font text"),
+        FallbackReason::TextStroke => ("text run(s)", "outlined text"),
+        FallbackReason::ShapeClipped => ("shape(s)", "clipped shape"),
+        FallbackReason::ShapeComplexPaint => (
+            "shape(s)",
+            "transparent, gradient, tiled, or unfilled shape",
+        ),
+        FallbackReason::ShapeOffPage => ("shape(s)", "shape crossing a page boundary"),
+        FallbackReason::ShapeStroke => ("shape(s)", "shape with a stroke"),
+        FallbackReason::ShapeTransform => ("shape(s)", "rotated, reflected, or skewed shape"),
+        FallbackReason::ShapeUnsupportedGeometry => ("shape(s)", "non-rectangular shape"),
+        FallbackReason::ShapeElementBudget => {
+            ("shape(s)", "shape beyond the editable-element budget")
+        }
+        FallbackReason::ElementBudget => ("text run(s)", "text beyond the editable-element budget"),
     };
-    format!("Kept {count} run(s) of {detail} in the vector background for visual fidelity.")
+    format!("Kept {count} {unit} of {detail} in the vector background for visual fidelity.")
 }

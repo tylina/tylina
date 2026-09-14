@@ -30,8 +30,18 @@ export interface PresentationSlideLinkElement {
   pageIndex: number
 }
 
+export interface PresentationRectangleElement {
+  kind: 'rectangle'
+  x: number
+  y: number
+  width: number
+  height: number
+  fillColor: string
+}
+
 export type PresentationEditableElement =
   | PresentationTextElement
+  | PresentationRectangleElement
   | PresentationLinkElement
   | PresentationSlideLinkElement
 
@@ -43,12 +53,15 @@ export interface PresentationPageModel {
   nonTextPngBase64: string
   elements: PresentationEditableElement[]
   fallbackTextCount: number
+  fallbackShapeCount: number
 }
 
 export interface PresentationExportModel {
   pages: PresentationPageModel[]
   fonts: string[]
   editableTextCount: number
+  editableShapeCount: number
   fallbackTextCount: number
+  fallbackShapeCount: number
   warnings: string[]
 }

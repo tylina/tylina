@@ -28,7 +28,9 @@ export function expectPresentationExportModel(response: unknown): PresentationEx
     !Array.isArray(model.warnings) ||
     !model.warnings.every((warning) => typeof warning === 'string') ||
     !isNonNegativeInteger(model.editableTextCount) ||
-    !isNonNegativeInteger(model.fallbackTextCount)
+    !isNonNegativeInteger(model.editableShapeCount) ||
+    !isNonNegativeInteger(model.fallbackTextCount) ||
+    !isNonNegativeInteger(model.fallbackShapeCount)
   ) {
     throw new Error('Tinymist sidecar returned an invalid presentation export model')
   }
@@ -55,8 +57,12 @@ export function expectPresentationExportModel(response: unknown): PresentationEx
   }
   const editableTextCount = model.pages.reduce((count, page) =>
     count + page.elements.filter((element) => element.kind === 'text').length, 0)
+  const editableShapeCount = model.pages.reduce((count, page) =>
+    count + page.elements.filter((element) => element.kind === 'rectangle').length, 0)
   const fallbackTextCount = model.pages.reduce((count, page) =>
     count + page.fallbackTextCount, 0)
+  const fallbackShapeCount = model.pages.reduce((count, page) =>
+    count + page.fallbackShapeCount, 0)
   if (
     pageIndexes.size !== model.pages.length ||
     !model.pages.every((page, index) => page.pageIndex === index) ||
@@ -68,7 +74,9 @@ export function expectPresentationExportModel(response: unknown): PresentationEx
       (element.kind !== 'slideLink' || pageIndexes.has(element.pageIndex))
     )) ||
     editableTextCount !== model.editableTextCount ||
-    fallbackTextCount !== model.fallbackTextCount
+    editableShapeCount !== model.editableShapeCount ||
+    fallbackTextCount !== model.fallbackTextCount ||
+    fallbackShapeCount !== model.fallbackShapeCount
   ) {
     throw new Error('Tinymist sidecar returned inconsistent presentation export counts')
   }
@@ -86,7 +94,8 @@ function isPresentationPage(value: unknown): value is PresentationPageModel {
     value.nonTextPngBase64.startsWith('iVBOR') &&
     Array.isArray(value.elements) &&
     value.elements.every(isPresentationElement) &&
-    isNonNegativeInteger(value.fallbackTextCount)
+    isNonNegativeInteger(value.fallbackTextCount) &&
+    isNonNegativeInteger(value.fallbackShapeCount)
 }
 
 function isPresentationElement(value: unknown): value is PresentationEditableElement {
@@ -99,6 +108,9 @@ function isPresentationElement(value: unknown): value is PresentationEditableEle
   ) return false
   if (value.kind === 'link') return typeof value.url === 'string'
   if (value.kind === 'slideLink') return isNonNegativeInteger(value.pageIndex)
+  if (value.kind === 'rectangle') {
+    return typeof value.fillColor === 'string' && /^#[0-9a-f]{6}$/iu.test(value.fillColor)
+  }
   return value.kind === 'text' &&
     typeof value.text === 'string' &&
     typeof value.fontFamily === 'string' &&

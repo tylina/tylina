@@ -502,9 +502,10 @@ export const zh: Record<TranslationKey, string> = {
   'export.rendering': '正在渲染…',
   'export.unavailable': '无法预览',
   'export.pptxVisualNotice': '每页作为一张渲染图写入幻灯片：版式准确、文字不可编辑，并保留演讲者备注。',
-  'export.pptxEditableNotice': '实验性功能：普通文字和受支持链接可编辑；数学公式、裁剪、旋转和复杂效果保留在矢量背景中。',
+  'export.pptxEditableNotice': '实验性功能：普通文字、安全实色矩形和受支持链接可编辑；数学公式、裁剪、旋转、描边和复杂效果保留在矢量背景中。',
   'export.pptxVisualPreview': '渲染图幻灯片 · 保留演讲者备注',
-  'export.pptxEditableCounts': '{editable} 个可编辑文本片段 · {links} 个可编辑链接 · {fallback} 个矢量回退片段',
+  'export.pptxEditableCounts':
+    '可编辑文本：{editable} · 可编辑形状：{shapes} · 可编辑链接：{links} · 矢量回退 · 文本：{fallback} · 形状：{shapeFallback}',
   'export.pdfVersion': 'PDF 版本',
   'export.automatic': '自动',
   'export.conformance': '规范',
