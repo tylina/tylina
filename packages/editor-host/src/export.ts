@@ -78,5 +78,9 @@ export interface ExportApi {
   ): Promise<ExportDestination | null>
   writeResult(request: WriteExportResultRequest): Promise<WriteExportResultResponse>
   onQuickPdf(handler: () => void): () => void
+  /** Web-only shortcut. Native hosts can omit it and keep the full Export Tool. */
+  onQuickPptx?(handler: () => void): () => void
+  /** Publishes eligibility derived from the editor's last successful rendered pages. */
+  setQuickPptxAvailable?(available: boolean): void
   onShowTool(handler: () => void): () => void
 }

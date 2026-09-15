@@ -47,7 +47,10 @@ export function createExportDownloads(request: WriteExportResultRequest) {
 
 export function createBrowserExports(surface: BrowserWorkspaceSurface) {
   const quickPdf = createEvent()
+  const quickPptx = createEvent()
   const show = createEvent()
+  const change = createEvent()
+  let quickPptxAvailable = false
   const lifetime = new AbortController()
   const api: ExportApi = {
     delivery: 'download',
@@ -66,7 +69,27 @@ export function createBrowserExports(surface: BrowserWorkspaceSurface) {
       return { paths }
     },
     onQuickPdf: quickPdf.subscribe,
+    onQuickPptx: quickPptx.subscribe,
+    setQuickPptxAvailable(available) {
+      if (quickPptxAvailable === available) return
+      quickPptxAvailable = available
+      change.emit()
+    },
     onShowTool: show.subscribe
   }
-  return { api, quickPdf: quickPdf.emit, show: show.emit, dispose() { lifetime.abort(); quickPdf.clear(); show.clear() } }
+  return {
+    api,
+    quickPdf: quickPdf.emit,
+    quickPptx: quickPptx.emit,
+    show: show.emit,
+    isQuickPptxAvailable: () => quickPptxAvailable,
+    subscribe: change.subscribe,
+    dispose() {
+      lifetime.abort()
+      quickPdf.clear()
+      quickPptx.clear()
+      show.clear()
+      change.clear()
+    }
+  }
 }

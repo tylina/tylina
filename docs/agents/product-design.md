@@ -117,6 +117,8 @@ Agent 连接配置与会话设置适配可视视口，缩短视口后仍可滚�
 模型与 effort 选择在窄屏使用完整行宽，输入控件避免触发移动浏览器的小字号自动缩放。
 Web 顶栏右侧的下载菜单紧邻 Settings 左侧，直接导出 PDF、下载包含源码与资源的工作区 ZIP，
 或打开已有导出工具选择格式、页面与预览；与 File 菜单使用相同命令和焦点边界。
+最近一次成功编译的每一页都为横向页面时，下载菜单与 File 菜单额外提供 `Export as PPTX`，
+直接走 Editable PPTX；竖向、正方形、空白或混合方向文档不显示该快捷入口。
 文献侧栏右上角提供 Citation Manager，并在 bibliography 与 labels 视图间切换、记住偏好。
 Manager、视图切换与关闭工具视图的按钮始终可见；
 底部保留 Outline、文献、Nodes、Git 四项带文字入口。
@@ -989,6 +991,7 @@ Template Gallery 是新建真实 Typst 项目的入口，不复刻 Typst Univers
 “文件 → 导出”子菜单提供两个层级:
 
 - `Export as PDF` 直接导出当前 main，在 source 所在实体目录生成同名 PDF，并让 Finder 或系统文件浏览器定位该文件；
+- Web 对全部真实编译页均为横向的文档提供 `Export as PPTX`，直接下载 Editable PPTX；
 - `Export Tool…` 打开独立 modal，提供 PDF、PNG、SVG、HTML、Markdown、TeX、Text、Query 与 PPTX；
   PPTX 在参数面板内选择“视觉保真”或“可编辑（实验性）”，
   格式侧栏不重复显示两个入口。
@@ -1019,7 +1022,7 @@ PNG/SVG 支持页范围、分页文件名与合并；
 PDF 支持版本、conformance、timestamp 与 tags；转换格式和 Query 使用 Tinymist 原生参数。
 多页结果选择目录，单文件结果选择文件；默认写到 source 同目录。
 
-PPTX 在格式侧栏只显示一个入口，并在参数面板内选择 Visual 或 Editable。
+PPTX 在格式侧栏只显示一个入口，首次选择默认使用 Editable，参数面板仍可切换 Visual。
 PPTX Visual 把真实 Tinymist PNG 页面铺满同尺寸 slide，并保留 provider 查询到的 speaker notes；
 它以视觉保真为目标，正文不可编辑。PPTX Editable 明确标为 Experimental：
 只把真实 Typst compiled frame 中可安全证明的普通文本与 simple inline math 转成文本框，
@@ -1046,6 +1049,9 @@ portable core 把支持的 SVG geometry/paint 转成 DrawingML；
 段内继续保留原 SVG paint order，并提供不重复原生 shape 的 PNG 兼容 fallback。
 面板在导出前分别显示可编辑文本、形状、链接与文本／形状 fallback 数量及具体警告，
 不能把未转换内容宣称为可编辑。
+Editable 文本 run 把编译器选择的 font family、bold 与 italic 写入 DrawingML，
+并为 East Asian text 显式写入同一 typeface；当前不嵌入字体，也不提供会改变布局却不重新编译的替换下拉框。
+接收端缺少字体时仍由 PowerPoint 或 LibreOffice 替换，需要原稿字体时应随项目分发并在接收端安装。
 两种 PPTX 都在独立 Worker 中组装，单文件直接交给宿主写入或下载，
 不把 Base64 PPTX 放回 renderer 状态。
 

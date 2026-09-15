@@ -1256,6 +1256,11 @@ Editable: real compiled Typst frame -> Rust safe-text/rectangle/external-or-page
           -> ordered native DrawingML and SVG/PNG residual layers -> OOXML PPTX
 ```
 
+Web 的快捷 PPTX 可用性只由 Editor 从最近一次成功编译的 `RenderedPageMetadata` 发布给 Browser Host。
+仅当存在页面、每页 `width > height`、当前 main 可导出且 presentation compiler 可用时显示；
+Toolbar 不读取 source、SVG 或 DOM 尺寸。快捷操作仍在触发时读取同步 canonical workspace，
+并调用与 Export Tool 相同的 Editable adapter；缓存页面尺寸只控制入口，不作为导出内容。
+
 Editable adapter 不从 SVG 文本、DOM、source 函数名或视觉顺序恢复文档结构。
 Rust 只移出可以从真实 frame 证明为水平、正比例、未裁剪、无描边和实色的普通 text run；
 simple inline math 还必须由真实 Typst AST/span 证明没有 fraction、root、
@@ -1301,7 +1306,12 @@ native paragraph 额外启用 wrap、alignment 和经过一致性验证的 exact
 fixed-line paragraph 禁止 wrap，并使用 native soft break 与经过一致性验证的 exact line spacing；
 archive pass 把 PptxGenJS 按 run 重复生成的 paragraph properties 归一成每个 paragraph 一个 `a:pPr`；
 并只把 SVG geometry、paint 与 paint order 转成 DrawingML；
-它不恢复 paragraph、table、math 或 source semantic。无法证明等价的 clip、filter、paint 或 element
+它不恢复 paragraph、table、math 或 source semantic。
+每个 editable run 的 compiler-selected font family、bold 与 italic 写入 DrawingML，
+并为 East Asian text 显式写入同一 family；PPTX 当前不嵌入字体 bytes。
+宿主不能在导出末端替换 font family，因为这会绕过 Typst 的字体度量和已编译 line geometry；
+字体替换必须由未来的 compiler-backed 重新布局与明确的嵌入许可共同完成。
+无法证明等价的 clip、filter、paint 或 element
 按原 SVG 绘制顺序保留为具名 residual layer。Web Worker 用 Rust/WASM `resvg` 从每个 residual SVG
 生成旧版 Office 的透明 PNG；Node/DSH 使用 Rust-backed canvas。
 Frame 中的 URL link 转成受控外链 overlay；Position 或可由 introspector 解析的 Location

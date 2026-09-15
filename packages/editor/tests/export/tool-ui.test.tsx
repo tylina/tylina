@@ -250,15 +250,14 @@ describe('ExportToolModal', () => {
       click(container, '[data-export-format="pptx"]')
     })
     await act(async () => {
-      setSelectValue(
-        container.querySelector<HTMLSelectElement>('[data-export-pptx-mode]'),
-        'editable'
-      )
       await vi.waitFor(() => expect(onPreview).toHaveBeenCalledWith(
         expect.objectContaining({ format: 'pptx-editable' }),
         expect.anything()
       ))
     })
+
+    expect(container.querySelector<HTMLSelectElement>('[data-export-pptx-mode]')?.value)
+      .toBe('editable')
 
     expect(text(container)).toContain(
       'Text, simple inline math, safe images/shapes, and supported links become editable'

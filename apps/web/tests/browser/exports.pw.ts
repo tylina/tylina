@@ -22,8 +22,11 @@ async function download(page: Page, action: () => Promise<unknown>) {
 }
 
 test('real PDF and multi-page SVG/PNG downloads preserve filenames, focus, source and responsive layouts', async ({ page }) => {
-  const source = '#set page(width: 100mm, height: 80mm)\n= First\nUnchanged source.\n#pagebreak()\n= Second'
+  const source = '#set page(width: 80mm, height: 100mm)\n= First\nUnchanged source.\n#pagebreak()\n= Second'
   await openSource(page, source)
+  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  await expect(page.getByRole('menuitem', { name: 'Export as PPTX', exact: true })).toHaveCount(0)
+  await page.keyboard.press('Escape')
   const pdf = await download(page, () => webMenuAction(page, 'File', 'Export as PDF'))
   expect(pdf.name).toBe('Chapter 1.1.pdf')
   expect(pdf.bytes.subarray(0, 5).toString()).toBe('%PDF-')
@@ -110,6 +113,16 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
     'Second semantic line'
   ].join('\n')
   await openSource(page, source)
+
+  await page.getByRole('button', { name: 'Download', exact: true }).click()
+  const quickPptx = page.getByRole('menuitem', { name: 'Export as PPTX', exact: true })
+  await expect(quickPptx).toBeVisible()
+  const editable = await download(page, () => quickPptx.click())
+  expect(editable.name).toBe('Chapter 1.1.pptx')
+  const editableFiles = unzipSync(editable.bytes)
+  const firstSlide = strFromU8(editableFiles['ppt/slides/slide1.xml'])
+  const secondSlide = strFromU8(editableFiles['ppt/slides/slide2.xml'])
+
   await webMenuAction(page, 'File', 'Export Tool…')
   const dialog = page.getByRole('dialog', { name: 'Export', exact: true })
 
@@ -118,6 +131,14 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
   await expect(dialog.locator('[data-export-format="pptx-visual"]')).toHaveCount(0)
   await expect(dialog.locator('[data-export-format="pptx-editable"]')).toHaveCount(0)
   await pptx.click()
+  await expect(dialog.locator('[data-export-pptx-mode]')).toHaveValue('editable')
+  const summary = dialog.locator('[data-presentation-mode="editable"]')
+  await expect(summary).toBeVisible({ timeout: 30_000 })
+  await expect(summary).toContainText('Editable shapes: 1')
+  await expect(summary).toContainText('Editable links: 2')
+  await expect(summary).toContainText(/Vector fallback · Text: \d+ · Shapes: 2/u)
+
+  await dialog.locator('[data-export-pptx-mode]').selectOption('visual')
   await expect(dialog.locator('[data-presentation-mode="visual"]')).toBeVisible()
   const visual = await download(page, () =>
     dialog.getByRole('button', { name: 'Download', exact: true }).click())
@@ -129,18 +150,6 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
   expect(Object.keys(visualFiles).some((name) => /^ppt\/media\/image.*\.png$/u.test(name)))
     .toBe(true)
 
-  await dialog.locator('[data-export-pptx-mode]').selectOption('editable')
-  const summary = dialog.locator('[data-presentation-mode="editable"]')
-  await expect(summary).toBeVisible({ timeout: 30_000 })
-  await expect(summary).toContainText('Editable shapes: 1')
-  await expect(summary).toContainText('Editable links: 2')
-  await expect(summary).toContainText(/Vector fallback · Text: \d+ · Shapes: 2/u)
-  const editable = await download(page, () =>
-    dialog.getByRole('button', { name: 'Download', exact: true }).click())
-  expect(editable.name).toBe('Chapter 1.1.pptx')
-  const editableFiles = unzipSync(editable.bytes)
-  const firstSlide = strFromU8(editableFiles['ppt/slides/slide1.xml'])
-  const secondSlide = strFromU8(editableFiles['ppt/slides/slide2.xml'])
   expect(firstSlide).toContain('Ordinary text remains editable.')
   expect(firstSlide).toContain(
     'Compiler-owned justified words stay editable across this intentionally wrapped line without Office spacing guesses.'
@@ -158,6 +167,7 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
   )
   expect(secondSlide.match(/科研写作也需要整段可编辑/gu)).toHaveLength(1)
   expect(secondSlide).toContain('<a:pPr algn="just"')
+  expect(secondSlide).toContain('typeface="Noto Sans CJK SC"')
   expect(secondSlide).toContain('<a:t>First semantic line</a:t>')
   expect(secondSlide).toContain('<a:t>Second semantic line</a:t>')
   expect(secondSlide).toContain('<a:br/>')

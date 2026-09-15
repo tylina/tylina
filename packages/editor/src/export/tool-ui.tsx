@@ -46,7 +46,7 @@ interface ExportRailFormat {
 const EXPORT_RAIL_FORMATS = EXPORT_FORMATS.flatMap<ExportRailFormat>((format) => {
   if (format.id === 'pptx-editable') return []
   if (format.id === 'pptx-visual') {
-    return [{ id: 'pptx', label: 'PPTX', format: 'pptx-visual' }]
+    return [{ id: 'pptx', label: 'PPTX', format: 'pptx-editable' }]
   }
   return [{ id: format.id, label: format.label, format: format.id }]
 })
@@ -595,8 +595,8 @@ function ExportFormatOptions({
                   : 'pptx-visual'
               })}
             >
-              <option value="visual">{t('export.pptxModeVisual')}</option>
               <option value="editable">{t('export.pptxModeEditable')}</option>
+              <option value="visual">{t('export.pptxModeVisual')}</option>
             </select>
           </Field>
           <PageRangeField settings={settings} error={errors.pages} onChange={onChange} />

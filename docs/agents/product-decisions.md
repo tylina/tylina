@@ -506,12 +506,16 @@ Editable 接受 PowerPoint 字体度量造成的重新断行，不承诺像素�
 导出前必须分别显示 text、shape、link 的 editable/fallback 数量和逐类警告；
 输出不回写 canonical source。
 
-格式侧栏只显示一个 `PPTX` 入口；参数面板内明确区分 `Visual Fidelity` 与
-`Editable (Experimental)`，并保留当前模式的能力说明。
+格式侧栏只显示一个 `PPTX` 入口；首次选择默认 `Editable (Experimental)`，
+参数面板仍可切换 `Visual Fidelity`，并保留当前模式的能力说明。
+Web 在最近一次成功编译存在页面且每页都为横向时，额外显示直接 Editable PPTX 的快捷操作；
+入口只能由 compiler page metadata 控制，不能扫描 source、SVG 或 DOM。
 
 两者都必须在导出前显示能力说明，导出后不能回写 canonical source。
 Editable 的普通 text、simple math、图片、实色矩形、外部／页内 link、ordered residual layer
 和 compiler-owned paragraph line/alignment 已通过真实 Typst frame 与浏览器 Worker/OOXML structure 回归。
+Editable run 保留 compiler-selected font family、bold 与 italic，并为 CJK 显式写入 East Asian typeface；
+当前不嵌入字体。导出面板不提供绕过重新编译的字体替换，避免用不同度量破坏 compiler-owned geometry。
 Focused Arial/CJK fixture 的 native paragraph、center/right、table、explicit spacing 与 fixed lines
 已通过真实 PowerPoint PDF 对照；
 native paragraph reflow、justify、自动断词和显式 linebreak 已通过真实 compiler model 与 OOXML 回归，

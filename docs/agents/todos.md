@@ -345,6 +345,8 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       native paragraph reflow 已由真实 `ParElem` Tag、line measure、自动断词和显式 linebreak 回归约束，
       可证明的连续 fixed line 已合并为一个带 soft break 的禁止 wrap 文本框，
       不等宽缩进行保持独立的结构回归已覆盖；
+      Web 已验证横向文档快捷下载 Editable PPTX、竖向文档隐藏入口、默认 Editable 模式，
+      以及 CJK editable run 在 OOXML 中保留 compiler-selected typeface；
       真实 PowerPoint 已验收断行、fixed line、行距、justify 和 CJK 可见结果，
       仍需人工验收整段改写，
       first-line indent 已有真实 compiler regression，仍需补 hanging indent/RTL；

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { IconSettings, IconFilePlus,
   IconFolderOpen, IconDownload, IconDeviceFloppy, IconCopy, IconTypography, IconChartBar,
   IconHistory, IconSparkles, IconDots, IconMenu2 } from '@tabler/icons-react'
+import IconFileTypePpt from '@tabler/icons-react/dist/esm/icons/IconFileTypePpt.mjs'
 import { translateBrowser as t, type createBrowserHost } from '@tylina/browser-host'
 import { createWorkspacePathBasename } from '@tylina/editor-host/workspace-path'
 import { HELP_GUIDE_DOCUMENTS, HELP_PRODUCT_DOCUMENTS, HELP_EXTERNAL_URLS } from '@tylina/editor-host/help-documents'
@@ -23,7 +24,8 @@ function Toolbar({ browser, onError, restoreEditor, documentControls }: Props & 
   const { menus, tools, lifecycle, host } = browser
   const [, update] = useReducer((value: number) => value + 1, 0)
   useEffect(() => {
-    const unsubscribers = [menus.subscribe(update), lifecycle.subscribe(update), browser.settings.subscribe(update), browser.templates.library.subscribe(update)]
+    const unsubscribers = [menus.subscribe(update), lifecycle.subscribe(update), browser.settings.subscribe(update),
+      browser.templates.library.subscribe(update), browser.exports.subscribe(update)]
     const observer = new MutationObserver(update)
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] })
     document.addEventListener('fullscreenchange', update)
@@ -39,9 +41,15 @@ function Toolbar({ browser, onError, restoreEditor, documentControls }: Props & 
   const action = (label: string, callback: () => void, image?: ReactNode, shortcut?: string): MenuItem =>
     ({ label, action: callback, icon: image, shortcut, disabled: !ready })
   const mod = navigator.platform.toLowerCase().includes('mac') ? '⌘' : 'Ctrl+'
-  const exports = [action(t('exportPdf'), browser.exports.quickPdf, <IconDownload {...icon} />),
-    action(t('downloadZip'), () => { void browser.downloadWorkspace().catch(onError) }, <IconFolderOpen {...icon} />),
-    action(t('exportTool'), browser.exports.show, <IconDownload {...icon} />)]
+  const exportPdf = action(t('exportPdf'), browser.exports.quickPdf, <IconDownload {...icon} />)
+  const exportPptx = browser.exports.isQuickPptxAvailable()
+    ? [action(t('exportPptx'), browser.exports.quickPptx, <IconFileTypePpt {...icon} />)]
+    : []
+  const downloadZip = action(t('downloadZip'), () => {
+    void browser.downloadWorkspace().catch(onError)
+  }, <IconFolderOpen {...icon} />)
+  const exportTool = action(t('exportTool'), browser.exports.show, <IconDownload {...icon} />)
+  const exports = [exportPdf, ...exportPptx, downloadZip, exportTool]
   const settings: MenuItem = { ...action(t('settings'), () => { void host.editorSettings?.showSettings() }, <IconSettings {...icon} />, `${mod},`), disabled: false }
   const history: MenuItem = { ...action(t('history'), browser.history.show, <IconHistory {...icon} />), disabled: !fileState.canShowHistory }
   const file = [
@@ -59,7 +67,7 @@ function Toolbar({ browser, onError, restoreEditor, documentControls }: Props & 
     ...(browser.links ? [[action(t('workspaceLinks'), () => browser.links!.show('share'))]] : []),
     [history],
     [{ ...action(t('importContent'), browser.editor.commands.importContent.emit), focus: 'editor' as const }],
-    [exports[0], exports[2]],
+    [exportPdf, ...exportPptx, exportTool],
     [settings]
   ]
   const editing = createEditorMenus(browser, onError)
@@ -104,7 +112,9 @@ function Toolbar({ browser, onError, restoreEditor, documentControls }: Props & 
     </div>
     <div className="web-view-controls" ref={layout.controls}>
       <div ref={(element) => { if (element && documentControls.parentElement !== element) element.append(documentControls) }} />
-      <div className="web-desktop-action"><Menu label={t('download')} icon={<IconDownload {...icon} />} triggerId="web-download-menu" groups={[[exports[0], exports[1]], [exports[2]]]} restoreEditor={restoreEditor} /></div>
+      <div className="web-desktop-action"><Menu label={t('download')} icon={<IconDownload {...icon} />}
+        triggerId="web-download-menu" groups={[[exportPdf, ...exportPptx], [downloadZip], [exportTool]]}
+        restoreEditor={restoreEditor} /></div>
       <button type="button" className="web-icon-button web-desktop-action" aria-label={t('settings')} title={t('settings')}
         onClick={() => { void host.editorSettings?.showSettings() }}><IconSettings {...icon} /></button>
       <div className="web-compact-actions"><Menu label={locale === 'en' ? 'More' : '更多'} icon={<IconDots {...icon} />}

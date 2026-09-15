@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   compilerFeaturesKey,
+  type RenderedPageMetadata,
   type WorkspaceState
 } from '@tylina/document-intelligence'
 
@@ -30,13 +31,15 @@ export function useExportController({
   session,
   getWorkspace,
   canExport,
-  documentIntelligence
+  documentIntelligence,
+  renderedPages = []
 }: {
   api: ExportApi | undefined
   session: SourceEditorLanguageServiceSession | null
   getWorkspace(): WorkspaceState
   canExport: boolean
   documentIntelligence?: PresentationModelProvider
+  renderedPages?: readonly RenderedPageMetadata[]
 }): {
   isExportToolOpen: boolean
   quickExportNotice: QuickExportNoticeState
@@ -54,6 +57,7 @@ export function useExportController({
   const [quickExportNotice, setQuickExportNotice] = useState<QuickExportNoticeState>(null)
   const getWorkspaceRef = useRef(getWorkspace)
   const canExportRef = useRef(canExport)
+  const quickPptxAvailableRef = useRef(false)
   const noticeTimerRef = useRef<number | null>(null)
   const presentationCompiler = useMemo(
     () => documentIntelligence
@@ -61,8 +65,19 @@ export function useExportController({
       : undefined,
     [documentIntelligence]
   )
+  const quickPptxAvailable = Boolean(presentationCompiler) &&
+    canExport && isQuickPptxEligible(renderedPages)
   getWorkspaceRef.current = getWorkspace
   canExportRef.current = canExport
+  quickPptxAvailableRef.current = quickPptxAvailable
+
+  useEffect(() => {
+    return () => api?.setQuickPptxAvailable?.(false)
+  }, [api])
+
+  useEffect(() => {
+    api?.setQuickPptxAvailable?.(quickPptxAvailable)
+  }, [api, quickPptxAvailable])
 
   useEffect(() => {
     if (!api) {
@@ -75,6 +90,19 @@ export function useExportController({
       }
       void runQuickPdf({ api, session, workspace: getWorkspaceRef.current(), showNotice })
     })
+    const disposeQuickPptx = api.onQuickPptx?.(() => {
+      if (!quickPptxAvailableRef.current || !session || !presentationCompiler) {
+        showNotice({ kind: 'error', message: 'Open a landscape Typst document before exporting PPTX' })
+        return
+      }
+      void runQuickPptx({
+        api,
+        session,
+        workspace: getWorkspaceRef.current(),
+        documentIntelligence: presentationCompiler,
+        showNotice
+      })
+    }) ?? (() => undefined)
     const disposeShowTool = api.onShowTool(() => {
       if (!canExportRef.current || !session) {
         showNotice({ kind: 'error', message: 'Choose a main Typst file before exporting' })
@@ -84,9 +112,10 @@ export function useExportController({
     })
     return () => {
       disposeQuickPdf()
+      disposeQuickPptx()
       disposeShowTool()
     }
-  }, [api, session])
+  }, [api, presentationCompiler, session])
 
   useEffect(
     () => () => {
@@ -150,6 +179,15 @@ export function useExportController({
       }, notice.kind === 'error' ? 4500 : 2600)
     }
   }
+}
+
+export function isQuickPptxEligible(pages: readonly RenderedPageMetadata[]): boolean {
+  return pages.length > 0 && pages.every(({ pageSize }) =>
+    Number.isFinite(pageSize.width) &&
+    Number.isFinite(pageSize.height) &&
+    pageSize.width > pageSize.height &&
+    pageSize.height > 0
+  )
 }
 
 export function createCachedPresentationCompiler(
@@ -265,6 +303,39 @@ async function runQuickPdf({
     showNotice({
       kind: 'error',
       message: error instanceof Error ? error.message : 'PDF export failed'
+    })
+  }
+}
+
+async function runQuickPptx({
+  api,
+  session,
+  workspace,
+  documentIntelligence,
+  showNotice
+}: {
+  api: ExportApi
+  session: SourceEditorLanguageServiceSession
+  workspace: WorkspaceState
+  documentIntelligence: PresentationModelCompiler
+  showNotice: (notice: Exclude<QuickExportNoticeState, null>) => void
+}): Promise<void> {
+  showNotice({ kind: 'running', message: 'Exporting PPTX' })
+  try {
+    await executeExport({
+      api,
+      session,
+      workspace,
+      settings: createDefaultExportSettings('pptx-editable'),
+      destination: null,
+      reveal: true,
+      documentIntelligence
+    })
+    showNotice({ kind: 'success', message: 'PPTX exported' })
+  } catch (error) {
+    showNotice({
+      kind: 'error',
+      message: error instanceof Error ? error.message : 'PPTX export failed'
     })
   }
 }

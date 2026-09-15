@@ -29,6 +29,8 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 - Draft、recent、workspace file tree、main/active file、Template Gallery 与第一版持久化已经存在；
 - 快速 PDF 与 Tinymist-backed Export Tool 已接入，Draft 使用真实持久化路径导出；
 - Export Tool 已用单一 PPTX 入口提供 Visual 与 Experimental Editable 两种模式；
+  选择 PPTX 时默认 Editable；Web 在全部真实编译页均为横向时提供直接 Editable PPTX 下载，
+  入口由 last-successful page metadata 控制，竖向、空白和混合方向文档不显示；
   前者使用真实 PNG page，后者从 compiled frame 保守提取普通文本、simple inline math、
   独立图片、source-backed 实色矩形、URL 与可解析的页内 link；
   paragraph Tag 与仍保留的 compiler line frame
@@ -38,6 +40,8 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
   其它内容保留独立 compiler line、isolated object 或 residual vector；
   不生成逐词 fragment，也不使用 SVG、baseline／间距规则合并 table cell；
   typ2pptx portable core 在 Web/Electron/Node 共用 DrawingML、OOXML 与 SVG paint-order conversion，
+  editable run 保留 compiler-selected font family、bold 与 italic，并显式写入 East Asian typeface，
+  但不伪装支持字体嵌入或绕过编译器的导出末端字体替换；
   compiled frame 的提取对象和 residual SVG segment 也保留交错绘制顺序；
   其余内容保留有独立兼容 PNG 的 residual SVG layer，两者均保留 provider-backed speaker notes；
 - Import Content 已在 Worker 中接入 PDF text layer、显式本机扫描页 OCR

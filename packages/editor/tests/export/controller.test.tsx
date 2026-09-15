@@ -3,15 +3,66 @@ import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, test, vi } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
-import type { PresentationExportModel } from '@tylina/document-intelligence'
+import type {
+  PresentationExportModel,
+  RenderedPageMetadata
+} from '@tylina/document-intelligence'
 import type { ExportApi } from '@tylina/editor-host/export'
 import type { SourceEditorLanguageServiceSession } from '../../src/source-editor/language-service/session'
 import {
   createCachedPresentationCompiler,
+  isQuickPptxEligible,
   useExportController
 } from '../../src/export/use-export-controller'
 
 ;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+const page = (width: number, height: number): RenderedPageMetadata => ({
+  pageIndex: 0,
+  pageSize: { width, height },
+  pageOffset: { x: 0, y: 0 }
+})
+
+test('quick PPTX eligibility requires real, consistently landscape compiler pages', () => {
+  expect(isQuickPptxEligible([])).toBe(false)
+  expect(isQuickPptxEligible([page(720, 405)])).toBe(true)
+  expect(isQuickPptxEligible([page(405, 720)])).toBe(false)
+  expect(isQuickPptxEligible([page(720, 405), page(405, 720)])).toBe(false)
+  expect(isQuickPptxEligible([page(405, 405)])).toBe(false)
+})
+
+test('publishes compiler-owned quick PPTX availability to the host', async () => {
+  const availability = vi.fn()
+  const api: ExportApi = {
+    resolveWorkspace: async ({ workspace }) => workspace,
+    writeResult: vi.fn(async () => ({ paths: [] })),
+    chooseDestination: async () => null,
+    onQuickPdf: () => () => undefined,
+    onShowTool: () => () => undefined,
+    setQuickPptxAvailable: availability
+  }
+  const options = {
+    api,
+    session: {} as SourceEditorLanguageServiceSession,
+    getWorkspace: () => createWorkspaceState({
+      rootPath: '/workspace',
+      mainFilePath: '/workspace/main.typ',
+      files: { '/workspace/main.typ': '= Slides' }
+    }),
+    canExport: true,
+    documentIntelligence: { compilePresentationModel: vi.fn() },
+    renderedPages: [page(720, 405)]
+  }
+  function Harness() { useExportController(options); return null }
+  const root = createRoot(document.createElement('div'))
+  try {
+    await act(async () => root.render(<Harness />))
+    expect(availability).toHaveBeenLastCalledWith(true)
+  } finally {
+    act(() => root.unmount())
+    expect(availability).toHaveBeenLastCalledWith(false)
+  }
+})
 
 test('quick export snapshots synchronous source even before React renders the edit', async () => {
   const create = (text: string) => createWorkspaceState({ rootPath: '/workspace', mainFilePath: '/workspace/main.typ',
