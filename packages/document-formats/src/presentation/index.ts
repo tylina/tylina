@@ -18,6 +18,7 @@ export type {
   PresentationRectangleElement,
   PresentationSlideLinkElement,
   PresentationTextElement,
+  PresentationTextBox,
   PresentationVectorGroup
 } from '@tylina/document-intelligence'
 

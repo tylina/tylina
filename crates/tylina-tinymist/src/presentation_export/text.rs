@@ -1,0 +1,499 @@
+use std::ops::ControlFlow;
+
+use typst::{
+    foundations::Content,
+    introspection::{Location, Tag},
+    layout::{
+        AlignElem, BlockElem, BoxElem, Frame, FrameItem, GroupItem, HElem, HideElem, MoveElem,
+        PadElem, PlaceElem, Point, RepeatElem, RotateElem, ScaleElem, Size, SkewElem, Transform,
+        VElem,
+    },
+    model::ParElem,
+    text::{FontFlags, FontStretch, FontStyle, LinebreakElem, TextItem},
+    visualize::Paint,
+};
+use unicode_bidi::{bidi_class, BidiClass};
+
+use super::{
+    uniform_positive_transform, valid_page_bounds, FallbackReason, PresentationEditableElement,
+    PresentationTextAlignment, PresentationTextBox,
+};
+
+const ALIGNMENT_TOLERANCE_POINTS: f64 = 0.02;
+
+#[derive(Default)]
+pub(super) struct ParagraphTracker {
+    active: Vec<ActiveParagraph>,
+}
+
+struct ActiveParagraph {
+    location: Location,
+    owner_depth: usize,
+    paragraph_id: String,
+    next_line_index: usize,
+    justify: bool,
+    indented: bool,
+    text: String,
+    layer_start: Option<usize>,
+    has_non_reflow_layout: bool,
+}
+
+pub(super) struct ParagraphLineIdentity {
+    location: Location,
+    paragraph_id: String,
+    line_index: usize,
+    justify: bool,
+    indented: bool,
+}
+
+pub(super) struct CompletedParagraph {
+    pub(super) paragraph_id: String,
+    pub(super) text: String,
+    pub(super) layer_start: usize,
+    pub(super) justify: bool,
+    pub(super) indented: bool,
+    pub(super) has_non_reflow_layout: bool,
+}
+
+impl ParagraphTracker {
+    pub(super) fn start_page(&mut self) {
+        for active in &mut self.active {
+            active.layer_start = None;
+        }
+    }
+
+    pub(super) fn observe_tag(
+        &mut self,
+        tag: &Tag,
+        depth: usize,
+        layer_count: usize,
+    ) -> Option<CompletedParagraph> {
+        match tag {
+            Tag::Start(content, _) => {
+                let paragraph = content.to_packed::<ParElem>()?;
+                let location = tag.location();
+                let first_line_indent = paragraph
+                    .first_line_indent
+                    .as_option()
+                    .as_ref()
+                    .map(|indent| indent.amount())
+                    .unwrap_or_default();
+                let hanging_indent = paragraph
+                    .hanging_indent
+                    .as_option()
+                    .as_ref()
+                    .copied()
+                    .unwrap_or_default();
+                self.active.retain(|active| active.location != location);
+                self.active.push(ActiveParagraph {
+                    location,
+                    owner_depth: depth,
+                    paragraph_id: format!("paragraph-{:032x}", location.hash()),
+                    next_line_index: 0,
+                    justify: paragraph
+                        .justify
+                        .as_option()
+                        .as_ref()
+                        .copied()
+                        .unwrap_or(false),
+                    indented: first_line_indent != Default::default()
+                        || hanging_indent != Default::default(),
+                    text: paragraph.body.plain_text().to_string(),
+                    layer_start: Some(layer_count),
+                    has_non_reflow_layout: contains_non_reflow_layout(&paragraph.body),
+                });
+                None
+            }
+            Tag::End(location, ..) => {
+                let index = self
+                    .active
+                    .iter()
+                    .rposition(|active| active.location == *location)?;
+                let active = &self.active[index];
+                let completed = (active.owner_depth == depth)
+                    .then(|| {
+                        active.layer_start.map(|layer_start| CompletedParagraph {
+                            paragraph_id: active.paragraph_id.clone(),
+                            text: active.text.clone(),
+                            layer_start,
+                            justify: active.justify,
+                            indented: active.indented,
+                            has_non_reflow_layout: active.has_non_reflow_layout,
+                        })
+                    })
+                    .flatten();
+                self.active.truncate(index);
+                completed
+            }
+        }
+    }
+
+    pub(super) fn claim_line(&mut self, depth: usize) -> Option<ParagraphLineIdentity> {
+        let active = self
+            .active
+            .last_mut()
+            .filter(|active| active.owner_depth == depth)?;
+        let line_index = active.next_line_index;
+        active.next_line_index += 1;
+        Some(ParagraphLineIdentity {
+            location: active.location,
+            paragraph_id: active.paragraph_id.clone(),
+            line_index,
+            justify: active.justify,
+            indented: active.indented,
+        })
+    }
+}
+
+fn contains_non_reflow_layout(content: &Content) -> bool {
+    content
+        .traverse(&mut |element| {
+            if element.is::<LinebreakElem>()
+                || element.is::<HElem>()
+                || element.is::<VElem>()
+                || element.is::<BoxElem>()
+                || element.is::<BlockElem>()
+                || element.is::<AlignElem>()
+                || element.is::<PadElem>()
+                || element.is::<PlaceElem>()
+                || element.is::<RepeatElem>()
+                || element.is::<MoveElem>()
+                || element.is::<ScaleElem>()
+                || element.is::<RotateElem>()
+                || element.is::<SkewElem>()
+                || element.is::<HideElem>()
+            {
+                ControlFlow::Break(())
+            } else {
+                ControlFlow::Continue(())
+            }
+        })
+        .is_break()
+}
+
+pub(super) fn editable_paragraph_line(
+    group: &GroupItem,
+    position: Point,
+    transform: Transform,
+    clipped: bool,
+    page_size: Size,
+    editable_math: &impl Fn(&TextItem) -> bool,
+    identity: ParagraphLineIdentity,
+) -> Option<Vec<PresentationEditableElement>> {
+    if clipped
+        || group.clip.is_some()
+        || group.parent.is_some()
+        || group.frame.kind().is_hard()
+        || !group.frame.has_baseline()
+        || identity.indented
+    {
+        return None;
+    }
+    let line_transform = transform
+        .pre_concat(Transform::translate(position.x, position.y))
+        .pre_concat(group.transform);
+    if !uniform_positive_transform(line_transform) {
+        return None;
+    }
+
+    let mut elements = vec![];
+    collect_editable_line_text(
+        &group.frame,
+        line_transform,
+        page_size,
+        editable_math,
+        identity.location,
+        &mut elements,
+    )?;
+    if elements.is_empty() || !runs_have_contiguous_horizontal_flow(&elements) {
+        return None;
+    }
+
+    let origin = Point::zero().transform_inf(line_transform);
+    let text_box_x = origin.x.to_pt();
+    let text_box_width = group.frame.width().to_pt() * line_transform.sx.get();
+    if !valid_horizontal_bounds(text_box_x, text_box_width, page_size) {
+        return None;
+    }
+    let left = elements
+        .iter()
+        .filter_map(text_bounds)
+        .map(|(x, _)| x)
+        .fold(f64::INFINITY, f64::min);
+    let right = elements
+        .iter()
+        .filter_map(text_bounds)
+        .map(|(x, width)| x + width)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let max_font_size = elements
+        .iter()
+        .filter_map(text_font_size)
+        .fold(0.0_f64, f64::max);
+    // Typst's optical margin alignment lets punctuation hang outside the line's
+    // logical measure. Bound the comparison by half an em so that we still decode
+    // the compiler's line placement without inspecting the rendered characters.
+    let tolerance = ALIGNMENT_TOLERANCE_POINTS
+        .max(text_box_width.abs() * 0.000_001)
+        .max(max_font_size * 0.5);
+    let left_gap = left - text_box_x;
+    let right_gap = text_box_x + text_box_width - right;
+    if left_gap < -tolerance || right_gap < -tolerance {
+        return None;
+    }
+    let alignment = classify_alignment(identity.justify, left_gap, right_gap, tolerance)?;
+    let text_box = PresentationTextBox {
+        id: format!("{}-line-{}", identity.paragraph_id, identity.line_index),
+        paragraph_id: identity.paragraph_id,
+        line_index: identity.line_index,
+        x: text_box_x.max(0.0),
+        width: text_box_width,
+        alignment,
+        reflow: false,
+        line_spacing: None,
+    };
+    for element in &mut elements {
+        let PresentationEditableElement::Text {
+            text_box: current, ..
+        } = element
+        else {
+            unreachable!("a compiler-owned line only contains text runs")
+        };
+        *current = Some(text_box.clone());
+    }
+    Some(elements)
+}
+
+pub(super) fn has_rtl_or_bidi_controls(text: &str) -> bool {
+    text.chars().any(|character| {
+        matches!(
+            bidi_class(character),
+            BidiClass::R
+                | BidiClass::AL
+                | BidiClass::AN
+                | BidiClass::LRE
+                | BidiClass::RLE
+                | BidiClass::LRO
+                | BidiClass::RLO
+                | BidiClass::LRI
+                | BidiClass::RLI
+                | BidiClass::FSI
+                | BidiClass::PDI
+                | BidiClass::PDF
+        )
+    })
+}
+
+fn collect_editable_line_text(
+    frame: &Frame,
+    transform: Transform,
+    page_size: Size,
+    editable_math: &impl Fn(&TextItem) -> bool,
+    paragraph_location: Location,
+    elements: &mut Vec<PresentationEditableElement>,
+) -> Option<()> {
+    for (position, item) in frame.items() {
+        match item {
+            FrameItem::Group(group) => {
+                if group.clip.is_some() {
+                    return None;
+                }
+                let child_transform = transform
+                    .pre_concat(Transform::translate(position.x, position.y))
+                    .pre_concat(group.transform);
+                collect_editable_line_text(
+                    &group.frame,
+                    child_transform,
+                    page_size,
+                    editable_math,
+                    paragraph_location,
+                    elements,
+                )?;
+            }
+            FrameItem::Text(text) => elements.push(
+                editable_text_element(
+                    text,
+                    *position,
+                    transform,
+                    false,
+                    page_size,
+                    editable_math(text),
+                )
+                .ok()?,
+            ),
+            FrameItem::Tag(Tag::Start(content, _)) if content.is::<ParElem>() => return None,
+            FrameItem::Tag(Tag::End(location, ..)) if *location == paragraph_location => {
+                return None;
+            }
+            FrameItem::Tag(_) => {}
+            FrameItem::Link(..) => {}
+            FrameItem::Shape(..) | FrameItem::Image(..) => return None,
+        }
+    }
+    Some(())
+}
+
+fn classify_alignment(
+    justify: bool,
+    left_gap: f64,
+    right_gap: f64,
+    tolerance: f64,
+) -> Option<PresentationTextAlignment> {
+    let touches_left = left_gap.abs() <= tolerance;
+    let touches_right = right_gap.abs() <= tolerance;
+    match (touches_left, touches_right) {
+        (true, true) if justify => Some(PresentationTextAlignment::Justify),
+        (true, false) => Some(PresentationTextAlignment::Left),
+        (false, true) => Some(PresentationTextAlignment::Right),
+        (false, false) if (left_gap - right_gap).abs() <= tolerance => {
+            Some(PresentationTextAlignment::Center)
+        }
+        _ => None,
+    }
+}
+
+fn runs_have_contiguous_horizontal_flow(elements: &[PresentationEditableElement]) -> bool {
+    elements.windows(2).all(|pair| {
+        let Some((left, left_width)) = text_bounds(&pair[0]) else {
+            return false;
+        };
+        let Some((right, _)) = text_bounds(&pair[1]) else {
+            return false;
+        };
+        let max_font_size = pair
+            .iter()
+            .filter_map(text_font_size)
+            .fold(0.0_f64, f64::max);
+        let tolerance = ALIGNMENT_TOLERANCE_POINTS.max(max_font_size * 0.05);
+        (right - (left + left_width)).abs() <= tolerance
+    })
+}
+
+fn text_bounds(element: &PresentationEditableElement) -> Option<(f64, f64)> {
+    match element {
+        PresentationEditableElement::Text { x, width, .. } => Some((*x, *width)),
+        _ => None,
+    }
+}
+
+fn text_font_size(element: &PresentationEditableElement) -> Option<f64> {
+    match element {
+        PresentationEditableElement::Text { font_size, .. } => Some(*font_size),
+        _ => None,
+    }
+}
+
+fn valid_horizontal_bounds(x: f64, width: f64, page_size: Size) -> bool {
+    x.is_finite()
+        && width.is_finite()
+        && width > 0.0
+        && x >= -ALIGNMENT_TOLERANCE_POINTS
+        && x + width <= page_size.x.to_pt() + ALIGNMENT_TOLERANCE_POINTS
+}
+
+pub(super) fn editable_text_element(
+    text: &TextItem,
+    position: Point,
+    transform: Transform,
+    clipped: bool,
+    page_size: Size,
+    editable_math: bool,
+) -> Result<PresentationEditableElement, FallbackReason> {
+    if clipped {
+        return Err(FallbackReason::Clipped);
+    }
+    if !uniform_positive_transform(transform) {
+        return Err(FallbackReason::NonUniformTransform);
+    }
+    if text.stroke.is_some() {
+        return Err(FallbackReason::TextStroke);
+    }
+    let Paint::Solid(color) = &text.fill else {
+        return Err(FallbackReason::ComplexPaint);
+    };
+    let color = color.to_hex().to_string();
+    if color.len() != 7 {
+        return Err(FallbackReason::ComplexPaint);
+    }
+    if text
+        .glyphs
+        .iter()
+        .any(|glyph| glyph.y_advance.get().abs() > f64::EPSILON)
+    {
+        return Err(FallbackReason::NonHorizontalGlyphs);
+    }
+    let info = text.font.font().info();
+    let is_math = info.flags.contains(FontFlags::MATH);
+    if is_math && !editable_math {
+        return Err(FallbackReason::MathFont);
+    }
+    if info.variant.stretch != FontStretch::NORMAL {
+        return Err(FallbackReason::StretchedFont);
+    }
+
+    let scale = transform.sx.get();
+    let baseline = position.transform_inf(transform);
+    let ascent = text.font.metrics().ascender.at(text.size).to_pt() * scale;
+    let descent = text.font.metrics().descender.at(text.size).to_pt() * scale;
+    let x = baseline.x.to_pt();
+    let y = baseline.y.to_pt() - ascent;
+    let width = text.width().to_pt() * scale;
+    let height = ascent - descent;
+    if !valid_page_bounds(x, y, width, height, page_size) {
+        return Err(FallbackReason::OffPage);
+    }
+    let variant = info.variant;
+    Ok(PresentationEditableElement::Text {
+        paint_order: 0,
+        x,
+        y,
+        width,
+        height,
+        text: text.text.to_string(),
+        font_family: if is_math {
+            "Cambria Math".into()
+        } else {
+            info.family.clone()
+        },
+        font_size: text.size.to_pt() * scale,
+        baseline: baseline.y.to_pt(),
+        color,
+        bold: variant.weight.to_number() >= 600,
+        italic: matches!(variant.style, FontStyle::Italic | FontStyle::Oblique),
+        text_box: None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{classify_alignment, has_rtl_or_bidi_controls, PresentationTextAlignment};
+
+    #[test]
+    fn alignment_requires_an_unambiguous_compiler_line_placement() {
+        assert!(matches!(
+            classify_alignment(true, 0.0, 0.0, 0.1),
+            Some(PresentationTextAlignment::Justify)
+        ));
+        assert!(matches!(
+            classify_alignment(false, 0.0, 12.0, 0.1),
+            Some(PresentationTextAlignment::Left)
+        ));
+        assert!(matches!(
+            classify_alignment(false, 12.0, 0.0, 0.1),
+            Some(PresentationTextAlignment::Right)
+        ));
+        assert!(matches!(
+            classify_alignment(false, 12.0, 12.05, 0.1),
+            Some(PresentationTextAlignment::Center)
+        ));
+        assert!(classify_alignment(false, 0.0, 0.0, 0.1).is_none());
+        assert!(classify_alignment(true, 8.0, 12.0, 0.1).is_none());
+    }
+
+    #[test]
+    fn rtl_text_and_bidi_controls_disable_native_paragraph_reflow() {
+        assert!(has_rtl_or_bidi_controls("مرحبا بالعالم"));
+        assert!(has_rtl_or_bidi_controls("שלום עולם"));
+        assert!(has_rtl_or_bidi_controls("abc\u{202e}def"));
+        assert!(!has_rtl_or_bidi_controls("Résumé Ελληνικά русский 123"));
+    }
+}

@@ -175,8 +175,15 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
   返回 previous main 与确认后的 current main。
 - `tylina_export_document`：导出 live main，支持 `pdf`、`png`、`svg`、`pptx-visual`
   与 `pptx-editable`。PDF/PPTX destination 是 workspace-relative 单文件；PNG/SVG destination 是目录。
-  图片型 PPTX 保持页面视觉；实验性可编辑 PPTX 只把 compiler 判定安全的普通文本变成文本框，
-  数学公式、裁剪、旋转和复杂绘制保留在同一 frame 生成的矢量背景与 PNG fallback 中。
+  图片型 PPTX 保持页面视觉；实验性可编辑 PPTX
+  把 compiler 判定安全的普通文本、simple inline math、
+  独立图片和实色矩形变成 PowerPoint object。
+  Text runs 只有在 paragraph Tag 与 line frame 共同证明 ownership、measure 和 alignment 时才合并。
+  同页、同样式且没有显式分行或 inline layout 的普通段落使用 native PowerPoint reflow/justify；
+  其它 text 保留 compiler line、isolated object 或有序矢量／PNG residual layer。
+  工具不生成逐词 fragment，也不按 SVG、baseline 或坐标猜测段落。
+  文本回退不会移除真实 Frame 中仍可证明且未裁剪的外部／页内 link overlay。
+  Complex math、裁剪、旋转和复杂绘制同样保留为 residual layer。
   默认拒绝已有 destination；只有显式 `overwrite: true` 才允许替换。
 - `tylina_import_document`：读取一个明确的 workspace-relative PDF、DOCX、PPTX 或 XLSX，
   复用共享 `document-formats` adapter 提取 conservative Markdown，并写入明确的 `.md` destination。

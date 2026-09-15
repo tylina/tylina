@@ -1261,22 +1261,53 @@ Rust 只移出可以从真实 frame 证明为水平、正比例、未裁剪、�
 simple inline math 还必须由真实 Typst AST/span 证明没有 fraction、root、
 math call、align point 或 display layout，才能成为带 exact baseline 的 Cambria Math run。
 复杂公式留在 frame，并由 compiler-provided equation bounds 把 SVG glyph curves 组成单个 DrawingML group。
+普通文本的合并还必须同时有真实 `ParElem` start/end Tag，
+及 final frame 中至少一个仍保留的同层 soft line frame。
+Rust 从 line frame 读取完整可用横向范围和 alignment；
+Tag 边界负责证明段落中被 final frame 扁平化的自动断词行仍属于同一段落。
+段落 location 在物理分页间保持同一 identity；
+普通 left、center、right line 的 runs 共享一个 compiler-owned text box，
+尚不能安全合并的每个 line 仍是独立 PowerPoint object。
+
+同页段落只有在无 indent、显式 linebreak、`h`、box 或其它显式 inline layout，
+全部 paint layer 都是同样式 text，且已保留 line frame 的 measure、顺序和 alignment 一致时，
+才合成一个 compiler-owned native reflow text box。
+连续 physical baseline 只用于携带已编译的 exact line spacing，不用于猜测段落 ownership。
+段落的 native justify 直接来自真实 `ParElem.justify`；
+不能因为 final frame 只保留末行的 soft line frame，就把整段错误降为 left。
+Editable 模式允许 PowerPoint 对这个文本框重新断行，并直接使用 native justify；
+它优先保证段落级选择、改写和重新排版，不能宣称与 Typst 像素等价。
+Visual 模式继续承担严格视觉保真。
+显式 linebreak、跨页、indent、mixed style、RTL/bidi control 与复杂 inline content
+保留 compiler line 或 isolated object；不能为了减少对象数抹掉作者的分行。
+portable core 不得按 SVG、baseline、间距或 table 几何恢复段落，
+也不得通过逐词 fragment 或空白尾行伪造 justified layout。
 独立、未裁剪和未变换的 PNG/JPEG/GIF 保留原始 bytes；其它安全独立图片由 Rust frame renderer
 生成有像素预算的 PNG。Source-backed、轴对齐、未裁剪、无描边、完全不透明的实色矩形
 直接成为 PowerPoint rectangle。
 
 其余 frame 按可编辑对象边界分成 exact SVG segment，每个 segment 和提取对象都带有
-compiler-owned 的连续 paint order。这使编辑文本、图片、矩形与复杂背景可以保留原始遮挡关系。
-`integrations/typ2pptx` 的 portable core 只把 SVG geometry、paint 与 paint order 转成 DrawingML；
-它不恢复 text、table、math 或 source semantic。无法证明等价的 clip、filter、paint 或 element
+compiler-owned 的连续 paint order。
+这使编辑文本、图片、矩形与复杂背景可以保留原始遮挡关系。
+`integrations/typ2pptx` 的 portable core 消费 compiler-owned text box metadata，
+对 compiler-positioned text 使用固定 box、零 margin、禁止 autofit，
+并按真实 baseline 补偿 PowerPoint 的 text-body 顶部度量；
+native paragraph 额外启用 wrap、alignment 和经过一致性验证的 exact line spacing；
+并只把 SVG geometry、paint 与 paint order 转成 DrawingML；
+它不恢复 paragraph、table、math 或 source semantic。无法证明等价的 clip、filter、paint 或 element
 按原 SVG 绘制顺序保留为具名 residual layer。Web Worker 用 Rust/WASM `resvg` 从每个 residual SVG
 生成旧版 Office 的透明 PNG；Node/DSH 使用 Rust-backed canvas。
 Frame 中的 URL link 转成受控外链 overlay；Position 或可由 introspector 解析的 Location
-转成以物理页为目标的 PowerPoint slide link。导出页范围不含目标页时，导出前告警并省略该 link。
+转成以物理页为目标的 PowerPoint slide link。
+包含链接的 line 被提取或其它 text 保留为 residual vector 时，
+仍只沿真实 Frame transform 遍历未裁剪的 `FrameItem::Link` 并保留同一 overlay；
+不能从 SVG 或可见文字恢复链接。
+导出页范围不含目标页时，导出前告警并省略该 link。
 Writer 先建立 PNG picture，再通过 XML namespace API 添加 Office SVG blip；
 SVG→PNG 不能依赖 Worker 中不可靠的 `createImageBitmap(SVG)`。
 元素、页数、paint layer、背景、raster pixel 与最终 ZIP 都有独立预算。
-生成的单文件 bytes 直接转移给 browser/native host，不经 Base64 IPC，也不进入 canonical source 或 history。
+生成的单文件 bytes 直接转移给 browser/native host，
+不经 Base64 IPC，也不进入 canonical source 或 history。
 preview settings 变化会取消专属 Tinymist request 与 presentation Worker；
 共享且仍被其它 caller 使用的 compile promise 不能被单一 consumer 误取消。
 

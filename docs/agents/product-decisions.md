@@ -486,6 +486,16 @@ Tylina 同时提供 Visual 与 Editable。Editable 不采用 SVG 文本启发式
 安全独立图片、source-backed 实色矩形、URL 和可解析到物理页的 internal link
 转成 PowerPoint 对象。Complex math 由 compiler bounds 组成 grouped glyph curves；
 portable core 只把可证明支持的 SVG geometry 与 paint 转成 DrawingML。
+普通 text runs 只有在真实 `ParElem` Tag、同层 compiler line frame、连续 non-bidi flow 和 line measure
+同时证明 ownership、line boundary 与 alignment 时才合并。
+同页、同样式的普通自动换行段落，在没有 indent、显式 linebreak 或显式 inline layout，
+且 line measure、顺序和 alignment 一致时合成一个 native PowerPoint reflow text box。
+它使用原生 wrap、justify 和 compiler baseline 得出的稳定 line spacing；
+justify 直接来自真实 `ParElem`，不能因 final frame 只保留末行就降为 left；
+Editable 接受 PowerPoint 字体度量造成的重新断行，不承诺像素等价。
+显式分行、跨页、mixed style、RTL/bidi 与复杂 inline content 保留 compiler line 或 isolated object；
+不生成逐词 fragment，也不按 SVG、baseline、间距或 table geometry 猜测段落。
+相关文本回退时，真实 Frame 中未裁剪的 external/internal link overlay 仍保留。
 其余内容按 compiled frame 顺序分成 residual SVG layer，每段内保留原 SVG paint order；
 它们与可编辑对象交错排列，并为旧版 Office 生成独立 PNG fallback。
 矩形必须未裁剪、无描边、轴对齐、完全不透明且位于页面内；
@@ -498,9 +508,12 @@ portable core 只把可证明支持的 SVG geometry 与 paint 转成 DrawingML�
 
 两者都必须在导出前显示能力说明，导出后不能回写 canonical source。
 Editable 的普通 text、simple math、图片、实色矩形、外部／页内 link、ordered residual layer
-已通过真实 Typst frame 与浏览器 Worker/OOXML structure 回归，
-但真实 Touying/CJK/math/table/code/image 视觉 diff 及 PowerPoint/LibreOffice smoke 尚未完成；
-paragraph ownership/alignment 与 arrow/effect parity 也仍是发布门槛。
+和 compiler-owned paragraph line/alignment 已通过真实 Typst frame 与浏览器 Worker/OOXML structure 回归。
+Focused Arial/CJK fixture 的 native paragraph、center/right、table 与 explicit spacing
+已通过真实 PowerPoint PDF 对照；
+native paragraph reflow、justify、自动断词和显式 linebreak 已通过真实 compiler model 与 OOXML 回归，
+但真实 Touying、复杂 CJK/math/code/image 的广覆盖视觉 diff 及 LibreOffice smoke 尚未完成；
+native paragraph 的人工改写验收、indent/RTL 与 arrow/effect parity 也仍是发布门槛。
 这些跨客户端 fixture 达到稳定阈值前不得移除 Experimental 标记。
 
 HTML Slides 继续独立评估，不阻塞 Slides mode 或两种 PPTX。

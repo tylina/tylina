@@ -86,9 +86,11 @@ describe('portable PPTX export', () => {
           text: 'Editable evidence',
           fontFamily: 'Arial',
           fontSize: 28,
+          baseline: 80,
           color: '#123456',
           bold: true,
-          italic: false
+          italic: false,
+          textBox: null
         }, {
           kind: 'link',
           x: 72,

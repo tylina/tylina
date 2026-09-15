@@ -1,5 +1,7 @@
 mod images;
 mod math;
+mod paragraph;
+mod text;
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -8,7 +10,7 @@ use typst::{
     foundations::Smart,
     layout::{Frame, FrameItem, Point, Size, Transform},
     model::Destination,
-    text::{FontFlags, FontStretch, FontStyle, TextItem},
+    text::TextItem,
     visualize::{Geometry, Paint, Shape},
 };
 use typst_layout::Page;
@@ -17,6 +19,8 @@ use typst_svg::SvgOptions;
 use self::{
     images::{editable_image_element, editable_image_group_element, frame_contains_only_images},
     math::{analyze_math_equations, EquationKey},
+    paragraph::merge_native_paragraph,
+    text::{editable_paragraph_line, editable_text_element, ParagraphTracker},
 };
 use crate::{CompiledMappingSnapshot, SourceMappingError};
 
@@ -71,6 +75,29 @@ pub struct PresentationVectorGroup {
     pub height: f64,
 }
 
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PresentationTextBox {
+    pub id: String,
+    pub paragraph_id: String,
+    pub line_index: usize,
+    pub x: f64,
+    pub width: f64,
+    pub alignment: PresentationTextAlignment,
+    pub reflow: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub line_spacing: Option<f64>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PresentationTextAlignment {
+    Left,
+    Center,
+    Right,
+    Justify,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(
     tag = "kind",
@@ -91,6 +118,7 @@ pub enum PresentationEditableElement {
         color: String,
         bold: bool,
         italic: bool,
+        text_box: Option<PresentationTextBox>,
     },
     Rectangle {
         paint_order: usize,
@@ -189,12 +217,14 @@ impl CompiledMappingSnapshot {
         let mut fallback_shape_count = 0;
         let mut element_count = 0;
         let mut total_background_bytes = 0;
+        let mut paragraph_tracker = ParagraphTracker::default();
         let options = SvgOptions {
             render_bleed: false,
             pretty: false,
         };
 
         for (page_index, page) in document.pages().iter().enumerate() {
+            paragraph_tracker.start_page();
             let math_equations = analyze_math_equations(&page.frame, self.artifact.world());
             let mut extraction = PageExtraction {
                 links: vec![],
@@ -223,6 +253,8 @@ impl CompiledMappingSnapshot {
                 &|text| math_equations.complex_key(self.artifact.world(), text),
                 &mut extraction,
                 &mut element_count,
+                &mut paragraph_tracker,
+                0,
             );
             if !matches!(paint_layers.first(), Some(ExtractedPaintLayer::Fallback(_))) {
                 paint_layers.insert(
@@ -351,6 +383,7 @@ impl CompiledMappingSnapshot {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn filter_frame_for_presentation(
     frame: &Frame,
     transform: Transform,
@@ -362,11 +395,54 @@ fn filter_frame_for_presentation(
     complex_math: &impl Fn(&TextItem) -> Option<EquationKey>,
     extraction: &mut PageExtraction,
     element_count: &mut usize,
+    paragraph_tracker: &mut ParagraphTracker,
+    depth: usize,
 ) -> Vec<ExtractedPaintLayer> {
     let mut layers = vec![];
     for (position, item) in frame.items() {
         match item {
             FrameItem::Group(group) => {
+                let paragraph_line = paragraph_tracker.claim_line(depth).and_then(|identity| {
+                    editable_paragraph_line(
+                        group,
+                        *position,
+                        transform,
+                        clipped,
+                        extraction.page_size,
+                        editable_math,
+                        identity,
+                    )
+                });
+                if let Some(elements) = paragraph_line {
+                    let child_transform = transform
+                        .pre_concat(Transform::translate(position.x, position.y))
+                        .pre_concat(group.transform);
+                    collect_link_overlays(
+                        &group.frame,
+                        child_transform,
+                        clipped || group.clip.is_some(),
+                        resolve_internal_page,
+                        page_count,
+                        extraction.page_size,
+                        &mut extraction.links,
+                        element_count,
+                    );
+                    if elements.len() <= MAX_PRESENTATION_ELEMENTS.saturating_sub(*element_count) {
+                        for element in &elements {
+                            if let PresentationEditableElement::Text { font_family, .. } = element {
+                                extraction.fonts.insert(font_family.clone());
+                            }
+                        }
+                        *element_count += elements.len();
+                        layers.extend(elements.into_iter().map(ExtractedPaintLayer::Editable));
+                    } else {
+                        for _ in &elements {
+                            record_text_fallback(extraction, FallbackReason::ElementBudget);
+                        }
+                        push_fallback_item(&mut layers, frame, *position, item.clone());
+                    }
+                    continue;
+                }
                 if group.clip.is_some() && frame_contains_only_images(&group.frame) {
                     match editable_image_group_element(
                         group,
@@ -402,6 +478,8 @@ fn filter_frame_for_presentation(
                     complex_math,
                     extraction,
                     element_count,
+                    paragraph_tracker,
+                    depth + 1,
                 );
                 for child_layer in child_layers {
                     match child_layer {
@@ -442,18 +520,18 @@ fn filter_frame_for_presentation(
                         push_fallback_item(&mut layers, frame, *position, item.clone());
                     }
                     Err(reason) => {
-                        if reason == FallbackReason::MathFont {
-                            if let (Some(key), Some(bounds)) = (
-                                complex_math(text),
-                                transformed_text_bounds(
-                                    text,
-                                    *position,
-                                    transform,
-                                    extraction.page_size,
-                                ),
-                            ) {
-                                record_math_group(extraction, key, bounds);
-                            }
+                        let math_group = if reason == FallbackReason::MathFont {
+                            complex_math(text).zip(transformed_text_bounds(
+                                text,
+                                *position,
+                                transform,
+                                extraction.page_size,
+                            ))
+                        } else {
+                            None
+                        };
+                        if let Some((key, bounds)) = math_group {
+                            record_math_group(extraction, key, bounds);
                         }
                         record_text_fallback(extraction, reason);
                         push_fallback_item(&mut layers, frame, *position, item.clone());
@@ -512,41 +590,86 @@ fn filter_frame_for_presentation(
                     && axis_aligned_positive(transform)
                     && *element_count < MAX_PRESENTATION_ELEMENTS =>
             {
-                if let Some(bounds) =
-                    editable_link_bounds(*position, *size, transform, extraction.page_size)
-                {
-                    let element = match destination {
-                        Destination::Url(url) => Some(PresentationEditableElement::Link {
-                            x: bounds.x,
-                            y: bounds.y,
-                            width: bounds.width,
-                            height: bounds.height,
-                            url: url.to_string(),
-                        }),
-                        Destination::Position(_) | Destination::Location(_) => {
-                            resolve_internal_page(destination)
-                                .filter(|page_index| *page_index < page_count)
-                                .map(|page_index| PresentationEditableElement::SlideLink {
-                                    x: bounds.x,
-                                    y: bounds.y,
-                                    width: bounds.width,
-                                    height: bounds.height,
-                                    page_index,
-                                })
-                        }
-                    };
-                    if let Some(element) = element {
-                        extraction.links.push(element);
-                        *element_count += 1;
-                    }
+                if let Some(element) = editable_link_element(
+                    destination,
+                    *size,
+                    *position,
+                    transform,
+                    extraction.page_size,
+                    resolve_internal_page,
+                    page_count,
+                ) {
+                    extraction.links.push(element);
+                    *element_count += 1;
                 }
             }
             FrameItem::Link(..) => {}
-            FrameItem::Tag(_) => {}
+            FrameItem::Tag(tag) => {
+                if let Some(paragraph) = paragraph_tracker.observe_tag(tag, depth, layers.len()) {
+                    merge_native_paragraph(&mut layers, paragraph, element_count);
+                }
+            }
             _ => push_fallback_item(&mut layers, frame, *position, item.clone()),
         }
     }
     layers
+}
+
+#[allow(clippy::too_many_arguments)]
+fn collect_link_overlays(
+    frame: &Frame,
+    transform: Transform,
+    clipped: bool,
+    resolve_internal_page: &impl Fn(&Destination) -> Option<usize>,
+    page_count: usize,
+    page_size: Size,
+    links: &mut Vec<PresentationEditableElement>,
+    element_count: &mut usize,
+) {
+    if *element_count >= MAX_PRESENTATION_ELEMENTS {
+        return;
+    }
+    for (position, item) in frame.items() {
+        match item {
+            FrameItem::Group(group) => {
+                let child_transform = transform
+                    .pre_concat(Transform::translate(position.x, position.y))
+                    .pre_concat(group.transform);
+                collect_link_overlays(
+                    &group.frame,
+                    child_transform,
+                    clipped || group.clip.is_some(),
+                    resolve_internal_page,
+                    page_count,
+                    page_size,
+                    links,
+                    element_count,
+                );
+            }
+            FrameItem::Link(destination, size)
+                if !clipped
+                    && axis_aligned_positive(transform)
+                    && *element_count < MAX_PRESENTATION_ELEMENTS =>
+            {
+                if let Some(element) = editable_link_element(
+                    destination,
+                    *size,
+                    *position,
+                    transform,
+                    page_size,
+                    resolve_internal_page,
+                    page_count,
+                ) {
+                    links.push(element);
+                    *element_count += 1;
+                }
+            }
+            _ => {}
+        }
+        if *element_count >= MAX_PRESENTATION_ELEMENTS {
+            return;
+        }
+    }
 }
 
 fn push_fallback_item(
@@ -570,78 +693,6 @@ fn empty_frame_like(frame: &Frame) -> Frame {
         empty.set_baseline(frame.baseline());
     }
     empty
-}
-
-fn editable_text_element(
-    text: &TextItem,
-    position: Point,
-    transform: Transform,
-    clipped: bool,
-    page_size: Size,
-    editable_math: bool,
-) -> Result<PresentationEditableElement, FallbackReason> {
-    if clipped {
-        return Err(FallbackReason::Clipped);
-    }
-    if !uniform_positive_transform(transform) {
-        return Err(FallbackReason::NonUniformTransform);
-    }
-    if text.stroke.is_some() {
-        return Err(FallbackReason::TextStroke);
-    }
-    let Paint::Solid(color) = &text.fill else {
-        return Err(FallbackReason::ComplexPaint);
-    };
-    let color = color.to_hex().to_string();
-    if color.len() != 7 {
-        return Err(FallbackReason::ComplexPaint);
-    }
-    if text
-        .glyphs
-        .iter()
-        .any(|glyph| glyph.y_advance.get().abs() > f64::EPSILON)
-    {
-        return Err(FallbackReason::NonHorizontalGlyphs);
-    }
-    let info = text.font.font().info();
-    let is_math = info.flags.contains(FontFlags::MATH);
-    if is_math && !editable_math {
-        return Err(FallbackReason::MathFont);
-    }
-    if info.variant.stretch != FontStretch::NORMAL {
-        return Err(FallbackReason::StretchedFont);
-    }
-
-    let scale = transform.sx.get();
-    let baseline = position.transform_inf(transform);
-    let ascent = text.font.metrics().ascender.at(text.size).to_pt() * scale;
-    let descent = text.font.metrics().descender.at(text.size).to_pt() * scale;
-    let x = baseline.x.to_pt();
-    let y = baseline.y.to_pt() - ascent;
-    let width = text.width().to_pt() * scale;
-    let height = ascent - descent;
-    if !valid_page_bounds(x, y, width, height, page_size) {
-        return Err(FallbackReason::OffPage);
-    }
-    let variant = info.variant;
-    Ok(PresentationEditableElement::Text {
-        paint_order: 0,
-        x,
-        y,
-        width,
-        height,
-        text: text.text.to_string(),
-        font_family: if is_math {
-            "Cambria Math".into()
-        } else {
-            info.family.clone()
-        },
-        font_size: text.size.to_pt() * scale,
-        baseline: baseline.y.to_pt(),
-        color,
-        bold: variant.weight.to_number() >= 600,
-        italic: matches!(variant.style, FontStyle::Italic | FontStyle::Oblique),
-    })
 }
 
 fn editable_rectangle_element(
@@ -801,6 +852,36 @@ fn editable_link_bounds(
         width,
         height,
     })
+}
+
+fn editable_link_element(
+    destination: &Destination,
+    size: Size,
+    position: Point,
+    transform: Transform,
+    page_size: Size,
+    resolve_internal_page: &impl Fn(&Destination) -> Option<usize>,
+    page_count: usize,
+) -> Option<PresentationEditableElement> {
+    let bounds = editable_link_bounds(position, size, transform, page_size)?;
+    match destination {
+        Destination::Url(url) => Some(PresentationEditableElement::Link {
+            x: bounds.x,
+            y: bounds.y,
+            width: bounds.width,
+            height: bounds.height,
+            url: url.to_string(),
+        }),
+        Destination::Position(_) | Destination::Location(_) => resolve_internal_page(destination)
+            .filter(|page_index| *page_index < page_count)
+            .map(|page_index| PresentationEditableElement::SlideLink {
+                x: bounds.x,
+                y: bounds.y,
+                width: bounds.width,
+                height: bounds.height,
+                page_index,
+            }),
+    }
 }
 
 fn uniform_positive_transform(transform: Transform) -> bool {

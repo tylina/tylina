@@ -82,6 +82,10 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
     '',
     'Ordinary text remains editable.',
     '',
+    '#set par(justify: true)',
+    'Compiler-owned justified words stay editable across this intentionally wrapped line without Office spacing guesses.',
+    '#set par(justify: false)',
+    '',
     '#link(<second>)[Next slide]',
     '',
     '$alpha + beta$',
@@ -95,7 +99,11 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
     '#pagebreak()',
     '= Second <second>',
     '',
-    '#link((page: 1, x: 0pt, y: 0pt))[Back to first slide]'
+    '#link((page: 1, x: 0pt, y: 0pt))[Back to first slide]',
+    '',
+    '#set text(font: "Noto Sans CJK SC", size: 11pt)',
+    '#set par(justify: true)',
+    '科研写作也需要整段可编辑，并由 PowerPoint 原生重排；编译器负责证明段落归属与可用宽度。'
   ].join('\n')
   await openSource(page, source)
   await webMenuAction(page, 'File', 'Export Tool…')
@@ -130,11 +138,22 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
   const firstSlide = strFromU8(editableFiles['ppt/slides/slide1.xml'])
   const secondSlide = strFromU8(editableFiles['ppt/slides/slide2.xml'])
   expect(firstSlide).toContain('Ordinary text remains editable.')
+  expect(firstSlide).toContain(
+    'Compiler-owned justified words stay editable across this intentionally wrapped line without Office spacing guesses.'
+  )
+  expect(firstSlide).toContain('<a:pPr algn="just"')
+  expect(firstSlide.match(/Compiler-owned/gu)).toHaveLength(1)
+  expect(firstSlide).not.toContain('<a:br/>')
   expect(firstSlide).toContain('Editable Typst rectangle')
   expect(firstSlide).toContain('ABCDEF')
   expect(firstSlide).toContain('asvg:svgBlip')
   expect(firstSlide).toContain('ppaction://hlinksldjump')
   expect(secondSlide).toContain('ppaction://hlinksldjump')
+  expect(secondSlide).toContain(
+    '科研写作也需要整段可编辑，并由 PowerPoint 原生重排；编译器负责证明段落归属与可用宽度。'
+  )
+  expect(secondSlide.match(/科研写作也需要整段可编辑/gu)).toHaveLength(1)
+  expect(secondSlide).toContain('<a:pPr algn="just"')
   expect(strFromU8(editableFiles['ppt/slides/_rels/slide1.xml.rels']))
     .toContain('Target="slide2.xml"')
   expect(strFromU8(editableFiles['ppt/slides/_rels/slide2.xml.rels']))

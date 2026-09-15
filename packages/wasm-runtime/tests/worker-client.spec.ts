@@ -14,7 +14,8 @@ test('production Worker client lazily loads CJK/math fonts and uses the shared p
   await expect(page.locator('#input')).toHaveValue('输入不等待编译')
   await expect(page.locator('#status')).toHaveText('PASS: text, new', { timeout: 60_000 })
   await expect(page.locator('#preview svg')).toBeVisible()
-  expect([...downloadedFonts].some((url) => url.includes('CJK'))).toBe(true)
+  expect([...downloadedFonts].some((url) =>
+    ['NotoSansCJK', 'NotoSansSC'].some((family) => url.includes(family)))).toBe(true)
   expect(downloadedFonts.size).toBeLessThan(8)
   expect(errors).toEqual([])
   downloadedFonts.clear()

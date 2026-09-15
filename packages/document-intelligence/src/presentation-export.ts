@@ -8,10 +8,23 @@ export interface PresentationTextElement {
   text: string
   fontFamily: string
   fontSize: number
-  baseline?: number
+  baseline: number
   color: string
   bold: boolean
   italic: boolean
+  /** Compiler-owned line/paragraph metadata, or null when this run must stay isolated. */
+  textBox: PresentationTextBox | null
+}
+
+export interface PresentationTextBox {
+  id: string
+  paragraphId: string
+  lineIndex: number
+  x: number
+  width: number
+  alignment: 'left' | 'center' | 'right' | 'justify'
+  reflow: boolean
+  lineSpacing?: number
 }
 
 export interface PresentationLinkElement {

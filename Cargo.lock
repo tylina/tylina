@@ -5315,6 +5315,7 @@ dependencies = [
  "typst-render",
  "typst-svg",
  "typstyle-core",
+ "unicode-bidi",
  "wasm-bindgen",
 ]
 

@@ -336,10 +336,17 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       大页像素预算和多页内存；Web 的真实英文 raster-only 回归不能替代桌面与 CJK 验收。
       packaged macOS 的英文单页扫描、外部 MCP、固定离线 Node worker/WASM/model，
       以及独立 npm SDK tarball 的相同导入链路已经通过；Windows、Linux、CJK 与压力边界仍需验证。
-- [ ] 用 CJK、math、table、code、image、font、package 与多页 fixture 验收 PDF/PNG/SVG/HTML/Markdown/TeX/Text/Query 输出质量、错误提示和命名覆盖。
+- [ ] 用 CJK、math、table、code、image、font、package 与多页 fixture
+      验收 PDF/PNG/SVG/HTML/Markdown/TeX/Text/Query 输出质量、错误提示和命名覆盖。
       同时用 PowerPoint 与 LibreOffice 验收 Visual/Editable PPTX 的 notes、字体替换、链接、
       editable text/math/image/shape、mixed page size、ordered SVG/PNG residual layer 与 Experimental 警告；
-      补齐 paragraph ownership/alignment 与 arrow/effect parity，
+      focused Arial/CJK paragraph/table fixture 已通过真实 PowerPoint PDF 对照，
+      仍需扩大到 Touying、复杂 CJK、复杂公式、代码、图片与字体替换；
+      native paragraph reflow 已由真实 `ParElem` Tag、line measure、自动断词和显式 linebreak 回归约束，
+      真实 PowerPoint 已验收断行、行距、justify 和 CJK 可见结果，
+      仍需人工验收整段改写，
+      first-line indent 已有真实 compiler regression，仍需补 hanging indent/RTL；
+      补齐 arrow/effect parity，
       并把同一 fixture 与上游 typ2pptx 输出做视觉和 object-count 对照；
       浏览器 OOXML structure 回归不能替代真实客户端。
 - [ ] 完成外部 package/source 的只读 navigation UX，不允许 Document 或 lens 编辑 workspace 外文件。

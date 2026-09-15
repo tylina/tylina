@@ -1024,12 +1024,26 @@ PPTX Visual 把真实 Tinymist PNG 页面铺满同尺寸 slide，并保留 provi
 它以视觉保真为目标，正文不可编辑。PPTX Editable 明确标为 Experimental：
 只把真实 Typst compiled frame 中可安全证明的普通文本与 simple inline math 转成文本框，
 把安全独立图片与 source-backed 实色矩形转成 PowerPoint object。
-URL 与可解析的页内跳转作为透明可点击区域；complex math 作为 grouped glyph curves；
+同一文本框中的 runs 必须由真实 paragraph Tag 与仍保留的 compiler line frame 共同证明；
+其横向范围和 left/center/right alignment 来自该 line measure。
+同页、同样式且没有 indent、显式 linebreak 或显式 inline layout 的普通自动换行段落，
+在 Tag ownership 与 line measure 一致时合成一个 native reflow 文本框；
+justify 直接取真实 `ParElem` 设置，不能从偶然保留的末行 alignment 反推；
+wrap 和一致的 compiled line spacing 交给 PowerPoint 原生段落能力。
+Editable 因此优先保证整段选择和改写，允许字体度量与重新断行产生合理视觉差异；
+需要像素保真时选择 Visual。
+Table cell、显式 inline spacing、显式分行、跨页、mixed style、RTL/bidi 与复杂 inline content
+保持 compiler line 或 isolated object；不能拆成逐词文本框，也不能抹掉作者分行。
+所有路径都不能回落到 SVG 坐标、baseline 或间距猜测段落。
+URL 与可解析的页内跳转作为透明可点击区域；
+即使相关 text 保留为视觉 fallback，可证明且未裁剪的链接热区仍保留。
+Complex math 作为 grouped glyph curves；
 portable core 把支持的 SVG geometry/paint 转成 DrawingML；
 编译器把其它内容按 frame paint order 分段，与可编辑对象交错排列，
 段内继续保留原 SVG paint order，并提供不重复原生 shape 的 PNG 兼容 fallback。
 面板在导出前分别显示可编辑文本、形状、链接与文本／形状 fallback 数量及具体警告，
-不能把未转换内容宣称为可编辑。两种 PPTX 都在独立 Worker 中组装，单文件直接交给宿主写入或下载，
+不能把未转换内容宣称为可编辑。
+两种 PPTX 都在独立 Worker 中组装，单文件直接交给宿主写入或下载，
 不把 Base64 PPTX 放回 renderer 状态。
 
 Tinymist 当前不能把 Bundle 导出到内存，因此 Tylina 不伪造 Bundle 支持。

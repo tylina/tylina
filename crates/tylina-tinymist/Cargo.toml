@@ -34,6 +34,7 @@ typst-render = "0.15.1"
 typst-svg = "0.15.1"
 typstyle-core = { git = "https://github.com/Myriad-Dreamin/typstyle.git", rev = "992f36112200bc0ea61df8a7c2af6d9ae56781dd", default-features = false }
 tylax = { version = "=0.3.6", default-features = false }
+unicode-bidi = "0.3"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tinymist-world = { path = "../../vendor/tinymist/crates/tinymist-world", features = ["system", "fonts"] }

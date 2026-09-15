@@ -180,6 +180,11 @@ $ alpha + beta $
         "{response}"
     );
     let elements = model["pages"][0]["elements"].as_array().unwrap();
+    let linked_text = elements
+        .iter()
+        .find(|element| element["kind"] == "text" && element["text"] == "Editable evidence")
+        .expect("linked text should remain independently editable");
+    assert!(linked_text.get("textBox").is_some(), "{response}");
     assert!(
         elements.iter().any(|element| {
             element["kind"] == "text"
@@ -211,6 +216,203 @@ $ alpha + beta $
     assert_eq!(plain_model["editableTextCount"], json!(1), "{plain}");
     assert_eq!(plain_model["fallbackTextCount"], json!(0), "{plain}");
     assert!(!fallback_svg(&plain_model["pages"][0]).contains("<use"));
+}
+
+#[test]
+fn marks_table_cell_text_as_compiler_isolated_instead_of_geometry_merging_it() {
+    let mut runtime = CompilerRuntime::with_environment(environment());
+    let source = r#"
+#set page(width: 240pt, height: 135pt, margin: 12pt)
+#table(
+  columns: 2,
+  inset: 4pt,
+  [Alpha cell], [Beta cell],
+  [Gamma cell], [Delta cell],
+)
+"#;
+    let response = request(
+        &mut runtime,
+        1,
+        source,
+        json!({ "kind": "compilePresentationModel" }),
+    );
+    let text = response["result"]["presentationExportModel"]["pages"][0]["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|element| element["kind"] == "text")
+        .collect::<Vec<_>>();
+
+    assert_eq!(text.len(), 4, "{response}");
+    assert!(
+        text.iter()
+            .all(|element| element.get("textBox") == Some(&Value::Null)),
+        "table cells without a retained compiler line frame must stay isolated: {response}"
+    );
+
+    let spaced = request(
+        &mut runtime,
+        2,
+        "#set page(width: 240pt, height: 135pt, margin: 12pt)\nLeft#h(12pt)Right",
+        json!({ "kind": "compilePresentationModel" }),
+    );
+    let spaced_text = spaced["result"]["presentationExportModel"]["pages"][0]["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|element| element["kind"] == "text")
+        .collect::<Vec<_>>();
+    assert_eq!(spaced_text.len(), 2, "{spaced}");
+    assert!(
+        spaced_text
+            .iter()
+            .all(|element| element.get("textBox") == Some(&Value::Null)),
+        "explicit horizontal spacing cannot be replaced by a guessed text space: {spaced}"
+    );
+}
+
+#[test]
+fn keeps_compiler_paragraph_identity_and_owned_line_order_across_pages() {
+    let mut runtime = CompilerRuntime::with_environment(environment());
+    let source = r#"
+#set page(width: 180pt, height: 72pt, margin: 6pt)
+#set text(size: 10pt)
+#set par(justify: true)
+One semantic paragraph continues over several physical pages. Its compiler location stays stable
+while retained compiler line frames receive increasing owned-line indexes after page boundaries.
+The export model must not restart or guess paragraph ownership from geometry.
+"#;
+    let response = request(
+        &mut runtime,
+        1,
+        source,
+        json!({ "kind": "compilePresentationModel" }),
+    );
+    let pages = response["result"]["presentationExportModel"]["pages"]
+        .as_array()
+        .unwrap();
+    assert!(pages.len() >= 2, "{response}");
+
+    let lines_by_page = pages
+        .iter()
+        .map(|page| {
+            let mut lines = page["elements"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|element| element["kind"] == "text" && !element["textBox"].is_null())
+                .map(|element| {
+                    (
+                        element["textBox"]["paragraphId"].as_str().unwrap(),
+                        element["textBox"]["lineIndex"].as_u64().unwrap(),
+                    )
+                })
+                .collect::<Vec<_>>();
+            lines.dedup();
+            lines
+        })
+        .collect::<Vec<_>>();
+    assert!(
+        lines_by_page.iter().take(2).all(|lines| !lines.is_empty()),
+        "{response}"
+    );
+    let paragraph_id = lines_by_page[0][0].0;
+    assert!(
+        lines_by_page
+            .iter()
+            .flatten()
+            .all(|(candidate, _)| *candidate == paragraph_id),
+        "{response}"
+    );
+    assert!(
+        lines_by_page
+            .windows(2)
+            .all(|pages| pages[0].last().unwrap().1 < pages[1].first().unwrap().1),
+        "{response}"
+    );
+}
+
+#[test]
+fn exports_compiler_owned_text_lines_with_exact_paragraph_alignment() {
+    let mut runtime = CompilerRuntime::with_environment(environment());
+    let source = r#"
+#set page(width: 240pt, height: 135pt, margin: 12pt)
+#set text(size: 11pt)
+#set align(center)
+Centered *evidence* stays owned by its compiled line.
+
+#pagebreak()
+#set align(right)
+Right aligned text stays attached to its available line width.
+
+#pagebreak()
+#set align(left)
+#set par(justify: true)
+This justified paragraph is long enough to wrap across multiple lines while preserving the
+compiler's paragraph owner and exact line boxes.
+"#;
+    let response = request(
+        &mut runtime,
+        1,
+        source,
+        json!({ "kind": "compilePresentationModel" }),
+    );
+    let pages = response["result"]["presentationExportModel"]["pages"]
+        .as_array()
+        .unwrap();
+
+    let centered = pages[0]["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|element| element["kind"] == "text")
+        .collect::<Vec<_>>();
+    assert!(centered.len() >= 3, "{response}");
+    let centered_box = &centered[0]["textBox"];
+    assert_eq!(centered_box["alignment"], json!("center"), "{response}");
+    assert_eq!(centered_box["reflow"], json!(false), "{response}");
+    assert_eq!(centered_box["x"], json!(12.0), "{response}");
+    assert_eq!(centered_box["width"], json!(216.0), "{response}");
+    assert!(centered
+        .iter()
+        .all(|element| { element["textBox"]["paragraphId"] == centered_box["paragraphId"] }));
+    assert!(centered.iter().take(3).all(|element| {
+        element["textBox"]["id"] == centered_box["id"] && element["textBox"]["lineIndex"] == 0
+    }));
+    assert!(centered.iter().any(|element| {
+        element["textBox"]["id"] != centered_box["id"] && element["textBox"]["lineIndex"] == 1
+    }));
+
+    let right = pages[1]["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|element| element["kind"] == "text" && element["textBox"]["alignment"] == "right")
+        .unwrap();
+    assert_eq!(right["textBox"]["alignment"], json!("right"), "{response}");
+    assert_eq!(right["textBox"]["x"], json!(12.0), "{response}");
+    assert_eq!(right["textBox"]["width"], json!(216.0), "{response}");
+
+    let justified = pages[2]["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|element| element["kind"] == "text")
+        .collect::<Vec<_>>();
+    assert_eq!(justified.len(), 1, "{response}");
+    assert_eq!(justified[0]["textBox"]["alignment"], json!("justify"));
+    assert_eq!(justified[0]["textBox"]["reflow"], json!(true));
+    assert!(justified[0]["textBox"]["lineSpacing"].as_f64().is_some());
+    assert_eq!(
+        justified[0]["text"],
+        json!(
+            "This justified paragraph is long enough to wrap across multiple lines while preserving the compiler's paragraph owner and exact line boxes."
+        )
+    );
+    assert!(!justified[0]["textBox"]["id"]
+        .as_str()
+        .unwrap()
+        .contains("fragment"));
 }
 
 #[test]

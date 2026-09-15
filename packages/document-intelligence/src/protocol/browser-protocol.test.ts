@@ -87,8 +87,12 @@ test('the shared client validates and returns the real presentation frame model'
         fallbackLayers: [],
         elements: [{
           kind: 'text', paintOrder: 0, x: 72, y: 54, width: 300, height: 30,
-          text: 'Slide', fontFamily: 'Arial', fontSize: 20,
-          color: '#000000', bold: false, italic: false
+          text: 'Slide', fontFamily: 'Arial', fontSize: 20, baseline: 76,
+          color: '#000000', bold: false, italic: false,
+          textBox: {
+            id: 'paragraph-a-line-0', paragraphId: 'paragraph-a', lineIndex: 0,
+            x: 60, width: 600, alignment: 'center', reflow: false
+          }
         }, {
           kind: 'rectangle', paintOrder: 1, x: 72, y: 130, width: 200, height: 40,
           fillColor: '#abcdef'
@@ -115,10 +119,17 @@ test('the shared client validates and returns the real presentation frame model'
   }))
   const client = createTinymistClient({ request, dispose() {} })
 
-  await expect(client.compilePresentationModel({ workspace })).resolves.toMatchObject({
+  const model = await client.compilePresentationModel({ workspace })
+  expect(model).toMatchObject({
     editableTextCount: 1,
-    editableShapeCount: 2,
-    pages: [{ pageIndex: 0, vectorGroups: [{ id: 'formula-1', kind: 'math' }] }]
+    editableShapeCount: 2
+  })
+  expect(model.pages[0]).toMatchObject({
+    pageIndex: 0,
+    vectorGroups: [{ id: 'formula-1', kind: 'math' }]
+  })
+  expect(model.pages[0]?.elements[0]).toMatchObject({
+    textBox: { alignment: 'center', x: 60, width: 600 }
   })
   expect(request.mock.calls[0]![0].query).toEqual({ kind: 'compilePresentationModel' })
   client.dispose()
@@ -140,9 +151,11 @@ test('presentation model validation matches frame tolerance and rejects unbounde
       text: 'x',
       fontFamily: 'Arial',
       fontSize: 10,
+      baseline: 18,
       color: '#000000',
       bold: false,
-      italic: false
+      italic: false,
+      textBox: null
     }],
     fallbackTextCount: 0,
     fallbackShapeCount: 0
@@ -216,6 +229,70 @@ test('presentation model validation matches frame tolerance and rejects unbounde
         fallbackLayers: [{
           kind: 'fallback', paintOrder: 0,
           svg: '<svg xmlns="http://www.w3.org/2000/svg"/>'
+        }]
+      }],
+      fonts: ['Arial'],
+      editableTextCount: 1,
+      editableShapeCount: 0,
+      fallbackTextCount: 0,
+      fallbackShapeCount: 0,
+      warnings: []
+    }
+  })).toThrow('inconsistent')
+
+  const sharedTextBox = {
+    id: 'paragraph-a-line-0', paragraphId: 'paragraph-a', lineIndex: 0,
+    x: 10, width: 300, alignment: 'left', reflow: false
+  }
+  expect(() => expectPresentationExportModel({
+    presentationExportModel: {
+      pages: [{
+        ...page,
+        elements: [{
+          ...page.elements[0], x: 10, width: 20, paintOrder: 0, baseline: 18,
+          textBox: sharedTextBox
+        }, {
+          kind: 'rectangle', x: 40, y: 10, width: 20, height: 20,
+          paintOrder: 1, fillColor: '#abcdef'
+        }, {
+          ...page.elements[0], x: 70, width: 20, paintOrder: 2, baseline: 18,
+          textBox: sharedTextBox
+        }]
+      }],
+      fonts: ['Arial'],
+      editableTextCount: 2,
+      editableShapeCount: 1,
+      fallbackTextCount: 0,
+      fallbackShapeCount: 0,
+      warnings: []
+    }
+  })).toThrow('inconsistent')
+
+  expect(() => expectPresentationExportModel({
+    presentationExportModel: {
+      pages: [{
+        ...page,
+        elements: [{
+          ...page.elements[0], x: 10, width: 20, paintOrder: 0,
+          baseline: undefined, textBox: sharedTextBox
+        }]
+      }],
+      fonts: ['Arial'],
+      editableTextCount: 1,
+      editableShapeCount: 0,
+      fallbackTextCount: 0,
+      fallbackShapeCount: 0,
+      warnings: []
+    }
+  })).toThrow('invalid presentation export model')
+
+  expect(() => expectPresentationExportModel({
+    presentationExportModel: {
+      pages: [{
+        ...page,
+        elements: [{
+          ...page.elements[0], x: 400, width: 20, paintOrder: 0, baseline: 18,
+          textBox: sharedTextBox
         }]
       }],
       fonts: ['Arial'],

@@ -3,6 +3,7 @@ import type {
   PresentationExportModel,
   PresentationFallbackLayer,
   PresentationPageModel,
+  PresentationTextBox,
   PresentationVectorGroup
 } from '../presentation-export'
 
@@ -79,6 +80,7 @@ export function expectPresentationExportModel(response: unknown): PresentationEx
       (element.kind !== 'slideLink' || pageIndexes.has(element.pageIndex))
     )) ||
     !model.pages.every(hasValidPaintOrder) ||
+    !model.pages.every(hasValidCompilerTextBoxes) ||
     !model.pages.every(hasValidVectorGroups) ||
     editableTextCount !== model.editableTextCount ||
     editableShapeCount !== model.editableShapeCount ||
@@ -122,6 +124,51 @@ function isPresentationFallbackLayer(value: unknown): value is PresentationFallb
     isNonNegativeInteger(value.paintOrder) &&
     typeof value.svg === 'string' &&
     value.svg.trimStart().startsWith('<svg')
+}
+
+function hasValidCompilerTextBoxes(page: PresentationPageModel): boolean {
+  const layers = [
+    ...page.fallbackLayers,
+    ...page.elements.filter((element) =>
+      element.kind === 'text' || element.kind === 'rectangle' || element.kind === 'image')
+  ].sort((left, right) => left.paintOrder - right.paintOrder)
+  const definitions = new Map<string, PresentationTextBox>()
+  const closed = new Set<string>()
+  let active: string | undefined
+  for (const layer of layers) {
+    if (layer.kind !== 'text' || !layer.textBox) {
+      if (active) closed.add(active)
+      active = undefined
+      continue
+    }
+    const textBox = layer.textBox
+    if (textBox.x + textBox.width > page.width + FRAME_BOUNDS_TOLERANCE) return false
+    const opticalTolerance = Math.max(FRAME_BOUNDS_TOLERANCE, layer.fontSize * 0.5)
+    if (
+      layer.x < textBox.x - opticalTolerance ||
+      layer.x + layer.width > textBox.x + textBox.width + opticalTolerance
+    ) return false
+    const existing = definitions.get(textBox.id)
+    if (existing && !sameTextBox(existing, textBox)) return false
+    definitions.set(textBox.id, textBox)
+    if (active !== textBox.id) {
+      if (closed.has(textBox.id)) return false
+      if (active) closed.add(active)
+      active = textBox.id
+    }
+  }
+  return true
+}
+
+function sameTextBox(left: PresentationTextBox, right: PresentationTextBox): boolean {
+  return left.id === right.id &&
+    left.paragraphId === right.paragraphId &&
+    left.lineIndex === right.lineIndex &&
+    left.x === right.x &&
+    left.width === right.width &&
+    left.alignment === right.alignment &&
+    left.reflow === right.reflow &&
+    left.lineSpacing === right.lineSpacing
 }
 
 function hasValidVectorGroups(page: PresentationPageModel): boolean {
@@ -171,11 +218,32 @@ function isPresentationElement(value: unknown): value is PresentationEditableEle
     typeof value.text === 'string' &&
     typeof value.fontFamily === 'string' &&
     isPositiveFinite(value.fontSize) &&
-    (value.baseline === undefined || isFiniteNumber(value.baseline)) &&
+    isFiniteNumber(value.baseline) &&
     typeof value.color === 'string' &&
     /^#[0-9a-f]{6}$/iu.test(value.color) &&
     typeof value.bold === 'boolean' &&
-    typeof value.italic === 'boolean'
+    typeof value.italic === 'boolean' &&
+    (value.textBox === null || isPresentationTextBox(value.textBox))
+}
+
+function isPresentationTextBox(value: unknown): value is PresentationTextBox {
+  return isRecord(value) &&
+    typeof value.id === 'string' &&
+    value.id.length > 0 &&
+    value.id.length <= 256 &&
+    typeof value.paragraphId === 'string' &&
+    value.paragraphId.length > 0 &&
+    value.paragraphId.length <= 256 &&
+    isNonNegativeInteger(value.lineIndex) &&
+    isFiniteNumber(value.x) &&
+    value.x >= 0 &&
+    isPositiveFinite(value.width) &&
+    (value.alignment === 'left' ||
+      value.alignment === 'center' ||
+      value.alignment === 'right' ||
+      value.alignment === 'justify') &&
+    typeof value.reflow === 'boolean' &&
+    (value.lineSpacing === undefined || (value.reflow && isPositiveFinite(value.lineSpacing)))
 }
 
 function isPresentationImageData(mediaType: unknown, data: unknown): boolean {

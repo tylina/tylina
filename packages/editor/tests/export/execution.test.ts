@@ -260,9 +260,11 @@ describe('export execution', () => {
           text: 'Editable slide',
           fontFamily: 'Arial',
           fontSize: 20,
+          baseline: 76,
           color: '#000000',
           bold: false,
-          italic: false
+          italic: false,
+          textBox: null
         }],
         fallbackTextCount: 0,
         fallbackShapeCount: 0
