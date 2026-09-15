@@ -490,10 +490,8 @@ Tylina 同时提供 Visual 与 Editable。Editable 不采用 SVG 文本启发式
 导出前必须分别显示 text、shape、link 的 editable/fallback 数量和逐类警告；
 输出不回写 canonical source。
 
-建议产品文案明确区分:
-
-- `Export PPTX (Visual Fidelity)`；
-- `Export PPTX (Editable, Experimental)`。
+格式侧栏只显示一个 `PPTX` 入口；参数面板内明确区分 `Visual Fidelity` 与
+`Editable (Experimental)`，并保留当前模式的能力说明。
 
 两者都必须在导出前显示能力说明，导出后不能回写 canonical source。
 Editable 的普通 text、实色矩形、外部／页内 link 已通过真实 Typst frame 与浏览器 OOXML structure 回归，

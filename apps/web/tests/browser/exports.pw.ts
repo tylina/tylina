@@ -98,7 +98,11 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
   await webMenuAction(page, 'File', 'Export Tool…')
   const dialog = page.getByRole('dialog', { name: 'Export', exact: true })
 
-  await dialog.locator('[data-export-format="pptx-visual"]').click()
+  const pptx = dialog.locator('[data-export-format="pptx"]')
+  await expect(pptx).toHaveCount(1)
+  await expect(dialog.locator('[data-export-format="pptx-visual"]')).toHaveCount(0)
+  await expect(dialog.locator('[data-export-format="pptx-editable"]')).toHaveCount(0)
+  await pptx.click()
   await expect(dialog.locator('[data-presentation-mode="visual"]')).toBeVisible()
   const visual = await download(page, () =>
     dialog.getByRole('button', { name: 'Download', exact: true }).click())
@@ -110,7 +114,7 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
   expect(Object.keys(visualFiles).some((name) => /^ppt\/media\/image.*\.png$/u.test(name)))
     .toBe(true)
 
-  await dialog.locator('[data-export-format="pptx-editable"]').click()
+  await dialog.locator('[data-export-pptx-mode]').selectOption('editable')
   const summary = dialog.locator('[data-presentation-mode="editable"]')
   await expect(summary).toBeVisible({ timeout: 30_000 })
   await expect(summary).toContainText('Editable shapes: 1')

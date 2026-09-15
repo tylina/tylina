@@ -240,8 +240,20 @@ describe('ExportToolModal', () => {
       )
     })
 
+    expect(container.querySelectorAll('[data-export-format="pptx"]')).toHaveLength(1)
+    expect(container.querySelector('[data-export-format="pptx-visual"]')).toBeNull()
+    expect(container.querySelector('[data-export-format="pptx-editable"]')).toBeNull()
+    expect(text(container)).not.toContain('PPTX (Visual Fidelity)')
+    expect(text(container)).not.toContain('PPTX (Editable, Experimental)')
+
     await act(async () => {
-      click(container, '[data-export-format="pptx-editable"]')
+      click(container, '[data-export-format="pptx"]')
+    })
+    await act(async () => {
+      setSelectValue(
+        container.querySelector<HTMLSelectElement>('[data-export-pptx-mode]'),
+        'editable'
+      )
       await vi.waitFor(() => expect(onPreview).toHaveBeenCalledWith(
         expect.objectContaining({ format: 'pptx-editable' }),
         expect.anything()
@@ -307,6 +319,16 @@ function click(container: HTMLElement, selector: string): void {
     throw new Error(`Missing element: ${selector}`)
   }
   element.click()
+}
+
+function setSelectValue(select: HTMLSelectElement | null, value: string): void {
+  if (!select) throw new Error('Missing PPTX mode selector')
+  const setter = Object.getOwnPropertyDescriptor(
+    HTMLSelectElement.prototype,
+    'value'
+  )?.set
+  setter?.call(select, value)
+  select.dispatchEvent(new Event('change', { bubbles: true }))
 }
 
 function text(container: HTMLElement): string {

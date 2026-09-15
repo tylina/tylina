@@ -451,10 +451,13 @@ provider 排除它并在允许文件的真实 rendered geometry 中继续求最�
   URL 交给系统打开，内部 `Position/Location` 使用编译产物解析出的 physical page position 滚动或切换 Slides page，不改变 canonical selection。
   链接命中必须遵守真实 group transform 与 clip，不能读取 SVG `<a>`、解析 `#link` 源码、匹配可见文字或让普通单击触发导航；
 - non-text visible hit: structure selection；
-- provider-confirmed invisible affordance: 普通位置打开 Lens；leading prefix 的普通 pointer 单击或
-  方向键导航请求保留 source-backed selection，并显示不夺焦点的 Preamble 确认提示；
+- provider-confirmed invisible affordance: 普通位置打开 Lens；
+  leading prefix 的普通 pointer 单击或方向键导航请求保留 source-backed selection，
+  并显示不夺焦点的 Preamble 确认提示；
   用户确认提示、在已有 Preamble-owned range 上按 Enter 或直接输入、或使用显式入口时，
-  才打开 Preamble Area；
+  才打开 Preamble Area；默认关闭的“自动进入 Preamble”偏好
+  可让 provider-owned 自动定位跳过提示，
+  但不能改变 target ownership 或正文边界分流；
 - Document 空白: 普通单击请求同一 physical page 上最近的 provider-backed rendered target，不直接把坐标换算成任意 source offset。
   Provider 先按点击点到真实渲染边界的垂直距离选择最近 visual row，再在同一 row 内按二维距离选择 target；
   text glyph 落到最近 caret edge，带真实 span 的 shape/image 等非文本输出继续交给统一 semantic point target，因此可以选择完整 visible structure，
@@ -1321,6 +1324,8 @@ source-edit surface resolver 把初始 replacement 与相对 selection 写入 Pr
 从第一个 Document target 按 Left/Up 且 provider 解析到 Preamble-owned invisible/coarse target 时，
 先保留当前 Document selection，并显示不抢焦点的确认提示；用户确认后，Preamble Area 才展开并
 聚焦请求的准确 source offset。第一条 source 行按 Up 也先提示，显式命令仍可直接打开。
+“自动进入 Preamble”偏好默认关闭；开启后，上述 provider-owned 自动定位直接展开 Preamble，
+但不得接管 prefix 末端的正文 boundary，也不得按输入字符判断 ownership。
 提示期间继续输入或开始 IME composition 会取消导航请求，并在原 Document selection 编辑；
 不能把输入当成确认。
 Provider 已返回的真实 leading blank range 遵循相同提示规则。若非空文件的 range 为 `[0, 0)`，
@@ -1329,7 +1334,8 @@ Provider 已返回的真实 leading blank range 遵循相同提示规则。若�
 未修改的会话直接返回 canonical Document，不等待临时 leading line 的 preview 编译。
 
 在 Preamble 末端按 Right，或在最后一行按 Down，从 canonical leading boundary 恢复正常 Document
-target resolution。Monaco completion 可见时，Down 先交给 suggestion widget。
+target resolution。编辑权交回 Document 后必须保留原始方向并立即发起 target resolution；
+Monaco completion 可见时，Down 先交给 suggestion widget。
 跨界结果仍由 provider 决定为 caret、structure selection、Preamble/Lens 或 anchor，不能出现无
 feedback 的状态。“显示 → 显示/隐藏前导源码区”与 `Cmd/Ctrl+P` 使用同一个 renderer command。
 点击 Preamble 内部不能被 Document input bridge 抢焦点。

@@ -175,7 +175,8 @@ macOS 从 `Tylina → 设置…` 打开，Windows/Linux 从 `文件 → 设置�
 搜索跨分类匹配本地化名称与说明，Escape 先清空搜索，再关闭 modal。
 
 已实现的全局偏好在原处立即生效并自动保存，包括界面外观、语言、
-Document 回车行为、块控件、平滑光标、空白提示、公式转换和外部编辑动画。
+Document 回车行为、块控件、平滑光标、Preamble 自动进入、
+空白提示、公式转换和外部编辑动画。
 源码字体族与字号统一作用于 Source、Lens、Preamble 和合并编辑器；
 通用设置的界面文字比例统一作用于菜单、侧栏、弹窗、源码、Agent 和终端，并自动保存。
 源码与 Agent 的独立字号是基础值，实际显示叠加界面文字比例；控件保留原有文字层级。
@@ -248,6 +249,9 @@ Document-only 与 Split 右侧必须共享同一套点击、输入、IME、方�
    先保留当前 Document selection，并用 non-modal 提示询问是否打开 Preamble；
    提示不能夺取键盘焦点。用户确认提示、在已有 Preamble-owned range 上按 Enter 或直接输入、
    或使用显式入口时，才把 editing ownership 交给 Preamble。
+   “自动进入 Preamble”偏好默认关闭；用户显式开启后，
+   provider-owned 自动定位可以跳过提示，
+   但不能改变 target ownership、正文边界或触发输入的分流规则。
    方向键导航提示出现后继续输入，应取消该导航请求并在原 Document selection 编辑；
    不能把输入当成确认提示。
    Preamble 内仍可映射的 text caret 和 structure selection 保持正常 Document 交互，
@@ -985,8 +989,9 @@ Template Gallery 是新建真实 Typst 项目的入口，不复刻 Typst Univers
 “文件 → 导出”子菜单提供两个层级:
 
 - `Export as PDF` 直接导出当前 main，在 source 所在实体目录生成同名 PDF，并让 Finder 或系统文件浏览器定位该文件；
-- `Export Tool…` 打开独立 modal，提供 PDF、PNG、SVG、HTML、Markdown、TeX、Text、Query、
-  PPTX Visual 与 PPTX Editable。
+- `Export Tool…` 打开独立 modal，提供 PDF、PNG、SVG、HTML、Markdown、TeX、Text、Query 与 PPTX；
+  PPTX 在参数面板内选择“视觉保真”或“可编辑（实验性）”，
+  格式侧栏不重复显示两个入口。
 
 导出读取当前 canonical workspace，而不是重新读取可能过期的磁盘 source。
 Renderer 在执行前同步全部内存 `.typ` 文件与 resources、pin main，再调用真实 Tinymist export command；
@@ -1014,6 +1019,7 @@ PNG/SVG 支持页范围、分页文件名与合并；
 PDF 支持版本、conformance、timestamp 与 tags；转换格式和 Query 使用 Tinymist 原生参数。
 多页结果选择目录，单文件结果选择文件；默认写到 source 同目录。
 
+PPTX 在格式侧栏只显示一个入口，并在参数面板内选择 Visual 或 Editable。
 PPTX Visual 把真实 Tinymist PNG 页面铺满同尺寸 slide，并保留 provider 查询到的 speaker notes；
 它以视觉保真为目标，正文不可编辑。PPTX Editable 明确标为 Experimental：
 只把真实 Typst compiled frame 中可安全证明为普通、水平、未裁剪且无复杂 paint 的文本转成文本框，

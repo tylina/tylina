@@ -35,6 +35,22 @@ import {
 import { useI18n } from '../app/locale'
 import { useDialogFocus } from '../app/use-dialog-focus'
 
+type ExportRailFormatId = ExportSettings['format'] | 'pptx'
+
+interface ExportRailFormat {
+  id: ExportRailFormatId
+  label: string
+  format: ExportSettings['format']
+}
+
+const EXPORT_RAIL_FORMATS = EXPORT_FORMATS.flatMap<ExportRailFormat>((format) => {
+  if (format.id === 'pptx-editable') return []
+  if (format.id === 'pptx-visual') {
+    return [{ id: 'pptx', label: 'PPTX', format: 'pptx-visual' }]
+  }
+  return [{ id: format.id, label: format.label, format: format.id }]
+})
+
 export function ExportToolModal({
   delivery = 'filesystem',
   isOpen,
@@ -134,6 +150,8 @@ export function ExportToolModal({
   }
 
   const definition = getExportFormatDefinition(settings.format)
+  const presentationFormat = isPptxFormat(settings.format)
+  const formatLabel = presentationFormat ? 'PPTX' : definition.label
 
   return (
     <div className="exportToolBackdrop" data-testid="export-tool-backdrop">
@@ -148,7 +166,7 @@ export function ExportToolModal({
         <header className="exportToolHeader">
           <div>
             <h2 id="export-tool-title">{t('export.title')}</h2>
-            <span>{definition.label}</span>
+            <span>{formatLabel}</span>
           </div>
           <button
             className="exportToolIconButton"
@@ -168,14 +186,20 @@ export function ExportToolModal({
           inert={status.kind === 'running'}
         >
           <nav className="exportFormatRail" aria-label={t('export.format')}>
-            {EXPORT_FORMATS.map((format) => (
+            {EXPORT_RAIL_FORMATS.map((format) => (
               <button
                 key={format.id}
-                className={settings.format === format.id ? 'isActive' : undefined}
+                className={format.id === 'pptx'
+                  ? presentationFormat ? 'isActive' : undefined
+                  : settings.format === format.id ? 'isActive' : undefined}
                 type="button"
                 data-export-format={format.id}
                 onClick={() => {
-                  applySettingsPatch({ format: format.id })
+                  applySettingsPatch({
+                    format: format.id === 'pptx' && presentationFormat
+                      ? settings.format
+                      : format.format
+                  })
                   setDestination(null)
                 }}
               >
@@ -188,10 +212,12 @@ export function ExportToolModal({
           <div className="exportOptionsPane">
             <div className="exportOptionsHeading">
               <div>
-                <h3>{definition.label}</h3>
+                <h3>{formatLabel}</h3>
                 <span>.{definition.extension}</span>
               </div>
-              <p>{definition.description}</p>
+              <p>{presentationFormat
+                ? t('export.pptxDescription')
+                : definition.description}</p>
             </div>
             <div className="exportOptionsScroll">
               <ExportFormatOptions
@@ -556,26 +582,38 @@ function ExportFormatOptions({
         </>
       )
     case 'pptx-visual':
-      return (
-        <>
-          <PageRangeField settings={settings} error={errors.pages} onChange={onChange} />
-          <Field label={t('export.resolution')} suffix="PPI" error={errors.ppi}>
-            <input
-              type="number"
-              min="1"
-              step="1"
-              value={settings.ppi}
-              onChange={(event) => onChange({ ppi: Number(event.currentTarget.value) })}
-            />
-          </Field>
-          <PresentationNotice text={t('export.pptxVisualNotice')} />
-        </>
-      )
     case 'pptx-editable':
       return (
         <>
+          <Field label={t('export.pptxMode')}>
+            <select
+              data-export-pptx-mode
+              value={settings.format === 'pptx-visual' ? 'visual' : 'editable'}
+              onChange={(event) => onChange({
+                format: event.currentTarget.value === 'editable'
+                  ? 'pptx-editable'
+                  : 'pptx-visual'
+              })}
+            >
+              <option value="visual">{t('export.pptxModeVisual')}</option>
+              <option value="editable">{t('export.pptxModeEditable')}</option>
+            </select>
+          </Field>
           <PageRangeField settings={settings} error={errors.pages} onChange={onChange} />
-          <PresentationNotice text={t('export.pptxEditableNotice')} />
+          {settings.format === 'pptx-visual' ? (
+            <Field label={t('export.resolution')} suffix="PPI" error={errors.ppi}>
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={settings.ppi}
+                onChange={(event) => onChange({ ppi: Number(event.currentTarget.value) })}
+              />
+            </Field>
+          ) : null}
+          <PresentationNotice text={t(settings.format === 'pptx-visual'
+            ? 'export.pptxVisualNotice'
+            : 'export.pptxEditableNotice')} />
         </>
       )
     case 'markdown':
@@ -762,20 +800,25 @@ function ExportStatus({
   return null
 }
 
-function ExportFormatIcon({ format }: { format: ExportSettings['format'] }): JSX.Element {
+function ExportFormatIcon({ format }: { format: ExportRailFormatId }): JSX.Element {
   const props = { size: 18, stroke: 1.7 }
   switch (format) {
     case 'pdf': return <IconFileTypePdf {...props} />
     case 'png': return <IconFileTypePng {...props} />
     case 'svg': return <IconFileTypeSvg {...props} />
     case 'pptx-visual':
-    case 'pptx-editable': return <IconFileTypePpt {...props} />
+    case 'pptx-editable':
+    case 'pptx': return <IconFileTypePpt {...props} />
     case 'html': return <IconBrandHtml5 {...props} />
     case 'markdown': return <IconMarkdown {...props} />
     case 'tex': return <IconFileCode {...props} />
     case 'text': return <IconFileTypeTxt {...props} />
     case 'query': return <IconBraces {...props} />
   }
+}
+
+function isPptxFormat(format: ExportSettings['format']): boolean {
+  return format === 'pptx-visual' || format === 'pptx-editable'
 }
 
 function createErrorMessage(error: unknown, fallback: string): string {
