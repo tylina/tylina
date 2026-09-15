@@ -102,6 +102,36 @@ describe('open image tools', () => {
     expect(request).toHaveBeenCalledTimes(1)
   })
 
+  test('keeps reviewable results when Openverse omits optional file-type metadata', async () => {
+    const request = vi.fn(async () => json({
+      result_count: 1,
+      page_count: 1,
+      page_size: 1,
+      page: 1,
+      results: [image({ filetype: null })]
+    }))
+    const tools = createTylinaMcpOpenImageToolMethods({
+      request: request as typeof fetch,
+      sha256: digest
+    })
+
+    const result = await tools.searchImages({
+      query: 'research diagram',
+      licensePolicy: 'public-domain',
+      page: 1,
+      limit: 1
+    })
+
+    expect(result).toMatchObject({
+      available: true,
+      returnedCount: 1,
+      omittedCount: 0,
+      results: [{ id: IMAGE_ID }]
+    })
+    expect((result as Extract<typeof result, { available: true }>).results[0])
+      .not.toHaveProperty('fileType')
+  })
+
   test('revalidates exact metadata and imports only the fixed Openverse raster proxy', async () => {
     const searchResponse = {
       result_count: 1,

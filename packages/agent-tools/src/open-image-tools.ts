@@ -54,7 +54,7 @@ export interface TylinaMcpOpenImageCandidate {
   provider?: string
   source?: string
   category?: string
-  fileType: 'jpg' | 'png' | 'webp'
+  fileType?: 'jpg' | 'png' | 'webp'
   width?: number
   height?: number
   metadataSha256: string
@@ -309,7 +309,7 @@ function normalizeCandidate(
   const fileType = normalizedFileType(item.filetype)
   if (!id || !UUID_PATTERN.test(id) || !licenseCode ||
       !licenseAllowed(policy, licenseCode) || item.mature !== false ||
-      !sourcePageUrl || !attribution || !fileType) {
+      !sourcePageUrl || !attribution) {
     return null
   }
   const title = boundedOptionalText(item.title, MAX_TEXT_FIELD_LENGTH) ?? 'Untitled'
@@ -337,7 +337,7 @@ function normalizeCandidate(
     ...(provider ? { provider } : {}),
     ...(source ? { source } : {}),
     ...(category ? { category } : {}),
-    fileType,
+    ...(fileType ? { fileType } : {}),
     ...(width ? { width } : {}),
     ...(height ? { height } : {})
   }
