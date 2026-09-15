@@ -160,8 +160,7 @@ describe('export execution', () => {
       pageIndex,
       width: 720,
       height: 405,
-      nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
-      nonTextPngBase64: PNG_1X1,
+      fallbackLayers: [],
       elements: pageIndex === 0 ? [{
         kind: 'slideLink' as const,
         x: 10,
@@ -250,10 +249,10 @@ describe('export execution', () => {
         pageIndex: 0,
         width: 720,
         height: 405,
-        nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 405"/>',
-        nonTextPngBase64: PNG_1X1,
+        fallbackLayers: [],
         elements: [{
           kind: 'text' as const,
+          paintOrder: 0,
           x: 72,
           y: 54,
           width: 360,

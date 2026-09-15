@@ -64,13 +64,13 @@ describe('portable PPTX export', () => {
         pageIndex: 0,
         width: 960,
         height: 540,
-        nonTextSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540">
+        fallbackLayers: [{ kind: 'fallback', paintOrder: 0, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540">
           <path d="M10 10 L30 10 L30 30 Z" fill="#f5f5f5"/>
           <path d="M40 10 L60 10 L60 30 Z" fill="#445566" filter="url(#shadow)"/>
-        </svg>`,
-        nonTextPngBase64: PNG_1X1,
+        </svg>` }],
         elements: [{
           kind: 'rectangle',
+          paintOrder: 1,
           x: 40,
           y: 36,
           width: 480,
@@ -78,6 +78,7 @@ describe('portable PPTX export', () => {
           fillColor: '#abcdef'
         }, {
           kind: 'text',
+          paintOrder: 2,
           x: 72,
           y: 54,
           width: 420,
@@ -109,8 +110,7 @@ describe('portable PPTX export', () => {
         pageIndex: 1,
         width: 960,
         height: 540,
-        nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"/>',
-        nonTextPngBase64: PNG_1X1,
+        fallbackLayers: [],
         elements: [],
         fallbackTextCount: 0,
         fallbackShapeCount: 0
@@ -181,8 +181,7 @@ describe('portable PPTX export', () => {
           pageIndex: 3,
           width: 960,
           height: 540,
-          nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"/>',
-          nonTextPngBase64: PNG_1X1,
+          fallbackLayers: [],
           elements: [{
             kind: 'slideLink', x: 10, y: 10, width: 100, height: 30, pageIndex: 4
           }],

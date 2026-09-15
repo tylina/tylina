@@ -1251,7 +1251,7 @@ PPTX 是独立的 presentation adapter，仍从同一个 canonical workspace sna
 Visual:   Tinymist PNG pages + provider-backed notes
           -> presentation Worker -> image-per-slide PPTX
 Editable: real compiled Typst frame -> Rust safe-text/rectangle/external-or-page-link extraction
-          -> text/math/image/rectangle/link model + exact non-text SVG/PNG
+          -> ordered text/math/image/rectangle/link objects + exact fallback SVG segments
           -> typ2pptx portable core in presentation Worker
           -> ordered native DrawingML and SVG/PNG residual layers -> OOXML PPTX
 ```
@@ -1265,12 +1265,12 @@ math call、align point 或 display layout，才能成为带 exact baseline 的 
 生成有像素预算的 PNG。Source-backed、轴对齐、未裁剪、无描边、完全不透明的实色矩形
 直接成为 PowerPoint rectangle。
 
-其余 frame 同时生成 exact SVG 和受限像素数的 PNG fallback。
+其余 frame 按可编辑对象边界分成 exact SVG segment，每个 segment 和提取对象都带有
+compiler-owned 的连续 paint order。这使编辑文本、图片、矩形与复杂背景可以保留原始遮挡关系。
 `integrations/typ2pptx` 的 portable core 只把 SVG geometry、paint 与 paint order 转成 DrawingML；
 它不恢复 text、table、math 或 source semantic。无法证明等价的 clip、filter、paint 或 element
 按原 SVG 绘制顺序保留为具名 residual layer。Web Worker 用 Rust/WASM `resvg` 从每个 residual SVG
 生成旧版 Office 的透明 PNG；Node/DSH 使用 Rust-backed canvas。
-若一页没有发生部分 SVG conversion，可直接复用 compiler PNG，避免无意义的重栅格化。
 Frame 中的 URL link 转成受控外链 overlay；Position 或可由 introspector 解析的 Location
 转成以物理页为目标的 PowerPoint slide link。导出页范围不含目标页时，导出前告警并省略该 link。
 Writer 先建立 PNG picture，再通过 XML namespace API 添加 Office SVG blip；

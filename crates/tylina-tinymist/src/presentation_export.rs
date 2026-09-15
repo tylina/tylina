@@ -1,28 +1,31 @@
+mod images;
 mod math;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use base64::{engine::general_purpose::STANDARD, Engine as _};
 use serde::Serialize;
 use typst::{
     foundations::Smart,
-    layout::{Frame, FrameItem, FrameKind, Point, Size, Transform},
+    layout::{Frame, FrameItem, Point, Size, Transform},
     model::Destination,
     text::{FontFlags, FontStretch, FontStyle, TextItem},
-    visualize::{ExchangeFormat, Geometry, Image, ImageKind, Paint, RasterFormat, Shape},
+    visualize::{Geometry, Paint, Shape},
 };
 use typst_layout::Page;
 use typst_svg::SvgOptions;
 
-use self::math::{analyze_math_equations, EquationKey};
+use self::{
+    images::{editable_image_element, editable_image_group_element, frame_contains_only_images},
+    math::{analyze_math_equations, EquationKey},
+};
 use crate::{CompiledMappingSnapshot, SourceMappingError};
 
 const MAX_PRESENTATION_PAGES: usize = 1_000;
 const MAX_PRESENTATION_ELEMENTS: usize = 100_000;
+const MAX_PRESENTATION_FALLBACK_LAYERS: usize = 512;
 const MAX_PAGE_BACKGROUND_BYTES: usize = 16 * 1024 * 1024;
 const MAX_TOTAL_BACKGROUND_BYTES: usize = 64 * 1024 * 1024;
 const MAX_FALLBACK_PIXELS: f64 = 4_000_000.0;
-const FALLBACK_PIXEL_PER_POINT: f64 = 96.0 / 72.0;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -42,12 +45,19 @@ pub struct PresentationPageModel {
     pub page_index: usize,
     pub width: f64,
     pub height: f64,
-    pub non_text_svg: String,
-    pub non_text_png_base64: String,
+    pub fallback_layers: Vec<PresentationFallbackLayer>,
     pub elements: Vec<PresentationEditableElement>,
     pub vector_groups: Vec<PresentationVectorGroup>,
     pub fallback_text_count: usize,
     pub fallback_shape_count: usize,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PresentationFallbackLayer {
+    pub kind: &'static str,
+    pub paint_order: usize,
+    pub svg: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -69,6 +79,7 @@ pub struct PresentationVectorGroup {
 )]
 pub enum PresentationEditableElement {
     Text {
+        paint_order: usize,
         x: f64,
         y: f64,
         width: f64,
@@ -82,6 +93,7 @@ pub enum PresentationEditableElement {
         italic: bool,
     },
     Rectangle {
+        paint_order: usize,
         x: f64,
         y: f64,
         width: f64,
@@ -89,6 +101,7 @@ pub enum PresentationEditableElement {
         fill_color: String,
     },
     Image {
+        paint_order: usize,
         x: f64,
         y: f64,
         width: f64,
@@ -139,13 +152,18 @@ enum FallbackReason {
 }
 
 struct PageExtraction {
-    elements: Vec<PresentationEditableElement>,
+    links: Vec<PresentationEditableElement>,
     fonts: BTreeSet<String>,
     fallback_text_count: usize,
     fallback_shape_count: usize,
     fallback_reasons: BTreeMap<FallbackReason, usize>,
     math_groups: Vec<(EquationKey, EditableBounds)>,
     page_size: Size,
+}
+
+enum ExtractedPaintLayer {
+    Fallback(Frame),
+    Editable(PresentationEditableElement),
 }
 
 impl CompiledMappingSnapshot {
@@ -179,7 +197,7 @@ impl CompiledMappingSnapshot {
         for (page_index, page) in document.pages().iter().enumerate() {
             let math_equations = analyze_math_equations(&page.frame, self.artifact.world());
             let mut extraction = PageExtraction {
-                elements: vec![],
+                links: vec![],
                 fonts: BTreeSet::new(),
                 fallback_text_count: 0,
                 fallback_shape_count: 0,
@@ -187,7 +205,7 @@ impl CompiledMappingSnapshot {
                 math_groups: vec![],
                 page_size: page.frame.size(),
             };
-            let background_frame = filter_frame_for_presentation(
+            let mut paint_layers = filter_frame_for_presentation(
                 &page.frame,
                 Transform::identity(),
                 false,
@@ -206,30 +224,51 @@ impl CompiledMappingSnapshot {
                 &mut extraction,
                 &mut element_count,
             );
-            let mut background_page = page.clone();
-            background_page.frame = background_frame;
-            let non_text_svg = typst_svg::svg(&background_page, &options);
-            let page_points =
-                background_page.frame.width().to_pt() * background_page.frame.height().to_pt();
-            let pixel_per_pt =
-                FALLBACK_PIXEL_PER_POINT.min((MAX_FALLBACK_PIXELS / page_points).sqrt());
-            let fallback = typst_render::render(
-                &background_page,
-                &typst_render::RenderOptions {
-                    pixel_per_pt: pixel_per_pt.into(),
-                    ..Default::default()
-                },
-            )
-            .encode_png()
-            .map_err(|error| {
-                SourceMappingError::new(format!(
-                    "failed to encode the PPTX vector fallback for page {}: {error}",
+            if !matches!(paint_layers.first(), Some(ExtractedPaintLayer::Fallback(_))) {
+                paint_layers.insert(
+                    0,
+                    ExtractedPaintLayer::Fallback(empty_frame_like(&page.frame)),
+                );
+            }
+            let fallback_layer_count = paint_layers
+                .iter()
+                .filter(|layer| matches!(layer, ExtractedPaintLayer::Fallback(_)))
+                .count();
+            if fallback_layer_count > MAX_PRESENTATION_FALLBACK_LAYERS {
+                return Err(SourceMappingError::new(format!(
+                    "PPTX page {} exceeds the {MAX_PRESENTATION_FALLBACK_LAYERS}-fallback-layer budget",
                     page_index + 1
-                ))
-            })?;
-            let non_text_png_base64 = STANDARD.encode(fallback);
-            let image_bytes = extraction
-                .elements
+                )));
+            }
+
+            let mut fallback_layers = Vec::with_capacity(fallback_layer_count);
+            let mut elements = Vec::new();
+            let mut page_background_bytes = 0;
+            for (paint_order, layer) in paint_layers.into_iter().enumerate() {
+                match layer {
+                    ExtractedPaintLayer::Fallback(frame) => {
+                        let mut background_page = page.clone();
+                        background_page.frame = frame;
+                        if paint_order > 0 {
+                            background_page.fill = Smart::Custom(None);
+                            background_page.bleed = Default::default();
+                        }
+                        let svg = typst_svg::svg(&background_page, &options);
+                        page_background_bytes += svg.len();
+                        fallback_layers.push(PresentationFallbackLayer {
+                            kind: "fallback",
+                            paint_order,
+                            svg,
+                        });
+                    }
+                    ExtractedPaintLayer::Editable(mut element) => {
+                        set_element_paint_order(&mut element, paint_order);
+                        elements.push(element);
+                    }
+                }
+            }
+            elements.extend(extraction.links);
+            let image_bytes = elements
                 .iter()
                 .filter_map(|element| match element {
                     PresentationEditableElement::Image { data_base64, .. } => {
@@ -238,8 +277,7 @@ impl CompiledMappingSnapshot {
                     _ => None,
                 })
                 .sum::<usize>();
-            let page_background_bytes =
-                non_text_svg.len() + non_text_png_base64.len() + image_bytes;
+            page_background_bytes += image_bytes;
             if page_background_bytes > MAX_PAGE_BACKGROUND_BYTES {
                 return Err(SourceMappingError::new(format!(
                     "PPTX background for page {} exceeds the {MAX_PAGE_BACKGROUND_BYTES}-byte budget",
@@ -253,13 +291,11 @@ impl CompiledMappingSnapshot {
                 )));
             }
 
-            editable_text_count += extraction
-                .elements
+            editable_text_count += elements
                 .iter()
                 .filter(|element| matches!(element, PresentationEditableElement::Text { .. }))
                 .count();
-            editable_shape_count += extraction
-                .elements
+            editable_shape_count += elements
                 .iter()
                 .filter(|element| {
                     matches!(
@@ -292,9 +328,8 @@ impl CompiledMappingSnapshot {
                 page_index,
                 width: page.frame.width().to_pt(),
                 height: page.frame.height().to_pt(),
-                non_text_svg,
-                non_text_png_base64,
-                elements: extraction.elements,
+                fallback_layers,
+                elements,
                 vector_groups,
                 fallback_text_count: extraction.fallback_text_count,
                 fallback_shape_count: extraction.fallback_shape_count,
@@ -327,11 +362,8 @@ fn filter_frame_for_presentation(
     complex_math: &impl Fn(&TextItem) -> Option<EquationKey>,
     extraction: &mut PageExtraction,
     element_count: &mut usize,
-) -> Frame {
-    let mut background = Frame::new(frame.size(), frame.kind());
-    if frame.has_baseline() {
-        background.set_baseline(frame.baseline());
-    }
+) -> Vec<ExtractedPaintLayer> {
+    let mut layers = vec![];
     for (position, item) in frame.items() {
         match item {
             FrameItem::Group(group) => {
@@ -344,13 +376,13 @@ fn filter_frame_for_presentation(
                         page_template,
                     ) {
                         Ok(element) if *element_count < MAX_PRESENTATION_ELEMENTS => {
-                            extraction.elements.push(element);
+                            layers.push(ExtractedPaintLayer::Editable(element));
                             *element_count += 1;
                             continue;
                         }
                         Ok(_) => {
                             record_shape_fallback(extraction, FallbackReason::ImageElementBudget);
-                            background.push(*position, item.clone());
+                            push_fallback_item(&mut layers, frame, *position, item.clone());
                             continue;
                         }
                         Err(_) => {}
@@ -359,8 +391,7 @@ fn filter_frame_for_presentation(
                 let child_transform = transform
                     .pre_concat(Transform::translate(position.x, position.y))
                     .pre_concat(group.transform);
-                let mut background_group = group.clone();
-                background_group.frame = filter_frame_for_presentation(
+                let child_layers = filter_frame_for_presentation(
                     &group.frame,
                     child_transform,
                     clipped || group.clip.is_some(),
@@ -372,7 +403,23 @@ fn filter_frame_for_presentation(
                     extraction,
                     element_count,
                 );
-                background.push(*position, FrameItem::Group(background_group));
+                for child_layer in child_layers {
+                    match child_layer {
+                        ExtractedPaintLayer::Fallback(child_frame) => {
+                            let mut background_group = group.clone();
+                            background_group.frame = child_frame;
+                            push_fallback_item(
+                                &mut layers,
+                                frame,
+                                *position,
+                                FrameItem::Group(background_group),
+                            );
+                        }
+                        ExtractedPaintLayer::Editable(element) => {
+                            layers.push(ExtractedPaintLayer::Editable(element));
+                        }
+                    }
+                }
             }
             FrameItem::Text(text) => {
                 match editable_text_element(
@@ -387,12 +434,12 @@ fn filter_frame_for_presentation(
                         if let PresentationEditableElement::Text { font_family, .. } = &element {
                             extraction.fonts.insert(font_family.clone());
                         }
-                        extraction.elements.push(element);
+                        layers.push(ExtractedPaintLayer::Editable(element));
                         *element_count += 1;
                     }
                     Ok(_) => {
                         record_text_fallback(extraction, FallbackReason::ElementBudget);
-                        background.push(*position, item.clone());
+                        push_fallback_item(&mut layers, frame, *position, item.clone());
                     }
                     Err(reason) => {
                         if reason == FallbackReason::MathFont {
@@ -409,7 +456,7 @@ fn filter_frame_for_presentation(
                             }
                         }
                         record_text_fallback(extraction, reason);
-                        background.push(*position, item.clone());
+                        push_fallback_item(&mut layers, frame, *position, item.clone());
                     }
                 }
             }
@@ -422,16 +469,16 @@ fn filter_frame_for_presentation(
                     extraction.page_size,
                 ) {
                     Ok(element) if *element_count < MAX_PRESENTATION_ELEMENTS => {
-                        extraction.elements.push(element);
+                        layers.push(ExtractedPaintLayer::Editable(element));
                         *element_count += 1;
                     }
                     Ok(_) => {
                         record_shape_fallback(extraction, FallbackReason::ShapeElementBudget);
-                        background.push(*position, item.clone());
+                        push_fallback_item(&mut layers, frame, *position, item.clone());
                     }
                     Err(reason) => {
                         record_shape_fallback(extraction, reason);
-                        background.push(*position, item.clone());
+                        push_fallback_item(&mut layers, frame, *position, item.clone());
                     }
                 }
             }
@@ -447,16 +494,16 @@ fn filter_frame_for_presentation(
                     page_template,
                 ) {
                     Ok(element) if *element_count < MAX_PRESENTATION_ELEMENTS => {
-                        extraction.elements.push(element);
+                        layers.push(ExtractedPaintLayer::Editable(element));
                         *element_count += 1;
                     }
                     Ok(_) => {
                         record_shape_fallback(extraction, FallbackReason::ImageElementBudget);
-                        background.push(*position, item.clone());
+                        push_fallback_item(&mut layers, frame, *position, item.clone());
                     }
                     Err(reason) => {
                         record_shape_fallback(extraction, reason);
-                        background.push(*position, item.clone());
+                        push_fallback_item(&mut layers, frame, *position, item.clone());
                     }
                 }
             }
@@ -489,171 +536,40 @@ fn filter_frame_for_presentation(
                         }
                     };
                     if let Some(element) = element {
-                        extraction.elements.push(element);
+                        extraction.links.push(element);
                         *element_count += 1;
-                    } else {
-                        background.push(*position, item.clone());
                     }
-                } else {
-                    background.push(*position, item.clone());
                 }
             }
-            _ => background.push(*position, item.clone()),
-        }
-    }
-    background
-}
-
-#[allow(clippy::too_many_arguments)]
-fn editable_image_element(
-    image: &Image,
-    size: Size,
-    span: typst::syntax::Span,
-    position: Point,
-    transform: Transform,
-    clipped: bool,
-    page_size: Size,
-    page_template: &Page,
-) -> Result<PresentationEditableElement, FallbackReason> {
-    if clipped {
-        return Err(FallbackReason::ImageClipped);
-    }
-    if !axis_aligned_positive(transform) {
-        return Err(FallbackReason::ImageTransform);
-    }
-    let origin = position.transform_inf(transform);
-    let x = origin.x.to_pt();
-    let y = origin.y.to_pt();
-    let width = size.x.to_pt() * transform.sx.get();
-    let height = size.y.to_pt() * transform.sy.get();
-    if !valid_page_bounds(x, y, width, height, page_size) {
-        return Err(FallbackReason::ImageOffPage);
-    }
-
-    let (media_type, data_base64) = if let Some(payload) = original_image_payload(image) {
-        payload
-    } else {
-        let mut frame = Frame::new(size, FrameKind::Hard);
-        frame.push(Point::zero(), FrameItem::Image(image.clone(), size, span));
-        ("image/png", render_image_frame(page_template, frame)?)
-    };
-
-    Ok(PresentationEditableElement::Image {
-        x,
-        y,
-        width,
-        height,
-        media_type,
-        data_base64,
-        alt_text: image.alt().unwrap_or_default().to_owned(),
-    })
-}
-
-fn editable_image_group_element(
-    group: &typst::layout::GroupItem,
-    position: Point,
-    transform: Transform,
-    page_size: Size,
-    page_template: &Page,
-) -> Result<PresentationEditableElement, FallbackReason> {
-    let group_transform = transform
-        .pre_concat(Transform::translate(position.x, position.y))
-        .pre_concat(group.transform);
-    if !axis_aligned_positive(group_transform) {
-        return Err(FallbackReason::ImageTransform);
-    }
-    let origin = Point::zero().transform_inf(group_transform);
-    let size = group.frame.size();
-    let x = origin.x.to_pt();
-    let y = origin.y.to_pt();
-    let width = size.x.to_pt() * group_transform.sx.get();
-    let height = size.y.to_pt() * group_transform.sy.get();
-    if !valid_page_bounds(x, y, width, height, page_size) {
-        return Err(FallbackReason::ImageOffPage);
-    }
-
-    let mut isolated_group = group.clone();
-    isolated_group.transform = Transform::identity();
-    let mut frame = Frame::new(size, FrameKind::Hard);
-    frame.push(Point::zero(), FrameItem::Group(isolated_group));
-    Ok(PresentationEditableElement::Image {
-        x,
-        y,
-        width,
-        height,
-        media_type: "image/png",
-        data_base64: render_image_frame(page_template, frame)?,
-        alt_text: first_image_alt(&group.frame).unwrap_or_default().to_owned(),
-    })
-}
-
-fn original_image_payload(image: &Image) -> Option<(&'static str, String)> {
-    let ImageKind::Raster(raster) = image.kind() else {
-        return None;
-    };
-    if raster.exif_rotation().is_some() {
-        return None;
-    }
-    let RasterFormat::Exchange(format) = raster.format() else {
-        return None;
-    };
-    let media_type = match format {
-        ExchangeFormat::Png => "image/png",
-        ExchangeFormat::Jpg => "image/jpeg",
-        ExchangeFormat::Gif => "image/gif",
-        ExchangeFormat::Webp => return None,
-    };
-    Some((media_type, STANDARD.encode(raster.data())))
-}
-
-fn render_image_frame(page_template: &Page, frame: Frame) -> Result<String, FallbackReason> {
-    let size = frame.size();
-    let mut image_page = page_template.clone();
-    image_page.frame = frame;
-    image_page.fill = Smart::Custom(None);
-    image_page.bleed = Default::default();
-    let points = size.x.to_pt() * size.y.to_pt();
-    let pixel_per_pt = (300.0_f64 / 72.0).min((MAX_FALLBACK_PIXELS / points).sqrt());
-    let png = typst_render::render(
-        &image_page,
-        &typst_render::RenderOptions {
-            pixel_per_pt: pixel_per_pt.into(),
-            ..Default::default()
-        },
-    )
-    .encode_png()
-    .map_err(|_| FallbackReason::ImageRender)?;
-    Ok(STANDARD.encode(png))
-}
-
-fn frame_contains_only_images(frame: &Frame) -> bool {
-    let mut image_count = 0;
-    for (_, item) in frame.items() {
-        match item {
-            FrameItem::Image(..) => image_count += 1,
-            FrameItem::Group(group) if frame_contains_only_images(&group.frame) => {
-                image_count += 1;
-            }
+            FrameItem::Link(..) => {}
             FrameItem::Tag(_) => {}
-            _ => return false,
+            _ => push_fallback_item(&mut layers, frame, *position, item.clone()),
         }
     }
-    image_count > 0
+    layers
 }
 
-fn first_image_alt(frame: &Frame) -> Option<&str> {
-    for (_, item) in frame.items() {
-        match item {
-            FrameItem::Image(image, ..) => return image.alt(),
-            FrameItem::Group(group) => {
-                if let Some(alt) = first_image_alt(&group.frame) {
-                    return Some(alt);
-                }
-            }
-            _ => {}
-        }
+fn push_fallback_item(
+    layers: &mut Vec<ExtractedPaintLayer>,
+    frame: &Frame,
+    position: Point,
+    item: FrameItem,
+) {
+    if let Some(ExtractedPaintLayer::Fallback(background)) = layers.last_mut() {
+        background.push(position, item);
+        return;
     }
-    None
+    let mut background = empty_frame_like(frame);
+    background.push(position, item);
+    layers.push(ExtractedPaintLayer::Fallback(background));
+}
+
+fn empty_frame_like(frame: &Frame) -> Frame {
+    let mut empty = Frame::new(frame.size(), frame.kind());
+    if frame.has_baseline() {
+        empty.set_baseline(frame.baseline());
+    }
+    empty
 }
 
 fn editable_text_element(
@@ -709,6 +625,7 @@ fn editable_text_element(
     }
     let variant = info.variant;
     Ok(PresentationEditableElement::Text {
+        paint_order: 0,
         x,
         y,
         width,
@@ -764,12 +681,31 @@ fn editable_rectangle_element(
     }
 
     Ok(PresentationEditableElement::Rectangle {
+        paint_order: 0,
         x,
         y,
         width,
         height,
         fill_color,
     })
+}
+
+fn set_element_paint_order(element: &mut PresentationEditableElement, paint_order: usize) {
+    match element {
+        PresentationEditableElement::Text {
+            paint_order: order, ..
+        }
+        | PresentationEditableElement::Rectangle {
+            paint_order: order, ..
+        }
+        | PresentationEditableElement::Image {
+            paint_order: order, ..
+        } => *order = paint_order,
+        PresentationEditableElement::Link { .. }
+        | PresentationEditableElement::SlideLink { .. } => {
+            unreachable!("links are not presentation paint layers")
+        }
+    }
 }
 
 #[derive(Clone, Copy)]

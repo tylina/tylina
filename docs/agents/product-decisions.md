@@ -486,7 +486,8 @@ Tylina 同时提供 Visual 与 Editable。Editable 不采用 SVG 文本启发式
 安全独立图片、source-backed 实色矩形、URL 和可解析到物理页的 internal link
 转成 PowerPoint 对象。Complex math 由 compiler bounds 组成 grouped glyph curves；
 portable core 只把可证明支持的 SVG geometry 与 paint 转成 DrawingML。
-其余内容按原 SVG paint order 保留为 residual SVG layer，并为旧版 Office 生成独立 PNG fallback。
+其余内容按 compiled frame 顺序分成 residual SVG layer，每段内保留原 SVG paint order；
+它们与可编辑对象交错排列，并为旧版 Office 生成独立 PNG fallback。
 矩形必须未裁剪、无描边、轴对齐、完全不透明且位于页面内；
 其它 shape 只能在 isolated export 中按 SVG geometry 转成 DrawingML，不能借此恢复文档语义。
 导出前必须分别显示 text、shape、link 的 editable/fallback 数量和逐类警告；
@@ -499,8 +500,7 @@ portable core 只把可证明支持的 SVG geometry 与 paint 转成 DrawingML�
 Editable 的普通 text、simple math、图片、实色矩形、外部／页内 link、ordered residual layer
 已通过真实 Typst frame 与浏览器 Worker/OOXML structure 回归，
 但真实 Touying/CJK/math/table/code/image 视觉 diff 及 PowerPoint/LibreOffice smoke 尚未完成；
-paragraph ownership/alignment、arrow/effect parity 和 extracted object/background 的 exact interleaving
-也仍是发布门槛。
+paragraph ownership/alignment 与 arrow/effect parity 也仍是发布门槛。
 这些跨客户端 fixture 达到稳定阈值前不得移除 Experimental 标记。
 
 HTML Slides 继续独立评估，不阻塞 Slides mode 或两种 PPTX。

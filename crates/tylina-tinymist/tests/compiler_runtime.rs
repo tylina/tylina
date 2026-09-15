@@ -14,6 +14,15 @@ fn request(runtime: &mut CompilerRuntime, revision: usize, source: &str, query: 
     request_with_features(runtime, revision, source, None, query)
 }
 
+fn fallback_svg(page: &Value) -> String {
+    page["fallbackLayers"]
+        .as_array()
+        .expect("presentation page should contain fallback layers")
+        .iter()
+        .filter_map(|layer| layer["svg"].as_str())
+        .collect()
+}
+
 fn request_with_features(
     runtime: &mut CompilerRuntime,
     revision: usize,
@@ -185,16 +194,9 @@ $ alpha + beta $
     assert!(elements.iter().any(|element| {
         element["kind"] == "link" && element["url"] == "https://example.com/evidence"
     }));
-    assert!(!model["pages"][0]["nonTextSvg"]
-        .as_str()
-        .unwrap()
-        .contains("Editable evidence"));
-    assert!(
-        model["pages"][0]["nonTextPngBase64"]
-            .as_str()
-            .is_some_and(|value| value.starts_with("iVBOR")),
-        "{response}"
-    );
+    let fallback = fallback_svg(&model["pages"][0]);
+    assert!(!fallback.contains("Editable evidence"));
+    assert!(fallback.contains("<svg"), "{response}");
     assert!(model["warnings"]
         .as_array()
         .is_some_and(|warnings| !warnings.is_empty()));
@@ -208,10 +210,7 @@ $ alpha + beta $
     let plain_model = &plain["result"]["presentationExportModel"];
     assert_eq!(plain_model["editableTextCount"], json!(1), "{plain}");
     assert_eq!(plain_model["fallbackTextCount"], json!(0), "{plain}");
-    assert!(!plain_model["pages"][0]["nonTextSvg"]
-        .as_str()
-        .unwrap()
-        .contains("<use"));
+    assert!(!fallback_svg(&plain_model["pages"][0]).contains("<use"));
 }
 
 #[test]
@@ -272,9 +271,7 @@ $ integral_0^infinity e^(-x^2) dif x $
         .as_u64()
         .is_some_and(|count| count > 0));
     assert!(
-        model["pages"][0]["nonTextSvg"]
-            .as_str()
-            .is_some_and(|svg| svg.contains("<use")),
+        fallback_svg(&model["pages"][0]).contains("<use"),
         "{response}"
     );
     assert!(
@@ -322,9 +319,7 @@ fn extracts_only_safe_filled_rectangles_from_the_real_typst_frame() {
         "{response}"
     );
     assert!(
-        !model["pages"][0]["nonTextSvg"]
-            .as_str()
-            .unwrap()
+        !fallback_svg(&model["pages"][0])
             .to_ascii_lowercase()
             .contains("abcdef"),
         "{response}"
@@ -335,6 +330,59 @@ fn extracts_only_safe_filled_rectangles_from_the_real_typst_frame() {
             .is_some_and(|warnings| warnings.iter().any(|warning| warning
                 .as_str()
                 .is_some_and(|message| message.contains("stroke")))),
+        "{response}"
+    );
+}
+
+#[test]
+fn preserves_compiled_frame_paint_order_across_fallback_and_editable_layers() {
+    let mut runtime = CompilerRuntime::with_environment(environment());
+    let source = r##"
+#set page(width: 240pt, height: 135pt, margin: 0pt)
+#place(top + left, dx: 20pt, dy: 20pt,
+  rect(width: 100pt, height: 50pt, fill: rgb("#cc0000"), stroke: 1pt + black))
+#place(top + left, dx: 30pt, dy: 35pt, text(18pt)[Middle layer])
+#place(top + left, dx: 40pt, dy: 30pt,
+  rect(width: 100pt, height: 50pt, fill: rgb("#0000cc"), stroke: 1pt + black))
+"##;
+    let response = request(
+        &mut runtime,
+        1,
+        source,
+        json!({ "kind": "compilePresentationModel" }),
+    );
+    let page = &response["result"]["presentationExportModel"]["pages"][0];
+    let text_order = page["elements"]
+        .as_array()
+        .and_then(|elements| {
+            elements
+                .iter()
+                .find(|element| element["kind"] == "text" && element["text"] == "Middle layer")
+        })
+        .and_then(|element| element["paintOrder"].as_u64())
+        .expect("middle text should be an ordered editable layer");
+    let fallback_layers = page["fallbackLayers"].as_array().unwrap();
+    let red_order = fallback_layers
+        .iter()
+        .find(|layer| {
+            layer["svg"]
+                .as_str()
+                .is_some_and(|svg| svg.contains("#cc0000"))
+        })
+        .and_then(|layer| layer["paintOrder"].as_u64())
+        .expect("red fallback should remain below the text");
+    let blue_order = fallback_layers
+        .iter()
+        .find(|layer| {
+            layer["svg"]
+                .as_str()
+                .is_some_and(|svg| svg.contains("#0000cc"))
+        })
+        .and_then(|layer| layer["paintOrder"].as_u64())
+        .expect("blue fallback should remain above the text");
+
+    assert!(
+        red_order < text_order && text_order < blue_order,
         "{response}"
     );
 }
@@ -382,10 +430,7 @@ fn extracts_images_as_independently_editable_presentation_objects() {
         "{response}"
     );
     assert!(
-        !model["pages"][0]["nonTextSvg"]
-            .as_str()
-            .unwrap()
-            .contains("<image"),
+        !fallback_svg(&model["pages"][0]).contains("<image"),
         "{response}"
     );
 }

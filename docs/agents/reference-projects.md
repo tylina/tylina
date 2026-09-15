@@ -219,7 +219,8 @@ Monaco 持有 caret、selection、IME 与 undo，真实编译只负责预览和�
 Tylina 只把 fork 的几何转换与 OOXML writer 作为 isolated export core；
 可编辑文本、数学分类、图片、source-backed 实色矩形、external link 与 resolved physical-page link
 仍只来自真实 compiled frame、Typst AST/span 或 introspector。
-复杂内容保留为按原 SVG paint order 排列的 SVG/PNG residual layer，不能从 SVG 文本恢复语义。
+复杂内容保留为按 compiled frame 顺序分段、且段内按原 SVG paint order 排列的
+SVG/PNG residual layer，不能从 SVG 文本恢复语义。
 具体产品选择见 `product-decisions.md`。
 
 ### Agent Skills

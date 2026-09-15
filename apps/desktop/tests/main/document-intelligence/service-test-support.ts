@@ -41,8 +41,7 @@ export function createDocumentIntelligenceServiceMock({
         pageIndex: 0,
         width: 240,
         height: 135,
-        nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
-        nonTextPngBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB',
+        fallbackLayers: [],
         elements: [],
         fallbackTextCount: 0,
         fallbackShapeCount: 0

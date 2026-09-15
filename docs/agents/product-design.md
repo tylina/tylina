@@ -1025,8 +1025,9 @@ PPTX Visual 把真实 Tinymist PNG 页面铺满同尺寸 slide，并保留 provi
 只把真实 Typst compiled frame 中可安全证明的普通文本与 simple inline math 转成文本框，
 把安全独立图片与 source-backed 实色矩形转成 PowerPoint object。
 URL 与可解析的页内跳转作为透明可点击区域；complex math 作为 grouped glyph curves；
-portable core 把支持的 SVG geometry/paint 转成 DrawingML，
-其它内容按原 paint order 留在 residual SVG layer，并提供不重复原生 shape 的 PNG 兼容 fallback。
+portable core 把支持的 SVG geometry/paint 转成 DrawingML；
+编译器把其它内容按 frame paint order 分段，与可编辑对象交错排列，
+段内继续保留原 SVG paint order，并提供不重复原生 shape 的 PNG 兼容 fallback。
 面板在导出前分别显示可编辑文本、形状、链接与文本／形状 fallback 数量及具体警告，
 不能把未转换内容宣称为可编辑。两种 PPTX 都在独立 Worker 中组装，单文件直接交给宿主写入或下载，
 不把 Base64 PPTX 放回 renderer 状态。

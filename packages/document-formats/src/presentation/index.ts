@@ -11,6 +11,7 @@ export type { VisualPresentationPage } from './png-page'
 export type {
   PresentationEditableElement,
   PresentationExportModel,
+  PresentationFallbackLayer,
   PresentationLinkElement,
   PresentationImageElement,
   PresentationPageModel,

@@ -84,17 +84,16 @@ test('the shared client validates and returns the real presentation frame model'
         pageIndex: 0,
         width: 720,
         height: 405,
-        nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
-        nonTextPngBase64: 'iVBORw0KGgo=',
+        fallbackLayers: [],
         elements: [{
-          kind: 'text', x: 72, y: 54, width: 300, height: 30,
+          kind: 'text', paintOrder: 0, x: 72, y: 54, width: 300, height: 30,
           text: 'Slide', fontFamily: 'Arial', fontSize: 20,
           color: '#000000', bold: false, italic: false
         }, {
-          kind: 'rectangle', x: 72, y: 130, width: 200, height: 40,
+          kind: 'rectangle', paintOrder: 1, x: 72, y: 130, width: 200, height: 40,
           fillColor: '#abcdef'
         }, {
-          kind: 'image', x: 500, y: 130, width: 100, height: 60,
+          kind: 'image', paintOrder: 2, x: 500, y: 130, width: 100, height: 60,
           mediaType: 'image/jpeg', dataBase64: '/9j/2Q==', altText: 'A result'
         }, {
           kind: 'slideLink', x: 72, y: 90, width: 100, height: 20,
@@ -130,10 +129,10 @@ test('presentation model validation matches frame tolerance and rejects unbounde
     pageIndex: 0,
     width: 720,
     height: 405,
-    nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
-    nonTextPngBase64: 'iVBORw0KGgo=',
+    fallbackLayers: [],
     elements: [{
       kind: 'text',
+      paintOrder: 0,
       x: 719.995,
       y: 10,
       width: 0.01,
@@ -199,6 +198,24 @@ test('presentation model validation matches frame tolerance and rejects unbounde
         ...page,
         vectorGroups: [{
           id: 'formula-1', kind: 'math', x: 700, y: 10, width: 40, height: 20
+        }]
+      }],
+      fonts: ['Arial'],
+      editableTextCount: 1,
+      editableShapeCount: 0,
+      fallbackTextCount: 0,
+      fallbackShapeCount: 0,
+      warnings: []
+    }
+  })).toThrow('inconsistent')
+
+  expect(() => expectPresentationExportModel({
+    presentationExportModel: {
+      pages: [{
+        ...page,
+        fallbackLayers: [{
+          kind: 'fallback', paintOrder: 0,
+          svg: '<svg xmlns="http://www.w3.org/2000/svg"/>'
         }]
       }],
       fonts: ['Arial'],

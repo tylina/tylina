@@ -32,6 +32,7 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
   前者使用真实 PNG page，后者从 compiled frame 保守提取普通文本、simple inline math、
   独立图片、source-backed 实色矩形、URL 与可解析的页内 link；
   typ2pptx portable core 在 Web/Electron/Node 共用 DrawingML、OOXML 与 SVG paint-order conversion，
+  compiled frame 的提取对象和 residual SVG segment 也保留交错绘制顺序；
   其余内容保留有独立兼容 PNG 的 residual SVG layer，两者均保留 provider-backed speaker notes；
 - Import Content 已在 Worker 中接入 PDF text layer、显式本机扫描页 OCR
   与 DOCX/PPTX/XLSX semantic extraction；

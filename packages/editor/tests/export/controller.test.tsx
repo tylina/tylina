@@ -51,8 +51,7 @@ test('editable presentation previews and exports share one model per source revi
   const model = {
     pages: [{
       pageIndex: 0, width: 720, height: 405,
-      nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
-      nonTextPngBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAAB',
+      fallbackLayers: [],
       elements: [], fallbackTextCount: 0, fallbackShapeCount: 0
     }],
     fonts: [], editableTextCount: 0, editableShapeCount: 0,

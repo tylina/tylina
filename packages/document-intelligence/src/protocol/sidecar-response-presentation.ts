@@ -1,12 +1,14 @@
 import type {
   PresentationEditableElement,
   PresentationExportModel,
+  PresentationFallbackLayer,
   PresentationPageModel,
   PresentationVectorGroup
 } from '../presentation-export'
 
 const MAX_PRESENTATION_PAGES = 1_000
 const MAX_PRESENTATION_ELEMENTS = 100_000
+const MAX_PRESENTATION_FALLBACK_LAYERS = 512
 const MAX_PAGE_BACKGROUND_BYTES = 16 * 1024 * 1024
 const MAX_TOTAL_BACKGROUND_BYTES = 64 * 1024 * 1024
 const FRAME_BOUNDS_TOLERANCE = 0.01
@@ -44,10 +46,9 @@ export function expectPresentationExportModel(response: unknown): PresentationEx
   }
   let totalBackgroundBytes = 0
   for (const page of model.pages) {
-    const pageBackgroundBytes = boundedUtf8ByteLength(
-      page.nonTextSvg,
-      MAX_PAGE_BACKGROUND_BYTES
-    ) + page.nonTextPngBase64.length + page.elements.reduce((bytes, element) =>
+    const pageBackgroundBytes = page.fallbackLayers.reduce((bytes, layer) =>
+      bytes + boundedUtf8ByteLength(layer.svg, MAX_PAGE_BACKGROUND_BYTES), 0
+    ) + page.elements.reduce((bytes, element) =>
       bytes + (element.kind === 'image' ? element.dataBase64.length : 0), 0)
     if (pageBackgroundBytes > MAX_PAGE_BACKGROUND_BYTES) {
       throw new Error('Tinymist presentation model exceeds the per-page background budget')
@@ -77,6 +78,7 @@ export function expectPresentationExportModel(response: unknown): PresentationEx
       element.y + element.height <= page.height + FRAME_BOUNDS_TOLERANCE &&
       (element.kind !== 'slideLink' || pageIndexes.has(element.pageIndex))
     )) ||
+    !model.pages.every(hasValidPaintOrder) ||
     !model.pages.every(hasValidVectorGroups) ||
     editableTextCount !== model.editableTextCount ||
     editableShapeCount !== model.editableShapeCount ||
@@ -93,10 +95,9 @@ function isPresentationPage(value: unknown): value is PresentationPageModel {
     isNonNegativeInteger(value.pageIndex) &&
     isPositiveFinite(value.width) &&
     isPositiveFinite(value.height) &&
-    typeof value.nonTextSvg === 'string' &&
-    value.nonTextSvg.trimStart().startsWith('<svg') &&
-    typeof value.nonTextPngBase64 === 'string' &&
-    value.nonTextPngBase64.startsWith('iVBOR') &&
+    Array.isArray(value.fallbackLayers) &&
+    value.fallbackLayers.length <= MAX_PRESENTATION_FALLBACK_LAYERS &&
+    value.fallbackLayers.every(isPresentationFallbackLayer) &&
     Array.isArray(value.elements) &&
     value.elements.every(isPresentationElement) &&
     (value.vectorGroups === undefined || (
@@ -104,6 +105,23 @@ function isPresentationPage(value: unknown): value is PresentationPageModel {
     )) &&
     isNonNegativeInteger(value.fallbackTextCount) &&
     isNonNegativeInteger(value.fallbackShapeCount)
+}
+
+function hasValidPaintOrder(page: PresentationPageModel): boolean {
+  const orders = [
+    ...page.fallbackLayers.map((layer) => layer.paintOrder),
+    ...page.elements.flatMap((element) =>
+      element.kind === 'link' || element.kind === 'slideLink' ? [] : [element.paintOrder])
+  ].sort((left, right) => left - right)
+  return orders.every((order, index) => order === index)
+}
+
+function isPresentationFallbackLayer(value: unknown): value is PresentationFallbackLayer {
+  return isRecord(value) &&
+    value.kind === 'fallback' &&
+    isNonNegativeInteger(value.paintOrder) &&
+    typeof value.svg === 'string' &&
+    value.svg.trimStart().startsWith('<svg')
 }
 
 function hasValidVectorGroups(page: PresentationPageModel): boolean {
@@ -140,13 +158,16 @@ function isPresentationElement(value: unknown): value is PresentationEditableEle
   if (value.kind === 'link') return typeof value.url === 'string'
   if (value.kind === 'slideLink') return isNonNegativeInteger(value.pageIndex)
   if (value.kind === 'rectangle') {
-    return typeof value.fillColor === 'string' && /^#[0-9a-f]{6}$/iu.test(value.fillColor)
+    return isNonNegativeInteger(value.paintOrder) &&
+      typeof value.fillColor === 'string' && /^#[0-9a-f]{6}$/iu.test(value.fillColor)
   }
   if (value.kind === 'image') {
-    return isPresentationImageData(value.mediaType, value.dataBase64) &&
+    return isNonNegativeInteger(value.paintOrder) &&
+      isPresentationImageData(value.mediaType, value.dataBase64) &&
       typeof value.altText === 'string'
   }
   return value.kind === 'text' &&
+    isNonNegativeInteger(value.paintOrder) &&
     typeof value.text === 'string' &&
     typeof value.fontFamily === 'string' &&
     isPositiveFinite(value.fontSize) &&
