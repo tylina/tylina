@@ -1,6 +1,7 @@
 import {
   DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE,
   DEFAULT_DOCUMENT_ENTER_BEHAVIOR,
+  DEFAULT_AUTOMATIC_PREAMBLE_ENTRY_ENABLED,
   DEFAULT_EXTERNAL_EDIT_ANIMATION_MODE,
   DEFAULT_SMOOTH_CARET_ANIMATION_ENABLED,
   normalizeColorThemePreference,
@@ -9,6 +10,7 @@ import {
   normalizeExternalEditAnimationMode,
   normalizeMathConversionPreference,
   normalizeSmoothCaretAnimation,
+  normalizeAutomaticPreambleEntry,
   normalizeWhitespaceHintDisplay,
   type ColorThemePreference,
   type DocumentBlockControlMode,
@@ -31,6 +33,7 @@ export const MATH_CONVERSION_STORAGE_KEY = 'tylina.mathConversion'
 export const DOCUMENT_BLOCK_CONTROL_MODE_STORAGE_KEY = 'tylina.documentBlockControlMode'
 export const DOCUMENT_ENTER_BEHAVIOR_STORAGE_KEY = 'tylina.documentEnterBehavior'
 export const SMOOTH_CARET_ANIMATION_STORAGE_KEY = 'tylina.smoothCaretAnimation'
+export const AUTOMATIC_PREAMBLE_ENTRY_STORAGE_KEY = 'tylina.automaticPreambleEntry'
 export const EXTERNAL_EDIT_ANIMATION_STORAGE_KEY = 'tylina.externalEditAnimation'
 
 export function createInitialLocalePreference(): LocalePreference {
@@ -174,6 +177,24 @@ export function createInitialSmoothCaretAnimationEnabled(): boolean {
 export function persistSmoothCaretAnimationEnabled(enabled: boolean): void {
   try {
     window.localStorage.setItem(SMOOTH_CARET_ANIMATION_STORAGE_KEY, String(enabled))
+  } catch {
+    // localStorage can be unavailable in constrained renderer environments.
+  }
+}
+
+export function createInitialAutomaticPreambleEntryEnabled(): boolean {
+  try {
+    return normalizeAutomaticPreambleEntry(
+      parseStoredBoolean(window.localStorage.getItem(AUTOMATIC_PREAMBLE_ENTRY_STORAGE_KEY))
+    ) ?? DEFAULT_AUTOMATIC_PREAMBLE_ENTRY_ENABLED
+  } catch {
+    return DEFAULT_AUTOMATIC_PREAMBLE_ENTRY_ENABLED
+  }
+}
+
+export function persistAutomaticPreambleEntryEnabled(enabled: boolean): void {
+  try {
+    window.localStorage.setItem(AUTOMATIC_PREAMBLE_ENTRY_STORAGE_KEY, String(enabled))
   } catch {
     // localStorage can be unavailable in constrained renderer environments.
   }

@@ -85,6 +85,21 @@ async function verify(mode) {
       `document.querySelector('[data-testid="source-lens-monaco-editor"]')?.textContent.replaceAll('\\u00a0', ' ').includes(${JSON.stringify(text)})`,
       { description: `${mode} exact Lens draft ${text}` })
     await lensText('Fase!r')
+    const { result: caretResult } = await client.send('Runtime.evaluate', {
+      returnByValue: true,
+      expression: `(() => {
+        const editor = document.querySelector('[data-testid="source-lens-monaco-editor"]')
+        const native = editor?.querySelector('.native-edit-context')
+        return {
+          nativeCaretColor: native ? getComputedStyle(native).caretColor : null,
+          monacoCaretCount: editor?.querySelectorAll('.cursors-layer > .cursor').length ?? 0
+        }
+      })()`
+    })
+    assert.deepEqual(caretResult.value, {
+      nativeCaretColor: 'rgba(0, 0, 0, 0)',
+      monacoCaretCount: 1
+    })
     assert.equal(await readFile(file, 'utf8'), original)
     await press('a', 65, primary)
     await client.send('Input.imeSetComposition', { text: 'ceshi', selectionStart: 5, selectionEnd: 5 })

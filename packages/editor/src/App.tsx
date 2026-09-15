@@ -51,13 +51,8 @@ import { WorkspaceNoMainDocumentSurface, type ActiveWhitespaceHintDisplay } from
 import { DocumentPane } from './document/document-pane'
 import { DocumentChromeSurface } from './app/chrome'
 import { EditorAvailabilityNotices } from './app/editor-availability-notices'
-import { useWhitespaceHintDisplay } from './app/whitespace-hints'
-import { useDocumentBlockControlMode } from './app/document-block-controls'
-import { useDocumentEnterBehavior } from './app/document-enter-behavior'
-import { useSmoothCaretAnimation } from './app/smooth-caret-animation'
-import { useExternalEditAnimationMode } from './app/external-edit-animation'
 import { useAppEditorRuntime, useAppSourceCommandActions, useQuickInsertRequest } from './app/use-app-editor-runtime'
-import { useMathConversionPreference } from './app/math-conversion'
+import { useAppEditingPreferences } from './app/use-app-editing-preferences'
 import { EditorSourceRuntime } from './editor/source-repository/editor-source-runtime'
 import { useColorTheme } from './app/color-theme'
 import { useI18n } from './app/locale'
@@ -147,12 +142,11 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     toggleSlidesMode, toggleWorkspaceSidebar
   } = workspaceView
   const outlineSidebarView = useOutlineSidebarViewPreference(isSlidesModeEnabled)
-  const whitespaceHintDisplay = useWhitespaceHintDisplay(editorSettings)
-  const documentBlockControlMode = useDocumentBlockControlMode(editorSettings)
-  const documentEnterBehavior = useDocumentEnterBehavior(editorSettings)
-  const smoothCaretAnimationEnabled = useSmoothCaretAnimation(editorSettings)
-  const externalEditAnimationMode = useExternalEditAnimationMode(editorSettings)
-  const { mode: mathConversionMode, setMode: setMathConversionMode } = useMathConversionPreference(editorSettings)
+  const {
+    whitespaceHintDisplay, documentBlockControlMode, documentEnterBehavior,
+    smoothCaretAnimationEnabled, automaticPreambleEntryEnabled,
+    externalEditAnimationMode, mathConversionMode, setMathConversionMode
+  } = useAppEditingPreferences(editorSettings)
   const [isTemplateGalleryOpen, setIsTemplateGalleryOpen] = useState(false)
   const [isWorkspaceTerminalMaximized, setIsWorkspaceTerminalMaximized] = useState(false)
   const [isWorkspaceTerminalOpen, setIsWorkspaceTerminalOpen] = useState(false)
@@ -384,7 +378,9 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     setState: setEditorState,
     hasLoadedWorkspaceSession,
     isBrowsingWorkspaceWithoutMain,
-    hasActiveSourceLens: Boolean(sourceLensDraft)
+    hasActiveSourceLens: Boolean(sourceLensDraft),
+    automaticEntryEnabled: automaticPreambleEntryEnabled,
+    resolveDocumentTargetMoveRef
   })
   const {
     diagnosticMarkers: sourceEditorDiagnosticMarkers,

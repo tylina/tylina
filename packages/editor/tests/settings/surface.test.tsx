@@ -70,6 +70,24 @@ describe('AppSettingsSurface', () => {
     )?.getAttribute('data-active')).toBeNull()
   })
 
+  test('keeps automatic Preamble entry off by default and forwards an explicit opt-in', async () => {
+    const fixture = createSettingsApi()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+
+    act(() => root.render(<AppSettingsSurface api={fixture.api} />))
+    await act(async () => fixture.show('editing'))
+
+    const automatic = container.querySelector<HTMLButtonElement>(
+      '[role="switch"][aria-label="Automatically enter Preamble"]'
+    )
+    expect(automatic?.getAttribute('aria-checked')).toBe('false')
+    await act(async () => automatic?.click())
+    expect(fixture.api.updateAutomaticPreambleEntry).toHaveBeenCalledWith(true)
+  })
+
   test('routes the interface text size choice through persisted typography settings', async () => {
     const fixture = createSettingsApi()
     const container = document.createElement('div')
@@ -432,6 +450,8 @@ function createSettingsApi(): {
     onDocumentEnterBehaviorChange: noChange,
     updateSmoothCaretAnimation: vi.fn(async () => undefined),
     onSmoothCaretAnimationChange: noChange,
+    updateAutomaticPreambleEntry: vi.fn(async () => undefined),
+    onAutomaticPreambleEntryChange: noChange,
     updateExternalEditAnimationMode: vi.fn(async () => undefined),
     onExternalEditAnimationModeChange: noChange,
     updateTypographyPreferences: vi.fn(async () => undefined),

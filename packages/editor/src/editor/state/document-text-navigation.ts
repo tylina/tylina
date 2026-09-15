@@ -45,6 +45,29 @@ export function createDocumentSelectionMoveFocusOffset(
   return sourceOffsetOnAdjacentLine(source, focusOffset, direction)
 }
 
+export function createDocumentExtendedSelectionFocusOffset(
+  source: string,
+  focusOffset: number,
+  direction: DocumentArrowDirection,
+  granularity: DocumentMoveGranularity
+): number {
+  const nextOffset = createDocumentSelectionMoveFocusOffset(
+    source,
+    focusOffset,
+    direction,
+    granularity
+  )
+  if (nextOffset !== focusOffset || (direction !== 'up' && direction !== 'down')) {
+    return nextOffset
+  }
+
+  // Match the real visual-selection boundary contract when no rendered
+  // origin is available, such as a provider placeholder after an equation.
+  return direction === 'up'
+    ? lineStartOffset(source, focusOffset)
+    : lineEndOffset(source, focusOffset)
+}
+
 export function createDocumentCaretMoveOffset(
   source: string,
   selection: SourceSelection,

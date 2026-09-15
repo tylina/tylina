@@ -65,6 +65,7 @@ export interface AppSettingsValues {
   documentBlockControlMode: DocumentBlockControlMode
   documentEnterBehavior: DocumentEnterBehavior
   smoothCaretAnimationEnabled: boolean
+  automaticPreambleEntryEnabled: boolean
   externalEditAnimationMode: ExternalEditAnimationMode
   mathConversion: MathConversionPreference
   sourceFontFamily: string
@@ -79,6 +80,7 @@ export type AppSettingsUpdate =
   | { id: 'block-controls'; value: DocumentBlockControlMode }
   | { id: 'enter-behavior'; value: DocumentEnterBehavior }
   | { id: 'smooth-caret'; value: boolean }
+  | { id: 'automatic-preamble-entry'; value: boolean }
   | { id: 'external-edits'; value: ExternalEditAnimationMode }
   | { id: 'math-conversion'; value: MathConversionPreference }
   | { id: 'source-font-family'; value: string }
@@ -441,6 +443,14 @@ function createSettingControl({
       onChange={(value) => onUpdate({ id: 'smooth-caret', value })}
     />
   }
+  if (id === 'automatic-preamble-entry') {
+    return <SettingsSwitch
+      checked={values.automaticPreambleEntryEnabled}
+      disabled={disabled}
+      label={t('settings.automaticPreambleEntry')}
+      onChange={(value) => onUpdate({ id: 'automatic-preamble-entry', value })}
+    />
+  }
   if (id === 'whitespace') {
     return <SettingsChoices
       value={values.whitespaceHintDisplay}
@@ -688,6 +698,7 @@ function getItemIcon(item: SettingsItemId): JSX.Element {
     case 'ai-font-size': return <IconSparkles {...props} />
     case 'block-controls': return <IconAdjustments {...props} />
     case 'smooth-caret': return <IconClockEdit {...props} />
+    case 'automatic-preamble-entry': return <IconCode {...props} />
     case 'whitespace': return <IconEye {...props} />
     case 'math-conversion': return <IconCode {...props} />
     case 'external-edits': return <IconClockEdit {...props} />

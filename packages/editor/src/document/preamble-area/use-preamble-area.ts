@@ -120,7 +120,9 @@ export function useDocumentPreambleArea({
   state,
   stateRef,
   setState,
-  available
+  available,
+  automaticEntryEnabled,
+  onDocumentExitRequested
 }: {
   api: TylinaApi['documentIntelligence'] | undefined
   repository: MonacoWorkspaceSourceRepository
@@ -128,6 +130,8 @@ export function useDocumentPreambleArea({
   stateRef: MutableRefObject<EditorState>
   setState: Dispatch<SetStateAction<EditorState>>
   available: boolean
+  automaticEntryEnabled: boolean
+  onDocumentExitRequested?: (direction: 'right' | 'down') => void
 }): DocumentPreambleAreaController {
   const [canonicalRange, setCanonicalRange] = useState<SourceRange | null>(null)
   const [session, setSession] = useState<PreambleDraftSession | null>(null)
@@ -140,9 +144,12 @@ export function useDocumentPreambleArea({
   const canonicalRangeRef = useRef(canonicalRange)
   const sessionRef = useRef(session)
   const pendingOpenPromptRef = useRef(pendingOpenPrompt)
+  const pendingDocumentExitDirectionRef = useRef<'right' | 'down' | null>(null)
+  const onDocumentExitRequestedRef = useRef(onDocumentExitRequested)
   canonicalRangeRef.current = canonicalRange
   sessionRef.current = session
   pendingOpenPromptRef.current = pendingOpenPrompt
+  onDocumentExitRequestedRef.current = onDocumentExitRequested
 
   const updatePendingOpenPrompt = useCallback((next: PendingPreambleOpenPrompt | null): void => {
     pendingOpenPromptRef.current = next
@@ -164,6 +171,13 @@ export function useDocumentPreambleArea({
     setPendingFinish(false)
     updatePendingOpenPrompt(null)
   }, [updatePendingOpenPrompt])
+
+  const reportPendingDocumentExit = useCallback((): void => {
+    const direction = pendingDocumentExitDirectionRef.current
+    pendingDocumentExitDirectionRef.current = null
+    if (!direction) return
+    queueMicrotask(() => onDocumentExitRequestedRef.current?.(direction))
+  }, [])
 
   useEffect(() => () => { sessionRef.current?.inputModel.dispose() }, [])
 
@@ -202,7 +216,8 @@ export function useDocumentPreambleArea({
         boundary ? applySelectedSourceRange(cancelled, boundary) : cancelled
       )
     })
-  }, [closeSession, updateState])
+    reportPendingDocumentExit()
+  }, [closeSession, reportPendingDocumentExit, updateState])
 
   const openSession = useCallback((
     prefix: SourceRange,
@@ -363,11 +378,13 @@ export function useDocumentPreambleArea({
     updateState(() => activateDocumentEditingSurface(
       boundary ? applySelectedSourceRange(nextState, boundary) : nextState
     ))
-  }, [closeSession, discardSession, repository, stateRef, updateState])
+    reportPendingDocumentExit()
+  }, [closeSession, discardSession, reportPendingDocumentExit, repository, stateRef, updateState])
 
-  const requestFinish = useCallback((): void => {
+  const requestFinish = useCallback((direction?: 'right' | 'down'): void => {
     const active = sessionRef.current
     if (!active) return
+    if (direction) pendingDocumentExitDirectionRef.current = direction
     if (!active.touched || isCurrentPreambleDraftSuccessful(stateRef.current, active) ||
         stateRef.current.compileStatus === 'failed') {
       finishSession()
@@ -379,6 +396,7 @@ export function useDocumentPreambleArea({
   const cancelSession = useCallback((): void => {
     const active = sessionRef.current
     if (!active) return
+    pendingDocumentExitDirectionRef.current = null
     discardSession(active)
   }, [discardSession])
 
@@ -481,6 +499,19 @@ export function useDocumentPreambleArea({
     updatePendingOpenPrompt
   ])
 
+  const openPendingAction = useCallback((
+    prefix: SourceRange,
+    action: PendingPreambleOpenAction
+  ): boolean => {
+    if (action.kind === 'temporary-opening') {
+      return openSession(prefix, { temporaryOpening: true })
+    }
+    if (action.kind === 'initial-edit') {
+      return openSession(prefix, { initialEdit: action.initialEdit })
+    }
+    return openSession(prefix, { selection: action.selection })
+  }, [openSession])
+
   const queueOpenPrompt = useCallback((
     range: SourceRange,
     action: PendingPreambleOpenAction,
@@ -489,6 +520,11 @@ export function useDocumentPreambleArea({
     const current = stateRef.current
     if (!available || current.activeEditingSurface !== 'document' ||
         !current.selectedSourceRange) return false
+    const prefix = canonicalRangeRef.current
+    if (automaticEntryEnabled) {
+      if (!prefix || !isSourceRangeWithinDocumentPrefixEditingRange(range, prefix)) return false
+      return openPendingAction(prefix, action)
+    }
     updatePendingOpenPrompt({
       range: cloneSourceRange(range),
       originRange: cloneSourceRange(current.selectedSourceRange),
@@ -498,7 +534,7 @@ export function useDocumentPreambleArea({
       sourceRevision: current.workspace.sourceRevision
     })
     return true
-  }, [available, stateRef, updatePendingOpenPrompt])
+  }, [automaticEntryEnabled, available, openPendingAction, stateRef, updatePendingOpenPrompt])
 
   const confirmOpenPrompt = useCallback((): boolean => {
     const pending = pendingOpenPromptRef.current
@@ -519,14 +555,8 @@ export function useDocumentPreambleArea({
     }
 
     updatePendingOpenPrompt(null)
-    if (pending.action.kind === 'temporary-opening') {
-      return openSession(prefix, { temporaryOpening: true })
-    }
-    if (pending.action.kind === 'initial-edit') {
-      return openSession(prefix, { initialEdit: pending.action.initialEdit })
-    }
-    return openSession(prefix, { selection: pending.action.selection })
-  }, [available, openSession, stateRef, updatePendingOpenPrompt])
+    return openPendingAction(prefix, pending.action)
+  }, [available, openPendingAction, stateRef, updatePendingOpenPrompt])
 
   const dismissOpenPrompt = useCallback((): void => {
     if (!pendingOpenPromptRef.current) return
@@ -703,7 +733,7 @@ export function useDocumentPreambleArea({
     requestFocus() {
       if (sessionRef.current) setFocusRequest((request) => request + 1)
     },
-    exitToDocument() { requestFinish() },
+    exitToDocument(direction) { requestFinish(direction) },
     activateDocument() {
       updatePendingOpenPrompt(null)
       if (sessionRef.current) {

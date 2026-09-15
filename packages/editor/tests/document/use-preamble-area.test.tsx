@@ -78,6 +78,39 @@ describe('Document Preamble Area controller', () => {
     expect(mounted.getState().activeEditingSurface).toBe('preamble')
   })
 
+  test('opens provider-owned Preamble feedback directly when automatic entry is enabled', async () => {
+    const prefixSource = '#set text(size: 10pt)\n'
+    const source = `${prefixSource}= Introduction\n`
+    const rendered = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    const prefix = createSourceRangeForSelection({
+      source,
+      mainFilePath: rendered.workspace.mainFilePath,
+      selection: { start: 0, end: prefixSource.length }
+    })!
+    const state = applySelectedSourceRange(rendered, prefix)
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+    const mounted = await renderController({
+      state,
+      prefix,
+      automaticEntryEnabled: true
+    })
+
+    act(() => {
+      expect(mounted.getController().openForSourceEdit({
+        range: prefix,
+        activation: 'automatic-document-feedback'
+      })).toBe(true)
+    })
+
+    expect(mounted.getController().pendingOpenPrompt).toBeNull()
+    expect(mounted.getController().hasSession()).toBe(true)
+    expect(mounted.getState().activeEditingSurface).toBe('preamble')
+  })
+
   test('dismisses a stale automatic Preamble prompt without changing the source', async () => {
     const prefixSource = '#set text(size: 10pt)\n'
     const source = `${prefixSource}= Introduction\n`
@@ -262,6 +295,36 @@ describe('Document Preamble Area controller', () => {
     expect(rendered.getController().hasSession()).toBe(false)
     expect(rendered.getState().activeEditingSurface).toBe('document')
     expect(runtime.repository.getModel(state.workspace.mainFilePath).getValue()).toBe(source)
+  })
+
+  test('reports the requested boundary direction after returning ownership to Document', async () => {
+    const source = '#let x = 1\n\ntest'
+    const renderedState = applyRenderedSvgPages(createInitialEditorState(source), [{
+      pageIndex: 0,
+      pageSize: { width: 595, height: 842 },
+      svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>'
+    }])
+    const prefix = createSourceRangeForSelection({
+      source,
+      mainFilePath: renderedState.workspace.mainFilePath,
+      selection: { start: 0, end: source.indexOf('test') }
+    })!
+    const state = applySelectedSourceRange(renderedState, prefix)
+    const onDocumentExitRequested = vi.fn()
+    runtime = new EditorSourceRuntime({ workspace: state.workspace })
+    const rendered = await renderController({
+      state,
+      prefix,
+      onDocumentExitRequested
+    })
+
+    act(() => rendered.getController().toggle())
+    act(() => rendered.getController().exitToDocument('down'))
+    await act(async () => { await Promise.resolve() })
+
+    expect(rendered.getState().activeEditingSurface).toBe('document')
+    expect(onDocumentExitRequested).toHaveBeenCalledOnce()
+    expect(onDocumentExitRequested).toHaveBeenCalledWith('down')
   })
 
   test('activates Document from a restored Split source surface without a Preamble draft', async () => {
@@ -715,11 +778,15 @@ describe('Document Preamble Area controller', () => {
 async function renderController({
   state,
   prefix,
-  documentPrefixRange = vi.fn().mockResolvedValue(prefix)
+  documentPrefixRange = vi.fn().mockResolvedValue(prefix),
+  automaticEntryEnabled = false,
+  onDocumentExitRequested
 }: {
   state: EditorState
   prefix: NonNullable<EditorState['selectedSourceRange']>
   documentPrefixRange?: ReturnType<typeof vi.fn>
+  automaticEntryEnabled?: boolean
+  onDocumentExitRequested?: (direction: 'right' | 'down') => void
 }): Promise<{
   controller: DocumentPreambleAreaController
   getController(): DocumentPreambleAreaController
@@ -749,6 +816,8 @@ async function renderController({
         onSetState={(next) => {
           updateState = next
         }}
+        automaticEntryEnabled={automaticEntryEnabled}
+        onDocumentExitRequested={onDocumentExitRequested}
       />
     )
   })
@@ -767,13 +836,17 @@ function ControllerHarness({
   api,
   onController,
   onState,
-  onSetState
+  onSetState,
+  automaticEntryEnabled,
+  onDocumentExitRequested
 }: {
   initialState: EditorState
   api: TylinaApi['documentIntelligence']
   onController(controller: DocumentPreambleAreaController): void
   onState(state: EditorState): void
   onSetState(setState: Dispatch<SetStateAction<EditorState>>): void
+  automaticEntryEnabled: boolean
+  onDocumentExitRequested?: (direction: 'right' | 'down') => void
 }): null {
   const [state, setState] = useState(initialState)
   const stateRef = useRef(state)
@@ -786,7 +859,9 @@ function ControllerHarness({
     state,
     stateRef,
     setState,
-    available: true
+    available: true,
+    automaticEntryEnabled,
+    onDocumentExitRequested
   }))
   return null
 }

@@ -19,6 +19,7 @@ export function createBrowserSettings() {
   const block = createEvent<DocumentBlockControlMode>()
   const enter = createEvent<DocumentEnterBehavior>()
   const caret = createEvent<boolean>()
+  const preamble = createEvent<boolean>()
   const external = createEvent<ExternalEditAnimationMode>()
   const typography = createEvent<EditorTypographyPreferences>()
   const change = createEvent()
@@ -26,7 +27,8 @@ export function createBrowserSettings() {
     whitespace: 'off' as WhitespaceHintDisplay, theme: 'system' as ColorThemePreference,
     locale: 'system' as LocalePreference, math: 'native-typst' as MathConversionPreference,
     block: 'off' as DocumentBlockControlMode, enter: 'paragraph-break' as DocumentEnterBehavior,
-    caret: true, external: 'adaptive' as ExternalEditAnimationMode,
+    caret: true, automaticPreambleEntry: false,
+    external: 'adaptive' as ExternalEditAnimationMode,
     typography: { ...DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES }
   }
   const update = <K extends keyof typeof state>(key: K, value: (typeof state)[K]) => {
@@ -42,6 +44,7 @@ export function createBrowserSettings() {
     async updateDocumentBlockControlMode(value) { update('block', value); block.emit(value) }, onDocumentBlockControlModeChange: block.subscribe,
     async updateDocumentEnterBehavior(value) { update('enter', value); enter.emit(value) }, onDocumentEnterBehaviorChange: enter.subscribe,
     async updateSmoothCaretAnimation(value) { update('caret', value); caret.emit(value) }, onSmoothCaretAnimationChange: caret.subscribe,
+    async updateAutomaticPreambleEntry(value) { update('automaticPreambleEntry', value); preamble.emit(value) }, onAutomaticPreambleEntryChange: preamble.subscribe,
     async updateExternalEditAnimationMode(value) { update('external', value); external.emit(value) }, onExternalEditAnimationModeChange: external.subscribe,
     async updateTypographyPreferences(value) {
       const preferences = normalizeEditorTypographyPreferences(value)
@@ -54,5 +57,5 @@ export function createBrowserSettings() {
     },
     onTypographyPreferencesChange: typography.subscribe
   }
-  return { api, getState: () => ({ ...state, typography: { ...state.typography } }), subscribe: change.subscribe, dispose() { [show, whitespace, theme, locale, math, block, enter, caret, external, typography, change].forEach((event) => event.clear()) } }
+  return { api, getState: () => ({ ...state, typography: { ...state.typography } }), subscribe: change.subscribe, dispose() { [show, whitespace, theme, locale, math, block, enter, caret, preamble, external, typography, change].forEach((event) => event.clear()) } }
 }

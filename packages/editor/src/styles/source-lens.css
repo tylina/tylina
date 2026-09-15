@@ -124,6 +124,12 @@
   background: transparent;
 }
 
+/* Native EditContext sits behind Monaco's view. A transparent Lens background
+   otherwise exposes Chromium's own host caret in addition to Monaco's caret. */
+.sourceLensMonacoEditor .native-edit-context {
+  caret-color: transparent;
+}
+
 .sourceLensResizeHandle {
   position: absolute;
   z-index: 110;

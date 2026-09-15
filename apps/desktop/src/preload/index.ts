@@ -14,6 +14,7 @@ import {
   normalizeEditorSettingsSection,
   normalizeEditorTypographyPreferences,
   normalizeMathConversionPreference,
+  normalizeAutomaticPreambleEntry,
   normalizeSmoothCaretAnimation,
   normalizeWhitespaceHintDisplay
 } from '@tylina/editor-host/editor-settings'
@@ -500,6 +501,23 @@ const api: TylinaApi = {
       ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setSmoothCaretAnimation, listener)
       return () => ipcRenderer.removeListener(
         EDITOR_SETTINGS_CHANNELS.setSmoothCaretAnimation,
+        listener
+      )
+    },
+    updateAutomaticPreambleEntry(enabled) {
+      return ipcRenderer.invoke(
+        EDITOR_SETTINGS_CHANNELS.updateAutomaticPreambleEntry,
+        enabled
+      )
+    },
+    onAutomaticPreambleEntryChange(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown): void => {
+        const enabled = normalizeAutomaticPreambleEntry(value)
+        if (enabled !== null) handler(enabled)
+      }
+      ipcRenderer.on(EDITOR_SETTINGS_CHANNELS.setAutomaticPreambleEntry, listener)
+      return () => ipcRenderer.removeListener(
+        EDITOR_SETTINGS_CHANNELS.setAutomaticPreambleEntry,
         listener
       )
     },

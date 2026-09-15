@@ -7,6 +7,7 @@ import type {
 } from '@tylina/editor-host/editor-settings'
 import type { WorkspaceAgentApi } from '@tylina/editor-host/workspace-agent'
 import { useColorTheme } from '../app/color-theme'
+import { useAutomaticPreambleEntry } from '../app/automatic-preamble-entry'
 import { useDocumentBlockControlMode } from '../app/document-block-controls'
 import { useDocumentEnterBehavior } from '../app/document-enter-behavior'
 import { useExternalEditAnimationMode } from '../app/external-edit-animation'
@@ -77,6 +78,7 @@ function ConnectedAppSettingsModal({
   const documentBlockControlMode = useDocumentBlockControlMode(api)
   const documentEnterBehavior = useDocumentEnterBehavior(api)
   const smoothCaretAnimationEnabled = useSmoothCaretAnimation(api)
+  const automaticPreambleEntryEnabled = useAutomaticPreambleEntry(api)
   const externalEditAnimationMode = useExternalEditAnimationMode(api)
   const mathConversion = useMathConversionPreference(api).mode
   const { preferences: typography } = useEditorTypographyPreferences(api)
@@ -114,6 +116,8 @@ function ConnectedAppSettingsModal({
         return api.updateDocumentEnterBehavior(update.value)
       case 'smooth-caret':
         return api.updateSmoothCaretAnimation(update.value)
+      case 'automatic-preamble-entry':
+        return api.updateAutomaticPreambleEntry(update.value)
       case 'external-edits':
         return api.updateExternalEditAnimationMode(update.value)
       case 'math-conversion':
@@ -144,6 +148,7 @@ function ConnectedAppSettingsModal({
         documentBlockControlMode,
         documentEnterBehavior,
         smoothCaretAnimationEnabled,
+        automaticPreambleEntryEnabled,
         externalEditAnimationMode,
         mathConversion,
         sourceFontFamily: typography.sourceFontFamily,

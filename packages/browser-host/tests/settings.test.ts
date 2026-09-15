@@ -52,4 +52,18 @@ describe('browser editor settings', () => {
     })).rejects.toThrow('Invalid editor typography preferences')
     settings.dispose()
   })
+
+  test('defaults automatic Preamble entry off and publishes explicit changes', async () => {
+    const settings = createBrowserSettings()
+    const onChange = vi.fn()
+    settings.api.onAutomaticPreambleEntryChange(onChange)
+
+    expect(settings.getState().automaticPreambleEntry).toBe(false)
+    await settings.api.updateAutomaticPreambleEntry(true)
+
+    expect(settings.getState().automaticPreambleEntry).toBe(true)
+    expect(onChange).toHaveBeenCalledOnce()
+    expect(onChange).toHaveBeenCalledWith(true)
+    settings.dispose()
+  })
 })

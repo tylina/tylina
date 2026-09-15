@@ -133,6 +133,24 @@ test('Shift+Up selects to the start of the first visual line', async ({ page }) 
   await expect.poll(() => savedMain(page)).toBe('selected')
 })
 
+test('Shift+Up selects a first-line inline formula as one Typst structure', async ({ page }) => {
+  await page.goto('/')
+  const bridge = page.getByTestId('document-input-bridge')
+  await bridge.waitFor()
+  await bridge.focus()
+  await page.keyboard.type('$')
+  await page.keyboard.type('x')
+  await page.getByTestId('source-lens-commit').click()
+  await expect.poll(() => savedMain(page)).toBe('$x$')
+  await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
+
+  await page.keyboard.press('Shift+ArrowUp')
+
+  await expect(page.getByTestId('source-selection-box')).not.toHaveCount(0)
+  await page.keyboard.insertText('selected')
+  await expect.poll(() => savedMain(page)).toBe('selected')
+})
+
 test('Chinese font loading keeps Source editable and compiles its latest revision', async ({ page }) => {
   let release!: () => void
   const gate = new Promise<void>((resolve) => { release = resolve })

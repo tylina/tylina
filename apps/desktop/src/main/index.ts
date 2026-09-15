@@ -2,6 +2,7 @@ import { registerWorkspaceLinksIpc } from './workspace-links'
 import { WORKSPACE_LINK_CHANNELS } from '@tylina/editor-host/workspace-links'
 import { createDesktopEngineOperations } from './engine-operations'
 import { registerEditorTypographySettings } from './editor-typography'
+import { registerEditorSettingsIpc } from './editor-settings-ipc'
 import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, shell } from 'electron'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -83,17 +84,11 @@ import {
 import {
   DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE,
   DEFAULT_DOCUMENT_ENTER_BEHAVIOR,
+  DEFAULT_AUTOMATIC_PREAMBLE_ENTRY_ENABLED,
   DEFAULT_EXTERNAL_EDIT_ANIMATION_MODE,
   DEFAULT_SMOOTH_CARET_ANIMATION_ENABLED,
   EDITOR_SETTINGS_CHANNELS,
-  normalizeColorThemePreference,
-  normalizeDocumentBlockControlMode,
-  normalizeDocumentEnterBehavior,
   normalizeEditorSettingsSection,
-  normalizeExternalEditAnimationMode,
-  normalizeMathConversionPreference,
-  normalizeSmoothCaretAnimation,
-  normalizeWhitespaceHintDisplay,
   type ColorThemePreference,
   type DocumentBlockControlMode,
   type DocumentEnterBehavior,
@@ -110,7 +105,6 @@ import {
   registerProfilingTraceIpc
 } from './profiling/trace-service'
 import {
-  normalizeLocalePreference,
   resolveAppLocale,
   translate,
   type AppLocale,
@@ -382,6 +376,7 @@ let whitespaceHintDisplay: WhitespaceHintDisplay = 'symbol'
 let documentBlockControlMode: DocumentBlockControlMode = DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE
 let documentEnterBehavior: DocumentEnterBehavior = DEFAULT_DOCUMENT_ENTER_BEHAVIOR
 let smoothCaretAnimationEnabled = DEFAULT_SMOOTH_CARET_ANIMATION_ENABLED
+let automaticPreambleEntryEnabled = DEFAULT_AUTOMATIC_PREAMBLE_ENTRY_ENABLED
 let externalEditAnimationMode = DEFAULT_EXTERNAL_EDIT_ANIMATION_MODE
 let colorTheme: ColorThemePreference = 'system'
 let mathConversion: MathConversionPreference = 'native-typst'
@@ -520,75 +515,31 @@ registerExportIpc(
   })
 )
 registerProfilingTraceIpc(ipcMain, createProfilingTraceService())
-ipcMain.handle(
-  EDITOR_SETTINGS_CHANNELS.updateWhitespaceHintDisplay,
-  (_event, value: unknown) => {
-    const display = normalizeWhitespaceHintDisplay(value)
-    if (display && display !== whitespaceHintDisplay) {
-      setWhitespaceHintDisplay(display)
-    }
-  }
-)
-ipcMain.handle(
-  EDITOR_SETTINGS_CHANNELS.updateColorTheme,
-  (_event, value: unknown) => {
-    const theme = normalizeColorThemePreference(value)
-    if (theme && theme !== colorTheme) {
-      setColorTheme(theme)
-    }
-  }
-)
-ipcMain.handle(EDITOR_SETTINGS_CHANNELS.updateLocale, (_event, value: unknown) => {
-  const locale = normalizeLocalePreference(value)
-  if (locale && locale !== localePreference) {
-    setLocalePreference(locale)
+registerEditorSettingsIpc({
+  ipcMain,
+  read: () => ({
+    whitespaceHintDisplay,
+    colorTheme,
+    localePreference,
+    mathConversion,
+    documentBlockControlMode,
+    documentEnterBehavior,
+    smoothCaretAnimationEnabled,
+    automaticPreambleEntryEnabled,
+    externalEditAnimationMode
+  }),
+  write: {
+    whitespaceHintDisplay: setWhitespaceHintDisplay,
+    colorTheme: setColorTheme,
+    localePreference: setLocalePreference,
+    mathConversion: setMathConversion,
+    documentBlockControlMode: setDocumentBlockControlMode,
+    documentEnterBehavior: setDocumentEnterBehavior,
+    smoothCaretAnimationEnabled: setSmoothCaretAnimation,
+    automaticPreambleEntryEnabled: setAutomaticPreambleEntry,
+    externalEditAnimationMode: setExternalEditAnimationMode
   }
 })
-ipcMain.handle(
-  EDITOR_SETTINGS_CHANNELS.updateMathConversion,
-  (_event, value: unknown) => {
-    const mode = normalizeMathConversionPreference(value)
-    if (mode && mode !== mathConversion) {
-      setMathConversion(mode)
-    }
-  }
-)
-ipcMain.handle(
-  EDITOR_SETTINGS_CHANNELS.updateDocumentBlockControlMode,
-  (_event, value: unknown) => {
-    const mode = normalizeDocumentBlockControlMode(value)
-    if (mode && mode !== documentBlockControlMode) {
-      setDocumentBlockControlMode(mode)
-    }
-  }
-)
-ipcMain.handle(
-  EDITOR_SETTINGS_CHANNELS.updateDocumentEnterBehavior,
-  (_event, value: unknown) => {
-    const behavior = normalizeDocumentEnterBehavior(value)
-    if (behavior && behavior !== documentEnterBehavior) {
-      setDocumentEnterBehavior(behavior)
-    }
-  }
-)
-ipcMain.handle(
-  EDITOR_SETTINGS_CHANNELS.updateSmoothCaretAnimation,
-  (_event, value: unknown) => {
-    const enabled = normalizeSmoothCaretAnimation(value)
-    if (enabled !== null && enabled !== smoothCaretAnimationEnabled) {
-      setSmoothCaretAnimation(enabled)
-    }
-  }
-)
-ipcMain.handle(
-  EDITOR_SETTINGS_CHANNELS.updateExternalEditAnimationMode,
-  (_event, value: unknown) => {
-    const mode = normalizeExternalEditAnimationMode(value)
-    if (mode !== null && mode !== externalEditAnimationMode) {
-      setExternalEditAnimationMode(mode)
-    }
-  }
-)
 registerEditorTypographySettings({ ipcMain, getEditorWindow })
 ipcMain.handle(CONTENT_IMPORT_CHANNELS.readClipboard, () => readEditorClipboardPayload(clipboard))
 ipcMain.handle(
@@ -964,6 +915,14 @@ function setSmoothCaretAnimation(enabled: boolean): void {
     enabled
   )
   void refreshApplicationMenu()
+}
+
+function setAutomaticPreambleEntry(enabled: boolean): void {
+  automaticPreambleEntryEnabled = enabled
+  getEditorWindow()?.webContents.send(
+    EDITOR_SETTINGS_CHANNELS.setAutomaticPreambleEntry,
+    enabled
+  )
 }
 
 function setExternalEditAnimationMode(mode: ExternalEditAnimationMode): void {

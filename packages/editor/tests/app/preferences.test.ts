@@ -10,6 +10,7 @@ import {
   createInitialLocalePreference,
   createInitialMathConversionPreference,
   createInitialSmoothCaretAnimationEnabled,
+  createInitialAutomaticPreambleEntryEnabled,
   createInitialExternalEditAnimationMode,
   createInitialWorkspaceSidebarCollapsedState,
   persistWhitespaceHintDisplayState,
@@ -19,6 +20,7 @@ import {
   persistLocalePreference,
   persistMathConversionPreference,
   persistSmoothCaretAnimationEnabled,
+  persistAutomaticPreambleEntryEnabled,
   persistExternalEditAnimationMode,
   COLOR_THEME_STORAGE_KEY,
   DOCUMENT_BLOCK_CONTROL_MODE_STORAGE_KEY,
@@ -26,6 +28,7 @@ import {
   LOCALE_STORAGE_KEY,
   MATH_CONVERSION_STORAGE_KEY,
   SMOOTH_CARET_ANIMATION_STORAGE_KEY,
+  AUTOMATIC_PREAMBLE_ENTRY_STORAGE_KEY,
   EXTERNAL_EDIT_ANIMATION_STORAGE_KEY,
   persistWorkspaceSidebarCollapsedState,
   WHITESPACE_HINT_DISPLAY_STORAGE_KEY,
@@ -177,6 +180,16 @@ describe('app preferences', () => {
     persistSmoothCaretAnimationEnabled(false)
     expect(window.localStorage.getItem(SMOOTH_CARET_ANIMATION_STORAGE_KEY)).toBe('false')
     expect(createInitialSmoothCaretAnimationEnabled()).toBe(false)
+  })
+
+  test('defaults automatic Preamble entry off and persists an explicit opt-in', () => {
+    expect(createInitialAutomaticPreambleEntryEnabled()).toBe(false)
+    window.localStorage.setItem(AUTOMATIC_PREAMBLE_ENTRY_STORAGE_KEY, 'invalid')
+    expect(createInitialAutomaticPreambleEntryEnabled()).toBe(false)
+
+    persistAutomaticPreambleEntryEnabled(true)
+    expect(window.localStorage.getItem(AUTOMATIC_PREAMBLE_ENTRY_STORAGE_KEY)).toBe('true')
+    expect(createInitialAutomaticPreambleEntryEnabled()).toBe(true)
   })
 
   test('defaults external edits to adaptive typing and migrates old boolean choices', () => {

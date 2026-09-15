@@ -1,11 +1,22 @@
 import { describe, expect, test } from 'vitest'
 
 import {
+  DEFAULT_AUTOMATIC_PREAMBLE_ENTRY_ENABLED,
   DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES,
   MAX_EDITOR_TYPOGRAPHY_FONT_SIZE,
   MIN_EDITOR_TYPOGRAPHY_FONT_SIZE,
+  normalizeAutomaticPreambleEntry,
   normalizeEditorTypographyPreferences
 } from '../src/editor-settings'
+
+describe('automatic Preamble entry preference', () => {
+  test('defaults off and accepts only explicit boolean values', () => {
+    expect(DEFAULT_AUTOMATIC_PREAMBLE_ENTRY_ENABLED).toBe(false)
+    expect(normalizeAutomaticPreambleEntry(true)).toBe(true)
+    expect(normalizeAutomaticPreambleEntry(false)).toBe(false)
+    expect(normalizeAutomaticPreambleEntry('true')).toBeNull()
+  })
+})
 
 describe('editor typography preferences', () => {
   test('keeps the current source and Agent font defaults', () => {

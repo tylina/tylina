@@ -14,7 +14,9 @@ export function useDocumentPreambleAppSession({
   setState,
   hasLoadedWorkspaceSession,
   isBrowsingWorkspaceWithoutMain,
-  hasActiveSourceLens
+  hasActiveSourceLens,
+  automaticEntryEnabled,
+  resolveDocumentTargetMoveRef
 }: {
   api: TylinaApi['documentIntelligence'] | undefined
   repository: MonacoWorkspaceSourceRepository
@@ -24,6 +26,13 @@ export function useDocumentPreambleAppSession({
   hasLoadedWorkspaceSession: boolean
   isBrowsingWorkspaceWithoutMain: boolean
   hasActiveSourceLens: boolean
+  automaticEntryEnabled: boolean
+  resolveDocumentTargetMoveRef: {
+    readonly current: ((
+      direction: 'right' | 'down',
+      granularity: 'character'
+    ) => void) | null
+  }
 }) {
   const controller = useDocumentPreambleArea({
     api,
@@ -31,6 +40,10 @@ export function useDocumentPreambleAppSession({
     state,
     stateRef,
     setState,
+    automaticEntryEnabled,
+    onDocumentExitRequested: (direction) => {
+      resolveDocumentTargetMoveRef.current?.(direction, 'character')
+    },
     available:
       hasLoadedWorkspaceSession &&
       !isBrowsingWorkspaceWithoutMain &&

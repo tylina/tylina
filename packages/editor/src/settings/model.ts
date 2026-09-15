@@ -22,6 +22,7 @@ export type SettingsItemId =
   | 'ai-font-size'
   | 'block-controls'
   | 'smooth-caret'
+  | 'automatic-preamble-entry'
   | 'whitespace'
   | 'math-conversion'
   | 'external-edits'
@@ -108,6 +109,12 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     category: 'editing',
     labelKey: 'settings.smoothCaret',
     descriptionKey: 'settings.smoothCaretDescription'
+  },
+  {
+    id: 'automatic-preamble-entry',
+    category: 'editing',
+    labelKey: 'settings.automaticPreambleEntry',
+    descriptionKey: 'settings.automaticPreambleEntryDescription'
   },
   {
     id: 'whitespace',

@@ -39,7 +39,15 @@ try {
     })
     const preamble = page.getByTestId('document-preamble-area')
     await expect(preamble.getByRole('textbox', { name: 'Editor content', exact: true })).toBeFocused()
-    await page.keyboard.press(index % 2 ? 'ArrowRight' : 'Escape')
+    const exitKey = index === 0 ? 'ArrowDown' : index % 2 ? 'ArrowRight' : 'Escape'
+    await page.keyboard.press(exitKey)
+    if (index === 0) {
+      await expect(preamble).toHaveCount(0)
+      await expect(page.getByTestId('document-input-bridge')).toBeFocused()
+      const caret = page.locator('[data-testid="source-caret"][data-primary="true"]')
+      await expect(caret).toHaveCount(1)
+      await expect(caret).toHaveAttribute('data-mapping-pending', 'false')
+    }
     await page.keyboard.insertText(`Return ${index}. 中文 😀 `)
     await expect.poll(() => readFile(path, 'utf8')).toContain(`Return ${index}. 中文 😀 `)
     await expect(preamble).toHaveCount(0)

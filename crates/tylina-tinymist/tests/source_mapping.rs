@@ -94,3 +94,5 @@ mod session;
 mod visual_navigation;
 #[path = "source_mapping/selection_endpoints.rs"]
 mod selection_endpoints;
+#[path = "source_mapping/selection_visual_navigation.rs"]
+mod selection_visual_navigation;

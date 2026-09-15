@@ -27,6 +27,7 @@ import {
   createEditorCompileRequestKey,
   createEditorCompileWorkspace,
   createDocumentCaretMoveTargetRange,
+  createDocumentSelectionMoveTargetRange,
   createDocumentTargetMoveContext,
   createDocumentTargetMoveIntent,
   createDocumentTargetMoveWorkspace,
@@ -532,6 +533,26 @@ describe('desktop editor document navigation state', () => {
     expect(shrunkDown.documentSelectionFocusOffset).toBe(caretOffset)
     expect(extendedDown.selectedSourceRange).toEqual(
       createSourceRangeForOffsets(extendedDown, caretOffset, nextLineOffset)
+    )
+  })
+
+  test('clamps vertical selection to the current line when no adjacent line exists', () => {
+    const source = '$x$'
+    const state = createInitialEditorState(source)
+    const atEnd = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, source.length)
+    )
+    const atStart = applySelectedSourceRange(
+      state,
+      createSourceRangeForOffsets(state, 0)
+    )
+
+    expect(createDocumentSelectionMoveTargetRange(atEnd, 'up')).toEqual(
+      createSourceRangeForOffsets(state, 0)
+    )
+    expect(createDocumentSelectionMoveTargetRange(atStart, 'down')).toEqual(
+      createSourceRangeForOffsets(state, source.length)
     )
   })
 

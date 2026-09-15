@@ -55,6 +55,9 @@ export const SETTINGS_EN = {
   'settings.smoothCaret': 'Smooth caret animation',
   'settings.smoothCaretDescription':
     'Animate the rendered caret between stable document positions.',
+  'settings.automaticPreambleEntry': 'Automatically enter Preamble',
+  'settings.automaticPreambleEntryDescription':
+    'Open provider-owned Preamble source without asking first. Off by default.',
   'settings.enabled': 'On',
   'settings.disabled': 'Off',
   'settings.whitespace': 'Whitespace hints',
@@ -205,6 +208,9 @@ export const SETTINGS_ZH: Record<SettingsTranslationKey, string> = {
   'settings.blockControls.delayed': '停留 0.5 秒',
   'settings.smoothCaret': '平滑光标动画',
   'settings.smoothCaretDescription': '在稳定的文档位置之间平滑移动渲染光标。',
+  'settings.automaticPreambleEntry': '自动进入 Preamble',
+  'settings.automaticPreambleEntryDescription':
+    '自动打开由语义定位到的 Preamble 源码，不再先询问；默认关闭。',
   'settings.enabled': '开启',
   'settings.disabled': '关闭',
   'settings.whitespace': '空白提示',

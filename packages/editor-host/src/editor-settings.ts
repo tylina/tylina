@@ -36,6 +36,7 @@ export type EditorSettingsSection =
 export const DEFAULT_DOCUMENT_BLOCK_CONTROL_MODE: DocumentBlockControlMode = 'off'
 export const DEFAULT_DOCUMENT_ENTER_BEHAVIOR: DocumentEnterBehavior = 'paragraph-break'
 export const DEFAULT_SMOOTH_CARET_ANIMATION_ENABLED = true
+export const DEFAULT_AUTOMATIC_PREAMBLE_ENTRY_ENABLED = false
 export const DEFAULT_EXTERNAL_EDIT_ANIMATION_MODE: ExternalEditAnimationMode = 'adaptive'
 
 export const EDITOR_SETTINGS_CHANNELS = {
@@ -55,6 +56,8 @@ export const EDITOR_SETTINGS_CHANNELS = {
   updateDocumentEnterBehavior: 'tylina:editor-settings:update-document-enter-behavior',
   setSmoothCaretAnimation: 'tylina:editor-settings:set-smooth-caret-animation',
   updateSmoothCaretAnimation: 'tylina:editor-settings:update-smooth-caret-animation',
+  setAutomaticPreambleEntry: 'tylina:editor-settings:set-automatic-preamble-entry',
+  updateAutomaticPreambleEntry: 'tylina:editor-settings:update-automatic-preamble-entry',
   setExternalEditAnimationMode: 'tylina:editor-settings:set-external-edit-animation-mode',
   updateExternalEditAnimationMode: 'tylina:editor-settings:update-external-edit-animation-mode',
   setTypographyPreferences: 'tylina:editor-settings:set-typography-preferences',
@@ -84,6 +87,8 @@ export interface EditorSettingsApi {
   ): () => void
   updateSmoothCaretAnimation(enabled: boolean): Promise<void>
   onSmoothCaretAnimationChange(handler: (enabled: boolean) => void): () => void
+  updateAutomaticPreambleEntry(enabled: boolean): Promise<void>
+  onAutomaticPreambleEntryChange(handler: (enabled: boolean) => void): () => void
   updateExternalEditAnimationMode(mode: ExternalEditAnimationMode): Promise<void>
   onExternalEditAnimationModeChange(
     handler: (mode: ExternalEditAnimationMode) => void
@@ -137,6 +142,10 @@ export function normalizeDocumentEnterBehavior(
 }
 
 export function normalizeSmoothCaretAnimation(value: unknown): boolean | null {
+  return typeof value === 'boolean' ? value : null
+}
+
+export function normalizeAutomaticPreambleEntry(value: unknown): boolean | null {
   return typeof value === 'boolean' ? value : null
 }
 

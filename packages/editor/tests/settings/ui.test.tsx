@@ -228,6 +228,7 @@ const values: AppSettingsValues = {
   documentBlockControlMode: 'off',
   documentEnterBehavior: 'paragraph-break',
   smoothCaretAnimationEnabled: true,
+  automaticPreambleEntryEnabled: false,
   externalEditAnimationMode: 'adaptive',
   mathConversion: 'native-typst',
   sourceFontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',

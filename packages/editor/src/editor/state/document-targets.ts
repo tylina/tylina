@@ -43,7 +43,7 @@ import { hasActiveDocumentFeedback } from './document-feedback-invariant'
 import { hasSameResolvedDocumentStructureSelection } from './document-selection'
 import {
   createDocumentCaretMoveOffset,
-  createDocumentSelectionMoveFocusOffset,
+  createDocumentExtendedSelectionFocusOffset,
   isBackwardDocumentArrowDirection
 } from './document-text-navigation'
 import {
@@ -615,7 +615,7 @@ export function applyDocumentSelectionMove(
   const focusOffset =
     state.documentSelectionFocusOffset ??
     (isBackwardDocumentArrowDirection(direction) ? selection.start : selection.end)
-  const nextFocusOffset = createDocumentSelectionMoveFocusOffset(
+  const nextFocusOffset = createDocumentExtendedSelectionFocusOffset(
     source,
     focusOffset,
     direction,
@@ -655,7 +655,7 @@ export function createDocumentSelectionMoveTargetRange(
   const focusOffset =
     state.documentSelectionFocusOffset ??
     (isBackwardDocumentArrowDirection(direction) ? selection.start : selection.end)
-  const nextFocusOffset = createDocumentSelectionMoveFocusOffset(
+  const nextFocusOffset = createDocumentExtendedSelectionFocusOffset(
     source,
     focusOffset,
     direction,
