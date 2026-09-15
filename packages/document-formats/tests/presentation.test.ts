@@ -64,7 +64,10 @@ describe('portable PPTX export', () => {
         pageIndex: 0,
         width: 960,
         height: 540,
-        nonTextSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540"><rect width="960" height="540" fill="#f5f5f5"/></svg>',
+        nonTextSvg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540">
+          <path d="M10 10 L30 10 L30 30 Z" fill="#f5f5f5"/>
+          <path d="M40 10 L60 10 L60 30 Z" fill="#445566" filter="url(#shadow)"/>
+        </svg>`,
         nonTextPngBase64: PNG_1X1,
         elements: [{
           kind: 'rectangle',
@@ -126,12 +129,13 @@ describe('portable PPTX export', () => {
     const files = unzipSync(result.bytes)
     const slide = strFromU8(files['ppt/slides/slide1.xml'])
     const background = Object.entries(files).find(([name]) =>
-      name.startsWith('ppt/media/tylina-background-') && name.endsWith('.svg'))
+      name.startsWith('ppt/media/typ2pptx-residual-') && name.endsWith('.svg'))
 
     expect(slide).toContain('Editable evidence')
     expect(slide).toContain('123456')
     expect(slide).toContain('Editable Typst rectangle')
     expect(slide).toContain('ABCDEF')
+    expect(slide).toContain('<a:custGeom>')
     expect(slide).not.toContain('One transformed run')
     expect(background && strFromU8(background[1])).not.toContain('Editable evidence')
     expect(Object.keys(files).some((name) =>
@@ -147,11 +151,15 @@ describe('portable PPTX export', () => {
     expect(result).toMatchObject({
       pageCount: 2,
       editableTextCount: 1,
-      editableShapeCount: 1,
+      editableShapeCount: 2,
       editableLinkCount: 2,
       fallbackTextCount: 1,
       fallbackShapeCount: 2,
-      warnings: model.warnings
+      nativeVectorShapeCount: 1,
+      warnings: [
+        ...model.warnings,
+        'Some clipped, masked, or filtered SVG content remains in the fallback layer.'
+      ]
     })
   })
 

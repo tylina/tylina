@@ -439,7 +439,9 @@ function selectPresentationPages(
   const editableTextCount = pages.reduce((count, page) =>
     count + page.elements.filter((element) => element.kind === 'text').length, 0)
   const editableShapeCount = pages.reduce((count, page) =>
-    count + page.elements.filter((element) => element.kind === 'rectangle').length, 0)
+    count + page.elements.filter((element) =>
+      element.kind === 'rectangle' || element.kind === 'image'
+    ).length, 0)
   const fallbackTextCount = pages.reduce((count, page) => count + page.fallbackTextCount, 0)
   const fallbackShapeCount = pages.reduce((count, page) => count + page.fallbackShapeCount, 0)
   const omittedSlideLinkCount = pages.reduce((count, page) => count + page.elements

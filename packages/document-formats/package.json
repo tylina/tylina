@@ -23,11 +23,12 @@
     "@tesseract.js-data/chi_tra": "1.0.0",
     "@tesseract.js-data/eng": "1.0.0",
     "@tesseract.js-data/jpn": "1.0.0",
+    "@typ2pptx/core": "workspace:*",
+    "@resvg/resvg-wasm": "2.6.2",
     "@tylina/document-intelligence": "workspace:*",
     "@xmldom/xmldom": "0.9.12",
     "fflate": "0.8.3",
     "pdfjs-dist": "6.3.289",
-    "pptxgenjs": "4.0.1",
     "tesseract.js": "7.0.0",
     "tesseract.js-core": "7.0.0"
   },

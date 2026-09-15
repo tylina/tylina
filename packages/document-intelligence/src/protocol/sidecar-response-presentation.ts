@@ -1,7 +1,8 @@
 import type {
   PresentationEditableElement,
   PresentationExportModel,
-  PresentationPageModel
+  PresentationPageModel,
+  PresentationVectorGroup
 } from '../presentation-export'
 
 const MAX_PRESENTATION_PAGES = 1_000
@@ -46,7 +47,8 @@ export function expectPresentationExportModel(response: unknown): PresentationEx
     const pageBackgroundBytes = boundedUtf8ByteLength(
       page.nonTextSvg,
       MAX_PAGE_BACKGROUND_BYTES
-    ) + page.nonTextPngBase64.length
+    ) + page.nonTextPngBase64.length + page.elements.reduce((bytes, element) =>
+      bytes + (element.kind === 'image' ? element.dataBase64.length : 0), 0)
     if (pageBackgroundBytes > MAX_PAGE_BACKGROUND_BYTES) {
       throw new Error('Tinymist presentation model exceeds the per-page background budget')
     }
@@ -58,7 +60,9 @@ export function expectPresentationExportModel(response: unknown): PresentationEx
   const editableTextCount = model.pages.reduce((count, page) =>
     count + page.elements.filter((element) => element.kind === 'text').length, 0)
   const editableShapeCount = model.pages.reduce((count, page) =>
-    count + page.elements.filter((element) => element.kind === 'rectangle').length, 0)
+    count + page.elements.filter((element) =>
+      element.kind === 'rectangle' || element.kind === 'image'
+    ).length, 0)
   const fallbackTextCount = model.pages.reduce((count, page) =>
     count + page.fallbackTextCount, 0)
   const fallbackShapeCount = model.pages.reduce((count, page) =>
@@ -73,6 +77,7 @@ export function expectPresentationExportModel(response: unknown): PresentationEx
       element.y + element.height <= page.height + FRAME_BOUNDS_TOLERANCE &&
       (element.kind !== 'slideLink' || pageIndexes.has(element.pageIndex))
     )) ||
+    !model.pages.every(hasValidVectorGroups) ||
     editableTextCount !== model.editableTextCount ||
     editableShapeCount !== model.editableShapeCount ||
     fallbackTextCount !== model.fallbackTextCount ||
@@ -94,8 +99,34 @@ function isPresentationPage(value: unknown): value is PresentationPageModel {
     value.nonTextPngBase64.startsWith('iVBOR') &&
     Array.isArray(value.elements) &&
     value.elements.every(isPresentationElement) &&
+    (value.vectorGroups === undefined || (
+      Array.isArray(value.vectorGroups) && value.vectorGroups.every(isPresentationVectorGroup)
+    )) &&
     isNonNegativeInteger(value.fallbackTextCount) &&
     isNonNegativeInteger(value.fallbackShapeCount)
+}
+
+function hasValidVectorGroups(page: PresentationPageModel): boolean {
+  const groups = page.vectorGroups ?? []
+  const ids = new Set(groups.map((group) => group.id))
+  return ids.size === groups.length && groups.every((group) =>
+    group.x >= 0 &&
+    group.y >= 0 &&
+    group.x + group.width <= page.width + FRAME_BOUNDS_TOLERANCE &&
+    group.y + group.height <= page.height + FRAME_BOUNDS_TOLERANCE
+  )
+}
+
+function isPresentationVectorGroup(value: unknown): value is PresentationVectorGroup {
+  return isRecord(value) &&
+    value.kind === 'math' &&
+    typeof value.id === 'string' &&
+    value.id.length > 0 &&
+    value.id.length <= 256 &&
+    isFiniteNumber(value.x) &&
+    isFiniteNumber(value.y) &&
+    isPositiveFinite(value.width) &&
+    isPositiveFinite(value.height)
 }
 
 function isPresentationElement(value: unknown): value is PresentationEditableElement {
@@ -111,14 +142,26 @@ function isPresentationElement(value: unknown): value is PresentationEditableEle
   if (value.kind === 'rectangle') {
     return typeof value.fillColor === 'string' && /^#[0-9a-f]{6}$/iu.test(value.fillColor)
   }
+  if (value.kind === 'image') {
+    return isPresentationImageData(value.mediaType, value.dataBase64) &&
+      typeof value.altText === 'string'
+  }
   return value.kind === 'text' &&
     typeof value.text === 'string' &&
     typeof value.fontFamily === 'string' &&
     isPositiveFinite(value.fontSize) &&
+    (value.baseline === undefined || isFiniteNumber(value.baseline)) &&
     typeof value.color === 'string' &&
     /^#[0-9a-f]{6}$/iu.test(value.color) &&
     typeof value.bold === 'boolean' &&
     typeof value.italic === 'boolean'
+}
+
+function isPresentationImageData(mediaType: unknown, data: unknown): boolean {
+  if (typeof data !== 'string') return false
+  return (mediaType === 'image/png' && data.startsWith('iVBOR')) ||
+    (mediaType === 'image/jpeg' && data.startsWith('/9j/')) ||
+    (mediaType === 'image/gif' && data.startsWith('R0lGOD'))
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

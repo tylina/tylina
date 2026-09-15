@@ -205,16 +205,21 @@ Monaco 持有 caret、selection、IME 与 undo，真实编译只负责预览和�
   由共享 TypeScript adapter 固定 API origin、明确许可政策并在导入时重新绑定 metadata。
 - [touying-exporter](https://github.com/touying-typ/touying-exporter): HTML 使用 SVG + impress.js，PPTX 使用每页 PNG；
   两者可以保留 speaker notes，PPTX 偏视觉保真而非内容可编辑。
-- [typ2pptx](https://github.com/touying-typ/typ2pptx) 的本地研究 checkout 固定在
-  `181f5433f00bae09b58080c1ff12ea6020a45f60`，上游为 MIT。
-  它把 typst.ts SVG 转成可编辑 PowerPoint text/DrawingML，
-  支持部分 math、shape、table、link 和 speaker notes，但仍明确存在转换错误与 edge cases。
+- [typ2pptx](https://github.com/touying-typ/typ2pptx) 上游为 MIT；
+  Tylina fork 位于 [tylina/typ2pptx](https://github.com/tylina/typ2pptx)，
+  通过 `integrations/typ2pptx` submodule 固定构建输入，并保留 `upstream` remote 供差异复核。
+  上游 Python 路线把 typst.ts SVG 转成可编辑 PowerPoint text/DrawingML，
+  支持 math、shape、table、link 和 speaker notes，但仍明确存在转换错误与 edge cases。
+  fork 新增无 Python runtime 的 `@typ2pptx/core`：浏览器 Worker、Electron 与 Node 共用
+  TypeScript OOXML/SVG converter；Web 的残余 SVG 兼容 PNG 使用 Rust/WASM `resvg`，
+  Node 可使用 Rust-backed canvas。
 
 `typ2pptx` 的 `foreignObject` 文本和布局启发式只允许用于对照 isolated lossy export，
 不能进入 Tylina 的 source mapping、caret、selection 或 Document model。
-当前 Tylina Editable PPTX 不移植该转换器：只消费真实 compiled frame 的保守 text、
-source-backed 实色矩形、external link 与 resolved physical-page link model，
-复杂内容留在 SVG/PNG background。
+Tylina 只把 fork 的几何转换与 OOXML writer 作为 isolated export core；
+可编辑文本、数学分类、图片、source-backed 实色矩形、external link 与 resolved physical-page link
+仍只来自真实 compiled frame、Typst AST/span 或 introspector。
+复杂内容保留为按原 SVG paint order 排列的 SVG/PNG residual layer，不能从 SVG 文本恢复语义。
 具体产品选择见 `product-decisions.md`。
 
 ### Agent Skills

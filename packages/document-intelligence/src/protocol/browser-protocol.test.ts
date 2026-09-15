@@ -94,15 +94,21 @@ test('the shared client validates and returns the real presentation frame model'
           kind: 'rectangle', x: 72, y: 130, width: 200, height: 40,
           fillColor: '#abcdef'
         }, {
+          kind: 'image', x: 500, y: 130, width: 100, height: 60,
+          mediaType: 'image/jpeg', dataBase64: '/9j/2Q==', altText: 'A result'
+        }, {
           kind: 'slideLink', x: 72, y: 90, width: 100, height: 20,
           pageIndex: 0
+        }],
+        vectorGroups: [{
+          id: 'formula-1', kind: 'math', x: 400, y: 100, width: 80, height: 40
         }],
         fallbackTextCount: 0,
         fallbackShapeCount: 0
       }],
       fonts: ['Arial'],
       editableTextCount: 1,
-      editableShapeCount: 1,
+      editableShapeCount: 2,
       fallbackTextCount: 0,
       fallbackShapeCount: 0,
       warnings: []
@@ -112,8 +118,8 @@ test('the shared client validates and returns the real presentation frame model'
 
   await expect(client.compilePresentationModel({ workspace })).resolves.toMatchObject({
     editableTextCount: 1,
-    editableShapeCount: 1,
-    pages: [{ pageIndex: 0 }]
+    editableShapeCount: 2,
+    pages: [{ pageIndex: 0, vectorGroups: [{ id: 'formula-1', kind: 'math' }] }]
   })
   expect(request.mock.calls[0]![0].query).toEqual({ kind: 'compilePresentationModel' })
   client.dispose()
@@ -180,6 +186,23 @@ test('presentation model validation matches frame tolerance and rejects unbounde
       }],
       fonts: [],
       editableTextCount: 0,
+      editableShapeCount: 0,
+      fallbackTextCount: 0,
+      fallbackShapeCount: 0,
+      warnings: []
+    }
+  })).toThrow('inconsistent')
+
+  expect(() => expectPresentationExportModel({
+    presentationExportModel: {
+      pages: [{
+        ...page,
+        vectorGroups: [{
+          id: 'formula-1', kind: 'math', x: 700, y: 10, width: 40, height: 20
+        }]
+      }],
+      fonts: ['Arial'],
+      editableTextCount: 1,
       editableShapeCount: 0,
       fallbackTextCount: 0,
       fallbackShapeCount: 0,

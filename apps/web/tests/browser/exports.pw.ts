@@ -88,6 +88,9 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
     '',
     '#place(top + left, dx: 15mm, dy: 60mm, rect(width: 25mm, height: 8mm, fill: rgb("#abcdef")))',
     '#place(top + left, dx: 45mm, dy: 60mm, rect(width: 25mm, height: 8mm, fill: blue, stroke: 1pt + black))',
+    '#place(top + left, dx: 80mm, dy: 60mm, block(width: 12mm, height: 8mm, clip: true)[',
+    '  #rect(width: 25mm, height: 8mm, fill: red)',
+    '])',
     '',
     '#pagebreak()',
     '= Second <second>',
@@ -119,7 +122,7 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
   await expect(summary).toBeVisible({ timeout: 30_000 })
   await expect(summary).toContainText('Editable shapes: 1')
   await expect(summary).toContainText('Editable links: 2')
-  await expect(summary).toContainText(/Vector fallback · Text: \d+ · Shapes: 1/u)
+  await expect(summary).toContainText(/Vector fallback · Text: \d+ · Shapes: 2/u)
   const editable = await download(page, () =>
     dialog.getByRole('button', { name: 'Download', exact: true }).click())
   expect(editable.name).toBe('Chapter 1.1.pptx')
@@ -136,8 +139,10 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
     .toContain('Target="slide2.xml"')
   expect(strFromU8(editableFiles['ppt/slides/_rels/slide2.xml.rels']))
     .toContain('Target="slide1.xml"')
-  expect(Object.keys(editableFiles).some((name) =>
-    /^ppt\/media\/tylina-background-\d+\.svg$/u.test(name)))
-    .toBe(true)
+  const residual = Object.entries(editableFiles).find(([name]) =>
+    /^ppt\/media\/typ2pptx-residual-\d+-\d+\.svg$/u.test(name))
+  expect(residual).toBeDefined()
+  expect(strFromU8(residual![1])).toContain('clip-path=')
+  expect(strFromU8(residual![1])).not.toContain('fill="#0074d9"')
   expect(await savedMain(page)).toBe(source)
 })

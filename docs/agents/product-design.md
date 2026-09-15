@@ -1022,10 +1022,11 @@ PDF 支持版本、conformance、timestamp 与 tags；转换格式和 Query 使�
 PPTX 在格式侧栏只显示一个入口，并在参数面板内选择 Visual 或 Editable。
 PPTX Visual 把真实 Tinymist PNG 页面铺满同尺寸 slide，并保留 provider 查询到的 speaker notes；
 它以视觉保真为目标，正文不可编辑。PPTX Editable 明确标为 Experimental：
-只把真实 Typst compiled frame 中可安全证明为普通、水平、未裁剪且无复杂 paint 的文本转成文本框，
-并把 source-backed、无描边、未裁剪、轴对齐、完全不透明的实色矩形转成 PowerPoint 矩形。
-URL 与可解析的页内跳转作为透明可点击区域；数学、变换、描边及其它不可靠内容留在逐页 SVG 背景中，
-并提供同一过滤 frame 的 PNG 兼容 fallback。
+只把真实 Typst compiled frame 中可安全证明的普通文本与 simple inline math 转成文本框，
+把安全独立图片与 source-backed 实色矩形转成 PowerPoint object。
+URL 与可解析的页内跳转作为透明可点击区域；complex math 作为 grouped glyph curves；
+portable core 把支持的 SVG geometry/paint 转成 DrawingML，
+其它内容按原 paint order 留在 residual SVG layer，并提供不重复原生 shape 的 PNG 兼容 fallback。
 面板在导出前分别显示可编辑文本、形状、链接与文本／形状 fallback 数量及具体警告，
 不能把未转换内容宣称为可编辑。两种 PPTX 都在独立 Worker 中组装，单文件直接交给宿主写入或下载，
 不把 Base64 PPTX 放回 renderer 状态。

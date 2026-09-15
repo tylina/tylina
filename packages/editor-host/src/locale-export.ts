@@ -22,7 +22,7 @@ export const EXPORT_EN = {
   'export.pptxVisualNotice':
     'Each slide is a rendered image. The layout is exact, text is not editable, and speaker notes are preserved.',
   'export.pptxEditableNotice':
-    'Experimental. Ordinary text, safe filled rectangles, and supported links become editable; math, clipping, rotation, strokes, and complex effects stay in the vector background.',
+    'Experimental. Text, simple inline math, safe images/shapes, and supported links become editable; complex content stays in ordered vector fallback layers.',
   'export.pptxVisualPreview': 'Rendered-image slides · speaker notes preserved',
   'export.pptxEditableCounts':
     'Editable text runs: {editable} · Editable shapes: {shapes} · Editable links: {links} · Vector fallback · Text: {fallback} · Shapes: {shapeFallback}',
@@ -86,7 +86,7 @@ export const EXPORT_ZH: Record<keyof typeof EXPORT_EN, string> = {
   'export.pptxModeEditable': '可编辑（实验性）',
   'export.pptxVisualNotice': '每页作为一张渲染图写入幻灯片：版式准确、文字不可编辑，并保留演讲者备注。',
   'export.pptxEditableNotice':
-    '实验性功能：普通文字、安全实色矩形和受支持链接可编辑；数学公式、裁剪、旋转、描边和复杂效果保留在矢量背景中。',
+    '实验性功能：文字、简单行内公式、安全图片／形状和受支持链接可编辑；复杂内容按原顺序保留在矢量回退层中。',
   'export.pptxVisualPreview': '渲染图幻灯片 · 保留演讲者备注',
   'export.pptxEditableCounts':
     '可编辑文本：{editable} · 可编辑形状：{shapes} · 可编辑链接：{links} · 矢量回退 · 文本：{fallback} · 形状：{shapeFallback}',

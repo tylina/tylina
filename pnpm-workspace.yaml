@@ -1,5 +1,6 @@
 packages:
   - integrations/npm-sdk
+  - integrations/typ2pptx
   - apps/*
   - packages/*
 

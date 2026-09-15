@@ -260,7 +260,9 @@ describe('ExportToolModal', () => {
       ))
     })
 
-    expect(text(container)).toContain('Ordinary text, safe filled rectangles, and supported links become editable')
+    expect(text(container)).toContain(
+      'Text, simple inline math, safe images/shapes, and supported links become editable'
+    )
     expect(text(container)).toContain(
       'Editable text runs: 7 · Editable shapes: 4 · Editable links: 3 · Vector fallback · Text: 2 · Shapes: 5'
     )

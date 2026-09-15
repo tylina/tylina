@@ -1251,19 +1251,31 @@ PPTX 是独立的 presentation adapter，仍从同一个 canonical workspace sna
 Visual:   Tinymist PNG pages + provider-backed notes
           -> presentation Worker -> image-per-slide PPTX
 Editable: real compiled Typst frame -> Rust safe-text/rectangle/external-or-page-link extraction
-          -> SVG background + PNG compatibility fallback + text/rectangle/link model
-          -> presentation Worker -> OOXML PPTX
+          -> text/math/image/rectangle/link model + exact non-text SVG/PNG
+          -> typ2pptx portable core in presentation Worker
+          -> ordered native DrawingML and SVG/PNG residual layers -> OOXML PPTX
 ```
 
-Editable adapter 不从 SVG 文本、DOM、source 函数名或视觉顺序恢复结构。
-Rust 只移出可以从真实 frame 证明为水平、正比例、未裁剪、无描边和实色的普通 text run，
-以及可追踪到 source、轴对齐、正比例、未裁剪、无描边、完全不透明并位于页面内的实色矩形。
-数学字体、不支持的几何与任何不确定 item 留在过滤后的 frame；
-同一 frame 同时生成 exact SVG 和受限像素数的 PNG fallback。
+Editable adapter 不从 SVG 文本、DOM、source 函数名或视觉顺序恢复文档结构。
+Rust 只移出可以从真实 frame 证明为水平、正比例、未裁剪、无描边和实色的普通 text run；
+simple inline math 还必须由真实 Typst AST/span 证明没有 fraction、root、
+math call、align point 或 display layout，才能成为带 exact baseline 的 Cambria Math run。
+复杂公式留在 frame，并由 compiler-provided equation bounds 把 SVG glyph curves 组成单个 DrawingML group。
+独立、未裁剪和未变换的 PNG/JPEG/GIF 保留原始 bytes；其它安全独立图片由 Rust frame renderer
+生成有像素预算的 PNG。Source-backed、轴对齐、未裁剪、无描边、完全不透明的实色矩形
+直接成为 PowerPoint rectangle。
+
+其余 frame 同时生成 exact SVG 和受限像素数的 PNG fallback。
+`integrations/typ2pptx` 的 portable core 只把 SVG geometry、paint 与 paint order 转成 DrawingML；
+它不恢复 text、table、math 或 source semantic。无法证明等价的 clip、filter、paint 或 element
+按原 SVG 绘制顺序保留为具名 residual layer。Web Worker 用 Rust/WASM `resvg` 从每个 residual SVG
+生成旧版 Office 的透明 PNG；Node/DSH 使用 Rust-backed canvas。
+若一页没有发生部分 SVG conversion，可直接复用 compiler PNG，避免无意义的重栅格化。
 Frame 中的 URL link 转成受控外链 overlay；Position 或可由 introspector 解析的 Location
 转成以物理页为目标的 PowerPoint slide link。导出页范围不含目标页时，导出前告警并省略该 link。
-Writer 先建立 PNG picture，再通过 XML namespace API 添加 Office SVG blip，
-不能依赖 Dedicated Worker 中不存在的 DOM image/canvas。元素、页数、背景和最终 ZIP 都有独立预算。
+Writer 先建立 PNG picture，再通过 XML namespace API 添加 Office SVG blip；
+SVG→PNG 不能依赖 Worker 中不可靠的 `createImageBitmap(SVG)`。
+元素、页数、paint layer、背景、raster pixel 与最终 ZIP 都有独立预算。
 生成的单文件 bytes 直接转移给 browser/native host，不经 Base64 IPC，也不进入 canonical source 或 history。
 preview settings 变化会取消专属 Tinymist request 与 presentation Worker；
 共享且仍被其它 caller 使用的 compile promise 不能被单一 consumer 误取消。

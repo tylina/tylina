@@ -1,4 +1,5 @@
-use serde_json::{Value, json};
+use base64::{engine::general_purpose::STANDARD, Engine as _};
+use serde_json::{json, Value};
 use tylina_tinymist::{CompilerEnvironment, CompilerRuntime};
 
 fn environment() -> CompilerEnvironment {
@@ -184,23 +185,19 @@ $ alpha + beta $
     assert!(elements.iter().any(|element| {
         element["kind"] == "link" && element["url"] == "https://example.com/evidence"
     }));
-    assert!(
-        !model["pages"][0]["nonTextSvg"]
-            .as_str()
-            .unwrap()
-            .contains("Editable evidence")
-    );
+    assert!(!model["pages"][0]["nonTextSvg"]
+        .as_str()
+        .unwrap()
+        .contains("Editable evidence"));
     assert!(
         model["pages"][0]["nonTextPngBase64"]
             .as_str()
             .is_some_and(|value| value.starts_with("iVBOR")),
         "{response}"
     );
-    assert!(
-        model["warnings"]
-            .as_array()
-            .is_some_and(|warnings| !warnings.is_empty())
-    );
+    assert!(model["warnings"]
+        .as_array()
+        .is_some_and(|warnings| !warnings.is_empty()));
 
     let plain = request(
         &mut runtime,
@@ -211,11 +208,80 @@ $ alpha + beta $
     let plain_model = &plain["result"]["presentationExportModel"];
     assert_eq!(plain_model["editableTextCount"], json!(1), "{plain}");
     assert_eq!(plain_model["fallbackTextCount"], json!(0), "{plain}");
+    assert!(!plain_model["pages"][0]["nonTextSvg"]
+        .as_str()
+        .unwrap()
+        .contains("<use"));
+}
+
+#[test]
+fn keeps_simple_inline_math_editable_and_complex_display_math_as_curves() {
+    let mut runtime = CompilerRuntime::with_environment(environment());
+    let source = r#"
+#set page(width: 240pt, height: 135pt, margin: 12pt)
+Identity: $alpha + beta = gamma$, area $r^2$, water $H_2 O$, operator $integral$.
+
+$ integral_0^infinity e^(-x^2) dif x $
+"#;
+    let response = request(
+        &mut runtime,
+        1,
+        source,
+        json!({ "kind": "compilePresentationModel" }),
+    );
+    let model = &response["result"]["presentationExportModel"];
+    let elements = model["pages"][0]["elements"].as_array().unwrap();
+    let math_text = elements
+        .iter()
+        .filter(|element| element["kind"] == "text" && element["fontFamily"] == "Cambria Math")
+        .collect::<Vec<_>>();
+
+    assert!(math_text.len() >= 9, "{response}");
     assert!(
-        !plain_model["pages"][0]["nonTextSvg"]
+        math_text.iter().any(|element| element["text"] == "𝛼"),
+        "{response}"
+    );
+    assert!(
+        math_text.iter().any(|element| element["text"] == "∫"),
+        "inline symbols must be classified by equation syntax, not visible glyph text: {response}"
+    );
+    let anchor_baseline = math_text
+        .iter()
+        .find(|element| {
+            element["fontSize"]
+                .as_f64()
+                .is_some_and(|size| size >= 10.0)
+        })
+        .and_then(|element| element["baseline"].as_f64())
+        .expect("inline math should expose its exact baseline");
+    let script_baselines = math_text
+        .iter()
+        .filter(|element| element["fontSize"].as_f64().is_some_and(|size| size < 10.0))
+        .filter_map(|element| element["baseline"].as_f64())
+        .collect::<Vec<_>>();
+    assert!(
+        script_baselines
+            .iter()
+            .any(|baseline| *baseline < anchor_baseline)
+            && script_baselines
+                .iter()
+                .any(|baseline| *baseline > anchor_baseline),
+        "{response}"
+    );
+    assert!(model["fallbackTextCount"]
+        .as_u64()
+        .is_some_and(|count| count > 0));
+    assert!(
+        model["pages"][0]["nonTextSvg"]
             .as_str()
-            .unwrap()
-            .contains("<use")
+            .is_some_and(|svg| svg.contains("<use")),
+        "{response}"
+    );
+    assert!(
+        model["pages"][0]["vectorGroups"]
+            .as_array()
+            .is_some_and(|groups| groups.len() == 1 && groups[0]["kind"] == "math"),
+        "{response}"
     );
 }
 
@@ -271,6 +337,96 @@ fn extracts_only_safe_filled_rectangles_from_the_real_typst_frame() {
                 .is_some_and(|message| message.contains("stroke")))),
         "{response}"
     );
+}
+
+#[test]
+fn extracts_images_as_independently_editable_presentation_objects() {
+    let mut runtime = CompilerRuntime::with_environment(environment());
+    let source = r#"
+#set page(width: 240pt, height: 135pt, margin: 0pt)
+#let pixel = bytes((
+  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82,
+  0, 0, 0, 1, 0, 0, 0, 1, 8, 4, 0, 0, 0, 181, 28, 12, 2,
+  0, 0, 0, 11, 73, 68, 65, 84, 120, 218, 99, 100, 248, 15, 0, 1,
+  5, 1, 1, 39, 24, 227, 102, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66,
+  96, 130,
+))
+#place(top + left, dx: 24pt, dy: 20pt,
+  image(pixel, format: "png", width: 48pt, height: 24pt, alt: "A measured result"))
+"#;
+    let response = request(
+        &mut runtime,
+        1,
+        source,
+        json!({ "kind": "compilePresentationModel" }),
+    );
+    let model = &response["result"]["presentationExportModel"];
+
+    assert_eq!(model["editableShapeCount"], json!(1), "{response}");
+    assert_eq!(model["fallbackShapeCount"], json!(0), "{response}");
+    assert!(
+        model["pages"][0]["elements"]
+            .as_array()
+            .is_some_and(|elements| elements.iter().any(|element| {
+                element["kind"] == "image"
+                    && element["mediaType"] == "image/png"
+                    && element["dataBase64"]
+                        .as_str()
+                        .is_some_and(|png| png.starts_with("iVBOR"))
+                    && element["altText"] == "A measured result"
+                    && element["x"] == 24.0
+                    && element["y"] == 20.0
+                    && element["width"] == 48.0
+                    && element["height"] == 24.0
+            })),
+        "{response}"
+    );
+    assert!(
+        !model["pages"][0]["nonTextSvg"]
+            .as_str()
+            .unwrap()
+            .contains("<image"),
+        "{response}"
+    );
+}
+
+#[test]
+fn preserves_original_jpeg_bytes_for_an_unclipped_presentation_image() {
+    let mut runtime = CompilerRuntime::with_environment(environment());
+    let jpeg = include_bytes!(
+        "../../../integrations/tylina-skill/skills/_shared/scenarios/social-cover/guizang-field-journal/assets/alpine-ridge.jpg"
+    );
+    let jpeg_base64 = STANDARD.encode(jpeg);
+    let response = runtime.serve(
+        &json!({
+            "id": 1,
+            "workspace": {
+                "rootPath": "/project",
+                "mainFilePath": "/project/main.typ",
+                "sourceRevision": 1,
+                "files": [{
+                    "path": "/project/main.typ",
+                    "contents": "#set page(width: 240pt, height: 135pt, margin: 0pt)\n#place(top + left, dx: 24pt, dy: 20pt, image(\"photo.jpg\", width: 48pt, alt: \"Field sample\"))\n"
+                }],
+                "resources": [{
+                    "path": "/project/photo.jpg",
+                    "contentsBase64": jpeg_base64
+                }]
+            },
+            "query": { "kind": "compilePresentationModel" }
+        })
+        .to_string(),
+    );
+    let images = response["result"]["presentationExportModel"]["pages"][0]["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|element| element["kind"] == "image")
+        .collect::<Vec<_>>();
+
+    assert_eq!(images.len(), 1);
+    assert_eq!(images[0]["mediaType"], "image/jpeg");
+    assert_eq!(images[0]["dataBase64"], jpeg_base64);
 }
 
 #[test]
@@ -351,11 +507,9 @@ fn bibliography_file_inspection_uses_the_biblatex_parser_without_compiling_typst
             "source": "@misc{same, title={A}}\n@misc{same, title={B}}"
         }),
     );
-    assert!(
-        duplicate["error"]
-            .as_str()
-            .is_some_and(|error| error.contains("duplicate key"))
-    );
+    assert!(duplicate["error"]
+        .as_str()
+        .is_some_and(|error| error.contains("duplicate key")));
 
     let abbreviation = request(
         &mut runtime,
@@ -557,19 +711,15 @@ fn memory_environment_rejects_host_access_and_partial_or_escaping_packages() {
     }).to_string());
     assert_eq!(result["result"]["workspaceValidation"]["valid"], false);
     for path in ["../escape.typ", "/absolute.typ", "nested/../../escape.typ"] {
-        assert!(
-            environment
-                .install_package(
-                    "@preview/invalid:1.0.0",
-                    vec![("typst.toml".into(), vec![]), (path.into(), vec![]),]
-                )
-                .is_err()
-        );
+        assert!(environment
+            .install_package(
+                "@preview/invalid:1.0.0",
+                vec![("typst.toml".into(), vec![]), (path.into(), vec![]),]
+            )
+            .is_err());
     }
-    assert!(
-        environment
-            .install_package("@preview/invalid:1.0.0", vec![])
-            .is_err()
-    );
+    assert!(environment
+        .install_package("@preview/invalid:1.0.0", vec![])
+        .is_err());
     assert!(environment.clone().add_font(vec![0; 10]).is_err());
 }

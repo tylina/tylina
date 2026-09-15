@@ -18,8 +18,7 @@ export default defineConfig({
     bundledTemplatePreviewAssets(fileURLToPath(new URL('../../integrations/tylina-skill/resources/template-previews', import.meta.url))),
     bundledOcrAssets()],
   optimizeDeps: {
-    include: ['fflate', '@tylina/document-formats > pptxgenjs',
-      '@tylina/document-formats > @xmldom/xmldom', 'zod',
+    include: ['fflate', '@tylina/document-formats > @xmldom/xmldom', 'zod',
       '@tylina/browser-host > @earendil-works/pi-agent-core',
       '@tylina/browser-host > @earendil-works/pi-ai/providers/deepseek.models'],
     exclude: ['detypify-service', 'onnxruntime-web', 'eventsource-parser']
