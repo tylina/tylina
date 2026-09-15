@@ -38,10 +38,22 @@ describe('bundled scenario templates', () => {
     const catalog = await loadBundledScenarioCatalog({ skillsRootPath, previewRootPath })
     const publicRootUrl = pathToFileURL(`${resourceRootPath}${sep}`)
 
-    expect(catalog).toHaveLength(23)
+    expect(catalog).toHaveLength(29)
     expect(new Set(catalog.map((template) => template.source))).toEqual(
       new Set(['tylina-scenarios'])
     )
+    expect(catalog).toContainEqual(expect.objectContaining({
+      spec: 'tylina:scenario/academic/research-paper@1.0.0',
+      authors: ['Tylina contributors'],
+      repository: 'https://github.com/tylina/tylina-skill',
+      categories: ['academic'],
+      keywords: expect.arrayContaining(['paper', 'bibliography']),
+      template: {
+        path: 'academic/research-paper',
+        entrypoint: 'main.typ'
+      },
+      thumbnailUrl: './template-previews/scenarios/academic/research-paper.png'
+    }))
     expect(catalog).toContainEqual(expect.objectContaining({
       spec: 'tylina:scenario/cv/basic-resume@1709e90',
       categories: ['cv'],
@@ -91,6 +103,26 @@ describe('bundled scenario templates', () => {
       expect(preview.readUInt32BE(16)).toBeGreaterThan(0)
       expect(preview.readUInt32BE(20)).toBeGreaterThan(0)
     }))
+  })
+
+  test('materializes a complete multi-file paper workspace', async () => {
+    const catalog = await loadBundledScenarioCatalog({ skillsRootPath, previewRootPath })
+    const template = catalog.find((candidate) =>
+      candidate.spec === 'tylina:scenario/academic/research-paper@1.0.0'
+    )
+    if (!template) throw new Error('Missing research paper scenario')
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-paper-init-'))
+    const targetDirPath = join(rootPath, 'target')
+    const initialize = createBundledScenarioInitializer({
+      skillsRootPath,
+      loadCatalog: async () => catalog
+    })
+
+    await expect(initialize(template, targetDirPath)).resolves.toBe('main.typ')
+    await expect(readFile(join(targetDirPath, 'paper.typ'), 'utf8'))
+      .resolves.toContain('#let research-paper')
+    await expect(readFile(join(targetDirPath, 'references.bib'), 'utf8'))
+      .resolves.toContain('@online{typst-docs')
   })
 
   test('copies the complete trusted leaf and ignores renderer-supplied paths', async () => {

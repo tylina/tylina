@@ -19,13 +19,25 @@ import {
 
 const MAX_SCENARIO_INDEX_BYTES = 1024 * 1024
 const BUNDLED_SCENARIO_REPOSITORY = 'https://github.com/touying-typ/seaslides'
-const BUNDLED_SCENARIO_IDS = ['cv', 'poster', 'social-cover'] as const
+const BUNDLED_SCENARIO_IDS = [
+  'academic',
+  'cv',
+  'education',
+  'longform',
+  'poster',
+  'social-cover',
+  'theorem-proof'
+] as const
 
 type BundledScenarioId = (typeof BUNDLED_SCENARIO_IDS)[number]
 
 interface BundledScenarioDefinition {
   id: BundledScenarioId
   indexPath: string
+  readmePath: string
+  version: string
+  authors: string[]
+  repository: string
 }
 
 export type LoadBundledScenarioCatalog = () => Promise<TemplateCatalogPackage[]>
@@ -73,7 +85,8 @@ export async function loadBundledScenarioCatalog({
   const version = revision.slice(0, 7)
   const definitions = await readScenarioDefinitions(
     scenariosPath,
-    join(scenariosPath, 'index.json')
+    join(scenariosPath, 'index.json'),
+    version
   )
   const catalogs = await Promise.all(definitions.map(async (definition) => {
     const scenarioPath = await resolveTrustedDirectory(
@@ -90,9 +103,9 @@ export async function loadBundledScenarioCatalog({
     }
     return Promise.all(asArray(index.entries).map((entry) => createCatalogEntry({
       scenario: definition.id,
+      definition,
       value: entry,
       scenarioPath,
-      version,
       previewRootPath
     })))
   }))
@@ -178,7 +191,8 @@ export function createBundledScenarioResolver({
 
 async function readScenarioDefinitions(
   scenariosPath: string,
-  indexPath: string
+  indexPath: string,
+  defaultVersion: string
 ): Promise<BundledScenarioDefinition[]> {
   const index = await readJsonRecord(indexPath, 'Bundled scenario catalog')
   if (asString(index.catalog) !== 'scenario-templates') {
@@ -188,16 +202,33 @@ async function readScenarioDefinitions(
     if (!isRecord(value)) return null
     const id = normalizeScenarioId(asString(value.id))
     const indexRelativePath = asString(value.index)
-    if (!id || !indexRelativePath) return null
+    const readmeRelativePath = asString(value.readme)
+    if (!id || !indexRelativePath || !readmeRelativePath) return null
     const normalizedIndexPath = normalizePortableRelativePath(
       indexRelativePath,
       `Bundled ${id} index path`
     )
+    const normalizedReadmePath = normalizePortableRelativePath(
+      readmeRelativePath,
+      `Bundled ${id} README path`
+    )
     const expectedPrefix = `${id}/`
-    if (!normalizedIndexPath.startsWith(expectedPrefix)) {
-      throw new Error(`Bundled ${id} index is outside its scenario directory`)
+    if (
+      !normalizedIndexPath.startsWith(expectedPrefix) ||
+      !normalizedReadmePath.startsWith(expectedPrefix)
+    ) {
+      throw new Error(`Bundled ${id} metadata is outside its scenario directory`)
     }
-    return { id, indexPath: normalizedIndexPath }
+    return {
+      id,
+      indexPath: normalizedIndexPath,
+      readmePath: normalizedReadmePath,
+      version: asString(value.version) ?? defaultVersion,
+      authors: asStringArray(value.authors).length > 0
+        ? asStringArray(value.authors)
+        : ['SeaSlides contributors'],
+      repository: asString(value.repository) ?? BUNDLED_SCENARIO_REPOSITORY
+    }
   }).filter((value): value is BundledScenarioDefinition => Boolean(value))
 
   for (const id of BUNDLED_SCENARIO_IDS) {
@@ -209,26 +240,33 @@ async function readScenarioDefinitions(
     throw new Error('Bundled scenario catalog contains duplicate scenario ids')
   }
   for (const definition of definitions) {
-    await requireRegularFile(
-      scenariosPath,
-      join(scenariosPath, ...definition.indexPath.split(posix.sep)),
-      `Bundled ${definition.id} index`
-    )
+    await Promise.all([
+      requireRegularFile(
+        scenariosPath,
+        join(scenariosPath, ...definition.indexPath.split(posix.sep)),
+        `Bundled ${definition.id} index`
+      ),
+      requireRegularFile(
+        scenariosPath,
+        join(scenariosPath, ...definition.readmePath.split(posix.sep)),
+        `Bundled ${definition.id} README`
+      )
+    ])
   }
   return definitions
 }
 
 async function createCatalogEntry({
   scenario,
+  definition,
   value,
   scenarioPath,
-  version,
   previewRootPath
 }: {
   scenario: BundledScenarioId
+  definition: BundledScenarioDefinition
   value: unknown
   scenarioPath: string
-  version: string
   previewRootPath?: string
 }): Promise<TemplateCatalogPackage> {
   if (!isRecord(value)) {
@@ -265,14 +303,14 @@ async function createCatalogEntry({
 
   return {
     source: 'tylina-scenarios',
-    spec: `tylina:scenario/${scenario}/${id}@${version}`,
+    spec: `tylina:scenario/${scenario}/${id}@${definition.version}`,
     namespace: 'tylina',
     name: formatDisplayName(id),
-    version,
-    authors: ['SeaSlides contributors'],
+    version: definition.version,
+    authors: definition.authors,
     license: asString(value.license) ?? '',
     description: metadata.description,
-    repository: BUNDLED_SCENARIO_REPOSITORY,
+    repository: definition.repository,
     keywords: [id, scenario, ...metadata.keywords],
     categories: [scenario],
     disciplines: metadata.disciplines,
@@ -293,7 +331,21 @@ function createScenarioMetadata(
   keywords: string[]
   disciplines: string[]
 } {
+  const description = asString(value.description)
+  if (description) {
+    return {
+      description,
+      keywords: asStringArray(value.keywords),
+      disciplines: asStringArray(value.disciplines)
+    }
+  }
   switch (scenario) {
+    case 'academic':
+      return {
+        description: 'Academic paper workspace',
+        keywords: ['paper', 'research'],
+        disciplines: ['academic']
+      }
     case 'cv': {
       const bestFor = asStringArray(value.best_for)
       const packageName = asString(value.package) ?? asString(value.template)
@@ -333,6 +385,24 @@ function createScenarioMetadata(
         disciplines: ['design']
       }
     }
+    case 'education':
+      return {
+        description: 'Education workspace',
+        keywords: ['education'],
+        disciplines: ['education']
+      }
+    case 'longform':
+      return {
+        description: 'Long-form workspace',
+        keywords: ['longform'],
+        disciplines: []
+      }
+    case 'theorem-proof':
+      return {
+        description: 'Theorem and proof workspace',
+        keywords: ['theorem', 'proof'],
+        disciplines: ['mathematics']
+      }
   }
 }
 

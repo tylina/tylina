@@ -308,9 +308,10 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
 统一命令、Skills 和三宿主接入的当前任务集中在本文开头，协议行为见 [MCP 契约](mcp-tools.md)。
 
 - [ ] 在现有内置 catalog、共享 Typst core 和按需领域 references 上，
-      为论文、定理与证明、表格、笔记、报告和作业补齐可复用 templates 与真实 fixtures；
-      保持 Touying 当前 recipe 的 package-version fixture；
-      每项覆盖 Agent、selection、空行、失败和撤销。
+      论文、定理／证明、笔记、报告、作业和试卷已有可物化的离线多文件 scenario、
+      真实 Typst 0.15 编译变体与 Gallery 预览；继续补表格 template，
+      保持 Touying 当前 recipe 的 package-version fixture，
+      并让每项覆盖真实 Agent、selection、空行、失败和撤销。
 - [ ] 内置 Skills 稳定后，实现 user/workspace Skills 的安装、启停、更新、来源、信任、
       配置和失败恢复。
 - [ ] 为统一命令目录增加跨 include 的 compiled/exported outline 等只读能力。

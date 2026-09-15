@@ -31,9 +31,13 @@ const concurrency = readPositiveInteger(
   2
 )
 const scenarioPpi = {
+  academic: 48,
   cv: 60,
+  education: 48,
+  longform: 48,
   poster: 20,
-  'social-cover': 36
+  'social-cover': 36,
+  'theorem-proof': 48
 }
 
 const catalog = JSON.parse(await readFile(join(scenariosRootPath, 'index.json'), 'utf8'))

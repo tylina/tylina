@@ -356,6 +356,12 @@ Touying、speaker notes、动画或页数假设。它们共享 Typst core 的 wo
 选择、检查和物化真实模板。Agent 只有在模板文件进入当前 workspace、正确 entrypoint
 被选中并完成真实验证后，才能声称已经应用模板。
 
+论文、定理／证明、报告、笔记、作业和试卷另有 Tylina 自有的离线 scenario workspace；
+每项使用显式 `main.typ`，把可复用样式与 authored content 分开，并带真实 Typst 0.15
+编译回归和 Gallery 预览。教育模板从同一 canonical question source 生成 learner 与
+solution variant；source 可见性不能描述成答案保密。自有 scenario 使用独立精确版本、
+作者和仓库元数据，不能继承 SeaSlides snapshot revision 或 attribution。
+
 Selection、insertion、document 和 blank 只决定目标范围，不能扩大修改授权。
 其中 blank 只证明 current main 为空；workspace 仍可能含有已选模板 scaffold 或其它源文件。
 任何会修改非空 authored source 的任务，
