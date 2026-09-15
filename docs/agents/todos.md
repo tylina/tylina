@@ -343,7 +343,9 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       focused Arial/CJK paragraph/table fixture 已通过真实 PowerPoint PDF 对照，
       仍需扩大到 Touying、复杂 CJK、复杂公式、代码、图片与字体替换；
       native paragraph reflow 已由真实 `ParElem` Tag、line measure、自动断词和显式 linebreak 回归约束，
-      真实 PowerPoint 已验收断行、行距、justify 和 CJK 可见结果，
+      可证明的连续 fixed line 已合并为一个带 soft break 的禁止 wrap 文本框，
+      不等宽缩进行保持独立的结构回归已覆盖；
+      真实 PowerPoint 已验收断行、fixed line、行距、justify 和 CJK 可见结果，
       仍需人工验收整段改写，
       first-line indent 已有真实 compiler regression，仍需补 hanging indent/RTL；
       补齐 arrow/effect parity，

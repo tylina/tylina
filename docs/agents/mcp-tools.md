@@ -180,7 +180,8 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
   独立图片和实色矩形变成 PowerPoint object。
   Text runs 只有在 paragraph Tag 与 line frame 共同证明 ownership、measure 和 alignment 时才合并。
   同页、同样式且没有显式分行或 inline layout 的普通段落使用 native PowerPoint reflow/justify；
-  其它 text 保留 compiler line、isolated object 或有序矢量／PNG residual layer。
+  可证明属于同段且 line box 一致的显式物理分行在一个 fixed text box 内使用 soft break，
+  其它 text 保留独立 compiler line、isolated object 或有序矢量／PNG residual layer。
   工具不生成逐词 fragment，也不按 SVG、baseline 或坐标猜测段落。
   文本回退不会移除真实 Frame 中仍可证明且未裁剪的外部／页内 link overlay。
   Complex math、裁剪、旋转和复杂绘制同样保留为 residual layer。

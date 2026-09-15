@@ -1278,8 +1278,13 @@ Tag 边界负责证明段落中被 final frame 扁平化的自动断词行仍属
 Editable 模式允许 PowerPoint 对这个文本框重新断行，并直接使用 native justify；
 它优先保证段落级选择、改写和重新排版，不能宣称与 Typst 像素等价。
 Visual 模式继续承担严格视觉保真。
-显式 linebreak、跨页、indent、mixed style、RTL/bidi control 与复杂 inline content
-保留 compiler line 或 isolated object；不能为了减少对象数抹掉作者的分行。
+显式 linebreak 禁止 native reflow，但不要求每个物理行成为独立对象。
+同一 `paragraphId` 的连续 line 只有在 line index 连续、横向范围相同、alignment 兼容，
+且 compiler baseline 给出一致正行距时，才合进一个禁止 wrap 的固定文本框；
+后续行使用 native soft break，exact line spacing 仍由 compiler baseline 提供。
+这个合并不能用 baseline 证明 ownership，也不能跨越 paint layer。
+跨页、indent、mixed style、RTL/bidi control、复杂 inline content 与任一不兼容的 line
+保留独立 compiler line 或 isolated object；不能为了减少对象数抹掉作者的分行。
 portable core 不得按 SVG、baseline、间距或 table 几何恢复段落，
 也不得通过逐词 fragment 或空白尾行伪造 justified layout。
 独立、未裁剪和未变换的 PNG/JPEG/GIF 保留原始 bytes；其它安全独立图片由 Rust frame renderer
@@ -1293,6 +1298,8 @@ compiler-owned 的连续 paint order。
 对 compiler-positioned text 使用固定 box、零 margin、禁止 autofit，
 并按真实 baseline 补偿 PowerPoint 的 text-body 顶部度量；
 native paragraph 额外启用 wrap、alignment 和经过一致性验证的 exact line spacing；
+fixed-line paragraph 禁止 wrap，并使用 native soft break 与经过一致性验证的 exact line spacing；
+archive pass 把 PptxGenJS 按 run 重复生成的 paragraph properties 归一成每个 paragraph 一个 `a:pPr`；
 并只把 SVG geometry、paint 与 paint order 转成 DrawingML；
 它不恢复 paragraph、table、math 或 source semantic。无法证明等价的 clip、filter、paint 或 element
 按原 SVG 绘制顺序保留为具名 residual layer。Web Worker 用 Rust/WASM `resvg` 从每个 residual SVG

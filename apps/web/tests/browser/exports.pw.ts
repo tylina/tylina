@@ -103,7 +103,11 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
     '',
     '#set text(font: "Noto Sans CJK SC", size: 11pt)',
     '#set par(justify: true)',
-    '科研写作也需要整段可编辑，并由 PowerPoint 原生重排；编译器负责证明段落归属与可用宽度。'
+    '科研写作也需要整段可编辑，并由 PowerPoint 原生重排；编译器负责证明段落归属与可用宽度。',
+    '',
+    '#set par(justify: false)',
+    'First semantic line \\',
+    'Second semantic line'
   ].join('\n')
   await openSource(page, source)
   await webMenuAction(page, 'File', 'Export Tool…')
@@ -154,6 +158,9 @@ test('the Web runtime creates visual and compiler-backed editable PPTX files in 
   )
   expect(secondSlide.match(/科研写作也需要整段可编辑/gu)).toHaveLength(1)
   expect(secondSlide).toContain('<a:pPr algn="just"')
+  expect(secondSlide).toContain('<a:t>First semantic line</a:t>')
+  expect(secondSlide).toContain('<a:t>Second semantic line</a:t>')
+  expect(secondSlide).toContain('<a:br/>')
   expect(strFromU8(editableFiles['ppt/slides/_rels/slide1.xml.rels']))
     .toContain('Target="slide2.xml"')
   expect(strFromU8(editableFiles['ppt/slides/_rels/slide2.xml.rels']))

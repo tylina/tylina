@@ -221,7 +221,9 @@ Tylina 只把 fork 的几何转换与 OOXML writer 作为 isolated export core�
 仍只来自真实 compiled frame、Typst AST/span 或 introspector。
 Tylina 的 text runs 携带 compiler-owned line/native paragraph box 或明确 isolated 标记。
 Native paragraph 只由真实 `ParElem` Tag、retained line measure 和一致样式共同建立，
-并允许 PowerPoint 原生 reflow/justify；显式分行和复杂 inline content 仍保留 line object。
+并允许 PowerPoint 原生 reflow/justify。
+显式分行只有在 compiler-owned paragraph identity、line order、bounds、alignment 和 spacing
+全部一致时，才在一个禁止 wrap 的文本框内用 soft break 保留；其它 line 仍是独立 object。
 Portable core 不得使用上游的 SVG、baseline、间距或 paragraph geometry 启发式合并，
 也不得生成逐词 fragment。
 复杂内容保留为按 compiled frame 顺序分段、且段内按原 SVG paint order 排列的

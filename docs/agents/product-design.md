@@ -1032,8 +1032,11 @@ justify 直接取真实 `ParElem` 设置，不能从偶然保留的末行 alignm
 wrap 和一致的 compiled line spacing 交给 PowerPoint 原生段落能力。
 Editable 因此优先保证整段选择和改写，允许字体度量与重新断行产生合理视觉差异；
 需要像素保真时选择 Visual。
-Table cell、显式 inline spacing、显式分行、跨页、mixed style、RTL/bidi 与复杂 inline content
-保持 compiler line 或 isolated object；不能拆成逐词文本框，也不能抹掉作者分行。
+显式分行不参与 reflow；同段的连续 compiler line 只有在 line index、横向范围、alignment
+和 baseline spacing 全部一致时，才放进一个禁止 wrap 的文本框，并用 native soft break 保留作者分行。
+Table cell、显式 inline spacing、跨页、mixed style、RTL/bidi 与复杂 inline content，
+以及任何不满足上述条件的物理行，保持独立 compiler line 或 isolated object；
+不能拆成逐词文本框，也不能抹掉作者分行。
 所有路径都不能回落到 SVG 坐标、baseline 或间距猜测段落。
 URL 与可解析的页内跳转作为透明可点击区域；
 即使相关 text 保留为视觉 fallback，可证明且未裁剪的链接热区仍保留。

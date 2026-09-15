@@ -71,6 +71,10 @@ is deliberately long enough to exercise justified and final lines without geomet
 #v(30pt)
 Left#h(36pt)Right
 
+#v(30pt)
+First semantic line \
+Second semantic line
+
 #pagebreak()
 #set text(font: "Arial Unicode MS", lang: "zh", size: 24pt)
 #set par(justify: true, leading: 10pt)

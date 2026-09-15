@@ -34,7 +34,8 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
   paragraph Tag 与仍保留的 compiler line frame
   共同提供可证明的 line ownership、完整横向范围和 alignment；
   同页、同样式、没有显式分行或 inline layout 的普通段落使用 native PowerPoint reflow/justify，
-  其它内容保留 compiler line、isolated object 或 residual vector；
+  可证明属于同段且 line box 一致的显式物理分行在一个固定文本框内使用 soft break，
+  其它内容保留独立 compiler line、isolated object 或 residual vector；
   不生成逐词 fragment，也不使用 SVG、baseline／间距规则合并 table cell；
   typ2pptx portable core 在 Web/Electron/Node 共用 DrawingML、OOXML 与 SVG paint-order conversion，
   compiled frame 的提取对象和 residual SVG segment 也保留交错绘制顺序；
