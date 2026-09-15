@@ -7,11 +7,9 @@ import * as monaco from 'monaco-editor/esm/vs/editor/editor.api.js'
 
 import {
   applyRenderedSvgPages,
-  applyDocumentTargetMoveIntent,
   applySelectedRenderedPositions,
   applySelectedRenderedSelectionBoxes,
   applySelectedSourceRange,
-  createDocumentTargetMoveIntent,
   createInitialEditorState,
   createSelectedWorkspaceSourceText,
   markEditorCompileFailed,
@@ -28,6 +26,10 @@ import {
 } from '../../src/source-lens/use-source-lens-controller'
 
 import { createSourceRangeForOffsets } from './model/helpers'
+import {
+  createInvisibleTargetState,
+  createProviderCoarseTargetState
+} from './controller-target-state'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT =
   true
@@ -519,7 +521,8 @@ describe('source lens controller finish lifecycle', () => {
     const initialState = createInvisibleTargetState(
       source,
       source.indexOf('#set'),
-      source.indexOf('\nBeta')
+      source.indexOf('\nBeta'),
+      pages
     )
     const resolveExit = vi.fn<SourceLensExitTargetResolver>()
     exitResolver = resolveExit
@@ -545,7 +548,7 @@ describe('source lens controller finish lifecycle', () => {
   test('creates a line below when Escape leaves an invisible-source lens at source end', async () => {
     const source = 'Alpha\n#set text(size: 12pt)'
     const start = source.indexOf('#set')
-    const initialState = createInvisibleTargetState(source, start, source.length)
+    const initialState = createInvisibleTargetState(source, start, source.length, pages)
     const resolveExit = vi.fn<SourceLensExitTargetResolver>()
     exitResolver = resolveExit
     await renderHarness(initialState)
@@ -566,7 +569,8 @@ describe('source lens controller finish lifecycle', () => {
     const initialState = createProviderCoarseTargetState(
       source,
       start,
-      start + '<coarse>'.length
+      start + '<coarse>'.length,
+      pages
     )
     const resolveExit = vi.fn<SourceLensExitTargetResolver>(
       (_direction, _granularity, onSettled) => {
@@ -611,7 +615,7 @@ describe('source lens controller finish lifecycle', () => {
   test('redirects an automatic Prefix-owned document target away from Lens', async () => {
     const source = '#set text(size: 12pt)\n\nBody\n'
     const end = source.indexOf('\n\n')
-    const initialState = createInvisibleTargetState(source, 0, end)
+    const initialState = createInvisibleTargetState(source, 0, end, pages)
     openDocumentPreambleForSourceEdit = vi.fn(() => true)
 
     await renderHarness(initialState)
@@ -896,63 +900,6 @@ function createCodeCaretState(source: string, offset: number): EditorState {
     applySelectedSourceRange(rendered, createSourceRangeForOffsets(rendered, offset)),
     [{ pageIndex: 0, x: 72, y: 100, height: 16, kind: 'text' }]
   )
-}
-
-function createInvisibleTargetState(
-  source: string,
-  start: number,
-  end: number
-): EditorState {
-  const rendered = applyRenderedSvgPages(createInitialEditorState(source), pages)
-  const candidateRange = createSourceRangeForOffsets(rendered, start)
-  const selected = applySelectedRenderedPositions(
-    applySelectedSourceRange(rendered, candidateRange),
-    [{ pageIndex: 0, x: 72, y: 100, height: 16, kind: 'text' }]
-  )
-  const targeted = applyDocumentTargetMoveIntent(
-    selected,
-    createDocumentTargetMoveIntent({
-      candidateRange,
-      direction: 'right',
-      target: {
-        kind: 'invisibleSource',
-        range: createSourceRangeForOffsets(rendered, start, end)
-      }
-    })
-  )
-  if (!targeted) {
-    throw new Error('Expected invisible source target state')
-  }
-  return targeted
-}
-
-function createProviderCoarseTargetState(
-  source: string,
-  start: number,
-  end: number
-): EditorState {
-  const rendered = applyRenderedSvgPages(createInitialEditorState(source), pages)
-  const candidateRange = createSourceRangeForOffsets(rendered, start)
-  const selected = applySelectedRenderedPositions(
-    applySelectedSourceRange(rendered, candidateRange),
-    [{ pageIndex: 0, x: 72, y: 100, height: 16, kind: 'text' }]
-  )
-  const targeted = applyDocumentTargetMoveIntent(
-    selected,
-    createDocumentTargetMoveIntent({
-      candidateRange,
-      direction: 'right',
-      target: {
-        kind: 'providerCoarse',
-        range: createSourceRangeForOffsets(rendered, start, end),
-        openEnded: true
-      }
-    })
-  )
-  if (!targeted) {
-    throw new Error('Expected provider-coarse target state')
-  }
-  return targeted
 }
 
 function createMathDraft(state: EditorState, source: string): SourceLensDraft {
