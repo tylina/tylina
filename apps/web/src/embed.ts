@@ -74,7 +74,15 @@ async function openWorkspace(workspace: EmbeddedWorkspace, revision?: string) {
   database = nextDatabase
   toolbar.hidden = config!.toolbar === false
   if (!toolbar.hidden) disposers.push(mountToolbar(toolbar, next, report))
-  disposers.push(next.lifecycle.subscribeWorkspace(() => peer!.emit('change')))
+  disposers.push(next.lifecycle.subscribeWorkspace((workspace) => {
+    const relative = (path: string | null): string | null => path === null
+      ? null
+      : createWorkspacePathRelative({ rootPath: initial.workspace.rootPath, path })
+    peer!.emit('change', {
+      mainFile: relative(workspace.mainFilePath),
+      activeFile: relative(workspace.activeSourceFilePath)
+    })
+  }))
   disposers.push(next.lifecycle.subscribe(() => {
     if (persistenceFailure && next.lifecycle.isReady() && !next.lifecycle.hasPendingChanges()) {
       notice.hidden = true

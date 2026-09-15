@@ -70,7 +70,10 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
           },
           event(method, params) {
             try {
-              if (method === 'change') options.onChange?.()
+              if (method === 'change') {
+                const selection = readEmbeddedWorkspaceSelection(params)
+                options.onChange?.(selection)
+              }
               else if (method === 'error') report(new Error(String(params)))
             } catch (error) { report(error) }
           },
@@ -103,4 +106,24 @@ export async function createTylinaEditor(container: HTMLElement, options: Embedd
       dispose
     }
   } catch (error) { dispose(); throw error }
+}
+
+function readEmbeddedWorkspaceSelection(
+  value: unknown
+): Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'> | undefined {
+  if (value === undefined) return undefined
+  if (!value || typeof value !== 'object') {
+    throw new Error('Invalid embedded workspace selection')
+  }
+  const selection = value as { mainFile?: unknown; activeFile?: unknown }
+  if (
+    selection.mainFile !== null && typeof selection.mainFile !== 'string' ||
+    selection.activeFile !== null && typeof selection.activeFile !== 'string'
+  ) {
+    throw new Error('Invalid embedded workspace selection')
+  }
+  return {
+    mainFile: selection.mainFile,
+    activeFile: selection.activeFile
+  } as Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>
 }

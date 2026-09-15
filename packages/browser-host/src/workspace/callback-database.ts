@@ -3,7 +3,7 @@ import type { GitObject, GitRepositoryState } from '@tylina/repository'
 import type { WorkspaceAddressRecord } from '@tylina/editor-host/workspace-address'
 import type { PersistedWorkspaceRecord, WorkspaceSessionSaveRequest } from '@tylina/editor-host/workspace-persistence'
 import type { BrowserWorkspaceDatabase } from './database'
-import { requireWorkspacePath, validateWorkspace } from './model'
+import { conflictingPaths, requireWorkspacePath, validateWorkspace } from './model'
 import type { EmbeddedWorkspaceRevision, EmbeddedWorkspaceSaveResult, EmbeddedWorkspaceRemovals } from '@tylina/editor-host/embedded-workspace'
 import { addFiles, WORKSPACE_SIZE_LIMIT, WORKSPACE_FILE_LIMIT } from './bytes'
 import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
@@ -107,6 +107,10 @@ export function createCallbackWorkspaceDatabase(initial: {
         requireRoot(snapshot.rootPath)
         validateWorkspace(snapshot)
         const before = structuredClone(workspace)
+        // EmbeddedWorkspace carries host-owned project bytes and selection, but not
+        // the editor-owned document navigation policy. An external refresh must not
+        // erase that policy and provoke a metadata-only session write back to the host.
+        snapshot.documentFileNavigationPolicy ??= workspace.documentFileNavigationPolicy
         snapshot.diskRevision = crypto.randomUUID()
         workspace = snapshot
         for (const path of snapshot.folders ?? []) removedDirectories.delete(path)
@@ -140,8 +144,12 @@ export function createCallbackWorkspaceDatabase(initial: {
           async readSession() { return structuredClone(nextSession) },
           writeSession(next) { requireRoot(next.currentWorkspace.workspaceRootPath); nextSession = structuredClone(next) }
         })
+        const hostWorkspaceChanged = written && hasHostWorkspaceChanged(
+          workspace,
+          nextWorkspace
+        )
         let nextRevision = revision
-        if (written) {
+        if (hostWorkspaceChanged) {
           const paths = (record: PersistedWorkspaceRecord) => new Set([
             ...record.filePaths ?? [], ...Object.keys(record.files), ...Object.keys(record.resources)
           ])
@@ -161,7 +169,7 @@ export function createCallbackWorkspaceDatabase(initial: {
         git = nextGit
         objects = nextObjects
         address = nextAddress
-        if (written) {
+        if (hostWorkspaceChanged) {
           const retained = new Set(nextWorkspace.filePaths)
           for (const path of workspace.filePaths ?? []) if (!retained.has(path)) materialized.add(path)
           const folders = new Set(nextWorkspace.folders)
@@ -178,4 +186,27 @@ export function createCallbackWorkspaceDatabase(initial: {
     },
     close() { closed = true }
   }
+}
+
+/** Selection, editor navigation and diskRevision stay inside the embedding session. */
+function hasHostWorkspaceChanged(
+  before: PersistedWorkspaceRecord,
+  after: PersistedWorkspaceRecord
+): boolean {
+  return (
+    conflictingPaths(before, after).length > 0 ||
+    !equalWorkspaceEntryModes(before.entryModes, after.entryModes) ||
+    !equalPathSets(before.folders, after.folders) ||
+    !equalPathSets(before.filePaths, after.filePaths)
+  )
+}
+
+function equalPathSets(
+  left: readonly string[] | undefined,
+  right: readonly string[] | undefined
+): boolean {
+  const leftSet = new Set(left)
+  const rightSet = new Set(right)
+  return leftSet.size === rightSet.size &&
+    [...leftSet].every((path) => rightSet.has(path))
 }

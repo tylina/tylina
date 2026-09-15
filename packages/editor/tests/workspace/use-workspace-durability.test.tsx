@@ -114,6 +114,53 @@ describe('workspace durability', () => {
     expect(baseline.current.files['/workspace/main.typ'].contents).toBe('After')
   })
 
+  test('does not replay a pending autosave after an explicit save advances the baseline', async () => {
+    vi.useFakeTimers()
+    const before = createWorkspace('Before')
+    const edited = createWorkspace('Edited')
+    const baseline = { current: before }
+    let resolveSave: ((value: { status: 'saved'; workspace: PersistedWorkspaceRecord }) => void) | undefined
+    let requestedWorkspace: PersistedWorkspaceRecord | undefined
+    const saveWorkspace = vi.fn((request) => {
+      requestedWorkspace = request.workspace
+      return new Promise<{ status: 'saved'; workspace: PersistedWorkspaceRecord }>((resolve) => {
+        resolveSave = resolve
+      })
+    })
+    const writeQueue = createWorkspaceWriteQueue()
+    let controller: WorkspaceDurabilityController
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+    function Harness() {
+      controller = useWorkspaceDurability({
+        api: { saveWorkspace } as unknown as WorkspacePersistenceApi,
+        enabled: true,
+        workspace: edited,
+        getCurrentWorkspace: () => edited,
+        activeRecentEntryKind: 'file',
+        recentEntry: createRecentEntry(),
+        diskWorkspaceRef: baseline,
+        writeQueue,
+        onSaveAsSuccess() {},
+        onMainFileRestored() {}
+      })
+      return null
+    }
+    await act(async () => root.render(<Harness />))
+    let explicitSave: Promise<boolean>
+    await act(async () => {
+      explicitSave = controller!.persistCurrent()
+      await Promise.resolve()
+      await vi.advanceTimersByTimeAsync(500)
+      expect(saveWorkspace).toHaveBeenCalledOnce()
+      resolveSave?.({ status: 'saved', workspace: requestedWorkspace! })
+      expect(await explicitSave).toBe(true)
+      await writeQueue.waitForIdle()
+    })
+    expect(saveWorkspace).toHaveBeenCalledOnce()
+    expect(baseline.current.files['/workspace/main.typ'].contents).toBe('Edited')
+  })
+
   test('clears a failed Draft save only after canonical contents are saved in the current workspace', async () => {
     const draft = createWorkspace('Current draft', undefined, '/drafts/current')
     const controllerRef: { current: WorkspaceDurabilityController | null } = { current: null }

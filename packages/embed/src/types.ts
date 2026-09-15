@@ -30,8 +30,8 @@ export interface EmbeddingOptions {
   /** Host-backed reads for compiler dependencies and explicitly opened files. */
   fileSystem?: EmbeddedFileReader
   onSave(workspace: EmbeddedWorkspace, context: { signal: AbortSignal; revision?: string; removals: EmbeddedWorkspaceRemovals }): Promise<EmbeddedWorkspaceSaveResult | void>
-  /** Fresh source/resource snapshots are available through getWorkspace(). */
-  onChange?(): void
+  /** Fresh snapshots are available through getWorkspace(); selection is supplied without cloning document bytes. */
+  onChange?(selection?: Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>): void
   onError?(error: Error): void
   /** The host owns the Agent UI. Opening it does not send a prompt or start inference. */
   onOpenAgent?(): void | Promise<void>

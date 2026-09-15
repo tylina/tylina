@@ -3,6 +3,7 @@ import { createTylinaEditor, type EmbeddedWorkspace, type TylinaEditor } from '.
 const editors: TylinaEditor[] = []
 export const saves: EmbeddedWorkspace[][] = [[], []]
 export const changes = [0, 0]
+export const selections: Array<Array<Pick<EmbeddedWorkspace, 'mainFile' | 'activeFile'>>> = [[], []]
 export const errors: string[] = []
 export let agentOpens = 0
 let failAgentOpen = false
@@ -32,7 +33,10 @@ export async function mountEditors(useVersions = false, hostAgent = false) {
         saves[index].push(workspace)
         if (versioned) { revisions[index] = crypto.randomUUID(); return { revision: revisions[index] } }
       },
-      onChange: () => { changes[index]++ },
+      onChange: (selection) => {
+        changes[index]++
+        if (selection) selections[index].push(selection)
+      },
       onError: (error) => errors.push(error.message)
     }))
   }
@@ -58,3 +62,4 @@ export async function refresh(index: number, workspace: EmbeddedWorkspace) {
   revisions[index] = crypto.randomUUID()
   await editors[index].refreshWorkspace(workspace, { expectedRevision, revision: revisions[index] })
 }
+export function latestSelection(index: number) { return selections[index].at(-1) }

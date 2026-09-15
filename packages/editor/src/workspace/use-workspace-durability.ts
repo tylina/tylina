@@ -146,7 +146,10 @@ export function useWorkspaceDurability({
     return conflicts
   }, [diskWorkspaceRef, updateBaseline])
 
-  const saveExternal = useCallback((snapshot: PersistedWorkspaceRecord): Promise<boolean> => {
+  const saveExternal = useCallback((
+    snapshot: PersistedWorkspaceRecord,
+    { onlyIfDirty = false }: { onlyIfDirty?: boolean } = {}
+  ): Promise<boolean> => {
     if (!api) return Promise.resolve(false)
     const isCurrent = captureWorkspaceLifetime(snapshot.rootPath)
     return writeQueue.run(async () => {
@@ -161,8 +164,19 @@ export function useWorkspaceDurability({
       if (!baseline || baseline.rootPath !== snapshot.rootPath) {
         return false
       }
+      // A save can wait behind another explicit or automatic write. Coalesce at
+      // execution time so an admitted newer edit is never replaced by its queued snapshot.
+      const current = getCurrentWorkspaceRef.current()
+      if (current.rootPath !== snapshot.rootPath) return false
+      if (onlyIfDirty && !isWorkspaceContentDirty({ current, baseline })) {
+        if (issueRef.current?.kind === 'error') {
+          issueRef.current = null
+          setIssue(null)
+        }
+        return true
+      }
       try {
-        const workspaceToSave = createWorkspaceSaveRecord(snapshot)
+        const workspaceToSave = createWorkspaceSaveRecord(current)
         const baselineToSave = createWorkspaceSaveRecord(baseline)
         const result = await api.saveWorkspace({
           workspace: workspaceToSave,
@@ -512,7 +526,14 @@ export function useWorkspaceDurability({
     workspace: api && enabled && !isDraft && !issue &&
       diskWorkspaceRef.current && isWorkspaceContentDirty({ current: workspace, baseline: diskWorkspaceRef.current })
       ? workspace : null,
-    save: saveExternal
+    save: (pendingWorkspace) => saveExternal(pendingWorkspace, {
+      onlyIfDirty: true
+    }),
+    resolvePendingWorkspace: () => {
+      if (!api || !enabled || activeRecentEntryKindRef.current === 'untitled' || issueRef.current) return null
+      const current = getCurrentWorkspaceRef.current()
+      return isWorkspaceContentDirty({ current, baseline: diskWorkspaceRef.current }) ? current : null
+    }
   })
 
   return {

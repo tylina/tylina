@@ -43,6 +43,9 @@ test('two real embeddings isolate edits, styles, bytes, host persistence, failur
   await page.keyboard.insertText('独立。')
 
   await expect.poll(() => page.evaluate(async (url) => (await import(/* @vite-ignore */ url)).main(0), driver)).toContain('独立。')
+  await expect.poll(() => page.evaluate(async (url) =>
+    (await import(/* @vite-ignore */ url)).latestSelection(0), driver))
+    .toEqual({ mainFile: '中文 #? %25.typ', activeFile: '中文 #? %25.typ' })
   expect(await page.evaluate(async (url) => (await import(/* @vite-ignore */ url)).main(1), driver)).toBe('Second workspace.')
   expect(await page.evaluate(async (url) => (await import(/* @vite-ignore */ url)).save(0), driver)).toBe(true)
   expect(await page.evaluate(async (url) => (await import(/* @vite-ignore */ url)).bytes(0), driver)).toEqual([...Buffer.from('Binary identity.')])

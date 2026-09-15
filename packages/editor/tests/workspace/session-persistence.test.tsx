@@ -272,6 +272,77 @@ describe('workspace disk baseline initialization', () => {
 
     expect(diskWorkspaceRef.current).toBe(workspace)
   })
+
+  test('reads the latest Draft only when a queued session save begins', async () => {
+    const before = createDraftRecord()
+    const latest = {
+      ...before,
+      files: {
+        [before.mainFilePath!]: {
+          path: before.mainFilePath!,
+          contents: '= Latest Draft\n'
+        }
+      }
+    }
+    const beforeState = createInitialEditorState('')
+    beforeState.workspace = {
+      ...beforeState.workspace,
+      rootPath: before.rootPath,
+      mainFilePath: before.mainFilePath!,
+      files: before.files
+    }
+    beforeState.activeSourceFilePath = before.activeSourceFilePath!
+    const latestState = {
+      ...beforeState,
+      workspace: {
+        ...beforeState.workspace,
+        files: latest.files
+      }
+    }
+    const editorStateRef = { current: beforeState }
+    const saveSession = vi.fn().mockResolvedValue({ status: 'metadata-only' })
+    const api = { saveSession } as unknown as WorkspacePersistenceApi
+    const writeQueue = createWorkspaceWriteQueue()
+    let releaseQueue: (() => void) | undefined
+    void writeQueue.run(() => new Promise<void>((resolve) => {
+      releaseQueue = resolve
+    }))
+    const root = createRoot(document.createElement('div'))
+    roots.push(root)
+    let persistNow: ReturnType<typeof usePersistWorkspaceSession> | null = null
+
+    function Harness(): null {
+      persistNow = usePersistWorkspaceSession({
+        api,
+        enabled: true,
+        editorStateRef,
+        browsingWorkspaceRef: React.useRef(null),
+        diskWorkspaceRef: React.useRef(before),
+        writeQueue,
+        canPersistDraftContents: () => true,
+        workspaceRecentEntriesRef: React.useRef([createDraftRecentEntry()]),
+        workspaceFolderPathsRef: React.useRef([]),
+        removedRecentEntryIdsRef: React.useRef(new Set()),
+        sidebarCollapsed: false,
+        changeToken: beforeState.workspace
+      })
+      return null
+    }
+
+    await act(async () => root.render(<Harness />))
+    let pending: ReturnType<ReturnType<typeof usePersistWorkspaceSession>> | undefined
+    await act(async () => {
+      pending = persistNow?.()
+      await Promise.resolve()
+      editorStateRef.current = latestState
+      releaseQueue?.()
+      await pending
+    })
+
+    expect(saveSession).toHaveBeenCalledWith(expect.objectContaining({
+      draftWorkspace: expect.objectContaining({ files: latest.files })
+    }))
+  })
 })
 
 function createDraftRecord(): PersistedWorkspaceRecord {

@@ -28,6 +28,64 @@ describe('versioned host workspace refresh', () => {
     await expect(database.refresh(next, { expectedRevision: 'external', revision: 'closed' })).rejects.toThrow('disposed')
   })
 
+  it('retains editor-owned navigation metadata across a host byte refresh', async () => {
+    const initial = readEmbeddedWorkspace(input())
+    initial.workspace.documentFileNavigationPolicy = {
+      focusFilePath: initial.workspace.mainFilePath,
+      visibilityOverrides: {
+        [initial.workspace.mainFilePath!]: 'visible'
+      }
+    }
+    const onSave = vi.fn(async () => ({ revision: 'saved' }))
+    const database = createCallbackWorkspaceDatabase({
+      ...initial,
+      revision: 'opened',
+      onSave
+    })
+    const external = readEmbeddedWorkspace(
+      input('External bytes.\r\n'),
+      initial.workspace.rootPath
+    ).workspace
+
+    await database.refresh(external, {
+      expectedRevision: 'opened',
+      revision: 'external'
+    })
+
+    expect((await database.readWorkspace(initial.workspace.rootPath))
+      ?.documentFileNavigationPolicy).toEqual(
+      initial.workspace.documentFileNavigationPolicy
+    )
+    expect(onSave).not.toHaveBeenCalled()
+    database.close()
+  })
+
+  it('keeps navigation-only writes local to the embedding revision', async () => {
+    const { database, record, read, initial, onSave } = setup()
+    await database.transaction(async (store) => {
+      const current = (await store.readWorkspace(initial.workspace.rootPath))!
+      store.writeWorkspace({
+        ...current,
+        diskRevision: 'editor-only',
+        documentFileNavigationPolicy: {
+          focusFilePath: current.mainFilePath,
+          visibilityOverrides: {}
+        }
+      })
+    })
+
+    expect(onSave).not.toHaveBeenCalled()
+    expect((await read())?.documentFileNavigationPolicy).toBeDefined()
+    await database.refresh(record('External after navigation.'), {
+      expectedRevision: 'opened',
+      revision: 'external'
+    })
+    expect(Object.values((await read())!.files)[0].contents)
+      .toBe('External after navigation.')
+    expect(onSave).not.toHaveBeenCalled()
+    database.close()
+  })
+
   it('serializes external admission after an acknowledged save and rejects an obsolete snapshot', async () => {
     let acknowledge!: () => void
     const pending = new Promise<void>((resolve) => { acknowledge = resolve })
@@ -62,7 +120,11 @@ describe('versioned host workspace refresh', () => {
     await expect(unversioned.refresh(initial.workspace, { expectedRevision: 'opened', revision: 'external' })).rejects.toThrow('versioned')
     unversioned.close()
     const versioned = createCallbackWorkspaceDatabase({ ...initial, revision: 'opened', async onSave() {} })
-    await expect(versioned.transaction(async (store) => store.writeWorkspace(initial.workspace))).rejects.toThrow('revision')
+    await expect(versioned.transaction(async (store) => {
+      const changed = structuredClone(initial.workspace)
+      changed.files[changed.mainFilePath!].contents = 'Changed.'
+      store.writeWorkspace(changed)
+    })).rejects.toThrow('revision')
     const invalid = { ...initial.workspace, mainFilePath: initial.workspace.rootPath + '/missing.typ' }
     await expect(versioned.refresh(invalid, { expectedRevision: 'opened', revision: 'external' })).rejects.toThrow()
     await expect(versioned.refresh(initial.workspace, { expectedRevision: 'opened', revision: 'opened' })).rejects.toThrow('revision')

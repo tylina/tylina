@@ -171,37 +171,40 @@ export function usePersistWorkspaceSession({
     if (!api || !enabled) {
       return Promise.resolve({ status: 'metadata-only' })
     }
-    const browsingWorkspace = browsingWorkspaceRef.current
-    const session = browsingWorkspace?.mainFilePath === null
-      ? createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord({
-          record: browsingWorkspace,
-          sidebarCollapsed,
-          mode: editorStateRef.current.mode === 'split' ? 'split' : 'document',
-          recentEntries: workspaceRecentEntriesRef.current
-        })
-      : createPersistedWorkspaceSessionFromEditorState({
-          state: editorStateRef.current,
-          sidebarCollapsed,
-          recentEntries: workspaceRecentEntriesRef.current,
-          folders: workspaceFolderPathsRef.current
-        })
-    const filteredSession = {
-      ...session,
-      recentEntries: filterPersistedRecentEntriesByRemovedIds(
-        session.recentEntries,
-        removedRecentEntryIdsRef.current
-      )
-    }
-    const request = createWorkspaceSessionSaveRequest(
-      filteredSession,
-      diskWorkspaceRef.current,
-      {
-        includeDraftContents: canPersistDraftContents(
-          filteredSession.currentWorkspaceRootPath
+    return writeQueue.run(async () => {
+      // A delayed session save can wait behind an explicit source write. Read
+      // the synchronous owners only once the operation reaches the queue so a
+      // superseded Draft snapshot or selection can never be replayed.
+      const browsingWorkspace = browsingWorkspaceRef.current
+      const session = browsingWorkspace?.mainFilePath === null
+        ? createPersistedWorkspaceSessionFromBrowsingWorkspaceRecord({
+            record: browsingWorkspace,
+            sidebarCollapsed,
+            mode: editorStateRef.current.mode === 'split' ? 'split' : 'document',
+            recentEntries: workspaceRecentEntriesRef.current
+          })
+        : createPersistedWorkspaceSessionFromEditorState({
+            state: editorStateRef.current,
+            sidebarCollapsed,
+            recentEntries: workspaceRecentEntriesRef.current,
+            folders: workspaceFolderPathsRef.current
+          })
+      const filteredSession = {
+        ...session,
+        recentEntries: filterPersistedRecentEntriesByRemovedIds(
+          session.recentEntries,
+          removedRecentEntryIdsRef.current
         )
       }
-    )
-    return writeQueue.run(async () => {
+      const request = createWorkspaceSessionSaveRequest(
+        filteredSession,
+        diskWorkspaceRef.current,
+        {
+          includeDraftContents: canPersistDraftContents(
+            filteredSession.currentWorkspaceRootPath
+          )
+        }
+      )
       const result = await api.saveSession(request)
       if (result.status !== 'saved') return result
       const activeRootPath =
