@@ -132,7 +132,11 @@ export function safeOfficeLinkTarget(
   }
   try {
     const url = new URL(value)
-    if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) return null
+    if (
+      !['http:', 'https:', 'mailto:'].includes(url.protocol) ||
+      url.username ||
+      url.password
+    ) return null
     return url.toString().replaceAll('(', '%28').replaceAll(')', '%29')
   } catch {
     return null

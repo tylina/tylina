@@ -18,6 +18,23 @@ export function normalizeInlineText(value: string): string {
     .join(' ')
 }
 
+export function markdownInlineCode(value: string): string {
+  let longestRun = 0
+  let currentRun = 0
+  for (const character of value) {
+    if (character === '`') {
+      currentRun += 1
+      longestRun = Math.max(longestRun, currentRun)
+    } else {
+      currentRun = 0
+    }
+  }
+  const fence = '`'.repeat(longestRun + 1)
+  return longestRun === 0
+    ? `${fence}${value}${fence}`
+    : `${fence} ${value} ${fence}`
+}
+
 export interface MarkdownTableLinkCell {
   text: string
   href: string

@@ -13,6 +13,7 @@ import {
 import {
   escapeMarkdownInline,
   finalizeMarkdown,
+  markdownInlineCode,
   markdownTable,
   normalizeInlineText,
   type MarkdownTableCell
@@ -58,7 +59,10 @@ export function ingestXlsx(archive: OfficeArchive): XlsxIngestion {
     blocks.push(`## ${escapeMarkdownInline(name)}`)
     if (converted.table) blocks.push(converted.table)
     if (converted.formulas.length > 0) {
-      blocks.push(`### Formulas\n\n${converted.formulas.map((formula) => `- \`${formula}\``).join('\n')}`)
+      blocks.push(
+        `### Formulas\n\n${converted.formulas.map((formula) =>
+          `- ${markdownInlineCode(formula)}`).join('\n')}`
+      )
     }
     warnings.push(...converted.warnings)
   })

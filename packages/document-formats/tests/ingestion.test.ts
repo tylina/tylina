@@ -10,6 +10,7 @@ describe('portable source document ingestion', () => {
       '[Content_Types].xml': contentTypes('word/document.xml'),
       'word/_rels/document.xml.rels': relationships([
         ['rIdLink', 'hyperlink', 'https://example.com/project', true],
+        ['rIdCredentialLink', 'hyperlink', 'https://user:secret@example.com/private', true],
         ['rIdFootnotes', 'footnotes', 'footnotes.xml']
       ]),
       'word/document.xml': `<?xml version="1.0"?>
@@ -20,6 +21,7 @@ describe('portable source document ingestion', () => {
             <w:p><w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>Research Plan</w:t></w:r></w:p>
             <w:p><w:r><w:t>Evidence before claims.</w:t></w:r></w:p>
             <w:p><w:hyperlink r:id="rIdLink"><w:r><w:t>Project</w:t></w:r></w:hyperlink></w:p>
+            <w:p><w:hyperlink r:id="rIdCredentialLink"><w:r><w:t>Private link</w:t></w:r></w:hyperlink></w:p>
             <w:p><w:r><w:instrText>HYPERLINK "https://field.invalid"</w:instrText></w:r><w:r><w:t>Visible field</w:t></w:r></w:p>
             <m:oMath><m:r><m:t>x + 1</m:t></m:r></m:oMath>
             <w:tbl>
@@ -35,6 +37,8 @@ describe('portable source document ingestion', () => {
     expect(result.markdown).toContain('# Research Plan')
     expect(result.markdown).toContain('Evidence before claims.')
     expect(result.markdown).toContain('[Project](https://example.com/project)')
+    expect(result.markdown).toContain('Private link')
+    expect(result.markdown).not.toContain('user:secret')
     expect(result.markdown).toContain('Visible field')
     expect(result.markdown).not.toContain('field.invalid')
     expect(result.markdown).toContain('| Source | Status |')
@@ -111,7 +115,7 @@ describe('portable source document ingestion', () => {
           xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
           <sheetData>
             <row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row>
-            <row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><f>9/10</f><v>0.9</v></c></row>
+            <row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><f>IF(A2="&#96;",9/10,0)</f><v>0.9</v></c></row>
           </sheetData>
           <hyperlinks><hyperlink ref="A2" r:id="rIdLink"/></hyperlinks>
         </worksheet>`
@@ -122,7 +126,7 @@ describe('portable source document ingestion', () => {
     expect(result.markdown).toContain('## Results')
     expect(result.markdown).toContain('| Metric | Value |')
     expect(result.markdown).toContain('| [Accuracy](https://example.com/results) | 0.9 |')
-    expect(result.markdown).toContain('`B2 = 9/10`')
+    expect(result.markdown).toContain('`` B2 = IF(A2="`",9/10,0) ``')
     expect(result.warnings).toContainEqual(expect.objectContaining({
       code: 'xlsx-drawing-omitted'
     }))
