@@ -25,7 +25,7 @@ import type {
   TylinaApi
 } from '@tylina/editor-host/document-intelligence'
 import type {
-  WorkspacePastedImagePrepareResult,
+  WorkspacePreparedResource,
   WorkspacePersistenceApi
 } from '@tylina/editor-host/workspace-persistence'
 import type { AppLocale } from '@tylina/editor-host/locale'
@@ -40,6 +40,7 @@ import {
   useContentImportLoading
 } from './input-loading'
 import { SourceDocumentReport } from './source-document-report'
+import { prepareSourceDocumentResources } from './source-resources'
 import {
   createWorkspaceProviderInput,
   type EditorState
@@ -78,6 +79,8 @@ type ImportStatus =
   | { kind: 'previewing'; message: string }
   | { kind: 'ready' }
   | { kind: 'error'; message: string }
+
+const EMPTY_PREPARED_RESOURCES: readonly WorkspacePreparedResource[] = []
 
 type ContentImportToolCandidates = ContentImportCandidates & Record<'mathml', string | null>
 
@@ -209,7 +212,7 @@ export function ContentImportTool({
   onMathConversionModeChange?(mode: MathConversionMode): void
   readClipboard?: (eventPayload?: EditorClipboardPayload) => Promise<EditorClipboardPayload>
   onClose(): void
-  onInsert(source: string, resources: readonly WorkspacePastedImagePrepareResult[]): boolean
+  onInsert(source: string, resources: readonly WorkspacePreparedResource[]): boolean
 }): JSX.Element {
   const copy = COPY[locale]
   const dialogRef = useRef<HTMLElement>(null)
@@ -240,7 +243,7 @@ export function ContentImportTool({
   const [previewOnBlankDocument, setPreviewOnBlankDocument] = useState(false)
   const candidateGenerationRef = useRef(0)
   const previewGenerationRef = useRef(0)
-  const ownedImagesRef = useRef<WorkspacePastedImagePrepareResult[]>([])
+  const ownedImagesRef = useRef<WorkspacePreparedResource[]>([])
   const binarySourcesRef = useRef(new Map<string, { name: string; bytes: Uint8Array<ArrayBuffer> }>())
   const [ocrLanguages, setOcrLanguages] = useState<PdfOcrLanguage[]>(() =>
     locale === 'zh-CN' ? ['chi_sim', 'eng'] : ['eng']
@@ -255,6 +258,7 @@ export function ContentImportTool({
   )
   const input = activeSource?.text ?? ''
   const formatHint = activeSource?.formatHint ?? null
+  const sourceResources = activeSource?.resources ?? EMPTY_PREPARED_RESOURCES
   const clipboardPayload = useMemo(
     () => activeSource ? clipboardPayloadForContentImportSource(activeSource) : null,
     [
@@ -268,6 +272,7 @@ export function ContentImportTool({
 
   const createSourceId = (): string => `source-${sourceSequenceRef.current++}`
   const candidateContext = useMemo(() => ({}), [activeSourceId, input, formatHint, clipboardPayload,
+    sourceResources,
     insertionTarget, state, documentIntelligence, mathConversionMode, workspacePersistence, copy])
   const candidates = prepared?.context === candidateContext ? prepared.candidates : null
 
@@ -292,6 +297,7 @@ export function ContentImportTool({
         documentIntelligence,
         mathConversionMode,
         workspacePersistence,
+        sourceResources,
         generation,
         generationRef: candidateGenerationRef,
         ownedImagesRef,
@@ -398,9 +404,19 @@ export function ContentImportTool({
     const file = event.currentTarget.files?.[0]
     event.currentTarget.value = ''
     if (!file) return
-    await sourceLoading.read((signal) => readContentImportSourceFile(file, locale, signal), (loaded) => {
+    await sourceLoading.read(async (signal) => {
+      const loaded = await readContentImportSourceFile(file, locale, signal)
+      if (!loaded.ingestion) return loaded
+      const prepared = prepareSourceDocumentResources({
+        ingestion: loaded.ingestion,
+        rootPath: state.workspace.rootPath,
+        target: insertionTarget
+      })
+      return { ...loaded, text: prepared.text, resources: prepared.resources }
+    }, (loaded) => {
       const source = createFileContentImportSource({ id: createSourceId(), fileName: file.name,
-        text: loaded.text, format: loaded.format, ingestion: loaded.ingestion })
+        text: loaded.text, format: loaded.format, ingestion: loaded.ingestion,
+        resources: loaded.resources })
       if (loaded.binarySource && loaded.ingestion?.receipt.sourceFormat === 'pdf' &&
         loaded.ingestion.receipt.requiresOcr) {
         binarySourcesRef.current.set(source.id, loaded.binarySource)
@@ -745,6 +761,7 @@ async function prepareCandidates({
   documentIntelligence,
   mathConversionMode,
   workspacePersistence,
+  sourceResources,
   generation,
   generationRef,
   ownedImagesRef,
@@ -762,9 +779,10 @@ async function prepareCandidates({
   documentIntelligence: TylinaApi['documentIntelligence']
   mathConversionMode: MathConversionMode
   workspacePersistence?: WorkspacePersistenceApi
+  sourceResources: readonly WorkspacePreparedResource[]
   generation: number
   generationRef: MutableRefObject<number>
-  ownedImagesRef: MutableRefObject<WorkspacePastedImagePrepareResult[]>
+  ownedImagesRef: MutableRefObject<WorkspacePreparedResource[]>
   setCandidates(value: ContentImportToolCandidates | null): void
   setSelectedFormat(value: ContentImportSourceFormat): void
   setDetectedFormat(value: ContentImportSourceFormat | null): void
@@ -781,7 +799,8 @@ async function prepareCandidates({
   ownedImagesRef.current = []
   if (generationRef.current !== generation) return
 
-  const writtenImages: WorkspacePastedImagePrepareResult[] = []
+  const writtenImages: WorkspacePreparedResource[] = sourceResources.filter((prepared) =>
+    input.includes(prepared.relativePath))
   try {
     const workspace = {
       ...state.workspace,

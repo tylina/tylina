@@ -331,7 +331,11 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
 - [ ] 继续参考 Tinymist 完成 on-enter、lint、resource drop 与文件选择导入，避免前端复制 Typst 语义。
 - [ ] 为 Import Content 增加真实 TeX parser/converter；
       未接入前 TeX 解释必须明确 unavailable，不能用正则或原文回贴冒充转换。
-- [ ] 为 DOCX/PPTX/XLSX 补图片、图表、Office 公式和其它 embedded resources 的受控导入事务。
+- [ ] DOCX/PPTX/XLSX 已把显式 relationship 图片、原始 chart part、Office Math XML 片段和 inert
+      embedded object 接入 Web/Electron/Agent 共用的受控 source/resource transaction；
+      继续补图表依赖 part、可证明的公式／图表语义转换、
+      真实 Office fixture 与跨客户端验收，
+      不能把保留原始资源写成已完成可编辑转换。
 - [ ] 用 packaged Electron 和真实中英日扫描文档验收 PDF OCR 的取消、缓存、低置信度、
       大页像素预算和多页内存；Web 的真实英文 raster-only 回归不能替代桌面与 CJK 验收。
       packaged macOS 的英文单页扫描、外部 MCP、固定离线 Node worker/WASM/model，

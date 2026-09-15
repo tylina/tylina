@@ -10,6 +10,7 @@ describe('source document import report', () => {
         locale="zh-CN"
         ingestion={{
           markdown: 'Readable evidence.\n',
+          resources: [],
           receipt: {
             sourceName: 'mixed.pdf',
             sourceFormat: 'pdf',
@@ -17,6 +18,8 @@ describe('source document import report', () => {
             sourceSha256: 'a'.repeat(64),
             pageCount: 2,
             textCharacters: 19,
+            resourceCount: 0,
+            resourceBytes: 0,
             requiresOcr: true
           },
           warnings: [{
@@ -48,6 +51,7 @@ describe('source document import report', () => {
         locale="en"
         ingestion={{
           markdown: 'Recovered scan.\n',
+          resources: [],
           receipt: {
             sourceName: 'scan.pdf',
             sourceFormat: 'pdf',
@@ -55,6 +59,8 @@ describe('source document import report', () => {
             sourceSha256: 'b'.repeat(64),
             pageCount: 2,
             textCharacters: 16,
+            resourceCount: 0,
+            resourceBytes: 0,
             requiresOcr: true,
             ocr: {
               provider: 'tesseract.js',

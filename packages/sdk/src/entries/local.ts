@@ -54,7 +54,8 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
   const intelligence = createTinymistClient(transport)
   const files = createNodeWorkspaceFileCommands(root)
   const fileOperations = createWorkspaceFileToolRegistry(files, {
-    includeResourceWrite: true
+    includeResourceWrite: true,
+    includeDocumentImport: true
   })
   const fileCommand = async (
     request: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommand,

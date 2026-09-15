@@ -2,12 +2,14 @@ import { expect, test, vi } from 'vitest'
 
 import { createTylinaMcpDocumentImportTool } from '@tylina/agent-tools/document-import-tools'
 import type { TylinaMcpWorkspaceSnapshot } from '@tylina/agent-tools/ports'
+import type { SourceIngestionResource } from '@tylina/document-formats/ingestion'
 
 const sourceSha256 = 'a'.repeat(64)
 
 function setup(result: {
   markdown: string
   requiresOcr?: boolean
+  resources?: SourceIngestionResource[]
 }) {
   const sourcePath = '/workspace/source.pdf'
   const bytes = new Uint8Array([1, 2, 3])
@@ -22,6 +24,7 @@ function setup(result: {
   const loadSnapshot = vi.fn(async () => snapshot)
   const ingest = vi.fn(async () => ({
     markdown: result.markdown,
+    resources: result.resources ?? [],
     warnings: result.requiresOcr
       ? [{ code: 'pdf-ocr-required', message: 'One page requires OCR.' }]
       : [],
@@ -32,6 +35,11 @@ function setup(result: {
       sourceSha256,
       pageCount: 1,
       textCharacters: result.markdown.length,
+      resourceCount: result.resources?.length ?? 0,
+      resourceBytes: result.resources?.reduce(
+        (total, resource) => total + resource.bytes.byteLength,
+        0
+      ) ?? 0,
       requiresOcr: result.requiresOcr ?? false
     }
   }))
@@ -118,6 +126,52 @@ test('returns captured binary metadata without parsing or writing when the sourc
   })
   expect(ingest).not.toHaveBeenCalled()
   expect(fileCommand).not.toHaveBeenCalled()
+})
+
+test('publishes imported Markdown and package resources in one internal transaction', async () => {
+  const image = Uint8Array.from([0x89, 0x50, 0x4e, 0x47])
+  const { importDocument, fileCommand } = setup({
+    markdown: '![Evidence](tylina-import-resource://resource-1)\n',
+    resources: [{
+      id: 'resource-1',
+      reference: 'tylina-import-resource://resource-1',
+      sourcePart: 'word/media/evidence.png',
+      suggestedName: 'evidence.png',
+      mimeType: 'image/png',
+      kind: 'image',
+      bytes: image
+    }]
+  })
+
+  await expect(importDocument({
+    source: 'source.pdf',
+    expectedSourceSha256: sourceSha256,
+    destination: 'notes/source.md',
+    expectedDestinationSha256: null,
+    allowIncomplete: false
+  })).resolves.toMatchObject({
+    status: 'written',
+    receipt: { resourceCount: 1, resourceBytes: image.byteLength }
+  })
+
+  expect(fileCommand).toHaveBeenCalledOnce()
+  const command = (fileCommand.mock.calls as unknown[][])[0]?.[0]
+  expect(command).toMatchObject({
+    kind: 'file-command',
+    tool: 'tylina_write_import',
+    args: {
+      file: 'notes/source.md',
+      contents: expect.stringMatching(
+        /^!\[Evidence\]\(\.\.\/assets\/evidence-[0-9a-f-]+\.png\)\n$/u
+      ),
+      expectedSha256: null,
+      resources: [expect.objectContaining({
+        file: expect.stringMatching(/^assets\/evidence-[0-9a-f-]+\.png$/u),
+        contentsBase64: 'iVBORw==',
+        resourceKind: 'image'
+      })]
+    }
+  })
 })
 
 test('keeps source metadata preflight independent from writer and OCR runtime availability', async () => {
@@ -211,6 +265,7 @@ test('does not publish an ingestion result after cancellation', async () => {
     controller.abort(new Error('Cancelled import'))
     return {
       markdown: 'Too late\n',
+      resources: [],
       warnings: [],
       receipt: {
         sourceName: 'source.pdf',
@@ -219,6 +274,8 @@ test('does not publish an ingestion result after cancellation', async () => {
         sourceSha256,
         pageCount: 1,
         textCharacters: 9,
+        resourceCount: 0,
+        resourceBytes: 0,
         requiresOcr: false
       }
     }

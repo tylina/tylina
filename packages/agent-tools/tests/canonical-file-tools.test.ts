@@ -27,7 +27,8 @@ function setup() {
     })
   }
   const tools = createCanonicalWorkspaceFileTools(owner), registry = createWorkspaceFileToolRegistry(tools, {
-    includeResourceWrite: true
+    includeResourceWrite: true,
+    includeDocumentImport: true
   })
   return { owner, tools, registry, current: () => record, replace: (next: PersistedWorkspaceRecord) => { record = next },
     switchLifetime: () => { identity = {} } }
@@ -62,6 +63,59 @@ test('publishes a bounded binary resource through one canonical commit', async (
   expect(output.structuredContent).toMatchObject({ applied: true, saved: true })
   expect(owner.commit).toHaveBeenCalledTimes(1)
   expect(owner.persist).toHaveBeenCalledTimes(1)
+})
+
+test('publishes imported text and resources through one canonical commit', async () => {
+  const { registry, current, owner } = setup()
+  const output = await registry.call('tylina_write_import', {
+    file: 'notes/import.md',
+    contents: '![Evidence](../assets/evidence.png)\n',
+    expectedSha256: null,
+    resources: [{
+      file: 'assets/evidence.png',
+      contentsBase64: 'iVBOZw==',
+      resourceKind: 'image'
+    }]
+  })
+
+  expect(current().files['/workspace/notes/import.md']?.contents)
+    .toBe('![Evidence](../assets/evidence.png)\n')
+  expect(current().resources['/workspace/assets/evidence.png'])
+    .toMatchObject({ kind: 'image', contentsBase64: 'iVBOZw==' })
+  expect(output.structuredContent).toMatchObject({ applied: true, saved: true })
+  expect(owner.commit).toHaveBeenCalledOnce()
+  expect(owner.persist).toHaveBeenCalledOnce()
+})
+
+test('rejects an import resource conflict before publishing its source', async () => {
+  const { registry, current, owner, replace } = setup()
+  replace({
+    ...current(),
+    resources: {
+      ...current().resources,
+      '/workspace/assets/evidence.png': {
+        path: '/workspace/assets/evidence.png',
+        kind: 'image',
+        contentsBase64: 'b2xk'
+      }
+    },
+    filePaths: [...(current().filePaths ?? []), '/workspace/assets/evidence.png']
+  })
+
+  await expect(registry.call('tylina_write_import', {
+    file: 'notes/import.md',
+    contents: '![Evidence](../assets/evidence.png)\n',
+    expectedSha256: null,
+    resources: [{
+      file: 'assets/evidence.png',
+      contentsBase64: 'bmV3',
+      resourceKind: 'image'
+    }]
+  })).rejects.toThrow('file changed')
+
+  expect(current().files['/workspace/notes/import.md']).toBeUndefined()
+  expect(owner.commit).not.toHaveBeenCalled()
+  expect(owner.persist).not.toHaveBeenCalled()
 })
 
 test('exact edits use the shared schema and one canonical commit and save', async () => {

@@ -18,6 +18,10 @@ import {
   normalizeInlineText,
   type MarkdownTableCell
 } from './markdown'
+import {
+  OfficeResourceCollector,
+  type SourceIngestionResource
+} from './resources'
 import type { SourceIngestionWarning } from './index'
 
 const WORKBOOK_PART = 'xl/workbook.xml'
@@ -26,6 +30,7 @@ const MAX_TABLE_ROWS = 10_000
 
 export interface XlsxIngestion {
   markdown: string
+  resources: SourceIngestionResource[]
   warnings: SourceIngestionWarning[]
   sheetCount: number
 }
@@ -42,6 +47,7 @@ export function ingestXlsx(archive: OfficeArchive): XlsxIngestion {
   if (sheets.length === 0) throw new Error('The XLSX workbook has no worksheets')
 
   const blocks: string[] = []
+  const resourceCollector = new OfficeResourceCollector(archive)
   const warnings: SourceIngestionWarning[] = []
   sheets.forEach((sheet, sheetIndex) => {
     const name = normalizeInlineText(attribute(sheet, 'name') ?? `Sheet ${sheetIndex + 1}`)
@@ -55,7 +61,12 @@ export function ingestXlsx(archive: OfficeArchive): XlsxIngestion {
       })
       return
     }
-    const converted = worksheetMarkdown(archive, relationship.target, sharedStrings)
+    const converted = worksheetMarkdown(
+      archive,
+      relationship.target,
+      sharedStrings,
+      resourceCollector
+    )
     blocks.push(`## ${escapeMarkdownInline(name)}`)
     if (converted.table) blocks.push(converted.table)
     if (converted.formulas.length > 0) {
@@ -64,11 +75,13 @@ export function ingestXlsx(archive: OfficeArchive): XlsxIngestion {
           `- ${markdownInlineCode(formula)}`).join('\n')}`
       )
     }
+    blocks.push(...converted.drawings)
     warnings.push(...converted.warnings)
   })
 
   return {
     markdown: finalizeMarkdown(blocks),
+    resources: resourceCollector.resources,
     warnings,
     sheetCount: sheets.length
   }
@@ -83,8 +96,14 @@ function readSharedStrings(archive: OfficeArchive, partName: string): string[] {
 function worksheetMarkdown(
   archive: OfficeArchive,
   partName: string,
-  sharedStrings: readonly string[]
-): { table: string; formulas: string[]; warnings: SourceIngestionWarning[] } {
+  sharedStrings: readonly string[],
+  resources: OfficeResourceCollector
+): {
+  table: string
+  formulas: string[]
+  drawings: string[]
+  warnings: SourceIngestionWarning[]
+} {
   const document = readXml(archive, partName)
   const relationships = readRelationships(archive, partName)
   const hyperlinks = new Map<string, string>()
@@ -100,14 +119,110 @@ function worksheetMarkdown(
   const formulas: string[] = []
   let maxColumn = -1
   const warnings: SourceIngestionWarning[] = []
-  const drawingCount = [...relationships.values()].filter((relationship) =>
-    ['drawing', 'vmlDrawing'].includes(relationshipKind(relationship.type))).length
-  if (drawingCount > 0) {
+  const drawings: string[] = []
+  let omittedDrawingParts = 0
+  let preservedCharts = 0
+  let preservedObjects = 0
+  const drawingElements = [
+    ...descendantsNamed(document, 'drawing'),
+    ...descendantsNamed(document, 'legacyDrawing')
+  ]
+  for (const drawingElement of drawingElements) {
+    const relationshipId = attribute(drawingElement, 'id')
+    const relationship = relationshipId ? relationships.get(relationshipId) : undefined
+    const kind = relationship ? relationshipKind(relationship.type) : ''
+    if (kind === 'vmlDrawing' || drawingElement.localName === 'legacyDrawing') {
+      omittedDrawingParts += 1
+      continue
+    }
+    if (!relationship || kind !== 'drawing') {
+      omittedDrawingParts += 1
+      continue
+    }
+    if (relationship.external || !archive.has(relationship.target)) {
+      omittedDrawingParts += 1
+      continue
+    }
+    const before = resources.imageOccurrences
+    const drawing = readXml(archive, relationship.target)
+    const drawingRelationships = readRelationships(archive, relationship.target)
+    const pictures = descendantsNamed(drawing, 'pic')
+    for (const picture of pictures) {
+      const blip = descendantsNamed(picture, 'blip')[0]
+      const relationshipId = blip ? attribute(blip, 'embed') : null
+      const properties = descendantsNamed(picture, 'cNvPr')[0]
+      const alternativeText = properties
+        ? attribute(properties, 'descr') ?? attribute(properties, 'title') ??
+          attribute(properties, 'name')
+        : null
+      const markdown = resources.imageMarkdown(
+        relationshipId ? drawingRelationships.get(relationshipId) : undefined,
+        alternativeText
+      )
+      if (markdown) drawings.push(markdown)
+    }
+    const charts = descendantsNamed(drawing, 'chart')
+    let preservedInPart = resources.imageOccurrences - before
+    for (const chart of charts) {
+      const relationshipId = attribute(chart, 'id')
+      const link = resources.packagePartLink(
+        relationshipId ? drawingRelationships.get(relationshipId) : undefined,
+        {
+          relationshipKind: 'chart',
+          label: 'Excel chart source',
+          kind: 'data',
+          mimeType: 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml'
+        }
+      )
+      if (link) {
+        drawings.push(link)
+        preservedCharts += 1
+        preservedInPart += 1
+      }
+    }
+    if (preservedInPart < pictures.length + charts.length || preservedInPart === 0) {
+      omittedDrawingParts += 1
+    }
+  }
+  for (const object of descendantsNamed(document, 'oleObject')) {
+    const relationshipId = attribute(object, 'id')
+    const link = resources.packagePartLink(
+      relationshipId ? relationships.get(relationshipId) : undefined,
+      {
+        relationshipKind: 'oleObject',
+        label: 'Embedded Excel object',
+        kind: 'other',
+        mimeType: 'application/octet-stream',
+        forceBinaryExtension: true
+      }
+    )
+    if (link) {
+      drawings.push(link)
+      preservedObjects += 1
+    }
+  }
+  if (preservedCharts > 0) {
+    warnings.push({
+      code: 'xlsx-chart-preserved',
+      message: `${preservedCharts} Excel chart part(s) were preserved as original OOXML chart resources.`,
+      part: partName,
+      count: preservedCharts
+    })
+  }
+  if (preservedObjects > 0) {
+    warnings.push({
+      code: 'xlsx-embedded-object-preserved',
+      message: `${preservedObjects} embedded Excel object(s) were preserved as inert binary resources and were not executed.`,
+      part: partName,
+      count: preservedObjects
+    })
+  }
+  if (omittedDrawingParts > 0) {
     warnings.push({
       code: 'xlsx-drawing-omitted',
-      message: `${drawingCount} worksheet drawing or chart part(s) were not copied into Markdown.`,
+      message: `${omittedDrawingParts} worksheet drawing or chart part(s) were not copied into Markdown.`,
       part: partName,
-      count: drawingCount
+      count: omittedDrawingParts
     })
   }
   const commentCount = [...relationships.values()].filter((relationship) =>
@@ -162,7 +277,7 @@ function worksheetMarkdown(
   const tableRows = [...sparseRows.entries()]
     .sort(([left], [right]) => left - right)
     .map(([, cells]) => Array.from({ length: maxColumn + 1 }, (_, index) => cells.get(index) ?? ''))
-  return { table: markdownTable(tableRows), formulas, warnings }
+  return { table: markdownTable(tableRows), formulas, drawings, warnings }
 }
 
 function cellValue(cell: XmlElement, sharedStrings: readonly string[]): string {

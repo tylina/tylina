@@ -32,6 +32,20 @@ test('standalone file transactions preserve untouched content, reject stale batc
     ])
     expect(results.map(({ status }) => status)).toEqual(['fulfilled', 'rejected'])
     expect(await readFile(join(root, 'chapters/main.typ'), 'utf8')).toBe('= First')
+    await files.writeImport({
+      file: 'notes/import.md',
+      contents: '![Evidence](../assets/evidence.png)\n',
+      expectedSha256: null,
+      resources: [{
+        file: 'assets/evidence.png',
+        bytes: Uint8Array.from([0x89, 0x50, 0x4e, 0x47]),
+        resourceKind: 'image'
+      }]
+    })
+    expect(await readFile(join(root, 'notes/import.md'), 'utf8'))
+      .toBe('![Evidence](../assets/evidence.png)\n')
+    expect(await readFile(join(root, 'assets/evidence.png')))
+      .toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47]))
     expect(await readFile(join(root, '.git/config'), 'utf8')).toBe('private metadata')
   } finally { await files.close(); await rm(root, { recursive: true, force: true }) }
   await expect(files.list()).rejects.toThrow('closed')

@@ -607,6 +607,8 @@ Tylina MCP 的第一阶段提供：
 - 从一个 workspace PDF、DOCX、PPTX 或 XLSX 提取 conservative Markdown；
   无 source hash 的第一次调用只返回 `source-hash-required` metadata，补回精确 hash 后才解析，
   并用 destination hash 通过 canonical file transaction 发布到 `.md`。
+  OOXML 中由 relationship 明确拥有的图片、图表 part、Office Math XML 片段和 inert embedded object
+  与 Markdown 在同一 source/resource transaction 中发布；中间引用不能进入 canonical source。
   扫描 PDF 默认只返回 `ocr-required`；明确选择随宿主发行的本机 OCR 语言后才识别，
   Agent 不能指定 worker、WASM、模型路径或远端 OCR 服务。
 - 使用真实 Typst/Tinymist compile。

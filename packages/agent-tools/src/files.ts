@@ -13,9 +13,20 @@ export interface WorkspaceFileTools {
   writeText(file: string, contents: string, expectedSha256: string | null, signal: AbortSignal): Promise<object>
   apply(changes: Array<{ file: string; expectedSha256: string | null; bytes: Uint8Array<ArrayBuffer> | null;
     resourceKind?: 'image' | 'data' | 'bibliography' | 'font' | 'other' }>, signal: AbortSignal): Promise<object>
+  writeImport?(request: {
+    file: string
+    contents: string
+    expectedSha256: string | null
+    resources: Array<{
+      file: string
+      bytes: Uint8Array<ArrayBuffer>
+      resourceKind: 'image' | 'data' | 'bibliography' | 'font' | 'other'
+    }>
+  }, signal: AbortSignal): Promise<object>
 }
 
 export const MAX_INTERNAL_RESOURCE_WRITE_BYTES = 2 * 1024 * 1024
+export const MAX_INTERNAL_IMPORT_RESOURCE_BYTES = 32 * 1024 * 1024
 
 const file = z.string().min(1).max(8192).refine(isCanonicalVirtualWorkspaceRelativePath, 'Use a canonical workspace-relative file path')
 const hash = z.string().regex(/^[a-f0-9]{64}$/).nullable()
@@ -23,22 +34,25 @@ const result = (value: object): ToolResult => ({ structuredContent: value, conte
 const annotations = (title: string, readOnlyHint: boolean): ToolAnnotations => ({ title, readOnlyHint,
   destructiveHint: !readOnlyHint, idempotentHint: readOnlyHint, openWorldHint: false })
 export function registerAgentFileTools(registry: ToolRegistry, workspace: WorkspaceFileTools, mutated: () => void) {
-  registerFileTools(registry, () => workspace, mutated, Boolean(workspace.save), false)
+  registerFileTools(registry, () => workspace, mutated, Boolean(workspace.save), false, false)
 }
 export function createWorkspaceFileToolRegistry(workspace?: WorkspaceFileTools, options: {
   /** Host-internal transport for trusted feature adapters; never map this raw Base64 command to the public gateway. */
   includeResourceWrite?: boolean
+  /** Host-internal atomic source/resource import; never expose its byte transport publicly. */
+  includeDocumentImport?: boolean
 } = {}) {
   const registry = new ToolRegistry()
   registerFileTools(registry, () => { if (!workspace) throw new Error('File tools require an active editor'); return workspace }, () => undefined,
-    workspace === undefined || Boolean(workspace.save), options.includeResourceWrite === true)
+    workspace === undefined || Boolean(workspace.save), options.includeResourceWrite === true,
+    options.includeDocumentImport === true)
   return registry
 }
 
 export function createWorkspaceFileToolDefinitions() { return createWorkspaceFileToolRegistry().definitions() }
 
 function registerFileTools(registry: ToolRegistry, workspace: () => WorkspaceFileTools, mutated: () => void,
-  canSave: boolean, includeResourceWrite: boolean) {
+  canSave: boolean, includeResourceWrite: boolean, includeDocumentImport: boolean) {
   if (canSave) registry.registerTool('tylina_save_workspace', {
     description: 'Persist the current canonical workspace, including pending human edits, without editing source, adding History or opening Save As. Retry this command when an edit returned applied=true and saved=false; never replay that edit. Inspect saved and persistenceError. Conflicts require user review. Saving does not validate Typst or publish to Git.',
     inputSchema: z.object({}).strict(),
@@ -102,6 +116,51 @@ function registerFileTools(registry: ToolRegistry, workspace: () => WorkspaceFil
       expectedSha256,
       resourceKind
     }], context.signal ?? new AbortController().signal)
+    mutated()
+    return result(written)
+  })
+  if (includeDocumentImport) registry.registerTool('tylina_write_import', {
+    description: 'Host-internal atomic source-document transaction. Public callers use document.import.',
+    inputSchema: z.object({
+      file,
+      contents: z.string().max(384 * 1024),
+      expectedSha256: hash,
+      resources: z.array(z.object({
+        file,
+        contentsBase64: z.string().max(
+          Math.ceil(MAX_INTERNAL_IMPORT_RESOURCE_BYTES / 3) * 4
+        ),
+        resourceKind: z.enum(['image', 'data', 'bibliography', 'font', 'other'])
+      }).strict()).min(1).max(31)
+    }).strict(),
+    annotations: annotations('Import document resources', false)
+  }, async ({ file, contents, expectedSha256, resources }, context) => {
+    const owner = workspace()
+    if (!owner.writeImport) {
+      throw new Error('Atomic source-document resource import is unavailable in this host')
+    }
+    let totalBytes = 0
+    const decoded = resources.map((resource) => {
+      const bytes = decodeBase64(
+        resource.contentsBase64,
+        MAX_INTERNAL_IMPORT_RESOURCE_BYTES
+      )
+      totalBytes += bytes.byteLength
+      if (totalBytes > MAX_INTERNAL_IMPORT_RESOURCE_BYTES) {
+        throw new Error('Imported document resources exceed the 32 MB transaction budget')
+      }
+      return {
+        file: resource.file,
+        bytes,
+        resourceKind: resource.resourceKind
+      }
+    })
+    const written = await owner.writeImport({
+      file,
+      contents,
+      expectedSha256,
+      resources: decoded
+    }, context.signal ?? new AbortController().signal)
     mutated()
     return result(written)
   })

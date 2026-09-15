@@ -95,6 +95,7 @@ test('Tylina complements native harness tools instead of advertising file operat
 test('the host-internal binary resource transport is absent from public file tools', () => {
   const publicNames = createWorkspaceFileToolRegistry().definitions().map(({ name }) => name)
   expect(publicNames).not.toContain('tylina_write_resource')
+  expect(publicNames).not.toContain('tylina_write_import')
   expect(createWorkspaceFileToolRegistry(undefined, { includeResourceWrite: true })
     .definitions().map(({ name }) => name)).toContain('tylina_write_resource')
 })

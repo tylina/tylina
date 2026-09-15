@@ -194,10 +194,12 @@ export interface WorkspacePastedImagePrepareRequest {
   suggestedName?: string
 }
 
-export interface WorkspacePastedImagePrepareResult {
+export interface WorkspacePreparedResource {
   resource: WorkspaceResource
   relativePath: string
 }
+
+export type WorkspacePastedImagePrepareResult = WorkspacePreparedResource
 
 
 

@@ -19,12 +19,17 @@ import {
   markdownTable,
   normalizeInlineText
 } from './markdown'
+import {
+  OfficeResourceCollector,
+  type SourceIngestionResource
+} from './resources'
 import type { SourceIngestionWarning } from './index'
 
 const PRESENTATION_PART = 'ppt/presentation.xml'
 
 export interface PptxIngestion {
   markdown: string
+  resources: SourceIngestionResource[]
   warnings: SourceIngestionWarning[]
   slideCount: number
 }
@@ -46,12 +51,17 @@ export function ingestPptx(archive: OfficeArchive): PptxIngestion {
   if (slideParts.length === 0) throw new Error('The PPTX presentation has no slides')
 
   const warnings: SourceIngestionWarning[] = []
+  const resourceCollector = new OfficeResourceCollector(archive)
   const blocks: string[] = []
   let omittedMedia = 0
   let omittedCharts = 0
   let omittedDiagrams = 0
   let omittedMath = 0
   let omittedObjects = 0
+  let preservedCharts = 0
+  let preservedMath = 0
+  let preservedObjects = 0
+  let equationNumber = 0
 
   slideParts.forEach((partName, index) => {
     const slide = readXml(archive, partName)
@@ -70,6 +80,63 @@ export function ingestPptx(archive: OfficeArchive): PptxIngestion {
       const markdown = drawingTable(table)
       if (markdown) blocks.push(markdown)
     }
+    for (const picture of descendantsNamed(slide, 'pic')) {
+      const markdown = drawingImage(
+        picture,
+        relationshipsForSlide,
+        resourceCollector
+      )
+      if (markdown) blocks.push(markdown)
+    }
+    for (const chart of descendantsNamed(slide, 'chart')) {
+      const relationshipId = attribute(chart, 'id')
+      const link = resourceCollector.packagePartLink(
+        relationshipId ? relationshipsForSlide.get(relationshipId) : undefined,
+        {
+          relationshipKind: 'chart',
+          label: 'PowerPoint chart source',
+          kind: 'data',
+          mimeType: 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml'
+        }
+      )
+      if (link) {
+        blocks.push(link)
+        preservedCharts += 1
+      }
+    }
+    const equations = descendantsNamed(slide, 'oMath')
+    const emptyEquationParagraphs = descendantsNamed(slide, 'oMathPara')
+      .filter((paragraph) => descendantsNamed(paragraph, 'oMath').length === 0)
+    for (const equation of [...equations, ...emptyEquationParagraphs]) {
+      equationNumber += 1
+      const link = resourceCollector.xmlFragmentLink(equation, {
+        sourcePart: partName,
+        fragment: `equation-${equationNumber}`,
+        suggestedName: `slide-${index + 1}-equation-${equationNumber}.omml.xml`,
+        label: 'Office equation source'
+      })
+      if (link) {
+        blocks.push(link)
+        preservedMath += 1
+      }
+    }
+    for (const object of descendantsNamed(slide, 'oleObj')) {
+      const relationshipId = attribute(object, 'id')
+      const link = resourceCollector.packagePartLink(
+        relationshipId ? relationshipsForSlide.get(relationshipId) : undefined,
+        {
+          relationshipKind: 'oleObject',
+          label: 'Embedded PowerPoint object',
+          kind: 'other',
+          mimeType: 'application/octet-stream',
+          forceBinaryExtension: true
+        }
+      )
+      if (link) {
+        blocks.push(link)
+        preservedObjects += 1
+      }
+    }
 
     const notesPart = [...relationshipsForSlide.values()].find((relationship) =>
       relationshipKind(relationship.type) === 'notesSlide')?.target
@@ -87,11 +154,23 @@ export function ingestPptx(archive: OfficeArchive): PptxIngestion {
     omittedObjects += descendantsNamed(slide, 'oleObj').length
   })
 
+  omittedMedia = Math.max(0, omittedMedia - resourceCollector.imageOccurrences)
+  omittedCharts = Math.max(0, omittedCharts - preservedCharts)
+  omittedMath = Math.max(0, omittedMath - preservedMath)
+  omittedObjects = Math.max(0, omittedObjects - preservedObjects)
+
   if (omittedMedia > 0) {
     warnings.push({
       code: 'pptx-media-omitted',
       message: `${omittedMedia} PowerPoint media object(s) were not copied into Markdown.`,
       count: omittedMedia
+    })
+  }
+  if (preservedCharts > 0) {
+    warnings.push({
+      code: 'pptx-chart-preserved',
+      message: `${preservedCharts} PowerPoint chart part(s) were preserved as original OOXML chart resources.`,
+      count: preservedCharts
     })
   }
   if (omittedCharts > 0) {
@@ -108,11 +187,25 @@ export function ingestPptx(archive: OfficeArchive): PptxIngestion {
       count: omittedDiagrams
     })
   }
+  if (preservedMath > 0) {
+    warnings.push({
+      code: 'pptx-math-preserved',
+      message: `${preservedMath} PowerPoint equation object(s) were preserved as original Office Math XML fragments.`,
+      count: preservedMath
+    })
+  }
   if (omittedMath > 0) {
     warnings.push({
       code: 'pptx-math-omitted',
       message: `${omittedMath} PowerPoint equation object(s) could not be represented losslessly in Markdown.`,
       count: omittedMath
+    })
+  }
+  if (preservedObjects > 0) {
+    warnings.push({
+      code: 'pptx-embedded-object-preserved',
+      message: `${preservedObjects} embedded PowerPoint object(s) were preserved as inert binary resources and were not executed.`,
+      count: preservedObjects
     })
   }
   if (omittedObjects > 0) {
@@ -124,9 +217,28 @@ export function ingestPptx(archive: OfficeArchive): PptxIngestion {
   }
   return {
     markdown: finalizeMarkdown(blocks),
+    resources: resourceCollector.resources,
     warnings,
     slideCount: slideParts.length
   }
+}
+
+function drawingImage(
+  picture: XmlElement,
+  relationships: ReadonlyMap<string, PackageRelationship>,
+  resources: OfficeResourceCollector
+): string | null {
+  const blip = firstDescendantNamed(picture, 'blip')
+  const relationshipId = blip ? attribute(blip, 'embed') : null
+  const properties = firstDescendantNamed(picture, 'cNvPr')
+  const alternativeText = properties
+    ? attribute(properties, 'descr') ?? attribute(properties, 'title') ??
+      attribute(properties, 'name')
+    : null
+  return resources.imageMarkdown(
+    relationshipId ? relationships.get(relationshipId) : undefined,
+    alternativeText
+  )
 }
 
 function countMathObjects(container: XmlNode): number {

@@ -19,7 +19,10 @@ worker.onmessage = async ({
       ocr: data.ocr,
       onProgress: (progress) => worker.postMessage({ kind: 'progress', progress })
     })
-    worker.postMessage({ kind: 'result', result })
+    worker.postMessage(
+      { kind: 'result', result },
+      result.resources.map((resource) => resource.bytes.buffer)
+    )
   } catch (error) {
     worker.postMessage({
       kind: 'error',

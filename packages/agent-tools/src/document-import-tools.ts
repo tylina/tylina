@@ -8,7 +8,12 @@ import {
   type SourceIngestionResult,
   type SourceIngestionWarning
 } from '@tylina/document-formats/ingestion'
-import { createWorkspacePathExtension } from '@tylina/editor-host/workspace-path'
+import {
+  createWorkspacePathExtension,
+  createWorkspacePathRelative
+} from '@tylina/editor-host/workspace-path'
+import { encodeBase64 } from '@tylina/editor-host/base64'
+import { prepareWorkspaceImportResource } from '@tylina/editor-host/pasted-image'
 import type { WorkspaceFileCommandHandler } from '@tylina/editor-host/workspace-file-commands'
 
 import type {
@@ -184,17 +189,89 @@ export function createTylinaMcpDocumentImportTool({
         'Imported Markdown exceeds the 384 KiB Agent write budget; use Import Content in the editor'
       )
     }
-    const write = await fileCommand({
-      kind: 'file-command',
-      tool: 'tylina_write_file',
-      args: {
-        file: request.destination,
-        contents: result.markdown,
-        expectedSha256: request.expectedDestinationSha256
-      }
-    }, signal)
+    const prepared = prepareImportedResources({
+      result,
+      rootPath,
+      destinationPath
+    })
+    if (prepared.markdown.length > MAX_IMPORTED_MARKDOWN_CODE_UNITS) {
+      throw new Error(
+        'Imported Markdown exceeds the 384 KiB Agent write budget after resource path allocation'
+      )
+    }
+    const write = await fileCommand(prepared.resources.length > 0
+      ? {
+          kind: 'file-command',
+          tool: 'tylina_write_import',
+          args: {
+            file: request.destination,
+            contents: prepared.markdown,
+            expectedSha256: request.expectedDestinationSha256,
+            resources: prepared.resources
+          }
+        }
+      : {
+          kind: 'file-command',
+          tool: 'tylina_write_file',
+          args: {
+            file: request.destination,
+            contents: prepared.markdown,
+            expectedSha256: request.expectedDestinationSha256
+          }
+        }, signal)
     return { status: 'written', ...base, write }
   }
+}
+
+function prepareImportedResources({
+  result,
+  rootPath,
+  destinationPath
+}: {
+  result: SourceIngestionResult
+  rootPath: string
+  destinationPath: string
+}): {
+  markdown: string
+  resources: Array<{
+    file: string
+    contentsBase64: string
+    resourceKind: 'image' | 'data' | 'other'
+  }>
+} {
+  let markdown = result.markdown
+  const references = new Set<string>()
+  const resources = result.resources.map((resource) => {
+    const expectedReference = `tylina-import-resource://${resource.id}`
+    if (resource.reference !== expectedReference || references.has(resource.reference)) {
+      throw new Error('The source document returned an invalid resource reference')
+    }
+    references.add(resource.reference)
+    const contentsBase64 = encodeBase64(resource.bytes)
+    const prepared = prepareWorkspaceImportResource({
+      rootPath,
+      sourceFilePath: destinationPath,
+      kind: resource.kind,
+      contentsBase64,
+      suggestedName: resource.suggestedName,
+      mimeType: resource.mimeType
+    })
+    const file = createWorkspacePathRelative({
+      rootPath,
+      path: prepared.resource.path
+    })
+    if (!file) throw new Error('The imported resource path is outside the workspace')
+    markdown = markdown.replaceAll(resource.reference, prepared.relativePath)
+    return {
+      file,
+      contentsBase64,
+      resourceKind: resource.kind
+    }
+  })
+  if (markdown.includes('tylina-import-resource:')) {
+    throw new Error('The source document contains an unresolved resource reference')
+  }
+  return { markdown, resources }
 }
 
 function requireSha256(value: string, owner: string): void {

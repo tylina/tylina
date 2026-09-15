@@ -74,6 +74,8 @@ describe('Tylina MCP server', () => {
           sourceSha256: 'a'.repeat(64),
           pageCount: 1,
           textCharacters: 5,
+          resourceCount: 0,
+          resourceBytes: 0,
           requiresOcr: false
         },
         warnings: [],

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppLocale } from '@tylina/editor-host/locale'
+import type { WorkspacePreparedResource } from '@tylina/editor-host/workspace-persistence'
 import type {
   PdfOcrOptions,
   PdfOcrProgress,
@@ -57,6 +58,7 @@ export interface LoadedContentImportFile {
   text: string
   format: ContentImportSourceFormat
   ingestion?: SourceIngestionResult
+  resources?: WorkspacePreparedResource[]
   binarySource?: { name: string; bytes: Uint8Array<ArrayBuffer> }
 }
 

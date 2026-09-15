@@ -29,6 +29,10 @@ test('file commands preserve editor identity, large bounded text, receipts and a
     expect(await client.fileCommand({ kind: 'file-command', tool: 'tylina_write_resource',
       args: { file: 'assets/figure.png', contentsBase64: 'iVBORw0KGgo=',
         expectedSha256: null, resourceKind: 'image' } })).toMatchObject({ applied: true, saved: false })
+    expect(await client.fileCommand({ kind: 'file-command', tool: 'tylina_write_import',
+      args: { file: 'notes/import.md', contents: 'Imported', expectedSha256: null,
+        resources: [{ file: 'assets/evidence.png', contentsBase64: 'iVBORw==', resourceKind: 'image' }] } }))
+      .toMatchObject({ applied: true, saved: false })
     const abort = new AbortController()
     const pending = client.fileCommand({ kind: 'file-command', tool: 'tylina_read_file', args: { file: 'main.typ' } }, abort.signal)
     const rejected = expect(pending).rejects.toThrow('Cancelled file read')
@@ -36,6 +40,6 @@ test('file commands preserve editor identity, large bounded text, receipts and a
     await vi.waitFor(() => expect(rendererSignal?.aborted).toBe(true))
     const unauthorized = createTylinaMcpAppControlClient({ ...session, token: 'invalid-token' })
     await expect(unauthorized.fileCommand({ kind: 'file-command', tool: 'tylina_list_files', args: {} })).rejects.toThrow()
-    expect(request).toHaveBeenCalledTimes(3)
+    expect(request).toHaveBeenCalledTimes(4)
   } finally { await server.dispose(); await rm(rootPath, { recursive: true, force: true }) }
 })

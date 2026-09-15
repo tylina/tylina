@@ -97,6 +97,30 @@ export function createNodeWorkspaceFileCommands(root: string) {
       const receipt = await apply([{ file, bytes, expectedSha256 }], signal)
       return { ...receipt, file, sha256: hash(bytes), lineEndingNormalized: false }
     },
+    async writeImport(request: {
+      file: string
+      contents: string
+      expectedSha256: string | null
+      resources: Array<{
+        file: string
+        bytes: Uint8Array<ArrayBuffer>
+        resourceKind: 'image' | 'data' | 'bibliography' | 'font' | 'other'
+      }>
+    }, signal?: AbortSignal) {
+      const sourceBytes = new TextEncoder().encode(request.contents)
+      return apply([
+        {
+          file: request.file,
+          bytes: sourceBytes,
+          expectedSha256: request.expectedSha256
+        },
+        ...request.resources.map((resource) => ({
+          file: resource.file,
+          bytes: resource.bytes,
+          expectedSha256: null
+        }))
+      ], signal)
+    },
     apply,
     async close() { closed = true; await tail }
   }

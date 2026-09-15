@@ -1778,12 +1778,15 @@ Document smart paste 由一次解析产生 plain/Markdown/Typst/HTML/TeX 候选�
 临时格式选择器只在 exact file/revision/range/source 仍匹配时替换同一选区，任一 caret、selection、surface 或 source 变化立即关闭。
 File → Import Content 复用同一候选模型，但每个获准的原始 clipboard text MIME 或导入文件是独立 Source tab；
 Source tabs 只展示这次 clipboard 真实提供的获准 representations，不伪造空 MIME。
-异步文件与剪贴板读取受独立 generation 约束；新的输入、IME、tab 或格式选择使旧读取失效。
-读取失败保留当前 raw source，并显示独立错误；超限文件在读取前拒绝，文本必须是有效 UTF-8。
+异步文件与剪贴板读取受独立 generation 约束；
+新的输入、IME、tab 或格式选择使旧读取失效。
+读取失败保留当前 raw source，并显示独立错误；
+超限文件在读取前拒绝，文本必须是有效 UTF-8。
 PDF、DOCX、PPTX 与 XLSX 以 bytes 进入共享 `document-formats` adapter；
 Web/Electron 在独立 Worker 中解析，Node/DSH 可复用同一纯 TypeScript 入口。
 OOXML 只通过标准 URL、namespace-aware XML 与 ZIP API 解析 package part 和 relationship，
-并限制压缩输入、单 entry、总展开大小与条目数；不能把压缩包路径或 XML 当作 Typst source 猜测。
+并限制压缩输入、单 entry、总展开大小与条目数；
+不能把压缩包路径或 XML 当作 Typst source 猜测。
 PDF.js 先提取真实 text layer，并在 receipt 中逐页报告无文本和 `requiresOcr`。
 只有用户显式选择语言并启动识别时，缺失页才按原页序进入共享 Tesseract.js provider；
 已有 text layer 永远优先，不能为提高表面覆盖率重复 OCR 或覆盖真实文本。
@@ -1797,38 +1800,57 @@ receipt 记录 provider/version/model、语言、raster PPI、尝试／成功页
 空结果、低置信度、单页失败和预算截断保留结构化 warning，未恢复页继续置 `requiresOcr`。
 原 PDF bytes 只由当前 Import Content Source tab 的临时 owner 保留；
 用户编辑 raw text、关闭 tab 或关闭工具后不得继续用旧 bytes 覆盖当前输入。
-Office adapter 输出 conservative Markdown，
-对图片、图表、嵌入对象和未无损转换的公式返回结构化 warning。
-每次结果携带格式、原始大小、SHA-256、页／slide／sheet 数和提取字符数，
+Office adapter 输出 conservative Markdown；
+显式 package relationship 拥有的受支持图片成为 image resource。
+图表 part 与 Office Math XML 片段成为 data resource；
+embedded object 强制以不可执行的 `.bin` resource 保留。
+资源 collector 最多接受 31 项、32 MiB，复用同一 package part；
+外部、缺失或不支持的关系目标一律拒绝。
+保留原始 part 不代表完成 Typst 语义转换，结果仍以结构化 warning 区分 preserved 与 omitted。
+每次结果携带格式、原始大小、SHA-256、页／slide／sheet 数、
+提取字符数和资源数量／字节数，
 供 UI、Agent 与后续导入审计复用；这些 metadata 不改变最终 canonical Typst。
 统一 `document.import` 命令先固定一个 workspace binary snapshot；调用方省略 source hash 时，
 只返回 `source-hash-required` 与格式、字节数、SHA-256，不开始解析或写入。
 调用方补回该 hash 后，命令只能解析与它完全一致的 source snapshot，
-并把 conservative Markdown 通过既有 canonical file transaction 写入明确的 `.md`；
+并把 conservative Markdown 与接受的资源通过一个不可拆分的 canonical file/resource transaction
+写入明确的 `.md` 与 workspace `assets/`；
 existing destination 必须提供当前 hash，`null` 只表示创建缺失文件。
+内部 batch command 只承载受控 adapter 的 bounded bytes，不进入公共 Agent file tool 目录。
 扫描 PDF 未恢复时默认返回无写入的 `ocr-required`；只有明确的本机语言策略或
 `allowIncomplete` 才能发布。Web 在 ingestion Worker 中解析，Node 直接复用相同 adapter；
 Node OCR 的主模块、worker、WASM core 与模型由发行资源提供物理绝对路径，
 不从 Agent 参数、网络 CDN、应用源码目录或打包器推断运行时资源。
 Web Agent 的普通 `read` 对 binary 只返回字节数与 SHA-256；不具备 binary-safe host reader 的 DSH
 通过统一 gateway 开放 canonical `file.read`，但普通编辑仍使用 Harness 文件工具。
-提取结果成为当前 tab 的 exact raw Markdown，随后仍经过 provider conversion、真实 workspace compile、
+ingestion 的 opaque resource reference 仅用于 host 分配无冲突路径；
+它不能进入 source、History、clipboard 或用户文件。
+当前 tab 持有 path-resolved Markdown 与尚未提交的资源，
+随后仍经过 provider conversion、真实 workspace compile、
 captured target 与 stale rejection，不能绕过原有候选模型直接写 source。
-原始输入变化时同步使旧候选失效；只有匹配当前候选、格式、目标与 workspace 的成功预览才能插入。
+原始输入变化时同步使旧候选失效；
+只有匹配当前候选、格式、目标与 workspace 的成功预览才能插入。
 tab 自己持有 raw text、MIME 与 format intent，active tab identity 必须进入 conversion generation scope，
-不能用另一个 representation 的 text 生成当前候选。Import Content 的 Plain/Markdown/Typst/HTML/TeX/MathML 解释格式始终可选；
-选中后由对应 parser 解释当前 tab 的 exact raw text，无法转换或编译时显示当前错误并禁止 Insert，而不是预先隐藏或禁用格式选项。
+不能用另一个 representation 的 text 生成当前候选。
+Import Content 的 Plain/Markdown/Typst/HTML/TeX/MathML 解释格式始终可选；
+选中后由对应 parser 解释当前 tab 的 exact raw text；
+无法转换或编译时显示当前错误并禁止 Insert，而不是预先隐藏或禁用格式选项。
 工具打开时一次性捕获 active surface 的 exact insertion target：
 Document 使用 provider-backed range，Source 使用 stable Monaco file/value/selection，
 Preamble 使用当前 session-local full-file Monaco value/selection；
-modal focus、tab 切换和异步 preview 都不能改投之后的 caret，提交时 repository 必须用捕获的 revision/source 拒绝 stale target。
+modal focus、tab 切换和异步 preview 都不能改投之后的 caret；
+提交时 repository 必须用捕获的 revision/source 拒绝 stale target。
 Preview 默认把候选投影到捕获时的 workspace snapshot；Preamble target 先用 local full-file draft
 覆盖 target file。用户也可选择只把 target file 临时替换为候选的空白文档预览。
-若 canonical plan 的 replacement 跨过必须保留的原文，provider 必须在同一 plan 返回 exact `blankPreviewSource`；
+若 canonical plan 的 replacement 跨过必须保留的原文，
+provider 必须在同一 plan 返回 exact `blankPreviewSource`；
 renderer 只能使用该值，不能从 replacement 裁剪、匹配或猜测候选。
-两者都调用真实 Typst compile、保留同一 workspace resources 且不写 canonical source，空白预览不能改变最终 insertion target 或 transaction。
-只有当前 generation 编译成功才允许插入；取消、stale 或失败时，
-清理工具下载但尚未提交的资源。
+两者都调用真实 Typst compile、保留同一 workspace resources 且不写 canonical source；
+空白预览不能改变最终 insertion target 或 transaction。
+只有当前 generation 编译成功才允许插入；
+preview 使用同一批内存资源，source replacement 与资源由
+repository 在一个 workspace edit 中接受。取消、stale 或失败时清理尚未提交的资源；
+raw Markdown 已删除引用的资源不能随 Insert 发布。
 Source/Preamble/Lens 的普通 paste 只取 Typst MIME 或 `text/plain`。Document paste/cut 走
 `DocumentSourceCommands`，Source 走 active stable Monaco model，Preamble/Lens 走 transient model。
 Preamble 的 rich/Import Content 结果只能写 local text；图片保留 alt 或跳过，

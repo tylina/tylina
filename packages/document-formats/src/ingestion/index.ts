@@ -21,12 +21,15 @@ export interface SourceIngestionReceipt {
   slideCount?: number
   sheetCount?: number
   textCharacters: number
+  resourceCount: number
+  resourceBytes: number
   requiresOcr: boolean
   ocr?: import('./pdf-ocr').PdfOcrReceipt
 }
 
 export interface SourceIngestionResult {
   markdown: string
+  resources: import('./resources').SourceIngestionResource[]
   warnings: SourceIngestionWarning[]
   receipt: SourceIngestionReceipt
 }
@@ -50,6 +53,14 @@ export type {
   PdfOcrReceipt,
   PdfOcrRuntimeAssets
 } from './pdf-ocr'
+export {
+  MAX_SOURCE_INGESTION_RESOURCES,
+  MAX_SOURCE_INGESTION_RESOURCE_BYTES
+} from './resources'
+export type {
+  SourceIngestionResource,
+  SourceIngestionResourceKind
+} from './resources'
 
 import { OfficeArchive } from './archive'
 import { ingestDocx } from './docx'
@@ -70,6 +81,7 @@ export async function ingestSourceDocument(
   request.signal?.throwIfAborted()
   let markdown: string
   let warnings: SourceIngestionWarning[]
+  let resources: import('./resources').SourceIngestionResource[] = []
   let pageCount: number | undefined
   let slideCount: number | undefined
   let sheetCount: number | undefined
@@ -87,13 +99,13 @@ export async function ingestSourceDocument(
   } else {
     const archive = new OfficeArchive(request.bytes)
     if (format === 'docx') {
-      ;({ markdown, warnings } = ingestDocx(archive))
+      ;({ markdown, warnings, resources } = ingestDocx(archive))
     } else if (format === 'pptx') {
       const result = ingestPptx(archive)
-      ;({ markdown, warnings, slideCount } = result)
+      ;({ markdown, warnings, resources, slideCount } = result)
     } else {
       const result = ingestXlsx(archive)
-      ;({ markdown, warnings, sheetCount } = result)
+      ;({ markdown, warnings, resources, sheetCount } = result)
     }
   }
 
@@ -101,6 +113,7 @@ export async function ingestSourceDocument(
 
   return {
     markdown,
+    resources,
     warnings,
     receipt: {
       sourceName: request.name,
@@ -111,6 +124,8 @@ export async function ingestSourceDocument(
       slideCount,
       sheetCount,
       textCharacters: markdown.length,
+      resourceCount: resources.length,
+      resourceBytes: resources.reduce((total, resource) => total + resource.bytes.byteLength, 0),
       requiresOcr,
       ...(ocr ? { ocr } : {})
     }

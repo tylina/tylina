@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest'
-import { preparePastedWorkspaceImage } from '@tylina/editor-host/pasted-image'
+import {
+  preparePastedWorkspaceImage,
+  prepareWorkspaceImportResource
+} from '@tylina/editor-host/pasted-image'
 import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
 
 test.each([
@@ -20,4 +23,16 @@ test('keeps names portable and bounded without splitting Unicode characters', ()
     mimeType: 'image/png', contentsBase64: 'iVBORw0K', suggestedName: `${'图📄'.repeat(100)}.png` })
   expect(new TextEncoder().encode(result.relativePath).length).toBeLessThan(255)
   expect(result.relativePath).not.toContain('\uFFFD')
+})
+
+test('prepares a generic imported resource without publishing it', () => {
+  const result = prepareWorkspaceImportResource({
+    rootPath: '/work',
+    sourceFilePath: '/work/notes/import.md',
+    kind: 'data',
+    contentsBase64: 'PHhtbC8+',
+    suggestedName: 'chart.xml'
+  })
+  expect(result.relativePath).toMatch(/^\.\.\/assets\/chart-[0-9a-f-]+\.xml$/u)
+  expect(result.resource).toMatchObject({ kind: 'data', contentsBase64: 'PHhtbC8+' })
 })

@@ -12,6 +12,7 @@ import {
 import { prepareHtmlToMarkdown } from '../clipboard/html-to-markdown'
 import type { EditorState } from '../editor/state'
 import type { SourceIngestionResult } from '@tylina/document-formats/ingestion'
+import type { WorkspacePreparedResource } from '@tylina/editor-host/workspace-persistence'
 
 export interface ContentImportSourceTab {
   id: string
@@ -23,6 +24,7 @@ export interface ContentImportSourceTab {
   codeEditor: boolean
   codeEditorLanguage?: string
   ingestion?: SourceIngestionResult
+  resources?: WorkspacePreparedResource[]
 }
 
 export const CONTENT_IMPORT_SOURCE_FORMATS = [
@@ -96,13 +98,15 @@ export function createFileContentImportSource({
   fileName,
   text,
   format,
-  ingestion
+  ingestion,
+  resources
 }: {
   id: string
   fileName: string
   text: string
   format: ContentImportSourceFormat
   ingestion?: SourceIngestionResult
+  resources?: WorkspacePreparedResource[]
 }): ContentImportSourceTab {
   return {
     id,
@@ -112,7 +116,8 @@ export function createFileContentImportSource({
     formatHint: format,
     selectedFormat: format,
     codeEditor: false,
-    ...(ingestion ? { ingestion } : {})
+    ...(ingestion ? { ingestion } : {}),
+    ...(resources?.length ? { resources } : {})
   }
 }
 

@@ -9,7 +9,7 @@ import {
 import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
 import type { ContentImportApi } from '@tylina/editor-host/content-import'
 import type {
-  WorkspacePastedImagePrepareResult,
+  WorkspacePreparedResource,
   WorkspacePersistenceApi
 } from '@tylina/editor-host/workspace-persistence'
 import type { AppLocale } from '@tylina/editor-host/locale'
@@ -153,7 +153,7 @@ export function applyCapturedContentImport({
 }: {
   target: ContentImportTarget
   source: string
-  resources: readonly WorkspacePastedImagePrepareResult[]
+  resources: readonly WorkspacePreparedResource[]
   sourceCommands: Pick<DocumentSourceCommands, 'pasteAtCapturedRange'>
 }): boolean {
   if (target.surface === 'preamble') {

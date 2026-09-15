@@ -35,9 +35,18 @@ export function SourceDocumentReport({
       : receipt.sheetCount !== undefined
         ? quantity(receipt.sheetCount, locale, 'sheet')
         : null
-  const summary = [receipt.sourceFormat.toUpperCase(), unit, locale === 'zh-CN'
-    ? `${receipt.textCharacters.toLocaleString()} 个字符`
-    : `${receipt.textCharacters.toLocaleString()} characters`].filter(Boolean).join(' · ')
+  const summary = [
+    receipt.sourceFormat.toUpperCase(),
+    unit,
+    locale === 'zh-CN'
+      ? `${receipt.textCharacters.toLocaleString()} 个字符`
+      : `${receipt.textCharacters.toLocaleString()} characters`,
+    receipt.resourceCount > 0
+      ? locale === 'zh-CN'
+        ? `${receipt.resourceCount} 个资源`
+        : `${receipt.resourceCount} resource${receipt.resourceCount === 1 ? '' : 's'}`
+      : null
+  ].filter(Boolean).join(' · ')
   return (
     <div
       className={`contentImportDocumentReport${receipt.requiresOcr ? ' requiresOcr' : ''}`}
@@ -139,8 +148,16 @@ function localizedWarning(warning: SourceIngestionWarning, locale: AppLocale): s
   switch (warning.code) {
     case 'docx-media-omitted':
       return `${count} 个 Word 图形或图片对象未复制到 Markdown。`
+    case 'docx-chart-preserved':
+      return `${count} 个 Word 图表部件已作为原始 OOXML 图表资源保留。`
+    case 'docx-chart-omitted':
+      return `${count} 个 Word 图表部件缺少可读取的包关系，未能保留。`
+    case 'docx-embedded-object-preserved':
+      return `${count} 个 Word 嵌入对象已作为不可执行的二进制资源保留。`
     case 'docx-embedded-object-omitted':
       return `${count} 个 Word 嵌入对象未执行，也未复制。`
+    case 'docx-math-preserved':
+      return `${count} 个 Word 公式已作为原始 Office Math XML 片段保留。`
     case 'docx-math-omitted':
       return `${count} 个 Word 公式无法无损表示为 Markdown。`
     case 'docx-related-content-omitted':
@@ -149,16 +166,26 @@ function localizedWarning(warning: SourceIngestionWarning, locale: AppLocale): s
       return `${count} 个 PowerPoint 媒体对象未复制到 Markdown。`
     case 'pptx-chart-omitted':
       return `${count} 个 PowerPoint 图表未复制到 Markdown。`
+    case 'pptx-chart-preserved':
+      return `${count} 个 PowerPoint 图表部件已作为原始 OOXML 图表资源保留。`
     case 'pptx-diagram-omitted':
       return `${count} 个 PowerPoint 关系图未复制到 Markdown。`
     case 'pptx-math-omitted':
       return `${count} 个 PowerPoint 公式无法无损表示为 Markdown。`
+    case 'pptx-math-preserved':
+      return `${count} 个 PowerPoint 公式已作为原始 Office Math XML 片段保留。`
+    case 'pptx-embedded-object-preserved':
+      return `${count} 个 PowerPoint 嵌入对象已作为不可执行的二进制资源保留。`
     case 'pptx-embedded-object-omitted':
       return `${count} 个 PowerPoint 嵌入对象未执行，也未复制。`
     case 'xlsx-sheet-omitted':
       return `工作表“${warning.label ?? ''}”缺少可读取的文件关系。`
     case 'xlsx-drawing-omitted':
       return `${count} 个工作表图形或图表未复制到 Markdown。`
+    case 'xlsx-chart-preserved':
+      return `${count} 个 Excel 图表部件已作为原始 OOXML 图表资源保留。`
+    case 'xlsx-embedded-object-preserved':
+      return `${count} 个 Excel 嵌入对象已作为不可执行的二进制资源保留。`
     case 'xlsx-comments-omitted':
       return `${count} 个工作表批注部分未复制到 Markdown。`
     case 'xlsx-rows-truncated':

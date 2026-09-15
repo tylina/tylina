@@ -163,6 +163,27 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
         next: { kind: 'text', contents }
       }], signal)
     },
+    async writeImport(request, signal) {
+      if (request.contents.length > 384 * 1024) {
+        throw new Error('Edited source exceeds the text write budget')
+      }
+      return applyChanges([
+        {
+          file: request.file,
+          expectedSha256: request.expectedSha256,
+          next: { kind: 'text', contents: request.contents }
+        },
+        ...request.resources.map((resource) => ({
+          file: resource.file,
+          expectedSha256: null,
+          next: {
+            kind: 'resource' as const,
+            bytes: resource.bytes,
+            resourceKind: resource.resourceKind
+          }
+        }))
+      ], signal)
+    },
     async apply(changes, signal) {
       return applyChanges(changes.map(({ file, expectedSha256, bytes, resourceKind }) => ({
         file,
