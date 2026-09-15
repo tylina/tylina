@@ -364,6 +364,15 @@ Monaco-owned focus, Document focus return, exact revision and caret deltas,
 bounded compile requests, and no late stale preview. Lens draft preview does
 not require a Document feedback query because the active Lens owns the caret.
 
+Run the same lifecycle with a Typst-native math Lens:
+
+```sh
+pnpm bench:electron:lens -- --fixtures=small --samples=10 --lens-kind=math
+```
+
+This path enters `$`, inserts `alpha + beta` through Monaco's native input,
+and requires the exact `$alpha + beta$` commit and one-step Undo deltas.
+
 Verify that a persisted empty Draft survives repeated autosave windows without
 a false save issue, then accepts an external delete-and-rewrite without a click,
 stale overwrite, or stalled transition:

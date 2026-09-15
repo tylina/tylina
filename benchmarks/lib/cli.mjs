@@ -1,6 +1,7 @@
 const SUITES = new Set(['sidecar', 'renderer', 'electron'])
 const PROFILES = new Set(['release', 'debug'])
 const ELECTRON_MODES = new Set(['preview', 'dev'])
+const LENS_KINDS = new Set(['code', 'math'])
 const WORKSPACE_MODES = new Set(['memory', 'filesystem'])
 const FLAG_OPTIONS = new Set(['agent-edit', 'help', 'lens', 'update', 'trace'])
 const VALUE_OPTIONS = new Set([
@@ -11,6 +12,7 @@ const VALUE_OPTIONS = new Set([
   'output',
   'trace-dir',
   'electron-mode',
+  'lens-kind',
   'workspace-modes'
 ])
 
@@ -86,6 +88,13 @@ export function parseBenchmarkArguments(args) {
       'Agent edit and Source Lens benchmark modes cannot be combined'
     )
   }
+  const lensKind = values.get('lens-kind') ?? 'code'
+  if (!LENS_KINDS.has(lensKind)) {
+    throw new Error('Source Lens kind must be code or math')
+  }
+  if (values.has('lens-kind') && !flags.has('lens')) {
+    throw new Error('Source Lens kind requires --lens')
+  }
 
   return {
     help: flags.has('help'),
@@ -97,6 +106,7 @@ export function parseBenchmarkArguments(args) {
     update: flags.has('update'),
     agentEdit: flags.has('agent-edit'),
     lens: flags.has('lens'),
+    lensKind,
     trace: flags.has('trace') || values.has('trace-dir'),
     traceDirectory: values.get('trace-dir'),
     electronMode,
@@ -125,6 +135,7 @@ export function formatBenchmarkHelp({ fixtureIds = [] } = {}) {
     '                           visible, streaming, and running in background',
     '  --lens                   measure Source Lens open, draft, cancel,',
     '                           commit, focus return, and canonical undo',
+    '  --lens-kind=KIND         code or math; default: code',
     '  --trace                  capture an Electron performance trace',
     '  --trace-dir=PATH         trace output directory; implies --trace',
     '  --output=PATH            write the report to an explicit path',
@@ -136,6 +147,7 @@ export function formatBenchmarkHelp({ fixtureIds = [] } = {}) {
     '  pnpm bench:electron -- --fixtures=touying --trace',
     '  pnpm bench:electron:agent -- --fixtures=small --samples=10',
     '  pnpm bench:electron:lens -- --fixtures=small --samples=10',
+    '  pnpm bench:electron:lens -- --fixtures=small --samples=10 --lens-kind=math',
     '  pnpm bench:update -- --fixtures=paper,paper-generated',
     '',
     'Reports are diagnostic. --update never turns benchmark deltas into CI pass/fail gates.'

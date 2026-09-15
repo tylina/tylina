@@ -88,7 +88,45 @@ test('rejects a Lens sample that changes canonical source during draft preview',
   )
 })
 
-function createLifecycleSample(durationMs) {
+test('reports Typst-native math Lens deltas separately from code Lens', () => {
+  const measurement = {
+    kind: 'math',
+    committedLength: 14,
+    samples: Array.from({ length: 5 }, (_, index) =>
+      createLifecycleSample(10 + index, 14)
+    )
+  }
+  const result = createLensPerformanceResult({
+    fixture: {
+      id: 'small',
+      name: 'Small document',
+      mappingKind: 'text',
+      sourceBytes: 100,
+      sourceSha256: 'fixture-source'
+    },
+    browserVersion: { product: 'Chrome/1' },
+    dimensions: { pages: 1, domElements: 100 },
+    measurement,
+    environment: {
+      repoRootPath: process.cwd(),
+      electronMode: 'preview',
+      profile: 'release',
+      sampleCount: 5
+    }
+  })
+
+  assert.equal(
+    result.variant,
+    'electron-preview-release-sidecar-source-lens-math-lifecycle'
+  )
+  assert.equal(result.lensKind, 'math')
+  assert.equal(result.metrics.lensCommitCaretDelta.min, 14)
+  assert.equal(result.metrics.lensUndoCaretDelta.min, -14)
+  assert.ok(formatLensPerformanceSummary(result).some((line) =>
+    line.includes('Typst math Lens lifecycle')))
+})
+
+function createLifecycleSample(durationMs, committedLength = 3) {
   const open = {
     durationMs,
     baseRevision: 2,
@@ -125,8 +163,8 @@ function createLifecycleSample(durationMs) {
     baseRevision: 2,
     finalRevision: 3,
     baseSelectionStartOffset: 12,
-    finalSelectionStartOffset: 15,
-    finalSelectionEndOffset: 15,
+    finalSelectionStartOffset: 12 + committedLength,
+    finalSelectionEndOffset: 12 + committedLength,
     finalCanonicalAcceptMs: durationMs + 3,
     previewMs: durationMs + 40,
     closeMs: durationMs + 1,
@@ -137,7 +175,7 @@ function createLifecycleSample(durationMs) {
   const undo = {
     baseRevision: 3,
     finalRevision: 4,
-    baseSelectionStartOffset: 15,
+    baseSelectionStartOffset: 12 + committedLength,
     finalSelectionStartOffset: 12,
     finalSelectionEndOffset: 12,
     finalCanonicalAcceptMs: durationMs + 4,

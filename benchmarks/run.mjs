@@ -51,6 +51,7 @@ for (const suite of options.suites) {
     TYLINA_BENCH_ELECTRON_MODE: options.electronMode,
     ...(options.agentEdit ? { TYLINA_BENCH_AGENT_EDIT: '1' } : {}),
     ...(options.lens ? { TYLINA_BENCH_LENS: '1' } : {}),
+    ...(options.lens ? { TYLINA_BENCH_LENS_KIND: options.lensKind } : {}),
     ...(options.workspaceModes
       ? { TYLINA_BENCH_WORKSPACE_MODES: options.workspaceModes.join(',') }
       : {}),

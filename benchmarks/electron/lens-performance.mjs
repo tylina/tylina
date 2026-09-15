@@ -16,14 +16,19 @@ import {
 } from './source-interactions.mjs'
 import { verifySourceLensEdgeResize } from './lens-resize-interactions.mjs'
 
-const CODE_TRIGGER_KEY = {
-  key: '#',
-  code: 'Digit3',
-  text: '#',
-  unmodifiedText: '3',
-  windowsVirtualKeyCode: 51,
-  nativeVirtualKeyCode: 51,
-  modifiers: 8
+const LENS_SCENARIOS = {
+  code: {
+    label: 'Source Lens',
+    trigger: shiftedDigit('#', 'Digit3', '3', 51),
+    draftInsertion: '[]',
+    committedLength: 3
+  },
+  math: {
+    label: 'Typst math Lens',
+    trigger: shiftedDigit('$', 'Digit4', '4', 52),
+    draftInsertion: 'alpha + beta',
+    committedLength: '$alpha + beta$'.length
+  }
 }
 const UNDO_KEY = {
   key: 'z',
@@ -31,40 +36,56 @@ const UNDO_KEY = {
   windowsVirtualKeyCode: 90,
   modifiers: process.platform === 'darwin' ? 4 : 2
 }
-const CODE_DRAFT_INSERTION = '[]'
-const CODE_DRAFT_LENGTH = 3
 
+function shiftedDigit(key, code, unmodifiedText, virtualKeyCode) {
+  return {
+    key,
+    code,
+    text: key,
+    unmodifiedText,
+    windowsVirtualKeyCode: virtualKeyCode,
+    nativeVirtualKeyCode: virtualKeyCode,
+    modifiers: 8
+  }
+}
 export async function measureLensPerformance({
   client,
   focusEditTarget,
-  sampleCount
+  sampleCount,
+  kind = 'code'
 }) {
+  const scenario = LENS_SCENARIOS[kind]
+  if (!scenario) throw new Error(`Unsupported Source Lens kind: ${kind}`)
   await installLensLifecycleHelpers(client)
   const samples = []
   for (let index = 0; index < sampleCount; index += 1) {
     console.log(`[electron:lens] lifecycle ${index + 1}/${sampleCount}`)
 
     await focusEditTarget()
-    const cancelOpen = await openCodeSourceLens(client)
+    const cancelOpen = await openSourceLens(client, scenario)
     const resize = await verifySourceLensEdgeResize(client)
-    const cancelDraft = await editCodeSourceLens(
+    const cancelDraft = await editSourceLens(
       client,
+      scenario,
       `lens-cancel-draft-${index + 1}`
     )
-    const cancel = await cancelCodeSourceLens(client)
+    const cancel = await cancelSourceLens(client)
 
     await focusEditTarget()
-    const commitOpen = await openCodeSourceLens(client)
-    const commitDraft = await editCodeSourceLens(
+    const commitOpen = await openSourceLens(client, scenario)
+    const commitDraft = await editSourceLens(
       client,
+      scenario,
       `lens-commit-draft-${index + 1}`
     )
-    const commit = await commitCodeSourceLens(
+    const commit = await commitSourceLens(
       client,
+      scenario,
       `lens-commit-${index + 1}`
     )
-    const undo = await undoCodeSourceLens(
+    const undo = await undoSourceLens(
       client,
+      scenario,
       `lens-undo-${index + 1}`
     )
 
@@ -78,10 +99,10 @@ export async function measureLensPerformance({
       commit,
       undo
     }
-    assertLensLifecycleSample(sample, index)
+    assertLensLifecycleSample(sample, index, scenario.committedLength)
     samples.push(sample)
   }
-  return { samples }
+  return { kind, committedLength: scenario.committedLength, samples }
 }
 
 export function createLensPerformanceResult({
@@ -93,7 +114,12 @@ export function createLensPerformanceResult({
   tracePath,
   environment
 }) {
-  measurement.samples.forEach(assertLensLifecycleSample)
+  const kind = measurement.kind ?? 'code'
+  const scenario = LENS_SCENARIOS[kind]
+  if (!scenario) throw new Error(`Unsupported Source Lens kind: ${kind}`)
+  const committedLength = measurement.committedLength ?? scenario.committedLength
+  measurement.samples.forEach((sample, index) =>
+    assertLensLifecycleSample(sample, index, committedLength))
   const opens = measurement.samples.flatMap(
     (sample) => [sample.cancelOpen, sample.commitOpen]
   )
@@ -116,7 +142,8 @@ export function createLensPerformanceResult({
     suite: 'electron',
     variant:
       `electron-${environment.electronMode}-release-sidecar-` +
-      'source-lens-lifecycle',
+      (kind === 'code' ? 'source-lens-lifecycle' : `source-lens-${kind}-lifecycle`),
+    lensKind: kind,
     profile: environment.profile,
     environment: `electron-${environment.electronMode}-release-sidecar`,
     browser: browserVersion.product,
@@ -183,7 +210,7 @@ export function formatLensPerformanceSummary(result) {
   const metrics = result.metrics
   return [
     '',
-    `${result.fixtureName} (${result.fixture}, Source Lens lifecycle)`,
+    `${result.fixtureName} (${result.fixture}, ${LENS_SCENARIOS[result.lensKind].label} lifecycle)`,
     `pages=${result.pages}, domElements=${result.domElements}`,
     `open: ${formatDuration(metrics.lensOpen)}`,
     `draft: preview ${formatDuration(metrics.lensDraftPreview)}`,
@@ -209,7 +236,7 @@ export function formatLensPerformanceSummary(result) {
   ]
 }
 
-function assertLensLifecycleSample(sample, index = 0) {
+function assertLensLifecycleSample(sample, index = 0, committedLength = 3) {
   const label = `Source Lens sample ${index + 1}`
   const verifiedEdges = [...new Set(sample.resize?.verifiedEdges ?? [])].sort()
   if (verifiedEdges.join(',') !== 'east,north,south,west') {
@@ -272,7 +299,7 @@ function assertLensLifecycleSample(sample, index = 0) {
   assertRevisionDelta(sample.commit, 1, label, 'commit')
   assertSelectionStartDelta(
     sample.commit,
-    CODE_DRAFT_LENGTH,
+    committedLength,
     label,
     'commit'
   )
@@ -280,7 +307,7 @@ function assertLensLifecycleSample(sample, index = 0) {
   assertRevisionDelta(sample.undo, 1, label, 'undo')
   assertSelectionStartDelta(
     sample.undo,
-    -CODE_DRAFT_LENGTH,
+    -committedLength,
     label,
     'undo'
   )
@@ -307,9 +334,9 @@ function assertLensLifecycleSample(sample, index = 0) {
   }
 }
 
-async function openCodeSourceLens(client) {
-  await beginLensOpenObservation(client)
-  await dispatchCodeTrigger(client)
+async function openSourceLens(client, scenario) {
+  await beginLensOpenObservation(client, scenario.trigger.key)
+  await dispatchLensTrigger(client, scenario.trigger)
   await waitForCdpValue(
     client,
     `window.__tylinaBenchmark.lensLifecycle?.readyAt > 0`,
@@ -349,10 +376,10 @@ async function openCodeSourceLens(client) {
   return result
 }
 
-async function editCodeSourceLens(client, traceLabel) {
+async function editSourceLens(client, scenario, traceLabel) {
   const result = await measureSourceDraft(
     client,
-    () => client.send('Input.insertText', { text: CODE_DRAFT_INSERTION }),
+    () => client.send('Input.insertText', { text: scenario.draftInsertion }),
     {
       expectedCaretDelta: 0,
       traceLabel,
@@ -382,7 +409,7 @@ async function editCodeSourceLens(client, traceLabel) {
   }
 }
 
-async function cancelCodeSourceLens(client) {
+async function cancelSourceLens(client) {
   await beginLensCancelObservation(client)
   await waitForLensClose(client, 'cancel')
   await waitForCdpValue(
@@ -408,12 +435,12 @@ async function cancelCodeSourceLens(client) {
   return result
 }
 
-async function commitCodeSourceLens(client, traceLabel) {
+async function commitSourceLens(client, scenario, traceLabel) {
   const result = await measureSourceEdit(
     client,
     () => clickLensActionWithCloseObservation(client, 'commit'),
     {
-      expectedCaretDelta: CODE_DRAFT_LENGTH,
+      expectedCaretDelta: scenario.committedLength,
       expectedRevisionDelta: 1,
       traceLabel
     }
@@ -432,12 +459,12 @@ async function commitCodeSourceLens(client, traceLabel) {
   }
 }
 
-async function undoCodeSourceLens(client, traceLabel) {
+async function undoSourceLens(client, scenario, traceLabel) {
   const result = await measureSourceEdit(
     client,
     () => dispatchKey(client, UNDO_KEY),
     {
-      expectedCaretDelta: -CODE_DRAFT_LENGTH,
+      expectedCaretDelta: -scenario.committedLength,
       expectedRevisionDelta: 1,
       traceLabel
     }
@@ -452,7 +479,7 @@ async function undoCodeSourceLens(client, traceLabel) {
   }
 }
 
-async function beginLensOpenObservation(client) {
+async function beginLensOpenObservation(client, triggerKey) {
   await evaluateCdp(client, `(() => {
     const state = window.__tylinaBenchmark
     const latest = state.lastEvent?.detail
@@ -484,7 +511,7 @@ async function beginLensOpenObservation(client) {
     }
     const timing = state.lensLifecycle
     const keyListener = (event) => {
-      if (event.key !== '#' || timing.startedAt > 0) return
+      if (event.key !== ${JSON.stringify(triggerKey)} || timing.startedAt > 0) return
       timing.startedAt = performance.now()
       document.removeEventListener('keydown', keyListener, true)
     }
@@ -691,18 +718,18 @@ function collectLensCancelResult(client) {
   })()`)
 }
 
-async function dispatchCodeTrigger(client) {
+async function dispatchLensTrigger(client, trigger) {
   await client.send('Input.dispatchKeyEvent', {
     type: 'keyDown',
-    ...CODE_TRIGGER_KEY
+    ...trigger
   })
   await client.send('Input.dispatchKeyEvent', {
     type: 'keyUp',
-    key: CODE_TRIGGER_KEY.key,
-    code: CODE_TRIGGER_KEY.code,
-    windowsVirtualKeyCode: CODE_TRIGGER_KEY.windowsVirtualKeyCode,
-    nativeVirtualKeyCode: CODE_TRIGGER_KEY.nativeVirtualKeyCode,
-    modifiers: CODE_TRIGGER_KEY.modifiers
+    key: trigger.key,
+    code: trigger.code,
+    windowsVirtualKeyCode: trigger.windowsVirtualKeyCode,
+    nativeVirtualKeyCode: trigger.nativeVirtualKeyCode,
+    modifiers: trigger.modifiers
   })
 }
 

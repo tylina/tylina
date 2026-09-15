@@ -322,7 +322,7 @@ describe('Typst preview layout CSS: surface layout', () => {
       'sourceLensDraft.range.start.offset === sourceLensDraft.range.end.offset'
     )
     expect(previewPaneSource).toContain('? []\n                : overlaySelectionBoxes')
-    expect(sourceLensEditorSource).toContain('editContext: false')
+    expect(sourceLensEditorSource).not.toContain('editContext: false')
     expect(sourceLensEditorSource).toContain("lineNumbers: 'off'")
     expect(sourceLensEditorSource).toContain('lineNumbersMinChars: 0')
   })

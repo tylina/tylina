@@ -177,8 +177,8 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
 
 ### Lens UI 与语言能力
 
-- [ ] 用真实 inline math、code、reference、label、figure、Theorion 和 CeTZ 样例验收 lens viewport
-      placement、四边独立缩放、对边固定、视口夹取、焦点和浮动按钮。
+- [ ] 继续用真实 reference、label、figure、Theorion 和 CeTZ 样例验收 lens viewport
+      placement、视口夹取、焦点和浮动按钮。
 - [ ] 完成 lens source caret/selection 与 rendered preview 的双向 provider mapping。
 - [ ] 设计跨文件 definition/references/rename 的 lens UX；默认不允许不可审计的外部 edit。
 

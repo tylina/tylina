@@ -27,6 +27,7 @@ test('parses a focused Electron trace configuration', () => {
       update: false,
       agentEdit: false,
       lens: false,
+      lensKind: 'code',
       trace: true,
       traceDirectory: '.benchmarks/custom-traces',
       electronMode: 'dev',
@@ -59,6 +60,16 @@ test('parses the focused Source Lens lifecycle benchmark', () => {
   assert.deepEqual(options.suites, ['electron'])
   assert.deepEqual(options.fixtureIds, ['small'])
   assert.equal(options.samples, '5')
+  assert.equal(options.lensKind, 'code')
+})
+
+test('parses the Typst math Source Lens lifecycle benchmark', () => {
+  const options = parseBenchmarkArguments([
+    '--suites=electron',
+    '--lens',
+    '--lens-kind=math'
+  ])
+  assert.equal(options.lensKind, 'math')
 })
 
 test('rejects unknown, missing-value, duplicate, and unsupported options', () => {
@@ -85,6 +96,18 @@ test('rejects unknown, missing-value, duplicate, and unsupported options', () =>
   assert.throws(
     () => parseBenchmarkArguments(['--lens']),
     /requires the electron suite/u
+  )
+  assert.throws(
+    () => parseBenchmarkArguments(['--lens-kind=math']),
+    /requires --lens/u
+  )
+  assert.throws(
+    () => parseBenchmarkArguments([
+      '--suites=electron',
+      '--lens',
+      '--lens-kind=latex'
+    ]),
+    /must be code or math/u
   )
   assert.throws(
     () => parseBenchmarkArguments([

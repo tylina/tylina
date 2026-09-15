@@ -122,6 +122,8 @@ const agentEditBenchmarkEnabled =
   process.env.TYLINA_BENCH_AGENT_EDIT === '1'
 const lensBenchmarkEnabled =
   process.env.TYLINA_BENCH_LENS === '1'
+const lensKind = process.env.TYLINA_BENCH_LENS_KIND ?? 'code'
+if (!['code', 'math'].includes(lensKind)) throw new Error('Source Lens kind must be code or math')
 if (agentEditBenchmarkEnabled && lensBenchmarkEnabled) {
   throw new Error(
     'Agent edit and Source Lens benchmark modes cannot run together'
@@ -551,6 +553,7 @@ async function measureFixture(fixture) {
       const measurement = await measureLensPerformance({
         client,
         sampleCount,
+        kind: lensKind,
         focusEditTarget: () => focusCurrentDocumentEditTarget(client)
       })
       const dimensions = await evaluateCdp(client, `(() => ({
