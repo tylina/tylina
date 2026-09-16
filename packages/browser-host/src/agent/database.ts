@@ -1,4 +1,4 @@
-/** Both harnesses share one transaction boundary for conversation deletion and storage migration. */
+/** Current Pi and legacy conversations share one transaction boundary for deletion and storage migration. */
 export function openAgentDatabase(name: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(`${name}-agent-sessions`, 2)

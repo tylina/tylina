@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { chooseBrowserHarness, savedMain, webMenuAction } from './helpers'
+import { chooseBrowserAgentConnection, savedMain, webMenuAction } from './helpers'
 import { startAgentApi } from './fixtures/agent-api'
 import { configureAgent } from './fixtures/agent-product-ui'
 
@@ -107,7 +107,7 @@ test('mobile Agent connections and session settings stay usable through editing 
     await page.screenshot({ path: '../../.benchmarks/mobile-agent-connections.png' })
     await settings.locator('.appSettingsClose').tap()
     await page.locator('#web-toolbar').getByRole('button', { name: 'Agent', exact: true }).tap()
-    await chooseBrowserHarness(page)
+    await chooseBrowserAgentConnection(page)
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
     await page.locator('.workspaceAgentSessionConfigSummary').tap()
     await expect(page.getByRole('combobox', { name: 'Agent harness', exact: true })).toHaveCount(0)

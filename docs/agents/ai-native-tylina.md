@@ -121,6 +121,8 @@ Secrets 进入系统凭据存储，不进入普通配置文件。
 
 独立 Web 版使用网页中的 JavaScript Agent 调度与 WASM 文档工具，
 浏览器直接请求用户配置的模型 API，不需要 Tylina 后端或本机服务。
+Web 新会话只使用 Pi Agent harness；用户直接选择模型连接，不显示单项 harness 选择器。
+已有 AI SDK 会话仍按其保存的 runtime 恢复，但不再提供创建入口。
 Electron 与 Node 宿主继续提供本机 ACP、MCP 和进程能力。
 
 ### Agent 与 Terminal

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { startAgentApi } from './fixtures/agent-api'
 import { configureAgent } from './fixtures/agent-product-ui'
-import { chooseBrowserHarness, savedMain, savedWorkspace, webMenuAction } from './helpers'
+import { chooseBrowserAgentConnection, savedMain, savedWorkspace, webMenuAction } from './helpers'
 
 test('browser MCP guidance stays compact and built-in Skills remain available', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
@@ -32,7 +32,7 @@ test('browser Skill picker exposes scientific, linguistic, and office workflows 
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     const settings = await configureAgent(page, `${api.baseUrl}skills/`)
     await settings.locator('.appSettingsClose').click()
-    await webMenuAction(page, 'Tools', 'Agent', 'ai-sdk')
+    await webMenuAction(page, 'Tools', 'Agent')
 
     const trigger = page.getByRole('button', { name: 'Use a built-in Skill', exact: true })
     await expect(trigger).toBeEnabled()
@@ -69,7 +69,7 @@ test('removed model connections can recover their original conversations after r
     const settings = await configureAgent(page, `${api.baseUrl}archive-connection/`)
     await settings.locator('.appSettingsClose').click()
     await page.locator('#web-toolbar').getByRole('button', { name: 'Agent', exact: true }).click()
-    await chooseBrowserHarness(page, 'ai-sdk')
+    await chooseBrowserAgentConnection(page)
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
     await prompt.fill('Verify this document for later.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
@@ -128,7 +128,7 @@ test('browser Agent settings, real tool edits, exact Undo and stored conversatio
     const settings = await configureAgent(page, `${api.baseUrl}workspace/`)
     await page.screenshot({ path: '../../.benchmarks/web-agent-connections.png' })
     await settings.locator('.appSettingsClose').click()
-    await webMenuAction(page, 'Tools', 'Agent', 'ai-sdk')
+    await webMenuAction(page, 'Tools', 'Agent')
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
     await expect(prompt).toBeEnabled()
     await prompt.fill('Edit this document and verify it.')
@@ -191,7 +191,7 @@ test('browser Agent settings, real tool edits, exact Undo and stored conversatio
     if (!await prompt.isVisible()) await webMenuAction(page, 'Tools', 'Agent', false)
     await expect(prompt).toBeEnabled()
     await expect(page.locator('.workspaceAgentIdentity strong')).toHaveText('Edit this document and verify it.')
-    await expect(page.getByRole('complementary', { name: 'Agent', exact: true }).getByRole('alert')).toContainText('This response was interrupted')
+    await expect(page.getByRole('complementary', { name: 'Agent', exact: true }).getByRole('alert')).toContainText('This Pi response was interrupted')
     await expect.poll(() => savedMain(page)).toContain('Input stays responsive')
     expect(api.requests).toHaveLength(8)
   } finally { await api.close() }
@@ -209,7 +209,7 @@ test('browser Agent failures, explicit retry and forgotten credentials preserve 
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     const settings = await configureAgent(page, `${api.baseUrl}recovery/`)
     await settings.locator('.appSettingsClose').click()
-    await webMenuAction(page, 'Tools', 'Agent', 'ai-sdk')
+    await webMenuAction(page, 'Tools', 'Agent')
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
     await expect(prompt).toBeEnabled()
     api.failNext(503)

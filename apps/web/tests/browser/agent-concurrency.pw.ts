@@ -10,12 +10,12 @@ async function mount(page: Page) {
   await page.goto('/')
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
 }
-for (const harness of ['ai-sdk', 'pi'] as const) test(`${harness}: stale tabs and concurrent writers cannot change a conversation; closing its owner releases it`, async ({ page, context }) => {
+test('Pi: stale tabs and concurrent writers cannot change a conversation; closing its owner releases it', async ({ page, context }) => {
   test.setTimeout(90_000)
   const api = await startAgentApi(() => ({ text: 'Continued after the owning tab closed.' }))
-  const model = harness === 'pi' ? 'deepseek-v4-flash' : 'fixture-model'
+  const model = 'deepseek-v4-flash'
   api.setModels([model])
-  if (harness === 'pi') await context.addInitScript((baseUrl) => {
+  await context.addInitScript((baseUrl) => {
     const request = window.fetch.bind(window)
     window.fetch = (input, init) => {
       const url = new URL(input instanceof Request ? input.url : input.toString(), location.href)
@@ -30,7 +30,7 @@ for (const harness of ['ai-sdk', 'pi'] as const) test(`${harness}: stale tabs an
       const connection = await agent().modelConnections.save({ id: null, name: 'Concurrent model', baseUrl: url,
         model, images: false, thinking: 'default', keyStorage: 'browser', apiKey: 'test-user-key' })
       return agent().create({ workspaceRootPath: snapshot().rootPath, agentId: connection.id })
-    }, { fixture, url: harness === 'pi' ? 'https://api.deepseek.com' : `${api.baseUrl}concurrent/`, model })
+    }, { fixture, url: 'https://api.deepseek.com', model })
     await mount(second)
     let restored = await second.evaluate(async ({ fixture, first }) => (await import(fixture)).agent().savedSessions.open({
       workspaceRootPath: first.workspaceRootPath, agentSessionId: first.agentSessionId }), { fixture, first })

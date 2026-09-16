@@ -60,11 +60,10 @@ try {
   if(await agent.isVisible()) await agent.click();
   else { await page.getByRole('button',{name:'Tools',exact:true}).click(); await page.getByRole('menuitem',{name:'Agent',exact:true}).click(); }
   const prompt = page.getByLabel('Ask the Agent to work in this document…',{exact:true});
-  const harnessId = process.env.TYLINA_LIVE_HARNESS ?? 'pi';
   if (!await page.locator('.workspaceAgentPicker').isVisible()) await page.locator('.workspaceAgentHeader').getByRole('button', { name: 'New conversation', exact: true }).click();
-  await page.locator(`.workspaceAgentPicker [data-harness-id="${harnessId}"]`).click();
+  await page.locator('.workspaceAgentPicker [data-agent-id]').first().click();
   await expect(prompt).toBeEnabled();
-  console.log('Harness', harnessId);
+  console.log('Harness Pi');
   if (effort) {
     await page.locator('.workspaceAgentSessionConfigSummary').click();
     await page.getByRole('combobox', { name: 'Reasoning effort', exact: true }).selectOption(effort);

@@ -19,7 +19,7 @@ for (const model of ['deepseek-v4-flash', 'deepseek-flash']) test(`${model} effo
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     const settings = await configureAgent(page, 'https://api.deepseek.com', { model })
     await settings.locator('.appSettingsClose').click()
-    await webMenuAction(page, 'Tools', 'Agent', 'ai-sdk')
+    await webMenuAction(page, 'Tools', 'Agent')
     // Creating the ordinary Agent session publishes the provider's available settings before inference.
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
     await expect(page.locator('.workspaceAgentSessionConfigSummary')).toBeVisible()
@@ -61,7 +61,7 @@ for (const model of ['deepseek-v4-flash', 'deepseek-flash']) test(`${model} effo
   } finally { await api.close() }
 })
 
-for (const runtime of ['pi', 'ai-sdk'] as const) test(`${runtime} discovers capabilities and accepts custom connection overrides without model-name rules`, async ({ page }) => {
+test('Pi discovers capabilities and accepts custom connection overrides without model-name rules', async ({ page }) => {
   const api = await startAgentApi((round) => ({ text: `Capability response ${round}.` }))
   api.setModels([{ id: 'new-model-alias', supported_parameters: ['reasoning'], reasoning: { supported_efforts: ['economy', 'extended'] } }])
   try {
@@ -73,11 +73,14 @@ for (const runtime of ['pi', 'ai-sdk'] as const) test(`${runtime} discovers capa
     await webMenuAction(page, 'Tools', 'Agent', false)
     const picker = page.locator('.workspaceAgentPicker')
     if (!await picker.isVisible()) await page.locator('.workspaceAgentHeader').getByRole('button', { name: 'New conversation', exact: true }).click()
-    await expect(picker.locator('[data-harness-id]')).toHaveCount(2)
+    await expect(picker.locator('[data-harness-id]')).toHaveCount(0)
     await expect(page.locator('.workspaceAgentSessionConfigSummary')).toHaveCount(0)
-    await expect(picker.getByLabel('Model connection', { exact: true })).toBeVisible()
-    await page.screenshot({ path: `../../.benchmarks/agent-harness-creation-${runtime}.png` })
-    await picker.locator(`[data-harness-id="${runtime}"]`).click()
+    await expect(picker.getByLabel('Model connection', { exact: true })).toHaveCount(0)
+    const connection = picker.locator('[data-agent-id]').first()
+    await expect(connection).toContainText('Browser model')
+    await expect(connection).toContainText('new-model-alias')
+    await page.screenshot({ path: '../../.benchmarks/agent-connection-creation.png' })
+    await connection.click()
     const config = page.locator('.workspaceAgentSessionConfigSummary')
     const effort = page.getByRole('combobox', { name: 'Reasoning effort', exact: true })
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
@@ -125,7 +128,7 @@ for (const runtime of ['pi', 'ai-sdk'] as const) test(`${runtime} discovers capa
     await effort.selectOption('balanced')
     await expect(effort).toHaveValue('balanced')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.screenshot({ path: `../../.benchmarks/agent-capabilities-${runtime}-mobile.png` })
+    await page.screenshot({ path: '../../.benchmarks/agent-capabilities-pi-mobile.png' })
     await page.keyboard.press('Escape')
     await prompt.fill('Use my explicit connection settings.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()

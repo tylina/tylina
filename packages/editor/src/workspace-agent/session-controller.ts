@@ -44,7 +44,7 @@ export interface WorkspaceAgentSessionController {
   startError: string | null
   sessionHistory: WorkspaceAgentSessionHistoryState
   savedHistorySourceId: string | null
-  startConversation(agentId?: string, harnessId?: string): Promise<void>
+  startConversation(agentId?: string): Promise<void>
   loadSessionHistory(sessionId: string, cursor?: string | null): Promise<void>
   restoreConversation(
     sourceSessionId: string,
@@ -196,7 +196,7 @@ export function useWorkspaceAgentSessions({
     }, messageFlushIntervalRef.current)
   }, [flushEventQueue])
 
-  const startConversation = useCallback(async (agentId?: string, harnessId?: string) => {
+  const startConversation = useCallback(async (agentId?: string) => {
     if (isCreatingRef.current || isDisposedRef.current) return
     const selectedAgentId = agentId ?? defaultAgentId
     if (!selectedAgentId) {
@@ -222,7 +222,6 @@ export function useWorkspaceAgentSessions({
       const descriptor = await api.create({
         workspaceRootPath,
         agentId: selectedAgentId,
-        ...(harnessId ? { harnessId } : {}),
         ...(mainFileRelativePath ? { mainFileRelativePath } : {})
       })
       if (isDisposedRef.current || creationRef.current !== creation) {

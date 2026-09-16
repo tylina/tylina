@@ -32,16 +32,19 @@ test('the official deepseek-flash model exposes effort independently of harness 
 })
 
 
-test.each(['deepseek-flash', 'deepseek-v4-pro', 'custom-model'])('model %s does not restrict harnesses or model discovery', (model) => {
-  const models = ['deepseek-flash', 'deepseek-v4-pro', 'custom-model']
-  for (const baseUrl of [connection.baseUrl, 'https://custom-provider.example/v1']) {
-    for (const harness of ['pi', 'ai-sdk'] as const) {
-      const options = browserSessionConfig({ baseUrl }, { model, harness }, models)
-      expect(options.some((option) => option.id === 'harness')).toBe(false)
-      expect(options[0]).toMatchObject({ options: models.map((value) => expect.objectContaining({ value })) })
+test.each(['deepseek-flash', 'deepseek-v4-pro', 'custom-model'])(
+  'model %s remains independent of stored legacy runtime metadata',
+  (model) => {
+    const models = ['deepseek-flash', 'deepseek-v4-pro', 'custom-model']
+    for (const baseUrl of [connection.baseUrl, 'https://custom-provider.example/v1']) {
+      for (const harness of ['pi', 'ai-sdk'] as const) {
+        const options = browserSessionConfig({ baseUrl }, { model, harness }, models)
+        expect(options.some((option) => option.id === 'harness')).toBe(false)
+        expect(options[0]).toMatchObject({ options: models.map((value) => expect.objectContaining({ value })) })
+      }
     }
   }
-})
+)
 
 
 test('discovered parameters and effort values take precedence over protocol defaults', () => {

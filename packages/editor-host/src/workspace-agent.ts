@@ -120,8 +120,6 @@ export interface WorkspaceAgentSessionDescriptor {
 }
 
 export interface CreateWorkspaceAgentRequest {
-  /** Selected once at creation; supplied only by hosts offering multiple runtimes. */
-  harnessId?: string
   workspaceRootPath: string
   agentId?: string
   mainFileRelativePath?: string | null
@@ -141,7 +139,6 @@ export interface WorkspaceAgentCatalogEntry {
 }
 
 export interface WorkspaceAgentCatalog {
-  harnesses?: { id: string; name: string; description: string }[]
   defaultAgentId: string | null
   agents: WorkspaceAgentCatalogEntry[]
 }

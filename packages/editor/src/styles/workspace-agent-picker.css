@@ -306,28 +306,3 @@
     animation: none;
   }
 }
-
-
-.workspaceAgentPickerConnection {
-  display: grid;
-  gap: 5px;
-  padding: 7px;
-  color: var(--tylina-text-muted);
-  font-size: calc(10px * var(--tylina-ui-scale, 1));
-}
-.workspaceAgentPickerConnection select {
-  width: 100%;
-  min-width: 0;
-  padding: 7px;
-  border: 0.5px solid var(--tylina-border);
-  border-radius: 6px;
-  background: var(--tylina-surface);
-  color: var(--tylina-text);
-  font: inherit;
-}
-.workspaceAgentPickerHint {
-  margin: 4px 7px 8px;
-  color: var(--tylina-text-muted);
-  font-size: calc(9px * var(--tylina-ui-scale, 1));
-  line-height: 1.5;
-}

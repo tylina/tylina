@@ -61,7 +61,7 @@ for (const slides of [false, true]) test(`Aurora Agent edit reveals its actual f
   }
 })
 
-for (const harness of ['ai-sdk', 'pi'] as const) test(`${harness} file edits link to exact History comparisons, including after reload`, async ({ page }, info) => {
+test('Pi file edits link to exact History comparisons, including after reload', async ({ page }, info) => {
   test.setTimeout(120_000)
   const api = await startAgentApi((round) => {
     const calls = [
@@ -85,7 +85,7 @@ for (const harness of ['ai-sdk', 'pi'] as const) test(`${harness} file edits lin
     await expect.poll(() => savedMain(page)).toBe('Original sentence.')
     const settings = await configureAgent(page, 'https://api.deepseek.com', { model: 'deepseek-v4-flash' })
     await settings.locator('.appSettingsClose').click()
-    await webMenuAction(page, 'Tools', 'Agent', harness)
+    await webMenuAction(page, 'Tools', 'Agent')
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
     await prompt.fill('Make two successive edits to this sentence.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
