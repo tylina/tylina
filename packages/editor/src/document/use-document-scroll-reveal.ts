@@ -168,10 +168,12 @@ export function useDocumentScrollReveal({
     })
     if (!target) return
 
-    const baseRevealKey =
-      externalEditTransitionRevealKey ??
-      feedbackRevealKey ??
-      createRenderedTargetRevealKey(target, alignment)
+    const renderedTargetRevealKey = createRenderedTargetRevealKey(target, alignment)
+    const baseRevealKey = externalEditTransitionRevealKey ?? (
+      feedbackRevealKey
+        ? [feedbackRevealKey, renderedTargetRevealKey].join('\u001f')
+        : renderedTargetRevealKey
+    )
     const revealKey = sourceLensDraft
       ? [baseRevealKey, previewLayoutKey].join('\u001f')
       : baseRevealKey

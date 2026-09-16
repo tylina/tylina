@@ -46,6 +46,36 @@ describe('Document feedback reveal', () => {
     expect(surface.scrollTop).toBeGreaterThan(0)
   })
 
+  test('reveals a caret when an owned editor removal changes its geometry', async () => {
+    const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+
+    await act(async () => root?.render(
+      <ScrollRevealHarness
+        revealKey="preamble-exit"
+        initialScrollTop={160}
+        targetY={180}
+        scrollTo={scrollTo}
+      />
+    ))
+    const surface = container.querySelector<HTMLElement>('[data-scroll-surface]')!
+    scrollTo.mockClear()
+
+    await act(async () => root?.render(
+      <ScrollRevealHarness
+        revealKey="preamble-exit"
+        initialScrollTop={160}
+        targetY={20}
+        scrollTo={scrollTo}
+      />
+    ))
+
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }))
+    expect(surface.scrollTop).toBe(0)
+  })
+
   test('reveals an offscreen external edit without a chasing scroll animation', async () => {
     const scrollTo = vi.fn<(options: ScrollToOptions) => void>()
     const container = document.createElement('div')

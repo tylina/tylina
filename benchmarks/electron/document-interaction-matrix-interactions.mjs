@@ -1,5 +1,4 @@
 import { dragScrollToPoint, assertDragScrollStopped } from './document-drag-edge-scroll.mjs'
-import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 
 import { delay, evaluateCdp, waitForCdpValue } from './cdp-client.mjs'
@@ -10,6 +9,12 @@ import {
   waitForDocumentInteractionFeedback
 } from './document-interaction-feedback.mjs'
 import { focusFixtureEditTarget } from './edit-target.mjs'
+import {
+  verifyCrossPageKeyboardSelection,
+  verifyDeepNestedDocumentIme,
+  verifyLongPreambleInteraction,
+  verifySourceLensNativeInput
+} from './document-interaction-matrix-extended.mjs'
 import { verifySelectionLadderInteraction } from './selection-ladder-interactions.mjs'
 import { dispatchKey } from './source-interactions.mjs'
 
@@ -35,6 +40,7 @@ const TEXT_TARGETS = Object.freeze([
   target('multi-source-line-paragraph', 'Matrix paragraph alpha'),
   target('nested-block', 'Nested content alpha'),
   target('multi-content-structure', 'Nested left alpha'),
+  target('deep-nested-inline', 'Deep nested alpha'),
   target('table-cell', 'Table alpha'),
   target('figure-caption', 'Figure caption alpha'),
   target('theorem-body', 'Theorem body alpha')
@@ -163,6 +169,49 @@ export async function runDocumentInteractionMatrix({
         reverse: Boolean(targetIds?.has('cross-page-autoscroll-up'))
       })
     : null
+  const deepNestedIme = includesTarget('deep-nested-ime')
+    ? await verifyDeepNestedDocumentIme({
+        client,
+        workspaceRootPath,
+        mainFilePath,
+        source
+      })
+    : null
+  const sourceLensNativeInput = includesTarget('source-lens-native-input')
+    ? await verifySourceLensNativeInput({
+        client,
+        workspaceRootPath,
+        mainFilePath,
+        source
+      })
+    : null
+  const crossPageKeyboard = []
+  if (includesTarget('cross-page-shift-down')) {
+    crossPageKeyboard.push(await verifyCrossPageKeyboardSelection({
+      client,
+      workspaceRootPath,
+      mainFilePath,
+      source,
+      reverse: false
+    }))
+  }
+  if (includesTarget('cross-page-shift-up')) {
+    crossPageKeyboard.push(await verifyCrossPageKeyboardSelection({
+      client,
+      workspaceRootPath,
+      mainFilePath,
+      source,
+      reverse: true
+    }))
+  }
+  const longPreamble = includesTarget('long-preamble')
+    ? await verifyLongPreambleInteraction({
+        client,
+        workspaceRootPath,
+        mainFilePath,
+        source
+      })
+    : null
 
   const finalSource = await readFile(mainFilePath, 'utf8')
   if (finalSource !== source) {
@@ -177,11 +226,19 @@ export async function runDocumentInteractionMatrix({
     structureResults,
     partialCopy,
     crossPageDrag,
-    consistencyFingerprint: createFingerprint({
+    deepNestedIme,
+    sourceLensNativeInput,
+    crossPageKeyboard,
+    longPreamble,
+    consistency: createConsistencyRecord({
       operationResults,
       structureResults,
       partialCopy,
-      crossPageDrag
+      crossPageDrag,
+      deepNestedIme,
+      sourceLensNativeInput,
+      crossPageKeyboard,
+      longPreamble
     })
   }
 }
@@ -277,7 +334,7 @@ async function verifyCanonicalTextOperation(options) {
   })
   return {
     ...operationResult(options, before, applied.state, 'canonical'),
-    appliedSourceSha256: sha256(applied.source)
+    appliedSourceLength: applied.source.length
   }
 }
 
@@ -311,7 +368,7 @@ async function verifyStructureDeletionOperation(options) {
     key: options.keyName,
     kind: 'structure-delete',
     range: selected.selectedRange,
-    appliedSourceSha256: sha256(applied.source),
+    appliedSourceLength: applied.source.length,
     feedbackSurface: applied.state.feedbackSurface
   }
 }
@@ -640,7 +697,11 @@ async function undoCanonicalChange(client, {
   }
   throw new Error(
     `${description} one-step Undo did not restore exact source: ` +
-    JSON.stringify({ lastState, sourceSha256: sha256(lastSource) })
+    JSON.stringify({
+      lastState,
+      sourceLength: lastSource.length,
+      firstDifferenceOffset: firstDifferenceOffset(lastSource, originalSource)
+    })
   )
 }
 
@@ -820,16 +881,24 @@ function operationResult(options, before, after, kind) {
   }
 }
 
-function createFingerprint(result) {
-  return sha256(JSON.stringify({
+function createConsistencyRecord(result) {
+  return {
     operationResults: result.operationResults,
     structureRanges: result.structureResults.map((entry) => ({
       id: entry.id,
       expectedRanges: entry.ladder.expectedRanges
     })),
     partialCopy: result.partialCopy,
-    crossPageDrag: result.crossPageDrag
-  }))
+    crossPageDrag: result.crossPageDrag,
+    deepNestedIme: result.deepNestedIme,
+    sourceLensNativeInput: result.sourceLensNativeInput,
+    crossPageKeyboard: result.crossPageKeyboard,
+    longPreamble: result.longPreamble && {
+      target: result.longPreamble.target,
+      cancelRange: result.longPreamble.cancelRange,
+      exitRange: result.longPreamble.exitRange
+    }
+  }
 }
 
 function target(id, marker) {
@@ -849,8 +918,12 @@ function uniqueOffset(source, marker) {
   return first
 }
 
-function sha256(value) {
-  return createHash('sha256').update(value).digest('hex')
+function firstDifferenceOffset(left, right) {
+  const end = Math.min(left.length, right.length)
+  for (let offset = 0; offset < end; offset += 1) {
+    if (left[offset] !== right[offset]) return offset
+  }
+  return left.length === right.length ? -1 : end
 }
 
 function key(keyValue, windowsVirtualKeyCode, modifiers = 0, code = keyValue) {

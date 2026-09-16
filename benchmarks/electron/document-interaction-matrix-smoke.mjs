@@ -49,13 +49,13 @@ for (const mode of modes) {
 }
 if (
   results.length === 2 &&
-  results[0].consistencyFingerprint !== results[1].consistencyFingerprint
+  JSON.stringify(results[0].consistency) !== JSON.stringify(results[1].consistency)
 ) {
   throw new Error(
     'Document-only and Split-right produced different interaction outcomes: ' +
     JSON.stringify(results.map((result) => ({
       mode: result.mode,
-      fingerprint: result.consistencyFingerprint
+      consistency: result.consistency
     })))
   )
 }
@@ -210,7 +210,12 @@ function summarizeReport(report) {
       structureCount: result.structureResults.length,
       partialCopy: result.partialCopy !== null,
       crossPageDrag: result.crossPageDrag !== null,
-      consistencyFingerprint: result.consistencyFingerprint
+      deepNestedIme: result.deepNestedIme !== null,
+      sourceLensNativeInput: result.sourceLensNativeInput !== null,
+      crossPageKeyboardDirections: result.crossPageKeyboard.map(
+        (entry) => entry.direction
+      ),
+      longPreamble: result.longPreamble !== null
     }))
   }
 }
