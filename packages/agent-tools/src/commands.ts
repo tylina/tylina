@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ToolRegistry, type ToolInvocationContext, type ToolResult } from './registry'
+import { ToolRegistry, type ToolAnnotations, type ToolInvocationContext, type ToolResult } from './registry'
 import { WORKSPACE_AGENT_SKILL_RESOURCE_IDS } from '@tylina/editor-host/workspace-agent-skills'
 
 /** Transport-independent command names. Implementations remain in their owning domains. */
@@ -32,6 +32,7 @@ export const TYLINA_COMMANDS: Readonly<Record<string, string>> = {
 
 export type TylinaCommandCaller = (name: string, input: unknown, context?: ToolInvocationContext) => Promise<ToolResult>
 export type TylinaCommandDefinitions = ReturnType<ToolRegistry['definitions']>
+export type TylinaCommandCatalog = ToolRegistry | TylinaCommandDefinitions
 export interface TylinaCommandRegistryOptions {
   listSkills?: () => Promise<Array<{
     id: string
@@ -39,12 +40,21 @@ export interface TylinaCommandRegistryOptions {
     path: string
   }>>
 }
-export function describeTylinaCommandInvocation(operations: ToolRegistry, name: string, input: string) {
-  if (name !== 'tylina') return operations.tools().find((tool) => tool.name === name)?.annotations
+export function describeTylinaCommandInvocation(
+  operations: TylinaCommandCatalog,
+  name: string,
+  input: unknown
+): Pick<ToolAnnotations, 'title' | 'readOnlyHint'> | undefined {
+  const tools = Array.isArray(operations) ? operations : operations.tools()
+  if (name !== 'tylina') return tools.find((tool) => tool.name === name)?.annotations
   try {
-    const request = JSON.parse(input) as { command?: string }
-    if (request.command === 'help' || request.command === 'skill.list') return { title: 'Discover Tylina capabilities', readOnlyHint: true }
-    return operations.tools().find((tool) => tool.name === TYLINA_COMMANDS[request.command ?? ''])?.annotations
+    const value = typeof input === 'string' ? JSON.parse(input) : input
+    const request = z.object({ command: z.string() }).passthrough().safeParse(value)
+    if (!request.success) return undefined
+    if (request.data.command === 'help' || request.data.command === 'skill.list') {
+      return { title: 'Discover Tylina capabilities', readOnlyHint: true }
+    }
+    return tools.find((tool) => tool.name === TYLINA_COMMANDS[request.data.command])?.annotations
   } catch { return undefined }
 }
 const reply = (value: object): ToolResult => ({ structuredContent: value,

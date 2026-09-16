@@ -1,5 +1,8 @@
 import { expect, test } from 'vitest'
+import { createTylinaToolDefinitions } from '@tylina/agent-tools/catalog'
+import { ToolRegistry } from '@tylina/agent-tools/registry'
 import { projectPiConversation } from '../src/agent/pi/projection'
+import { createPiToolInfoResolver } from '../src/agent/pi/tool-info'
 
 type Snapshot = Parameters<typeof projectPiConversation>[0]
 type Entry = Extract<Snapshot['transcript'][number], { type: 'message' }>
@@ -41,4 +44,26 @@ test('unacknowledged tools require review and unmatched receipts cannot fabricat
   const view = projectPiConversation({ transcript: [assistant('request', {})], operation: null })
   expect(view.journal[0]).toMatchObject({ kind: 'tool', status: 'failed', output: expect.stringContaining('may have completed') })
   expect(() => projectPiConversation({ transcript: [receipt('orphan', 'must not be invented')], operation: null })).toThrow('unmatched')
+})
+
+test('restored aggregate Tylina calls retain their invocation-specific impact', () => {
+  const message = { role: 'assistant' as const, api: 'fixture', provider: 'fixture', model: 'fixture', usage,
+    stopReason: 'toolUse' as const, timestamp: 1, content: [
+      { type: 'toolCall' as const, id: 'validate', name: 'tylina',
+        arguments: { command: 'document.validate', args: {} } },
+      { type: 'toolCall' as const, id: 'set-view', name: 'tylina',
+        arguments: { command: 'view.set', args: { target: 'agent', value: true } } }
+    ] }
+  const resolver = createPiToolInfoResolver({
+    tools: new ToolRegistry(),
+    operations: createTylinaToolDefinitions(),
+    previous: []
+  })
+
+  const result = projectPiConversation({ transcript: [entry('answer', message)], operation: null }, resolver)
+
+  expect(result.journal).toEqual([
+    expect.objectContaining({ id: 'answer:validate', name: 'Validate document', edit: false }),
+    expect.objectContaining({ id: 'answer:set-view', name: 'Set application view', edit: true })
+  ])
 })

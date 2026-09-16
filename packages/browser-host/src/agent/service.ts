@@ -255,7 +255,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
         }
         if (session.data.harness === 'pi') {
           await (await import('./pi/session')).runBrowserPiTurn({ ...turn, storageName: options.storageName, data: session.data,
-            prompt: { ...prompt, kind: 'user', id: turnId }, accepted: acceptPrompt })
+            operations, prompt: { ...prompt, kind: 'user', id: turnId }, accepted: acceptPrompt })
           session.descriptor.usage = projectBrowserAgentUsage(session.data.usage!)
         } else await runAgentTurn(turn)
       } finally { documentTools.dispose() }

@@ -10,9 +10,16 @@ const usageSchema = z.object({ input: z.number().int().nonnegative().max(10_000_
 type ToolEntry = Extract<JournalEntry, { kind: 'tool' }>
 const interrupted = 'The browser stopped before this tool result was recorded. Inspect the current document before continuing; the action may have completed.'
 
+export interface PiProjectedToolInvocation {
+  id: string
+  name: string
+  arguments: unknown
+}
+
 /** Pi is authoritative; the shared Dock journal is a reconstructible, bounded presentation. */
 export function projectPiConversation(snapshot: Pick<LaneSnapshot, 'transcript' | 'operation'>,
-  toolInfo: (name: string) => { title: string; edit: boolean } = (name) => ({ title: name, edit: false })) {
+  toolInfo: (invocation: PiProjectedToolInvocation) => { title: string; edit: boolean } =
+    ({ name }) => ({ title: name, edit: false })) {
   const journal: JournalEntry[] = [], pending = new Map<string, ToolEntry>()
   let usage = createBrowserAgentUsage(true)
   const assistant = (message: AssistantMessage, id: string) => {
@@ -23,8 +30,10 @@ export function projectPiConversation(snapshot: Pick<LaneSnapshot, 'transcript' 
         const text = part.type === 'text' ? part.text : part.thinking
         if (text) journal.push({ kind: 'message', id: `${id}:${index}`, role: part.type === 'text' ? 'agent' : 'thought', text })
       } else if (part.type === 'toolCall') {
-        const info = toolInfo(part.name), locations = browserFileToolLocations(part.name, part.arguments)
-        const entry: ToolEntry = { kind: 'tool', id: `${id}:${part.id}`, name: info.title, edit: info.edit,
+        const toolId = `${id}:${part.id}`
+        const info = toolInfo({ id: toolId, name: part.name, arguments: part.arguments })
+        const locations = browserFileToolLocations(part.name, part.arguments)
+        const entry: ToolEntry = { kind: 'tool', id: toolId, name: info.title, edit: info.edit,
           ...(locations.length ? { locations } : {}),
           input: JSON.stringify(part.arguments), status: 'failed', output: interrupted }
         pending.set(part.id, entry); journal.push(entry)
