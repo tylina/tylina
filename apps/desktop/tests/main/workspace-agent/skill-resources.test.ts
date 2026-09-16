@@ -14,6 +14,9 @@ import {
   WORKSPACE_AGENT_SKILL_INTENTS,
   WORKSPACE_AGENT_SKILL_RESOURCE_IDS
 } from '@tylina/editor-host/workspace-agent-skills'
+import {
+  isCanonicalVirtualWorkspaceRelativePath
+} from '@tylina/editor-host/virtual-workspace-path'
 
 const skillsRootPath = fileURLToPath(
   new URL('../../../../../integrations/tylina-skill/skills/', import.meta.url)
@@ -37,7 +40,6 @@ describe('workspace Agent bundled Skill resources', () => {
     const content = await createWorkspaceAgentPromptContent({
       cwd: '/workspace',
       prompt: 'Make a short deck about source mapping.',
-      skillsRootPath: '/Applications/Tylina.app/Contents/Resources/skills',
       skill: { id: 'quick-slides', target: 'blank' },
       attachments: []
     })
@@ -50,8 +52,11 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(content[1]).toMatchObject({
       type: 'text',
       annotations: { audience: ['assistant'] },
-      text: expect.stringContaining('/Applications/Tylina.app/Contents/Resources/skills/typst-slides/SKILL.md')
+      text: expect.stringContaining('typst-slides/SKILL.md with the Tylina skill.read command')
     })
+    expect(content[1]).not.toEqual(expect.objectContaining({
+      text: expect.stringContaining('/Applications/')
+    }))
     expect(content.map((block) => block.type === 'text' ? block.text : '')
       .join('\n')).not.toContain('# Typst Authoring')
   })
@@ -161,21 +166,16 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(authoring).toContain(
       '#raw("Attention(Q,K,V) = softmax((QKᵀ)/√dₖ)V")'
     )
-    expect(authoring).toContain('MiTeX is the default for newly authored formulas')
+    expect(authoring).toContain('Use native `$...$` Typst math by default')
     expect(authoring).toContain(
-      'A short or simple formula alone is not a reason to choose native math'
+      'Use MiTeX only when the user supplies LaTeX'
     )
     expect(authoring).toContain(
-      'MiTeX backtick arguments are raw input to a real math renderer'
+      'Never put LaTeX commands inside native Typst math'
     )
-    expect(authoring).toContain(
-      'Never put LaTeX commands inside native `$...$` math'
-    )
-    expect(authoring).toContain('#mi(`')
     expect(authoring).toContain('#mitex(`')
     expect(authoring).toContain('#import "@preview/mitex:0.2.7": *')
-    expect(authoring).toContain('Euler\'s identity is #mi(`e^{i\\pi} + 1 = 0`)')
-    expect(authoring).toContain('#let energy = mitex(`E = mc^2`)')
+    expect(authoring).toContain('$ "Attention"(Q, K, V) = op("softmax")((Q K^T) / sqrt(d_k)) V $')
     expect(authoring).toContain('_shared/packages/mitex/README.md')
     expect(authoring).toContain('in-place continuation')
     expect(authoring).toContain('explicit overwrite')
@@ -206,7 +206,7 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(templatesAndPackages).toContain('`template.create`')
     expect(templatesAndPackages).toContain('Inspection is read-only')
     expect(templatesAndPackages).toContain('thumbnail only when')
-    expect(templatesAndPackages).toContain('For bundled resources only')
+    expect(templatesAndPackages).toContain('All packaged text paths are resource identifiers')
     expect(templatesAndPackages).toContain('Call `package.list` before Web search')
     expect(templatesAndPackages).toContain('including packages that are not templates')
     expect(templatesAndPackages).toContain('`skillPaths`')
@@ -228,21 +228,16 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(slides).toMatch(/not a filename\s+alone/u)
     expect(slides).toContain('does not prove that its files exist')
     expect(slides).toMatch(/bundled\s+slide-theme convention/u)
-    expect(slides).toContain('_shared/packages/mitex/README.md')
-    expect(slides).toContain('`#mi(`')
-    expect(slides).toContain('`#mitex(`')
-    expect(slides).toContain('Default new formulas to raw')
-    expect(slides).toContain('short or simple is not')
-    expect(slides).toContain('Quick mode is not an exception')
+    expect(slides).toContain('Use native Typst math by')
+    expect(slides).toContain('MiTeX is only for supplied LaTeX')
     expect(slides).toContain('`#raw(...)`')
 
     const quickMode = await readFile(
       `${skillsRootPath}/typst-slides/references/seaslides/workflows/quick-mode.md`,
       'utf8'
     )
-    expect(quickMode).toContain('Quick compilation is never')
-    expect(quickMode).toMatch(/Default new\s+formulas to raw/u)
-    expect(quickMode).toMatch(/short or\s+simple is not sufficient/u)
+    expect(quickMode).toContain('Use native Typst math by')
+    expect(quickMode).toContain('Use MiTeX only for supplied LaTeX')
     expect(quickMode).toContain('`#raw(...)`')
 
     const sharedStandards = await readFile(
@@ -250,10 +245,41 @@ describe('workspace Agent bundled Skill resources', () => {
       'utf8'
     )
     expect(sharedStandards).toContain('#raw("QKᵀ/√dₖ")')
-    expect(sharedStandards).toContain(
-      'Already fluent in exact Typst spelling; first draft expected to validate'
-    )
+    expect(sharedStandards).toContain('Native Typst Math (default)')
+    expect(sharedStandards).toContain('Use MiTeX only when the input actually contains LaTeX')
+    expect(sharedStandards).not.toContain('MiTeX Package (default)')
     expect(sharedStandards).not.toContain('NO Unicode math characters')
+  })
+
+  test('keeps package discovery routes on existing packaged text resources', async () => {
+    const routes = JSON.parse(await readFile(
+      `${skillsRootPath}/_shared/packages/skill-map.json`,
+      'utf8'
+    )) as {
+      default_paths: string[]
+      category_routes: Record<string, string[]>
+      discipline_routes: Record<string, string[]>
+      package_routes: Record<string, {
+        skill_paths: string[]
+        recipe_path?: string
+      }>
+    }
+    const paths = new Set(routes.default_paths)
+    for (const group of [routes.category_routes, routes.discipline_routes]) {
+      for (const route of Object.values(group)) {
+        for (const path of route) paths.add(path)
+      }
+    }
+    for (const route of Object.values(routes.package_routes)) {
+      for (const path of route.skill_paths) paths.add(path)
+      if (route.recipe_path) paths.add(route.recipe_path)
+    }
+
+    expect(paths.size).toBeGreaterThan(0)
+    for (const path of paths) {
+      expect(isCanonicalVirtualWorkspaceRelativePath(path), path).toBe(true)
+      expect((await lstat(`${skillsRootPath}/${path}`)).isFile(), path).toBe(true)
+    }
   })
 
   test('keeps primary workflow resource paths portable and available', async () => {
@@ -301,19 +327,10 @@ describe('workspace Agent bundled Skill resources', () => {
     }
   })
 
-  test('packages a clean, revision-pinned SeaSlides helper snapshot', async () => {
-    const scriptRootPath = `${skillsRootPath}/typst-slides/scripts`
-    const entries = await readdir(scriptRootPath, { recursive: true })
-    expect(entries.some((entry) =>
-      entry.split('/').includes('__pycache__') || entry.endsWith('.pyc')
-    )).toBe(false)
-    expect(JSON.parse(await readFile(`${scriptRootPath}/UPSTREAM.json`, 'utf8')))
-      .toMatchObject({
-        repository: 'https://github.com/touying-typ/seaslides',
-        revision: '56bc9fb36b8af42af04211aa994f2fbbc34b6df9'
-      })
-    expect(await readFile(`${scriptRootPath}/TYLINA.md`, 'utf8'))
-      .toContain('Never run `project_manager.py init` in Tylina.')
+  test('does not package host-specific executable helpers as Skill resources', async () => {
+    await expect(lstat(`${skillsRootPath}/typst-slides/scripts`)).rejects.toMatchObject({
+      code: 'ENOENT'
+    })
   })
 
   test('packages revision-pinned scenario guidance and materializable template leaves', async () => {

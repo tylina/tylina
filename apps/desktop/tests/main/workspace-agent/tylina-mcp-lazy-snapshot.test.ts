@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, rm, symlink, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -17,13 +16,12 @@ test('standalone inspection avoids nested and Git metadata scans while reading a
     await writeFile(join(rootPath, '.git/private'), 'Never part of the document inventory')
     await writeFile(join(rootPath, 'chapters/unrelated.typ'), 'Unrelated source')
     const load = (materializedSourceFilePath?: string) => loadTylinaMcpWorkspaceSnapshot({ rootPath, mainFilePath,
-      materializedSourceFilePath, sha256: (value) => createHash('sha256').update(value).digest('hex') })
+      materializedSourceFilePath })
     expect(await load()).toMatchObject({ sourceFileCount: 1, resourceFileCount: 0 })
     expect(await loadTylinaMcpWorkspaceSnapshot({
       rootPath,
       mainFilePath: null,
-      materializedResourceFilePath: sourceDocument,
-      sha256: (value) => createHash('sha256').update(value).digest('hex')
+      materializedResourceFilePath: sourceDocument
     })).toMatchObject({
       workspace: null,
       sourceFileCount: 0,
@@ -37,8 +35,7 @@ test('standalone inspection avoids nested and Git metadata scans while reading a
     await expect(loadTylinaMcpWorkspaceSnapshot({
       rootPath,
       mainFilePath: null,
-      materializedResourceFilePath: sourceDocument,
-      sha256: (value) => createHash('sha256').update(value).digest('hex')
+      materializedResourceFilePath: sourceDocument
     })).rejects.toThrow('32 MB input budget')
     const snapshot = await load(chapter)
     expect(snapshot).toMatchObject({ sourceFileCount: 2, resourceFileCount: 0 })

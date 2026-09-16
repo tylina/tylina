@@ -25,6 +25,13 @@ export const WORKSPACE_AGENT_CHANNELS = {
   testMcpServerConnection:
     'tylina:workspace-agent:test-mcp-server-connection',
   mcpServersChanged: 'tylina:workspace-agent:mcp-servers-changed',
+  managedSkillsList: 'tylina:workspace-agent:managed-skills:list',
+  managedSkillsReview: 'tylina:workspace-agent:managed-skills:review',
+  managedSkillsPrepare: 'tylina:workspace-agent:managed-skills:prepare',
+  managedSkillsCommit: 'tylina:workspace-agent:managed-skills:commit',
+  managedSkillsSetEnabled: 'tylina:workspace-agent:managed-skills:set-enabled',
+  managedSkillsSetTrust: 'tylina:workspace-agent:managed-skills:set-trust',
+  managedSkillsRemove: 'tylina:workspace-agent:managed-skills:remove',
   catalogChanged: 'tylina:workspace-agent:catalog-changed',
   create: 'tylina:workspace-agent:create',
   listSessions: 'tylina:workspace-agent:list-sessions',
@@ -489,6 +496,7 @@ export interface WorkspaceAgentApi {
   configuration?: { agentProcesses: boolean; mcpProcesses: boolean }
   modelConnections?: import('./agent-models').AgentModelConnectionsApi
   savedSessions?: import('./agent-saved-sessions').WorkspaceAgentSavedSessionsApi
+  managedSkills?: import('./managed-skills').ManagedSkillsApi
   listAgents(): Promise<WorkspaceAgentCatalog>
   listConfiguredAgents(): Promise<WorkspaceAgentConfiguredAgent[]>
   saveConfiguredAgent(

@@ -126,3 +126,353 @@
     justify-self: start;
   }
 }
+.appSettingsManagedSkills {
+  min-width: 0;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+  color: var(--tylina-text);
+}
+
+.appSettingsManagedSkills > header {
+  display: grid;
+  min-height: 70px;
+  grid-template-columns: 30px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+}
+
+.appSettingsManagedSkillInstall,
+.appSettingsManagedSkillActions,
+.appSettingsSkillReview footer {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.appSettingsManagedSkills button:not(.appSettingsSwitch),
+.appSettingsManagedSkills select {
+  box-sizing: border-box;
+  min-height: 29px;
+  padding: 4px 8px;
+  border: 0.5px solid var(--tylina-border);
+  border-radius: 7px;
+  color: var(--tylina-text-secondary);
+  font: inherit;
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
+  background: var(--tylina-surface);
+}
+
+.appSettingsManagedSkills button:not(.appSettingsSwitch) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.appSettingsManagedSkills button:not(.appSettingsSwitch):hover:not(:disabled) {
+  color: var(--tylina-text);
+  background: var(--tylina-surface-hover);
+}
+
+.appSettingsManagedSkills button:not(.appSettingsSwitch):disabled,
+.appSettingsManagedSkills select:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.appSettingsManagedSkills button:not(.appSettingsSwitch):focus-visible,
+.appSettingsManagedSkills select:focus-visible,
+.appSettingsManagedSkills summary:focus-visible {
+  outline: 2px solid var(--tylina-accent);
+  outline-offset: 2px;
+}
+
+.appSettingsManagedSkillInstall label {
+  display: flex;
+}
+
+.appSettingsManagedSkillInstall select {
+  max-width: 112px;
+}
+
+.appSettingsManagedSkills .srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.appSettingsManagedSkillEmpty,
+.appSettingsManagedSkillError {
+  margin: 0;
+  padding: 12px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+  color: var(--tylina-text-muted);
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
+  line-height: 1.5;
+}
+
+.appSettingsManagedSkillEmpty button {
+  margin-left: 8px;
+}
+
+.appSettingsManagedSkillError {
+  color: var(--tylina-danger);
+  overflow-wrap: anywhere;
+}
+
+.appSettingsSkillReview {
+  display: grid;
+  gap: 12px;
+  padding: 13px;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+  background: color-mix(in srgb, var(--tylina-warning, #b7791f) 5%, var(--tylina-surface));
+}
+
+.appSettingsSkillReview > header {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+
+.appSettingsSkillReview > header > svg {
+  margin-top: 1px;
+  color: var(--tylina-warning, #b7791f);
+}
+
+.appSettingsSkillReview > header > span,
+.appSettingsManagedSkillRow > header > span {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.appSettingsSkillReview strong,
+.appSettingsManagedSkillRow strong {
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
+  font-weight: 620;
+}
+
+.appSettingsSkillReview small,
+.appSettingsManagedSkillRow small {
+  color: var(--tylina-text-muted);
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
+  line-height: 1.45;
+}
+
+.appSettingsSkillReview dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+  margin: 0;
+}
+
+.appSettingsSkillReview dl > div {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 7px;
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
+}
+
+.appSettingsSkillReview dt {
+  color: var(--tylina-text-muted);
+}
+
+.appSettingsSkillReview dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.appSettingsSkillEntrypointReview {
+  display: grid;
+  gap: 7px;
+}
+
+.appSettingsSkillEntrypointReview > strong {
+  color: var(--tylina-text-secondary);
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
+}
+
+.appSettingsSkillEntrypointReview pre {
+  box-sizing: border-box;
+  overflow: auto;
+  max-width: 100%;
+  max-height: 240px;
+  margin: 0;
+  padding: 9px;
+  border: 0.5px solid var(--tylina-border-subtle);
+  border-radius: 6px;
+  color: var(--tylina-text-secondary);
+  font-family: var(--tylina-source-font-family, ui-monospace, monospace);
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--tylina-surface);
+}
+
+.appSettingsSkillEntrypointReview > small {
+  color: var(--tylina-warning, #b7791f);
+}
+
+.appSettingsSkillReview details {
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
+}
+
+.appSettingsSkillReview summary {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 4px;
+  color: var(--tylina-text-muted);
+  cursor: pointer;
+  list-style: none;
+}
+
+.appSettingsSkillReview details[open] summary svg {
+  transform: rotate(180deg);
+}
+
+.appSettingsSkillReview ul {
+  overflow: auto;
+  max-height: 132px;
+  margin: 8px 0 0;
+  padding: 8px 8px 8px 25px;
+  border-radius: 6px;
+  background: var(--tylina-surface-subtle);
+}
+
+.appSettingsSkillReview li {
+  margin: 3px 0;
+  overflow-wrap: anywhere;
+}
+
+.appSettingsSkillReview li code {
+  font-family: var(--tylina-source-font-family, ui-monospace, monospace);
+}
+
+.appSettingsSkillReview > p,
+.appSettingsManagedSkillRemove > p {
+  margin: 0;
+  color: var(--tylina-text-muted);
+  font-size: calc(8.5px * var(--tylina-ui-scale, 1));
+  line-height: 1.5;
+}
+
+.appSettingsSkillReview footer {
+  justify-content: flex-end;
+}
+
+.appSettingsSkillReview .appSettingsSkillTrust {
+  border-color: color-mix(in srgb, var(--tylina-accent) 45%, var(--tylina-border));
+  color: var(--tylina-accent);
+}
+
+.appSettingsManagedSkillList {
+  display: grid;
+  border-top: 0.5px solid var(--tylina-border-subtle);
+}
+
+.appSettingsManagedSkillRow {
+  display: grid;
+  min-width: 0;
+  gap: 8px;
+  padding: 11px 12px;
+}
+
+.appSettingsManagedSkillRow + .appSettingsManagedSkillRow {
+  border-top: 0.5px solid var(--tylina-border-subtle);
+}
+
+.appSettingsManagedSkillRow > header {
+  display: flex;
+  min-width: 0;
+  align-items: start;
+  gap: 10px;
+}
+
+.appSettingsManagedSkillRow > header > span {
+  flex: 1;
+}
+
+.appSettingsManagedSkillRow em {
+  padding: 3px 6px;
+  border-radius: 999px;
+  color: var(--tylina-text-muted);
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
+  font-style: normal;
+  white-space: nowrap;
+  background: var(--tylina-surface-active);
+}
+
+.appSettingsManagedSkillRow em[data-state='enabled'] {
+  color: var(--tylina-success, #18864b);
+  background: color-mix(in srgb, var(--tylina-success, #18864b) 10%, transparent);
+}
+
+.appSettingsManagedSkillRow em[data-state='review'] {
+  color: var(--tylina-warning, #b7791f);
+  background: color-mix(in srgb, var(--tylina-warning, #b7791f) 10%, transparent);
+}
+
+.appSettingsManagedSkillMeta {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  color: var(--tylina-text-faint);
+  font-size: calc(8px * var(--tylina-ui-scale, 1));
+}
+
+.appSettingsManagedSkillMeta span {
+  overflow: hidden;
+  max-width: 240px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.appSettingsManagedSkillActions {
+  flex-wrap: wrap;
+}
+
+.appSettingsManagedSkillActions .appSettingsSwitch {
+  min-height: 20px;
+  padding: 2px;
+}
+
+.appSettingsManagedSkillRemove {
+  padding: 10px;
+  border: 0.5px solid var(--tylina-border-subtle);
+  border-radius: 8px;
+  background: var(--tylina-surface-subtle);
+}
+
+.appSettingsManagedSkillRemove button {
+  margin: 8px 6px 0 0;
+}
+
+@media (max-width: 650px) {
+  .appSettingsManagedSkills > header {
+    grid-template-columns: 30px minmax(0, 1fr);
+  }
+
+  .appSettingsManagedSkillInstall {
+    grid-column: 2;
+    flex-wrap: wrap;
+  }
+
+  .appSettingsManagedSkills button:not(.appSettingsSwitch),
+  .appSettingsManagedSkills select {
+    min-height: 36px;
+  }
+
+  .appSettingsSkillReview dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

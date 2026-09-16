@@ -20,10 +20,10 @@ test('cancelling a host request while the shared editor saves prevents the late 
   const prepare = vi.fn(() => saving)
   const apply = vi.fn()
   const opening = createWorkspaceOpening(() => ({ current: () => current, currentKind: () => 'workspace',
-    canNavigate: () => true, prepare, apply, navigate: () => true }))
+    sourceRevision: () => 0, canNavigate: () => true, prepare, apply, navigate: () => true }))
   lifecycle.api.onOpenWorkspace!(() => opening.open(() => target))
   lifecycle.api.onCancelWorkspaceOpen!(opening.invalidate)
-  lifecycle.api.updateWorkspaceState!(current)
+  lifecycle.api.updateWorkspaceState!(current, 0)
   lifecycle.api.readyForOpenTypstPaths()
   const abort = new AbortController()
   try {
@@ -39,7 +39,7 @@ test('cancelling a host request while the shared editor saves prevents the late 
 test('disposing the host rejects a pending workspace acknowledgment immediately', async () => {
   const lifecycle = createBrowserLifecycle(() => undefined)
   lifecycle.api.onOpenWorkspace!(async () => true)
-  lifecycle.api.updateWorkspaceState!(result('/current').workspace)
+  lifecycle.api.updateWorkspaceState!(result('/current').workspace, 0)
   lifecycle.api.readyForOpenTypstPaths()
   const pending = lifecycle.openWorkspace({ entry: result('/target').recentEntry })
   const rejection = expect(pending).rejects.toThrow('closed')

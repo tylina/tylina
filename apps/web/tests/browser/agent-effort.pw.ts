@@ -5,7 +5,7 @@ import { webMenuAction } from './helpers'
 
 for (const model of ['deepseek-v4-flash', 'deepseek-flash']) test(`${model} effort controls reach every model request and survive conversation reload`, async ({ page }) => {
   const api = await startAgentApi((round) => round === 0
-    ? { tool: { name: 'tylina_validate_document', arguments: '{}' } } : { text: `Verified response ${round}.` })
+    ? { tool: { name: 'tylina', arguments: '{"command":"document.validate"}' } } : { text: `Verified response ${round}.` })
   api.setModels([model, { id: 'unsupported-model', supported_parameters: [] }])
   try {
     // The provider response is controlled; the application, SDK loop, storage and Typst compiler are real.

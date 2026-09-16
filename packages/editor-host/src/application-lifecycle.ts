@@ -10,6 +10,12 @@ export const APPLICATION_LIFECYCLE_CHANNELS = {
 
 export type WorkspaceOpenLoader = () => Promise<PersistedWorkspaceOpenResult | null>
 
+export interface CanonicalWorkspaceSnapshot {
+  workspace: PersistedWorkspaceRecord
+  /** Editor-owned source/resource revision; navigation and rendering do not advance it. */
+  sourceRevision: number
+}
+
 /** A loader may discover workspace identity (for example after choosing a clone destination). */
 export type WorkspaceOpenHandler = (...args:
   | [request: WorkspaceOpenRequest, load?: WorkspaceOpenLoader]
@@ -17,7 +23,7 @@ export type WorkspaceOpenHandler = (...args:
 ) => Promise<boolean>
 
 export interface ApplicationLifecycleApi {
-  onReadWorkspace?(handler: () => PersistedWorkspaceRecord | null): () => void
+  onReadWorkspace?(handler: () => CanonicalWorkspaceSnapshot | null): () => void
   onCanChangeWorkspace?(handler: () => boolean): () => void
   onOpenWorkspace?(handler: WorkspaceOpenHandler): () => void
   onCancelWorkspaceOpen?(handler: () => void): () => void
@@ -25,5 +31,5 @@ export interface ApplicationLifecycleApi {
   onBeforeClose(handler: () => Promise<boolean>): () => void
   onOpenTypstPath(handler: (path: string) => void): () => void
   readyForOpenTypstPaths(): void
-  updateWorkspaceState?(workspace: PersistedWorkspaceRecord): void
+  updateWorkspaceState?(workspace: PersistedWorkspaceRecord, sourceRevision: number): void
 }

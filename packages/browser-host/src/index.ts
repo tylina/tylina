@@ -6,6 +6,7 @@ import { BrowserStorageError } from './storage/open-database'
 import { createBrowserGit } from './git'
 import { createBrowserAgent } from './agent'
 import { createBrowserSkillResourceReader } from '@tylina/agent-tools/skill-assets'
+import { createManagedSkillService } from '@tylina/agent-tools/managed-skills'
 import type { EditorHost } from '@tylina/editor-host'
 import { createDocumentIntelligenceHost } from '@tylina/editor-host/document-intelligence-client'
 import { createBrowserCompiler, createBrowserLanguageService } from '@tylina/wasm-runtime'
@@ -39,6 +40,10 @@ import type { WorkerTransportOptions } from '@tylina/document-intelligence/proto
 import type { SourceEditorLanguageServiceApi } from '@tylina/editor-host/source-editor-language-service'
 import { createCitationMetadataApi } from '@tylina/editor-host/citation-metadata'
 import { createBundledPdfOcrRuntimeAssets } from '@tylina/document-formats/ingestion'
+import {
+  createBrowserManagedSkillStorage,
+  createMemoryManagedSkillStorage
+} from './agent/managed-skill-storage'
 
 export interface BrowserHostOptions {
   resolveFiles?: WorkerTransportOptions['resolveFiles']
@@ -66,10 +71,21 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     ? options.onError(error, 'workspace-persistence') : console.error(error)
   const lifecycle = createBrowserLifecycle(reportPersistenceError)
   const skills = createBrowserSkillResourceReader(new URL('.', document.baseURI))
+  const managedSkillStorage = options.database
+    ? createMemoryManagedSkillStorage()
+    : createBrowserManagedSkillStorage(`${storageName}-managed-skills`)
+  const managedSkills = createManagedSkillService({ storage: managedSkillStorage })
   const store = new BrowserWorkspaceStore(database, storageName, lifecycle.acceptSaved)
   let initialSession: Awaited<ReturnType<typeof store.loadSession>>
   try { initialSession = await store.loadSession() }
-  catch (error) { store.dispose(); lifecycle.dispose(); skills.dispose(); throw new BrowserStorageError('unavailable', error) }
+  catch (error) {
+    store.dispose()
+    lifecycle.dispose()
+    skills.dispose()
+    managedSkills.dispose()
+    managedSkillStorage.dispose()
+    throw new BrowserStorageError('unavailable', error)
+  }
   const onCompilerFailure = (cause: Error) => {
     const error = new Error(translateBrowser('compilerRestart'), { cause })
     if (options.onError) options.onError(error); else console.error(error)
@@ -107,7 +123,8 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const agent = createBrowserAgent({ storageName, store, lifecycle, templates, resolveFiles, intelligence: sourceCommands,
     resolveDirectory: options.resolveDirectory,
     pdfOcrRuntimeAssets: createBundledPdfOcrRuntimeAssets(new URL('.', document.baseURI)),
-    readSkillResource: skills.read, showSettings: () => { void settings.api.showSettings('agent') },
+    readSkillResource: skills.read, managedSkills,
+    showSettings: () => { void settings.api.showSettings('agent') },
     workspaceLabel: (rootPath) => menus.getState().fileState.recentEntries.find((entry) => entry.rootPath === rootPath)?.label ?? 'Tylina' })
   const history = createBrowserHistory(options.database ? createMemoryHistoryStorage() : createHistoryStorage(`${storageName}-history`))
   history.api.storage = options.database ? 'session' : 'browser'
@@ -164,7 +181,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     applicationMenu: menus.api, editorSettings: settings.api, editorTools: tools.api, applicationLifecycle: lifecycle.api
   }
   return {
-    host, menus, links, git, skills, tools, settings, editor, templates, history, presenter, exports, lifecycle, agent, help,
+    host, menus, links, git, skills, managedSkills, tools, settings, editor, templates, history, presenter, exports, lifecycle, agent, help,
     showAgent: options.agentNavigation?.open ?? agent.show,
     notifyExternalWorkspaceChange: (event: Parameters<BrowserWorkspaceStore['notifyExternalChange']>[0]) => store.notifyExternalChange(event),
     async agentWorkspace(rootPath: string) {
@@ -179,7 +196,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
       const name = entry?.label ?? createWorkspacePathBasename(snapshot.mainFilePath ?? snapshot.rootPath)
       surface.download(`${name}.zip`, await packWorkspace(await materialize(snapshot), fileLifetime.signal), 'application/zip')
     },
-    dispose() { fileLifetime.abort(); engineOperations.dispose(); remoteFiles.dispose(); help?.dispose(); agent.dispose(); skills.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
+    dispose() { fileLifetime.abort(); engineOperations.dispose(); remoteFiles.dispose(); help?.dispose(); agent.dispose(); skills.dispose(); managedSkills.dispose(); managedSkillStorage.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
   }
 }
 

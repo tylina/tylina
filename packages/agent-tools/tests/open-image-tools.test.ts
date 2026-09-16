@@ -1,8 +1,6 @@
-import { createHash } from 'node:crypto'
 import { describe, expect, test, vi } from 'vitest'
 import {
-  createTylinaMcpOpenImageToolMethods,
-  type TylinaMcpOpenImageCandidate
+  createTylinaMcpOpenImageToolMethods
 } from '../src/open-image-tools'
 
 const IMAGE_ID = '93d7039b-2a78-41d0-b122-423e428e91ce'
@@ -10,9 +8,6 @@ const PNG = Uint8Array.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
   0, 0, 0, 0
 ])
-const digest = (value: string | Uint8Array) =>
-  createHash('sha256').update(value).digest('hex')
-
 function image(overrides: Record<string, unknown> = {}) {
   return {
     id: IMAGE_ID,
@@ -54,8 +49,7 @@ describe('open image tools', () => {
       results: [image()]
     }))
     const tools = createTylinaMcpOpenImageToolMethods({
-      request: request as typeof fetch,
-      sha256: digest
+      request: request as typeof fetch
     })
 
     const result = await tools.searchImages({
@@ -89,7 +83,7 @@ describe('open image tools', () => {
     })
     const candidate = (result as Extract<typeof result, { available: true }>)
       .results[0]
-    expect(candidate.metadataSha256).toMatch(/^[a-f0-9]{64}$/u)
+    expect(candidate).not.toHaveProperty('metadataSha256')
     expect(candidate).not.toHaveProperty('url')
     expect(JSON.stringify(candidate)).not.toContain('169.254.169.254')
     await tools.searchImages({
@@ -111,8 +105,7 @@ describe('open image tools', () => {
       results: [image({ filetype: null })]
     }))
     const tools = createTylinaMcpOpenImageToolMethods({
-      request: request as typeof fetch,
-      sha256: digest
+      request: request as typeof fetch
     })
 
     const result = await tools.searchImages({
@@ -132,7 +125,7 @@ describe('open image tools', () => {
       .not.toHaveProperty('fileType')
   })
 
-  test('revalidates exact metadata and imports only the fixed Openverse raster proxy', async () => {
+  test('imports by id after current license validation through the fixed raster proxy', async () => {
     const searchResponse = {
       result_count: 1,
       page_count: 1,
@@ -153,39 +146,33 @@ describe('open image tools', () => {
       }
       return json(searchResponse)
     })
-    const fileCommand = vi.fn(async () => ({ applied: true, saved: true }))
+    const fileCommand = vi.fn(async () => ({
+      applied: true,
+      saved: true,
+      sha256: 'internal-version'
+    }))
     const tools = createTylinaMcpOpenImageToolMethods({
       request: request as typeof fetch,
-      sha256: digest,
       fileCommand
     })
-    const searched = await tools.searchImages({
-      query: 'diagram',
-      licensePolicy: 'adaptable',
-      page: 1,
-      limit: 1
-    })
-    const candidate = (searched as Extract<typeof searched, { available: true }>)
-      .results[0] as TylinaMcpOpenImageCandidate
 
-    await expect(tools.importImage({
-      id: candidate.id,
-      expectedMetadataSha256: candidate.metadataSha256,
+    const imported = await tools.importImage({
+      id: IMAGE_ID,
       licensePolicy: 'adaptable',
-      destination: 'assets/diagram.png',
-      expectedDestinationSha256: null
-    })).resolves.toMatchObject({
+      destination: 'assets/diagram.png'
+    })
+    expect(imported).toMatchObject({
       status: 'written',
       source: 'openverse',
       id: IMAGE_ID,
       destination: 'assets/diagram.png',
       mimeType: 'image/png',
       bytes: PNG.byteLength,
-      imageSha256: digest(PNG),
-      attribution: candidate.attribution,
+      attribution: '“A useful diagram” by Ada Example is marked CC0 1.0.',
       write: { applied: true, saved: true }
     })
-    expect(request.mock.calls.map(([url]) => String(url)).slice(-2)).toEqual([
+    expect(imported.write).toEqual({ applied: true, saved: true })
+    expect(request.mock.calls.map(([url]) => String(url))).toEqual([
       `https://api.openverse.org/v1/images/${IMAGE_ID}/`,
       `https://api.openverse.org/v1/images/${IMAGE_ID}/thumb/`
     ])
@@ -201,70 +188,48 @@ describe('open image tools', () => {
     }, undefined)
   })
 
-  test('refuses changed metadata, disallowed licenses, invalid raster bytes, and unstable search responses', async () => {
-    const changed = vi.fn(async (input: RequestInfo | URL) =>
+  test('revalidates current licenses and raster bytes without hidden search-session state', async () => {
+    const fileCommand = vi.fn(async () => ({ applied: true, saved: true }))
+    const deniedRequest = vi.fn(async (input: RequestInfo | URL) =>
       String(input).endsWith(`/images/${IMAGE_ID}/`)
-        ? json(image({ title: 'Changed after selection' }))
-        : json({ result_count: 1, page_count: 1, page_size: 1, page: 1,
-            results: [image()] }))
-    const fileCommand = vi.fn(async () => ({ applied: true }))
-    const changedTools = createTylinaMcpOpenImageToolMethods({
-      request: changed as typeof fetch,
-      sha256: digest,
-      fileCommand
-    })
-    const searched = await changedTools.searchImages({
-      query: 'diagram', licensePolicy: 'public-domain', page: 1, limit: 1
-    })
-    const candidate = (searched as Extract<typeof searched, { available: true }>).results[0]
-    await expect(changedTools.importImage({
-      id: IMAGE_ID,
-      expectedMetadataSha256: candidate.metadataSha256,
-      licensePolicy: 'public-domain',
-      destination: 'diagram.png',
-      expectedDestinationSha256: null
-    })).rejects.toThrow(/metadata changed/i)
-    expect(fileCommand).not.toHaveBeenCalled()
-
+        ? json(image({ license: 'by' }))
+        : new Response(PNG, { headers: { 'content-type': 'image/png' } }))
     const denied = createTylinaMcpOpenImageToolMethods({
-      request: vi.fn(async () => json(image({ license: 'by' }))) as typeof fetch,
-      sha256: digest,
+      request: deniedRequest as typeof fetch,
       fileCommand
     })
     await expect(denied.importImage({
       id: IMAGE_ID,
-      expectedMetadataSha256: 'a'.repeat(64),
       licensePolicy: 'public-domain',
-      destination: 'diagram.png',
-      expectedDestinationSha256: null
+      destination: 'diagram.png'
     })).rejects.toThrow(/license policy/i)
 
     const unstable = createTylinaMcpOpenImageToolMethods({
       request: vi.fn(async () => json({
         result_count: 0, page_count: 0, page_size: 1, page: 1, results: [],
         warnings: [{ code: 'partially invalid request parameter' }]
-      })) as typeof fetch,
-      sha256: digest
+      })) as typeof fetch
     })
     await expect(unstable.searchImages({
       query: 'diagram', licensePolicy: 'adaptable', page: 1, limit: 1
     })).resolves.toMatchObject({ available: false, error: expect.stringMatching(/unstable/i) })
 
     const invalidRaster = createTylinaMcpOpenImageToolMethods({
-      request: vi.fn(async (input: RequestInfo | URL) =>
-        String(input).endsWith('/thumb/')
+      request: vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        return url.endsWith('/thumb/')
           ? new Response('not png', { headers: { 'content-type': 'image/png' } })
-          : json(image())) as typeof fetch,
-      sha256: digest,
+          : url.endsWith(`/images/${IMAGE_ID}/`)
+            ? json(image())
+            : json({ result_count: 1, page_count: 1, page_size: 1, page: 1,
+                results: [image()] })
+      }) as typeof fetch,
       fileCommand
     })
-    const exact = await digest(JSON.stringify(candidateMetadataForDigest(candidate)))
     await expect(invalidRaster.importImage({
       id: IMAGE_ID,
-      expectedMetadataSha256: exact,
       licensePolicy: 'adaptable',
-      destination: 'diagram.png',
-      expectedDestinationSha256: null
+      destination: 'diagram.png'
     })).rejects.toThrow(/bytes do not match/i)
     expect(fileCommand).not.toHaveBeenCalled()
   })
@@ -273,7 +238,6 @@ describe('open image tools', () => {
     const request = vi.fn(async () => json(image()))
     const tools = createTylinaMcpOpenImageToolMethods({
       request: request as typeof fetch,
-      sha256: digest,
       fileCommand: vi.fn()
     })
 
@@ -285,23 +249,14 @@ describe('open image tools', () => {
     })).resolves.toMatchObject({ available: false, error: expect.stringMatching(/page/i) })
     await expect(tools.importImage({
       id: IMAGE_ID,
-      expectedMetadataSha256: 'a'.repeat(64),
       licensePolicy: 'adaptable',
-      destination: '../outside.png',
-      expectedDestinationSha256: null
+      destination: '../outside.png'
     })).rejects.toThrow(/workspace-relative/i)
     await expect(tools.importImage({
       id: IMAGE_ID,
-      expectedMetadataSha256: 'a'.repeat(64),
       licensePolicy: 'adaptable',
-      destination: 'assets/diagram.svg',
-      expectedDestinationSha256: null
+      destination: 'assets/diagram.svg'
     })).rejects.toThrow(/\.png/i)
     expect(request).not.toHaveBeenCalled()
   })
 })
-
-function candidateMetadataForDigest(candidate: TylinaMcpOpenImageCandidate) {
-  const { metadataSha256: _, previewUrl: __, ...metadata } = candidate
-  return metadata
-}

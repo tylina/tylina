@@ -218,7 +218,6 @@ describe('template registry', () => {
       url,
       mimeType: 'image/webp',
       bytes: 1,
-      sha256: 'thumbnail-sha256',
       base64: 'AA=='
     }))
     const resolveTemplate = async (): Promise<ResolvedTemplatePackage> => ({
@@ -252,7 +251,6 @@ describe('template registry', () => {
     const unsafeLoader = vi.fn(async () => ({
       mimeType: 'image/webp',
       bytes: 1,
-      sha256: 'unsafe-thumbnail-sha256',
       base64: 'AA=='
     }))
     const unsafeRegistry = createTemplateRegistry({

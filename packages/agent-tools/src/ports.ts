@@ -1,7 +1,6 @@
 import type { WorkspaceState } from '@tylina/document-intelligence'
 import type { TinymistClient } from '@tylina/document-intelligence/protocol'
 import type { TylinaMcpRendererResult, TylinaMcpExportFormat } from '@tylina/editor-host/tylina-mcp-control'
-import type { TylinaMcpToolRuntimeResult } from './contracts'
 import type { TylinaMcpTemplateToolAppControl } from './template-tools'
 import type { LoadTemplateCatalog, InspectTemplate } from './templates'
 import type { ReadTylinaMcpSkillResource } from './skills'
@@ -10,7 +9,6 @@ import type { LoadPackageCatalog } from './package-tools'
 export interface TylinaMcpWorkspaceSnapshot {
   workspace: WorkspaceState | null
   mainFileRelativePath: string | null
-  mainFileSha256: string | null
   sourceFileCount: number
   resourceFileCount: number
   materializedResource?: {
@@ -40,21 +38,17 @@ export interface TylinaMcpToolAppControl extends TylinaMcpTemplateToolAppControl
   setMainFile(request: { mainFile: string }, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-main-file' }>>
   exportDocument(request: { mainFile: string; format: TylinaMcpExportFormat; destination: string;
     overwrite: boolean; ppi: number }, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'export-document' }>>
-  toolRuntime?(request?: { retry?: boolean }, signal?: AbortSignal): Promise<Omit<TylinaMcpToolRuntimeResult, 'workspaceRoot' | 'skillsRoot'> & { kind: 'tool-runtime' }>
 }
 export interface TylinaMcpToolServiceOptions {
   rootPath: string
   mainFilePath: string | null
   intelligence: TylinaMcpIntelligence
   loadSnapshot(request: TylinaMcpSnapshotRequest): Promise<TylinaMcpWorkspaceSnapshot>
-  sha256(value: string | Uint8Array<ArrayBuffer>): string | Promise<string>
   loadTemplateCatalog?: LoadTemplateCatalog
   loadPackageCatalog?: LoadPackageCatalog
   inspectTemplate?: InspectTemplate
   readSkillResource?: ReadTylinaMcpSkillResource
   appControl?: TylinaMcpToolAppControl
-  skillsRootPath?: string | null
-  bundledSlideThemesRoot?: string | null
   pdfOcrRuntimeAssets?: import('@tylina/document-formats/ingestion').PdfOcrRuntimeAssets
   sourceDocumentIngestion?: import('./document-import-tools').SourceDocumentIngestion
   openImageRequest?: typeof fetch

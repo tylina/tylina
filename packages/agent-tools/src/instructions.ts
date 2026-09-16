@@ -9,7 +9,7 @@ export function createTylinaMcpSessionInstructions(
       + 'Use help only when an operation is unfamiliar; do not repeatedly discover known schemas.',
     storage === 'memory'
       ? 'Use the browser host read/edit/write tools for workspace files and its resource reader for bundled Skills. No shell is required.'
-      : 'Use your own harness tools to read, edit and write files and to run scripts. workspace.info provides the actual workspace, main file and skillsRoot; read bundled Skills at those paths with your file reader or Skill loader.',
+      : 'Use your own harness tools to read, edit and write files. workspace.info provides the actual workspace and main file; discover Skill resources with skill.list and read only the selected path with skill.read.',
     storage === 'standalone'
       ? 'This is a standalone disk workspace, with no live editor selection or unsaved input. Main-file selection is local to this connection.'
       : 'editor.state reads the real selection/caret after chat focus. A draft selection is not canonical source. Do not guess the selection or assume it is unavailable. Native file edits reach the editor through external-change handling; report unresolved conflicts.',

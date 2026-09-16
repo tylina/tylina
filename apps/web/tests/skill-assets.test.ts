@@ -23,7 +23,7 @@ test('every advertised Skill and supported reference ships exact bytes, with laz
       const path = `${skill}/SKILL.md`
       const result = await reader.read({ path })
       const original = await readFile(fileURLToPath(new URL(`../../../integrations/tylina-skill/skills/${path}`, import.meta.url)))
-      expect(result).toMatchObject({ available: true, bytes: original.length, sha256: createHash('sha256').update(original).digest('hex') })
+      expect(result).toMatchObject({ available: true, bytes: original.length })
     }
     const count = calls.length
     await reader.read({ path: 'typst-authoring/SKILL.md' })

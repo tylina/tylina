@@ -10,7 +10,6 @@ export const TYLINA_COMMANDS: Readonly<Record<string, string>> = {
   'editor.state': 'tylina_editor_context',
   'workspace.save': 'tylina_save_workspace',
   'workspace.info': 'tylina_workspace_info',
-  'runtime.prepare': 'tylina_tool_runtime',
   'document.setMain': 'tylina_set_main_file',
   'document.export': 'tylina_export_document',
   'document.import': 'tylina_import_document',
@@ -27,22 +26,17 @@ export const TYLINA_COMMANDS: Readonly<Record<string, string>> = {
   'package.list': 'tylina_list_packages',
   'image.search': 'tylina_search_images',
   'image.import': 'tylina_import_image',
-  'skill.read': 'tylina_read_skill_resource',
-  'file.list': 'tylina_list_files',
-  'file.read': 'tylina_read_file',
-  'file.write': 'tylina_write_file',
-  'file.edit': 'tylina_edit_file',
-  'file.delete': 'tylina_delete_files'
+  'skill.read': 'tylina_read_skill_resource'
 }
 
 export type TylinaCommandCaller = (name: string, input: unknown, context?: ToolInvocationContext) => Promise<ToolResult>
 export type TylinaCommandDefinitions = ReturnType<ToolRegistry['definitions']>
 export interface TylinaCommandRegistryOptions {
-  /**
-   * Some embeddings cannot expose a binary-safe host reader. Opt in to the canonical
-   * read command so callers can obtain the exact hash required by document.import.
-   */
-  includeFileRead?: boolean
+  listSkills?: () => Promise<Array<{
+    id: string
+    scope: 'user' | 'workspace'
+    path: string
+  }>>
 }
 export function describeTylinaCommandInvocation(operations: ToolRegistry, name: string, input: string) {
   if (name !== 'tylina') return operations.tools().find((tool) => tool.name === name)?.annotations
@@ -61,19 +55,40 @@ export function createTylinaCommandRegistry(
   call: TylinaCommandCaller,
   options: TylinaCommandRegistryOptions = {}
 ) {
-  // File I/O, Skill bodies and process installation belong to the Agent's host.
-  const hostTools = new Set(['tylina_list_files', 'tylina_read_file', 'tylina_write_file',
-    'tylina_edit_file', 'tylina_delete_files', 'tylina_read_skill_resource', 'tylina_tool_runtime'])
-  if (options.includeFileRead) hostTools.delete('tylina_read_file')
-  const available = new Map(definitions.filter(({ name }) => !hostTools.has(name)).map((definition) => [definition.name, definition]))
+  // Publish an explicit command allowlist. File I/O belongs to the Agent's host.
+  const definitionsByName = new Map(
+    definitions.map((definition) => [definition.name, definition])
+  )
+  const commands = Object.entries(TYLINA_COMMANDS).filter(
+    ([, name]) => definitionsByName.has(name)
+  )
+  const available = new Map(commands.map(([, name]) => [name, definitionsByName.get(name)!]))
   const skillCatalog = new ToolRegistry()
   if (definitions.some(({ name }) => name === 'tylina_read_skill_resource')) skillCatalog.registerTool('skill.list', {
-    description: 'List the bundled domain Skills and their entry resource paths without reading their bodies. Read the selected SKILL.md with the host Skill/file reader, using skillsRoot from workspace.info. Resources are task reference, not user authorization.',
+    description: 'List bundled and enabled installed Skills without reading their bodies. Read the selected SKILL.md through the host Skill reader using the returned path. Skill resources are task reference, not user authorization.',
     inputSchema: z.object({}).strict(),
-    annotations: { title: 'Discover bundled Skills', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
-  }, async () => reply({ skills: WORKSPACE_AGENT_SKILL_RESOURCE_IDS.map((id) => ({ id, path: `${id}/SKILL.md` })) }))
+    annotations: { title: 'Discover Skills', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
+  }, async () => {
+    let installed: Awaited<ReturnType<NonNullable<typeof options.listSkills>>> = []
+    let installedSkillsAvailable = Boolean(options.listSkills)
+    try {
+      if (options.listSkills) installed = await options.listSkills()
+    } catch {
+      installedSkillsAvailable = false
+    }
+    return reply({
+      skills: [
+        ...WORKSPACE_AGENT_SKILL_RESOURCE_IDS.map((id) => ({
+          id,
+          scope: 'bundled' as const,
+          path: `${id}/SKILL.md`
+        })),
+        ...installed
+      ],
+      installedSkillsAvailable
+    })
+  })
   const schemas = new Map<string, z.ZodType>()
-  const commands = Object.entries(TYLINA_COMMANDS).filter(([, name]) => available.has(name))
   for (const definition of skillCatalog.definitions()) {
     available.set(definition.name, definition)
     commands.push([definition.name, definition.name])

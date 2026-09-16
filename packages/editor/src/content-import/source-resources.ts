@@ -1,6 +1,6 @@
 import type { SourceIngestionResult } from '@tylina/document-formats/ingestion'
 import { encodeBase64 } from '@tylina/editor-host/base64'
-import { prepareWorkspaceImportResource } from '@tylina/editor-host/pasted-image'
+import { prepareWorkspaceImportResourcePath } from '@tylina/editor-host/pasted-image'
 import type { WorkspacePreparedResource } from '@tylina/editor-host/workspace-persistence'
 
 import type { ContentImportTarget } from './source-model'
@@ -34,14 +34,21 @@ export function prepareSourceDocumentResources({
       throw new Error('The source document returned an invalid resource reference')
     }
     references.add(resource.reference)
-    const prepared = prepareWorkspaceImportResource({
+    const preparedPath = prepareWorkspaceImportResourcePath({
       rootPath,
       sourceFilePath: target.filePath,
       kind: resource.kind,
-      contentsBase64: encodeBase64(resource.bytes),
       suggestedName: resource.suggestedName,
       mimeType: resource.mimeType
     })
+    const prepared: WorkspacePreparedResource = {
+      resource: {
+        path: preparedPath.path,
+        kind: resource.kind,
+        contentsBase64: encodeBase64(resource.bytes)
+      },
+      relativePath: preparedPath.relativePath
+    }
     text = text.replaceAll(resource.reference, prepared.relativePath)
     return prepared
   })

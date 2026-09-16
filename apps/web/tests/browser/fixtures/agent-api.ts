@@ -1,4 +1,3 @@
-import { TYLINA_COMMANDS } from '@tylina/agent-tools/commands'
 import { createServer, type ServerResponse } from 'node:http'
 
 /** Actual cross-origin HTTP and SSE; model answers are deterministic test fixtures. */
@@ -11,13 +10,6 @@ export async function startAgentApi(script?: (round: number, body: any) => {
   let modelEntries: { id: string; supported_parameters?: string[]; reasoning_efforts?: string[]; reasoning?: { supported_efforts: string[] }; architecture?: { input_modalities: string[] } }[] = [{ id: 'fixture-model' }]
   let preflights = 0, cancelled = false, stallNext = false, failNext: number | null = null
   const send = (response: ServerResponse, delta: object, finish: string) => {
-    const requestTools = requests.at(-1)?.body.tools ?? []
-    if (requestTools.some((tool: any) => tool.function?.name === 'tylina')) {
-      for (const call of (delta as any).tool_calls ?? []) {
-        const command = Object.entries(TYLINA_COMMANDS).find(([, operation]) => operation === call.function.name)?.[0]
-        if (command) call.function = { name: 'tylina', arguments: JSON.stringify({ command, args: JSON.parse(call.function.arguments) }) }
-      }
-    }
     const value = { choices: [{ index: 0, delta, finish_reason: finish }], usage: { prompt_tokens: 20, completion_tokens: 8, total_tokens: 28 } }
     response.write(`data: ${JSON.stringify(value)}\r\n\r\n`)
     response.end('data: [DONE]\r\n\r\n')
@@ -45,11 +37,11 @@ export async function startAgentApi(script?: (round: number, body: any) => {
     }
     if (mode === 'workspace') {
       const calls = [
-        { name: 'read', arguments: '{"path":"main.typ"}' },
-        { name: 'write', arguments: JSON.stringify({ path: 'main.typ', content: '= Browser Agent\n\nEdited through the real workspace. 中文。\n' }) },
-        { name: 'tylina_validate_document', arguments: '{}' },
-        { name: 'tylina_render_page', arguments: '{"page":1,"ppi":72}' },
-        { name: 'tylina_export_document', arguments: '{"format":"pdf","destination":"exports/Agent.pdf"}' }
+        { name: 'read', arguments: '{"file_path":"main.typ"}' },
+        { name: 'write', arguments: JSON.stringify({ file_path: 'main.typ', content: '= Browser Agent\n\nEdited through the real workspace. 中文。\n' }) },
+        { name: 'tylina', arguments: '{"command":"document.validate"}' },
+        { name: 'tylina', arguments: '{"command":"render.page","args":{"page":1,"ppi":72}}' },
+        { name: 'tylina', arguments: '{"command":"document.export","args":{"format":"pdf","destination":"exports/Agent.pdf"}}' }
       ]
       if (round < calls.length) send(response, { reasoning_content: 'Use the current workspace and real compiler.', tool_calls: [{
         index: 0, id: 'reused-provider-call-id', type: 'function', function: calls[round] }] }, 'tool_calls')
@@ -58,8 +50,8 @@ export async function startAgentApi(script?: (round: number, body: any) => {
     }
     if (round < 2) send(response, { reasoning_content: round === 0 ? '先编译文档。' : '查看真实页面。', tool_calls: [{
       index: 0, id: `call-${round}`, type: 'function', function: round === 0
-        ? { name: 'tylina_validate_document', arguments: '{}' }
-        : { name: 'tylina_render_page', arguments: '{"page":1,"ppi":72}' }
+        ? { name: 'tylina', arguments: '{"command":"document.validate"}' }
+        : { name: 'tylina', arguments: '{"command":"render.page","args":{"page":1,"ppi":72}}' }
     }] }, 'tool_calls')
     else send(response, { content: 'The document compiles.' }, 'stop')
   })

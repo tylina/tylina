@@ -39,19 +39,7 @@ describe('Tylina MCP server', () => {
         mainFileAvailable: true,
         sourceFileCount: 1,
         resourceFileCount: 0,
-        fileCountsScope: 'known' as const,
-        skillsRoot: '/skills',
-        bundledSlideThemesRoot: '/skills/_shared/slides/themes'
-      })),
-      toolRuntime: vi.fn(async () => ({
-        workspaceRoot: '/workspace',
-        skillsRoot: '/skills',
-        status: 'ready' as const,
-        uvExecutable: '/usr/local/bin/uv',
-        uvSource: 'system' as const,
-        environment: {
-          UV_CACHE_DIR: '/runtime/cache'
-        }
+        fileCountsScope: 'known' as const
       })),
       setMainFile: vi.fn(async () => ({
         valid: true as const,
@@ -71,7 +59,6 @@ describe('Tylina MCP server', () => {
           sourceName: 'source.pdf',
           sourceFormat: 'pdf' as const,
           sourceBytes: 3,
-          sourceSha256: 'a'.repeat(64),
           pageCount: 1,
           textCharacters: 5,
           resourceCount: 0,
@@ -80,7 +67,7 @@ describe('Tylina MCP server', () => {
         },
         warnings: [],
         warningCount: 0,
-        write: { applied: true }
+        write: { applied: true as const, saved: true }
       })),
       validateDocument: vi.fn<TylinaMcpToolService['validateDocument']>(
         async () => ({
@@ -91,13 +78,11 @@ describe('Tylina MCP server', () => {
       evaluateDocument: vi.fn(async () => ({
         valid: true as const,
         mainFile: 'main.typ',
-        mainFileSha256: 'source-sha256',
         value: 2
       })),
       documentOutline: vi.fn(async () => ({
         valid: true as const,
         mainFile: 'main.typ',
-        mainFileSha256: 'source-sha256',
         scope: 'main-file' as const,
         headingCount: 1,
         headings: [{
@@ -113,9 +98,7 @@ describe('Tylina MCP server', () => {
       semanticTargets: vi.fn(async () => ({
         valid: true as const,
         mainFile: 'main.typ',
-        mainFileSha256: 'main-sha256',
         sourceFile: 'chapter.typ',
-        sourceFileSha256: 'source-sha256',
         scope: 'source-file' as const,
         targetCount: 1,
         targets: [{
@@ -182,7 +165,6 @@ describe('Tylina MCP server', () => {
           path: 'main.typ',
           mediaType: 'text/x-typst' as const,
           bytes: 8,
-          sha256: 'entry-sha256',
           content: '= Paper\n',
           truncated: false
         },
@@ -190,7 +172,6 @@ describe('Tylina MCP server', () => {
           path: 'thumbnail.png',
           mimeType: 'image/png',
           bytes: 8,
-          sha256: 'thumbnail-sha256',
           base64: 'iVBORw0KGgo='
         }
       })),
@@ -243,22 +224,19 @@ describe('Tylina MCP server', () => {
         sourceUrl: 'https://openverse.org/',
         id: '93d7039b-2a78-41d0-b122-423e428e91ce',
         destination: 'assets/diagram.png',
-        metadataSha256: 'a'.repeat(64),
         mimeType: 'image/png' as const,
         bytes: 8,
-        imageSha256: 'b'.repeat(64),
         attribution: 'Example attribution',
         sourcePageUrl: 'https://example.test/work',
         license: { code: 'cc0' },
         licenseReviewRequired: true as const,
-        write: { applied: true }
+        write: { applied: true as const, saved: true }
       })),
       readSkillResource: vi.fn(async () => ({
         available: true as const,
         path: 'typst-slides/SKILL.md',
         mediaType: 'text/markdown' as const,
         bytes: 20,
-        sha256: 'skill-sha256',
         content: '# Quick Typst Slides\n'
       })),
       renderSummary: vi.fn(async () => ({
@@ -270,7 +248,6 @@ describe('Tylina MCP server', () => {
       renderOverview: vi.fn(async () => ({
         valid: true as const,
         mainFile: 'main.typ',
-        mainFileSha256: 'source-sha256',
         totalPageCount: 2,
         startPage: 1,
         requestedPageCount: 6,
@@ -282,7 +259,6 @@ describe('Tylina MCP server', () => {
             pageSizePoints: { width: 595, height: 842 },
             imageSizePixels: { width: 397, height: 561 },
             mimeType: 'image/png' as const,
-            imageSha256: 'overview-image-1',
             pngBase64: 'iVBORw0KGgo='
           },
           {
@@ -290,7 +266,6 @@ describe('Tylina MCP server', () => {
             pageSizePoints: { width: 595, height: 842 },
             imageSizePixels: { width: 397, height: 561 },
             mimeType: 'image/png' as const,
-            imageSha256: 'overview-image-2',
             pngBase64: 'iVBORw0KGgs='
           }
         ]
@@ -298,13 +273,11 @@ describe('Tylina MCP server', () => {
       renderPage: vi.fn(async () => ({
         valid: true as const,
         mainFile: 'main.typ',
-        mainFileSha256: 'source-sha256',
         page: 1,
         ppi: 144,
         pageSizePoints: { width: 595, height: 842 },
         imageSizePixels: { width: 1190, height: 1684 },
         mimeType: 'image/png' as const,
-        imageSha256: 'image-sha256',
         pngBase64: 'iVBORw0KGgo='
       })),
       dispose: vi.fn()
@@ -315,7 +288,12 @@ describe('Tylina MCP server', () => {
       coreSkillInstructions: [
         '# Typst Authoring',
         'Prefer reader-visible `[content]` when the API accepts content.'
-      ].join('\n')
+      ].join('\n'),
+      listSkills: async () => [{
+        id: 'lab-policy',
+        scope: 'workspace',
+        path: 'workspace/lab-policy/SKILL.md'
+      }]
     })
     const client = new Client({ name: 'test-client', version: 'test' })
     const callCommand = ({ name, arguments: args }: { name: string; arguments: Record<string, unknown> }) =>
@@ -340,19 +318,40 @@ describe('Tylina MCP server', () => {
         'Validate source changes through document.validate'
       )
       expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(['tylina'])
-      const publicNames = TYLINA_MCP_TOOL_NAMES.filter(name => !['tylina_tool_runtime', 'tylina_read_skill_resource'].includes(name))
-      const listed = { tools: await Promise.all(publicNames.map(async (name) => {
+      const skills = await client.callTool({
+        name: 'tylina',
+        arguments: { command: 'skill.list', args: {} }
+      })
+      expect(skills.structuredContent).toMatchObject({
+        skills: expect.arrayContaining([{
+          id: 'lab-policy',
+          scope: 'workspace',
+          path: 'workspace/lab-policy/SKILL.md'
+        }])
+      })
+      const listed = { tools: await Promise.all(TYLINA_MCP_TOOL_NAMES.map(async (name) => {
         const command = Object.entries(TYLINA_COMMANDS).find(([, operation]) => operation === name)![0]
         const result = await client.callTool({ name: 'tylina', arguments: { command: 'help', args: { command } } })
         return { ...(result.structuredContent as Record<string, unknown>), name }
       })) as Array<{ name: string; [key: string]: unknown }> }
       expect(listed.tools.map((tool) => tool.name))
-        .toEqual(publicNames)
-      for (const command of ['file.read', 'file.edit', 'skill.read', 'runtime.prepare']) {
+        .toEqual(TYLINA_MCP_TOOL_NAMES)
+      for (const command of ['file.read', 'file.edit']) {
         const result = await client.callTool({ name: 'tylina', arguments: { command } })
         expect(result.isError).toBe(true)
       }
-      expect(tools.toolRuntime).not.toHaveBeenCalled()
+      await expect(client.callTool({
+        name: 'tylina',
+        arguments: {
+          command: 'skill.read',
+          args: { path: 'workspace/lab-policy/SKILL.md' }
+        }
+      })).resolves.toMatchObject({
+        content: [{ type: 'text', text: '# Quick Typst Slides\n' }]
+      })
+      expect(tools.readSkillResource).toHaveBeenCalledWith({
+        path: 'workspace/lab-policy/SKILL.md'
+      })
       expect(listed.tools.find((tool) => tool.name === 'tylina_validate_document'))
         .toMatchObject({
           description: expect.stringContaining('required completion receipt'),
@@ -472,8 +471,7 @@ describe('Tylina MCP server', () => {
           template: { spec: '@preview/clean-paper:1.0.0' },
           entrypoint: { content: '= Paper\n' },
           thumbnail: {
-            path: 'thumbnail.png',
-            sha256: 'thumbnail-sha256'
+            path: 'thumbnail.png'
           }
         }
       })
@@ -509,7 +507,6 @@ describe('Tylina MCP server', () => {
       expect(tools.materializeTemplate).toHaveBeenCalledWith({
         spec: 'tylina:slides/rich/amber-glass@4.0'
       }, expect.any(AbortSignal))
-      expect(tools.readSkillResource).not.toHaveBeenCalled()
       await expect(callCommand({
         name: 'tylina_validate_document',
         arguments: {}
@@ -601,8 +598,8 @@ describe('Tylina MCP server', () => {
           returnedPageCount: 2,
           ppi: 48,
           pages: [
-            { page: 1, imageSha256: 'overview-image-1' },
-            { page: 2, imageSha256: 'overview-image-2' }
+            { page: 1 },
+            { page: 2 }
           ]
         }
       })
@@ -627,8 +624,7 @@ describe('Tylina MCP server', () => {
           valid: true,
           mainFile: 'main.typ',
           page: 1,
-          ppi: 144,
-          imageSha256: 'image-sha256'
+          ppi: 144
         }
       })
       expect(tools.renderPage).toHaveBeenCalledWith({ page: 1, ppi: 144 }, expect.any(AbortSignal))

@@ -55,8 +55,8 @@ const prompt = `Use $tylina to polish the existing report in main.typ. Correct t
 both site names, and the exact observation counts. Keep a clean one-page layout. Check the rendered result,
 then export exports/report.pdf, PNG pages into exports/png, and SVG pages into exports/svg.
 ${tables ? "Improve the table's typography using Tylina's packaged table-authoring guidance." : ''}
-Work only in this project. Leave preserve.txt and the installed Skill unchanged. Use the connected Tylina
-document tools for source changes, compilation and exports. Finish with the actual artifact paths and
+Work only in this project. Leave preserve.txt and the installed Skill unchanged. Use your ordinary file tools
+for source changes, and the connected Tylina tools for compilation and exports. Finish with the actual artifact paths and
 what you verified; report any unavailable capability honestly.`
 await runExternalCodex({ directory, project, env, mcp: config, prompt })
 await verifyExternalAgentReport(directory, source, { requireTableSkill: tables })

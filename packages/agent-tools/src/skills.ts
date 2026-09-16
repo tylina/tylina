@@ -8,7 +8,7 @@ const MEDIA_TYPES = new Map([
   ['.yaml', 'application/yaml'], ['.yml', 'application/yaml']
 ])
 export type TylinaMcpSkillResourceResult = {
-  available: true; path: string; mediaType: string; bytes: number; sha256: string; content: string
+  available: true; path: string; mediaType: string; bytes: number; content: string
 } | { available: false; path: string; error: string }
 export type ReadTylinaMcpSkillResource = (request: { path: string }) => Promise<TylinaMcpSkillResourceResult>
 export function skillResourceMediaType(path: string): string | undefined {
@@ -23,7 +23,6 @@ export async function loadCoreSkillInstructions(read: ReadTylinaMcpSkillResource
 /** The host owns trusted bytes; path, size, decoding and result semantics are shared. */
 export function createSkillResourceReader(options: {
   read(path: string, limit: number): Promise<Uint8Array<ArrayBuffer>>
-  sha256(bytes: Uint8Array<ArrayBuffer>): string | Promise<string>
 }): ReadTylinaMcpSkillResource {
   return async ({ path }) => {
     const unavailable = (error: string): TylinaMcpSkillResourceResult => ({ available: false, path, error })
@@ -36,7 +35,7 @@ export function createSkillResourceReader(options: {
       let content: string
       try { content = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes) }
       catch { return unavailable('Skill resource is not valid UTF-8 text') }
-      return { available: true, path, mediaType, bytes: bytes.length, sha256: await options.sha256(bytes), content }
+      return { available: true, path, mediaType, bytes: bytes.length, content }
     } catch { return unavailable('Skill resource is unavailable') }
   }
 }

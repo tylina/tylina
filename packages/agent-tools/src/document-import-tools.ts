@@ -1,6 +1,8 @@
 import {
   detectSourceDocumentFormat,
   ingestSourceDocument,
+  MAX_SOURCE_INGESTION_RESOURCE_BYTES,
+  MAX_SOURCE_INGESTION_RESOURCES,
   type IngestSourceDocumentRequest,
   type PdfOcrLanguage,
   type PdfOcrRuntimeAssets,
@@ -13,7 +15,7 @@ import {
   createWorkspacePathRelative
 } from '@tylina/editor-host/workspace-path'
 import { encodeBase64 } from '@tylina/editor-host/base64'
-import { prepareWorkspaceImportResource } from '@tylina/editor-host/pasted-image'
+import { prepareWorkspaceImportResourcePath } from '@tylina/editor-host/pasted-image'
 import type { WorkspaceFileCommandHandler } from '@tylina/editor-host/workspace-file-commands'
 
 import type {
@@ -21,13 +23,16 @@ import type {
   TylinaMcpWorkspaceSnapshot
 } from './ports'
 import {
+  toTylinaMcpPublicationReceipt,
+  type TylinaMcpPublicationReceipt
+} from './file-command-gateway'
+import {
   createTylinaMcpDisplayRelativePath,
   resolveTylinaMcpWorkspaceRelativePath
 } from './workspace-paths'
 
 const MAX_IMPORTED_MARKDOWN_CODE_UNITS = 384 * 1024
 const MAX_IMPORT_WARNINGS = 100
-const SHA256_PATTERN = /^[a-f0-9]{64}$/u
 
 export type SourceDocumentIngestion = (
   request: IngestSourceDocumentRequest
@@ -35,9 +40,7 @@ export type SourceDocumentIngestion = (
 
 export interface TylinaMcpDocumentImportRequest {
   source: string
-  expectedSourceSha256?: string
   destination: string
-  expectedDestinationSha256: string | null
   allowIncomplete: boolean
   ocr?: {
     languages: PdfOcrLanguage[]
@@ -47,13 +50,6 @@ export interface TylinaMcpDocumentImportRequest {
 }
 
 export type TylinaMcpDocumentImportResult = {
-  status: 'source-hash-required'
-  source: string
-  destination: string
-  sourceFormat: NonNullable<ReturnType<typeof detectSourceDocumentFormat>>
-  sourceBytes: number
-  sourceSha256: string
-} | {
   status: 'written' | 'ocr-required'
   source: string
   destination: string
@@ -61,20 +57,18 @@ export type TylinaMcpDocumentImportResult = {
   warnings: SourceIngestionWarning[]
   warningCount: number
   warningsTruncated?: boolean
-  write?: Record<string, unknown>
+  write?: TylinaMcpPublicationReceipt
 }
 
 export function createTylinaMcpDocumentImportTool({
   rootPath,
   loadSnapshot,
-  sha256,
   fileCommand,
   pdfOcrRuntimeAssets,
   ingest = ingestSourceDocument
 }: {
   rootPath: string
   loadSnapshot(request: TylinaMcpSnapshotRequest): Promise<TylinaMcpWorkspaceSnapshot>
-  sha256(value: string | Uint8Array<ArrayBuffer>): string | Promise<string>
   fileCommand?: WorkspaceFileCommandHandler
   pdfOcrRuntimeAssets?: PdfOcrRuntimeAssets
   ingest?: SourceDocumentIngestion
@@ -84,12 +78,6 @@ export function createTylinaMcpDocumentImportTool({
     signal?: AbortSignal
   ): Promise<TylinaMcpDocumentImportResult> => {
     signal?.throwIfAborted()
-    if (request.expectedSourceSha256 !== undefined) {
-      requireSha256(request.expectedSourceSha256, 'source')
-    }
-    if (request.expectedDestinationSha256 !== null) {
-      requireSha256(request.expectedDestinationSha256, 'destination')
-    }
     const sourceFormat = detectSourceDocumentFormat(request.source)
     if (!sourceFormat) {
       throw new Error('Document import supports workspace PDF, DOCX, PPTX, and XLSX files')
@@ -119,21 +107,7 @@ export function createTylinaMcpDocumentImportTool({
     if (!resource || resource.path !== sourcePath) {
       throw new Error('The requested source document is not a workspace binary file')
     }
-    const bytes = resource.bytes.slice()
-    const sourceSha256 = await sha256(bytes)
-    if (request.expectedSourceSha256 === undefined) {
-      return {
-        status: 'source-hash-required',
-        source: request.source,
-        destination: request.destination,
-        sourceFormat,
-        sourceBytes: bytes.byteLength,
-        sourceSha256
-      }
-    }
-    if (sourceSha256 !== request.expectedSourceSha256) {
-      throw new Error('The source document changed. Read its current hash before importing it.')
-    }
+    const bytes = resource.bytes
     if (!fileCommand) {
       throw new Error('Document import is unavailable because this host cannot publish workspace files')
     }
@@ -163,10 +137,15 @@ export function createTylinaMcpDocumentImportTool({
     })
     signal?.throwIfAborted()
     if (
+      result.receipt.sourceName !== createTylinaMcpDisplayRelativePath(rootPath, sourcePath) ||
       result.receipt.sourceFormat !== sourceFormat ||
-      result.receipt.sourceSha256 !== sourceSha256 ||
       result.receipt.sourceBytes !== bytes.byteLength ||
-      result.receipt.textCharacters !== result.markdown.length
+      result.receipt.textCharacters !== result.markdown.length ||
+      result.receipt.resourceCount !== result.resources.length ||
+      result.receipt.resourceBytes !== result.resources.reduce(
+        (total, resource) => total + resource.bytes.byteLength,
+        0
+      )
     ) {
       throw new Error('The document ingestion receipt does not match the captured source')
     }
@@ -206,7 +185,7 @@ export function createTylinaMcpDocumentImportTool({
           args: {
             file: request.destination,
             contents: prepared.markdown,
-            expectedSha256: request.expectedDestinationSha256,
+            expectedSha256: null,
             resources: prepared.resources
           }
         }
@@ -216,10 +195,14 @@ export function createTylinaMcpDocumentImportTool({
           args: {
             file: request.destination,
             contents: prepared.markdown,
-            expectedSha256: request.expectedDestinationSha256
+            expectedSha256: null
           }
         }, signal)
-    return { status: 'written', ...base, write }
+    return {
+      status: 'written',
+      ...base,
+      write: toTylinaMcpPublicationReceipt(write)
+    }
   }
 }
 
@@ -241,41 +224,57 @@ function prepareImportedResources({
 } {
   let markdown = result.markdown
   const references = new Set<string>()
+  if (result.resources.length > MAX_SOURCE_INGESTION_RESOURCES) {
+    throw new Error('The source document returned too many resources')
+  }
+  let resourceBytes = 0
+  const replacements: Array<{ reference: string; relativePath: string }> = []
   const resources = result.resources.map((resource) => {
     const expectedReference = `tylina-import-resource://${resource.id}`
     if (resource.reference !== expectedReference || references.has(resource.reference)) {
       throw new Error('The source document returned an invalid resource reference')
     }
     references.add(resource.reference)
-    const contentsBase64 = encodeBase64(resource.bytes)
-    const prepared = prepareWorkspaceImportResource({
+    if (!markdown.includes(resource.reference)) {
+      throw new Error('The source document returned an unreferenced resource')
+    }
+    if (!(resource.bytes instanceof Uint8Array) || resource.bytes.byteLength === 0) {
+      throw new Error('The source document returned an empty or invalid resource')
+    }
+    resourceBytes += resource.bytes.byteLength
+    if (resourceBytes > MAX_SOURCE_INGESTION_RESOURCE_BYTES) {
+      throw new Error('The source document returned resources exceeding the 32 MB budget')
+    }
+    const prepared = prepareWorkspaceImportResourcePath({
       rootPath,
       sourceFilePath: destinationPath,
       kind: resource.kind,
-      contentsBase64,
       suggestedName: resource.suggestedName,
       mimeType: resource.mimeType
     })
     const file = createWorkspacePathRelative({
       rootPath,
-      path: prepared.resource.path
+      path: prepared.path
     })
     if (!file) throw new Error('The imported resource path is outside the workspace')
-    markdown = markdown.replaceAll(resource.reference, prepared.relativePath)
+    replacements.push({
+      reference: resource.reference,
+      relativePath: prepared.relativePath
+    })
     return {
       file,
-      contentsBase64,
+      contentsBase64: encodeBase64(resource.bytes),
       resourceKind: resource.kind
     }
   })
+  // Sequential resource ids share prefixes (`resource-1`, `resource-10`). Replace
+  // longer opaque references first so one replacement cannot corrupt another.
+  replacements.sort((left, right) => right.reference.length - left.reference.length)
+  for (const replacement of replacements) {
+    markdown = markdown.replaceAll(replacement.reference, replacement.relativePath)
+  }
   if (markdown.includes('tylina-import-resource:')) {
     throw new Error('The source document contains an unresolved resource reference')
   }
   return { markdown, resources }
-}
-
-function requireSha256(value: string, owner: string): void {
-  if (!SHA256_PATTERN.test(value)) {
-    throw new Error(`The expected ${owner} SHA-256 is invalid`)
-  }
 }

@@ -35,7 +35,7 @@ export async function openCrashProbe(resume = false) {
       { name: 'Pi crash acceptance', mainFile: 'main.typ', files: { 'main.typ': original } },
     async onSave(workspace) { localStorage.setItem(workspaceKey, JSON.stringify(workspace)) }
   })
-  const faux = fauxProvider(), models = createModels(), receipts = {}
+  const faux = fauxProvider(), models = createModels()
   models.setProvider(faux.provider)
   const definitions = await editor.listTools()
   const tools = definitions.map(({ name, description, inputSchema, annotations }) => ({
@@ -44,8 +44,7 @@ export async function openCrashProbe(resume = false) {
       toolCalls++
       const result = await editor.callTool(name, input, { signal: context.abortSignal })
       if (result.isError) throw new Error(JSON.stringify(result.content))
-      receipts[name] = result
-      if (!resume && name === 'tylina_write_file') {
+      if (!resume && name === 'write') {
         if (JSON.parse(localStorage.getItem(workspaceKey)).files['main.typ'] !== edited) {
           throw new Error('Canonical write was not saved before the crash boundary')
         }
@@ -64,9 +63,8 @@ export async function openCrashProbe(resume = false) {
   if (!resume) {
     const call = (name, input) => fauxAssistantMessage(fauxToolCall(name, input), { stopReason: 'toolUse' })
     faux.setResponses([
-      call('tylina_read_file', { file: 'main.typ' }),
-      () => call('tylina_write_file', { file: 'main.typ', contents: edited,
-        expectedSha256: receipts.tylina_read_file.structuredContent.sha256 })
+      call('read', { file_path: 'main.typ' }),
+      call('write', { file_path: 'main.typ', content: edited })
     ])
     void lane.prompt('Make one edit.', undefined, context).then(
       () => { failure = 'The suspended tool unexpectedly returned' }, (error) => { failure = String(error) })

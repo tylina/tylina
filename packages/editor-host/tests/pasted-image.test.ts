@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest'
 import {
   preparePastedWorkspaceImage,
-  prepareWorkspaceImportResource
+  prepareWorkspaceImportResource,
+  prepareWorkspaceImportResourcePath
 } from '@tylina/editor-host/pasted-image'
 import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
 
@@ -35,4 +36,16 @@ test('prepares a generic imported resource without publishing it', () => {
   })
   expect(result.relativePath).toMatch(/^\.\.\/assets\/chart-[0-9a-f-]+\.xml$/u)
   expect(result.resource).toMatchObject({ kind: 'data', contentsBase64: 'PHhtbC8+' })
+})
+
+test('allocates an imported resource path without converting caller-owned bytes', () => {
+  const result = prepareWorkspaceImportResourcePath({
+    rootPath: '/work',
+    sourceFilePath: '/work/notes/import.md',
+    kind: 'image',
+    suggestedName: 'figure.jpeg',
+    mimeType: 'image/png'
+  })
+  expect(result.path).toMatch(/^\/work\/assets\/figure-[0-9a-f-]+\.png$/u)
+  expect(result.relativePath).toMatch(/^\.\.\/assets\/figure-[0-9a-f-]+\.png$/u)
 })

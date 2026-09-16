@@ -1,10 +1,6 @@
 import { readTemplateResponse } from './response'
 import { TEMPLATE_INSPECTION_SECTIONS, type TemplateInspectionSection, type TemplateInspectionRequest, type TemplateInspectionText, type TemplateInspectionImage, type TemplateInspectionFiles, type TemplateInspectionSuccess, type TemplateInspectionFailure, type TemplateInspectionResult } from '@tylina/templates/inspection'
 export { TEMPLATE_INSPECTION_SECTIONS, type TemplateInspectionSection, type TemplateInspectionRequest, type TemplateInspectionText, type TemplateInspectionImage, type TemplateInspectionFiles, type TemplateInspectionSuccess, type TemplateInspectionFailure, type TemplateInspectionResult } from '@tylina/templates/inspection'
-import { createHash } from 'node:crypto'
-import {
-  createReadStream
-} from 'node:fs'
 import {
   lstat,
   open,
@@ -315,8 +311,12 @@ async function readRequiredText({
   const canonicalPath = await requireOwnedRegularFile(rootPath, path)
   const metadata = await lstat(canonicalPath)
   const prefixBytes = await readFilePrefix(canonicalPath, MAX_INSPECTION_TEXT_BYTES)
-  return templateInspectionText({ path: displayPath, mediaType, bytes: metadata.size,
-    sha256: await hashFile(canonicalPath, signal), prefix: prefixBytes })
+  return templateInspectionText({
+    path: displayPath,
+    mediaType,
+    bytes: metadata.size,
+    prefix: prefixBytes
+  })
 }
 
 async function readTemplateThumbnail({
@@ -380,7 +380,6 @@ async function readLocalThumbnail({
     ...(displayPath ? { path: displayPath } : {}),
     mimeType: thumbnailMediaType(canonicalPath),
     bytes: bytes.length,
-    sha256: sha256(bytes),
     base64: bytes.toString('base64')
   }
 }
@@ -398,7 +397,6 @@ async function fetchTemplateThumbnail(urlValue: string, signal?: AbortSignal): P
     url: finalUrl,
     mimeType,
     bytes: bytes.length,
-    sha256: sha256(bytes),
     base64: bytes.toString('base64')
   }
 }
@@ -479,16 +477,6 @@ async function readFilePrefix(path: string, maximumBytes: number): Promise<Buffe
   }
 }
 
-function hashFile(path: string, signal?: AbortSignal): Promise<string> {
-  return new Promise((resolveHash, rejectHash) => {
-    const hash = createHash('sha256')
-    const stream = createReadStream(path, { signal })
-    stream.on('error', rejectHash)
-    stream.on('data', (chunk) => hash.update(chunk))
-    stream.on('end', () => resolveHash(hash.digest('hex')))
-  })
-}
-
 function thumbnailMediaType(path: string): string {
   const extension = extname(path).toLocaleLowerCase('en')
   if (extension === '.png') return 'image/png'
@@ -508,10 +496,6 @@ function normalizeImageMediaType(value: string | null): string {
     mediaType === 'image/gif'
   ) return mediaType
   throw new Error(`Unsupported template thumbnail media type: ${mediaType || 'missing'}`)
-}
-
-function sha256(bytes: Uint8Array): string {
-  return createHash('sha256').update(bytes).digest('hex')
 }
 
 function isMissingPathError(error: unknown): boolean {

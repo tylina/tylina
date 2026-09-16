@@ -15,7 +15,6 @@ export interface TylinaEditorContext {
     end: number
     text: string
     truncated: boolean
-    sourceSha256: string | null
   } | null
 }
 
@@ -34,11 +33,9 @@ export function normalizeEditorContext(value: unknown): TylinaEditorContext | nu
     const s = c.selection as Record<string, unknown>
     if (!path(s.file) || !['source', 'draft'].includes(String(s.kind)) || !integer(s.start) || !integer(s.end) ||
       s.end < s.start || typeof s.text !== 'string' || s.text.length > 32768 || typeof s.truncated !== 'boolean' ||
-      (s.truncated ? s.text.length >= s.end - s.start : s.text.length !== s.end - s.start) ||
-      !(s.sourceSha256 === null || (typeof s.sourceSha256 === 'string' && /^[a-f0-9]{64}$/.test(s.sourceSha256))) ||
-      (s.kind === 'source' && s.sourceSha256 === null) || (s.kind === 'draft' && s.sourceSha256 !== null)) return null
+      (s.truncated ? s.text.length >= s.end - s.start : s.text.length !== s.end - s.start)) return null
     selection = { file: s.file as string, kind: s.kind as 'source' | 'draft', start: s.start, end: s.end,
-      text: s.text, truncated: s.truncated, sourceSha256: s.sourceSha256 as string | null }
+      text: s.text, truncated: s.truncated }
   }
   if ((c.selectionStatus === 'available') !== (selection !== null)) return null
   return { mainFile: c.mainFile as string | null, activeFile: c.activeFile as string | null,

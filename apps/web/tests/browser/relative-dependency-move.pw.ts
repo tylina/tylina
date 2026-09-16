@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readToolText } from './fixtures/read-tool-result'
 
 test('moving an include with its own relative dependency keeps both reference directions valid', async ({ page }) => {
   const errors: string[] = []
@@ -18,14 +19,15 @@ test('moving an include with its own relative dependency keeps both reference di
     Object.assign(window, { editor })
   })
   const frame = page.frameLocator('#editor iframe')
-  const call = (command: string, args = {}) => page.evaluate(({ command, args }) =>
-    (window as any).editor.callTool('tylina', { command, args }), { command, args })
-  const validate = async () => (await call('document.validate')).structuredContent.valid
+  const tool = (name: string, input: object = {}) => page.evaluate(({ name, input }) =>
+    (window as any).editor.callTool(name, input), { name, input })
+  const command = (command: string, args: object = {}) => tool('tylina', { command, args })
+  const validate = async () => (await command('document.validate')).structuredContent.valid
   expect(await validate()).toBe(true)
   await expect(frame.locator('.typst-doc').first()).toBeVisible()
-  await call('view.set', { target: 'workspace', value: true })
-  await call('view.set', { target: 'workspaceView', value: 'files' })
-  await call('view.set', { target: 'mode', value: 'split' })
+  await command('view.set', { target: 'workspace', value: true })
+  await command('view.set', { target: 'workspaceView', value: 'files' })
+  await command('view.set', { target: 'mode', value: 'split' })
   await frame.locator('.workspaceFileButton').filter({ hasText: 'part.typ' }).click({ button: 'right' })
   await frame.getByRole('menuitem', { name: 'Rename', exact: true }).click()
   const name = frame.getByRole('textbox', { name: 'Rename', exact: true })
@@ -33,27 +35,28 @@ test('moving an include with its own relative dependency keeps both reference di
   await expect(frame.locator('.workspaceFileButton').filter({ hasText: 'renamed.typ' })).toBeVisible()
   expect(await validate()).toBe(true)
   await expect(frame.locator('.typst-doc').first()).toBeVisible()
-  const readMain = async () => (await call('file.read', { file: 'main.typ' })).structuredContent.text
-  expect(await readMain()).toBe('#include "renamed.typ"\n')
-  expect((await call('render.summary')).structuredContent.pageCount).toBe(1)
+  const readMain = async () => readToolText(await tool('read', { file_path: 'main.typ' }))
+  expect(await readMain()).toBe('#include "renamed.typ"')
+  expect((await command('render.summary')).structuredContent.pageCount).toBe(1)
   await frame.locator('.workspaceFileButton').filter({ hasText: 'main.typ' }).click()
   await frame.getByTestId('monaco-source-editor').click({ position: { x: 140, y: 12 } })
   await page.keyboard.press('ControlOrMeta+Z')
-  await expect.poll(readMain).toBe('#include "part.typ"\n')
+  await expect.poll(readMain).toBe('#include "part.typ"')
   await expect(frame.locator('.workspaceFileButton').filter({ hasText: 'part.typ' })).toBeVisible()
   expect(await validate()).toBe(true)
   await page.keyboard.press('ControlOrMeta+Shift+Z')
-  await expect.poll(readMain).toBe('#include "renamed.typ"\n')
+  await expect.poll(readMain).toBe('#include "renamed.typ"')
   await expect(frame.locator('.workspaceFileButton').filter({ hasText: 'renamed.typ' })).toBeVisible()
   expect(await validate()).toBe(true)
-  expect((await call('render.summary')).structuredContent.pageCount).toBe(1)
+  expect((await command('render.summary')).structuredContent.pageCount).toBe(1)
   await frame.locator('.workspaceFileButton').filter({ hasText: 'renamed.typ' })
     .dragTo(frame.locator('.workspaceFolderItem').filter({ hasText: 'archive' }))
   await frame.getByRole('alertdialog').getByRole('button', { name: 'Move', exact: true }).click()
-  await expect.poll(readMain).toBe('#include "archive/renamed.typ"\n')
-  expect((await call('file.read', { file: 'archive/renamed.typ' })).structuredContent.text).toBe('#include "../details.typ"\n')
+  await expect.poll(readMain).toBe('#include "archive/renamed.typ"')
+  expect(readToolText(await tool('read', { file_path: 'archive/renamed.typ' })))
+    .toBe('#include "../details.typ"')
   expect(await validate()).toBe(true)
-  expect((await call('workspace.save')).structuredContent.saved).toBe(true)
+  expect((await command('workspace.save')).structuredContent.saved).toBe(true)
   expect(await page.evaluate(() => (window as any).saved.files)).toEqual({
     'main.typ': '#include "archive/renamed.typ"\n',
     'archive/renamed.typ': '#include "../details.typ"\n',
@@ -61,11 +64,12 @@ test('moving an include with its own relative dependency keeps both reference di
   })
   await frame.getByTestId('monaco-source-editor').click({ position: { x: 140, y: 12 } })
   await page.keyboard.press('ControlOrMeta+Z')
-  await expect.poll(readMain).toBe('#include "renamed.typ"\n')
+  await expect.poll(readMain).toBe('#include "renamed.typ"')
   expect(await validate()).toBe(true)
   await page.keyboard.press('ControlOrMeta+Shift+Z')
-  await expect.poll(readMain).toBe('#include "archive/renamed.typ"\n')
-  expect((await call('file.read', { file: 'archive/renamed.typ' })).structuredContent.text).toBe('#include "../details.typ"\n')
+  await expect.poll(readMain).toBe('#include "archive/renamed.typ"')
+  expect(readToolText(await tool('read', { file_path: 'archive/renamed.typ' })))
+    .toBe('#include "../details.typ"')
   expect(await validate()).toBe(true)
   await page.screenshot({ path: '../../.benchmarks/web-transitive-include-move.png' })
   expect(errors).toEqual([])

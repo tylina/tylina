@@ -90,6 +90,7 @@ export function useWorkspaceSession({
   editorStateRef,
   setEditorState,
   replaceEditorState,
+  switchEditorMainFile,
   isWorkspaceSidebarCollapsed,
   onLoadSidebarCollapsed,
   hasDocumentIntelligence,
@@ -105,6 +106,7 @@ export function useWorkspaceSession({
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   replaceEditorState(state: EditorState, options?: WorkspaceRefreshOptions): void
+  switchEditorMainFile(filePath: string): boolean
   isWorkspaceSidebarCollapsed: boolean
   onLoadSidebarCollapsed(sidebarCollapsed: boolean): void
   hasDocumentIntelligence: boolean
@@ -200,8 +202,18 @@ export function useWorkspaceSession({
   currentWorkspaceRootPathRef.current = currentWorkspaceRecord.rootPath
   const applicationLifecycle = useEditorHost()?.applicationLifecycle
   useEffect(() => {
-    if (hasLoadedWorkspaceSession) applicationLifecycle?.updateWorkspaceState?.(currentWorkspaceRecord)
-  }, [applicationLifecycle, currentWorkspaceRecord, hasLoadedWorkspaceSession])
+    if (hasLoadedWorkspaceSession) {
+      applicationLifecycle?.updateWorkspaceState?.(
+        currentWorkspaceRecord,
+        editorState.workspace.sourceRevision
+      )
+    }
+  }, [
+    applicationLifecycle,
+    currentWorkspaceRecord,
+    editorState.workspace.sourceRevision,
+    hasLoadedWorkspaceSession
+  ])
   const sessionPersistenceChangeToken = useMemo(() => ({
     workspace: editorState.workspace,
     documentFileNavigationPolicy: editorState.documentFileNavigationPolicy,
@@ -474,6 +486,7 @@ export function useWorkspaceSession({
       }
       return openingSnapshot.current.record
     },
+    sourceRevision: () => editorStateRef.current.workspace.sourceRevision,
     prepare: prepareWorkspaceSave,
     apply: applyPersistedWorkspaceOpenResult,
     navigate(workspace) {
@@ -654,6 +667,7 @@ export function useWorkspaceSession({
       editorStateRef,
       setEditorState,
       replaceEditorState,
+      switchEditorMainFile,
       diskWorkspaceRef: diskWorkspaceRecordRef,
       requestGenerationRef: workspaceSourceFileOpenGenerationRef,
       onBrowsingWorkspaceFileOpened: (workspace) => {

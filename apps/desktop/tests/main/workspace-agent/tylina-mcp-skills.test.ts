@@ -25,14 +25,16 @@ describe('Tylina MCP packaged Skill resources', () => {
     expect(instructions).toContain('accepts `content`, prefer `[content]`')
     expect(instructions).toContain('## High-Frequency Typst Boundaries')
     expect(instructions).toContain('## Math Integrity Gate')
-    expect(instructions).toContain('MiTeX is the default for newly authored formulas')
+    expect(instructions).toContain('Use native `$...$` Typst math by default')
     expect(instructions).toContain(
-      'A short or simple formula alone is not a reason to choose native math'
+      'Use MiTeX only when the user supplies LaTeX'
     )
     expect(instructions).toContain('## Package Discovery')
     expect(instructions).toContain('Use `package.list`')
     expect(instructions).toContain('_shared/packages/index.json')
-    expect(instructions).toContain('#mi(`e^{i\\pi} + 1 = 0`)')
+    expect(instructions).toContain(
+      '$ "Attention"(Q, K, V) = op("softmax")((Q K^T) / sqrt(d_k)) V $'
+    )
     expect(instructions).toContain(
       '#raw("Attention(Q,K,V) = softmax((QKᵀ)/√dₖ)V")'
     )
@@ -174,7 +176,6 @@ describe('Tylina MCP packaged Skill resources', () => {
       path: resourcePath,
       mediaType: 'application/json',
       bytes: Buffer.byteLength(contents),
-      sha256: expect.stringMatching(/^[a-f0-9]{64}$/u),
       content: contents
     })
   })

@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { lstat, realpath } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
@@ -69,15 +68,16 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
     }
     return result.structuredContent as Record<string, unknown>
   }
-  const sha256 = (bytes: string | Uint8Array) => createHash('sha256').update(bytes).digest('hex')
   const loadSnapshot = (request: TylinaMcpSnapshotRequest) =>
-    loadTylinaMcpWorkspaceSnapshot({ ...request, sha256 })
-  const service = createTylinaMcpToolService({ rootPath: root, mainFilePath: main, intelligence, sha256,
+    loadTylinaMcpWorkspaceSnapshot(request)
+  const service = createTylinaMcpToolService({ rootPath: root, mainFilePath: main, intelligence,
     loadSnapshot,
     ...(assets
       ? { pdfOcrRuntimeAssets: createNodePdfOcrRuntimeAssets(join(assets, 'web')) }
       : {}),
-    skillsRootPath: skillsRoot, readSkillResource: skillsRoot ? createTylinaMcpSkillResourceReader({ skillsRootPath: skillsRoot }) : undefined,
+    readSkillResource: skillsRoot
+      ? createTylinaMcpSkillResourceReader({ skillsRootPath: skillsRoot })
+      : undefined,
     appControl: {
       fileCommand,
       ...(options.templates === false ? {} : createLocalTemplates(root, runtime.lsp, skillsRoot,

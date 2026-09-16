@@ -251,7 +251,7 @@ describe('workspace Agent built-in Skills', () => {
     const instruction = createWorkspaceAgentSkillInstruction({ id: 'build-diagram', target: 'document' })
     expect(instruction).toContain('Continue in the current document')
     expect(instruction).toContain('A populated document is not a reason to create a separate artifact')
-    expect(instruction).toContain('host Skill loader or file reader')
+    expect(instruction).toContain('Tylina skill.read command')
     expect(instruction).not.toContain('tylina_read_skill_resource')
     expect(instruction).not.toContain('tylina_set_main_file')
     expect(instruction).not.toContain('prefer a new file')

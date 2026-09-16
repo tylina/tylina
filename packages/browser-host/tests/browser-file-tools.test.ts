@@ -10,7 +10,11 @@ function setup(initial = 'Human 👋 text') {
     const current = files.get(path)
     if ((current === undefined ? null : await sha256(current)) !== expected) throw new Error('The file changed')
     files.set(path, value)
-    return { applied: true, saved: true, sha256: await sha256(value) }
+    return {
+      applied: true,
+      saved: true,
+      files: [{ file: path, sha256: await sha256(value) }]
+    }
   })
   const owner: WorkspaceFileTools = {
     async read(file) {
@@ -30,23 +34,34 @@ function setup(initial = 'Human 👋 text') {
     }
   }
   const internal = createWorkspaceFileToolRegistry(owner), registry = new ToolRegistry()
-  registerBrowserFileTools(registry, internal.call.bind(internal), async ({ path }) => ({
-    available: true, path, content: '# Focused reference', mediaType: 'text/markdown', bytes: 19, sha256: 'fixture'
-  }))
+  registerBrowserFileTools(registry, internal.call.bind(internal))
   return { registry, files, owner, writeText }
 }
 
-test('browser read exposes the canonical hash while edit needs no model-supplied hash or offsets', async () => {
+test('browser read uses conventional one-based line windows while keeping the canonical version internal', async () => {
   const { registry, files, writeText } = setup()
-  const read = await registry.call('read', { path: 'main.typ' })
-  expect(read.content).toEqual([{ type: 'text', text: 'main.typ\nHuman 👋 text' }])
-  expect(read.structuredContent).toMatchObject({
+  const read = await registry.call('read', { file_path: 'main.typ' })
+  expect(read.content).toEqual([{ type: 'text', text: [
+    '<path>main.typ</path>',
+    '<type>file</type>',
+    '<content>',
+    '1: Human 👋 text',
+    '(End of file - total 1 lines)',
+    '</content>'
+  ].join('\n') }])
+  expect(read.structuredContent).toEqual({
     path: 'main.typ',
-    sha256: await sha256('Human 👋 text'),
-    bytes: 15,
-    text: 'Human 👋 text'
+    offset: 1,
+    lines: [{ number: 1, text: 'Human 👋 text' }],
+    totalLines: 1
   })
-  await registry.call('edit', { path: 'main.typ', oldText: '👋', newText: '你好' })
+  expect(read.structuredContent).not.toHaveProperty('sha256')
+  const edited = await registry.call('edit', {
+    file_path: 'main.typ', old_string: '👋', new_string: '你好'
+  })
+  expect(edited.structuredContent).toEqual({
+    path: 'main.typ', applied: true, saved: true
+  })
   expect(files.get('main.typ')).toBe('Human 你好 text')
   expect(writeText).toHaveBeenCalledTimes(1)
 })
@@ -56,25 +71,89 @@ test('browser read returns bounded binary metadata for document import', async (
   const bytes = new Uint8Array([1, 2, 3])
   files.set('source.pdf', bytes)
 
-  const read = await registry.call('read', { path: 'source.pdf' })
+  const read = await registry.call('read', { file_path: 'source.pdf' })
 
   expect(read.structuredContent).toEqual({
     path: 'source.pdf',
-    text: null,
-    bytes: 3,
-    sha256: await sha256(bytes),
-    truncated: false
+    bytes: 3
   })
   expect(read.content).toEqual([{
     type: 'text',
-    text: `source.pdf\n[Binary file: 3 bytes; SHA-256 ${await sha256(bytes)}]`
+    text: '<path>source.pdf</path>\n<type>binary</type>\n<size>3 bytes</size>'
   }])
+})
+
+test('browser read paginates logical lines and rejects an out-of-range line', async () => {
+  const { registry } = setup('first\r\nsecond\nthird\nfourth\n')
+
+  const read = await registry.call('read', {
+    file_path: 'main.typ',
+    offset: 2,
+    limit: 2
+  })
+
+  expect(read.structuredContent).toEqual({
+    path: 'main.typ',
+    offset: 2,
+    lines: [
+      { number: 2, text: 'second' },
+      { number: 3, text: 'third' }
+    ],
+    totalLines: 4
+  })
+  expect(read.content[0]).toEqual({
+    type: 'text',
+    text: [
+      '<path>main.typ</path>',
+      '<type>file</type>',
+      '<content>',
+      '2: second',
+      '3: third',
+      '(Showing lines 2-3 of 4. Use offset=4 to continue.)',
+      '</content>'
+    ].join('\n')
+  })
+  await expect(registry.call('read', {
+    file_path: 'main.typ',
+    offset: 5
+  })).rejects.toThrow('only 4 lines')
+})
+
+test('does not let the text writer replace a binary file after inspection', async () => {
+  const { registry, files, writeText } = setup()
+  files.set('source.pdf', new Uint8Array([1, 2, 3]))
+  await registry.call('read', { file_path: 'source.pdf' })
+
+  await expect(registry.call('write', {
+    file_path: 'source.pdf',
+    content: 'not a PDF'
+  })).rejects.toThrow('UTF-8 text only')
+  expect(writeText).not.toHaveBeenCalled()
+  expect(files.get('source.pdf')).toEqual(new Uint8Array([1, 2, 3]))
 })
 
 test.each(['missing', 'repeated'])('rejects %s text matches without writing', async kind => {
   const { registry, writeText } = setup('same same')
-  await expect(registry.call('edit', { path: 'main.typ', oldText: kind === 'missing' ? 'absent' : 'same', newText: 'new' })).rejects.toThrow()
+  await expect(registry.call('edit', {
+    file_path: 'main.typ',
+    old_string: kind === 'missing' ? 'absent' : 'same',
+    new_string: 'new'
+  })).rejects.toThrow()
   expect(writeText).not.toHaveBeenCalled()
+})
+
+test('replace_all uses the conventional literal-edit contract', async () => {
+  const { registry, files } = setup('same same')
+  await registry.call('edit', {
+    file_path: 'main.typ',
+    old_string: 'same',
+    new_string: 'new',
+    replace_all: true
+  })
+  expect(files.get('main.typ')).toBe('new new')
+  await expect(registry.call('edit', {
+    file_path: 'main.typ', old_string: 'new', new_string: 'new'
+  })).rejects.toThrow(/must differ/i)
 })
 
 test('retains concurrency protection inside exact edits', async () => {
@@ -85,33 +164,40 @@ test('retains concurrency protection inside exact edits', async () => {
     files.set('main.typ', 'New human input')
     return snapshot
   }
-  await expect(registry.call('edit', { path: 'main.typ', oldText: 'text', newText: 'change' })).rejects.toThrow('changed')
+  await expect(registry.call('edit', {
+    file_path: 'main.typ', old_string: 'text', new_string: 'change'
+  })).rejects.toThrow('changed')
   expect(files.get('main.typ')).toBe('New human input')
   expect(writeText).not.toHaveBeenCalled()
 })
 
-test('write permits creation but does not overwrite unread or changed files', async () => {
+test('write remembers its own result but does not overwrite unread or externally changed files', async () => {
   const { registry, files } = setup()
-  await registry.call('write', { path: 'new.typ', content: 'Created' })
-  await expect(registry.call('write', { path: 'main.typ', content: 'Overwrite' })).rejects.toThrow('changed')
-  await registry.call('read', { path: 'main.typ' })
+  await registry.call('write', { file_path: 'new.typ', content: 'Created' })
+  await registry.call('write', { file_path: 'new.typ', content: 'Updated' })
+  expect(files.get('new.typ')).toBe('Updated')
+  await expect(registry.call('write', { file_path: 'main.typ', content: 'Overwrite' })).rejects.toThrow('changed')
+  await registry.call('read', { file_path: 'main.typ' })
   files.set('main.typ', 'Human edits after read')
-  await expect(registry.call('write', { path: 'main.typ', content: 'Overwrite' })).rejects.toThrow('changed')
+  await expect(registry.call('write', { file_path: 'main.typ', content: 'Overwrite' })).rejects.toThrow('changed')
   expect(files.get('main.typ')).toBe('Human edits after read')
 })
 
 test('marks an applied edit with save failure explicitly without retrying', async () => {
   const { registry, writeText } = setup()
-  writeText.mockResolvedValueOnce({ applied: true, saved: false, sha256: 'unused' })
-  const result = await registry.call('edit', { path: 'main.typ', oldText: 'text', newText: 'change' })
+  writeText.mockResolvedValueOnce({
+    applied: true,
+    saved: false,
+    files: [{ file: 'main.typ', sha256: 'unused' }]
+  })
+  const result = await registry.call('edit', {
+    file_path: 'main.typ', old_string: 'text', new_string: 'change'
+  })
+  expect(result.structuredContent).toEqual({
+    path: 'main.typ', applied: true, saved: false
+  })
   expect(result.content).toEqual([{ type: 'text', text: 'Edited main.typ; saving is incomplete. Do not repeat the edit.' }])
   expect(writeText).toHaveBeenCalledTimes(1)
-})
-
-test('reads bundled resources without treating their paths as workspace files', async () => {
-  const { registry } = setup()
-  const result = await registry.call('read', { path: 'typst-diagrams/SKILL.md', source: 'skills' })
-  expect(result.content).toEqual([{ type: 'text', text: 'typst-diagrams/SKILL.md\n# Focused reference' }])
 })
 
 test('lists subsequent metadata pages for local directory owners', async () => {
@@ -125,13 +211,17 @@ test('lists subsequent metadata pages for local directory owners', async () => {
 
 test('remove uses the host-observed version and preserves later human edits', async () => {
   const { registry, files } = setup()
-  await expect(registry.call('remove', { path: 'main.typ' })).rejects.toThrow('Read the file')
-  await registry.call('read', { path: 'main.typ' })
+  await expect(registry.call('remove', { file_path: 'main.typ' })).rejects.toThrow('Read the file')
+  await registry.call('read', { file_path: 'main.typ' })
   files.set('main.typ', 'Later human text')
-  await expect(registry.call('remove', { path: 'main.typ' })).rejects.toThrow('changed')
+  await expect(registry.call('remove', { file_path: 'main.typ' })).rejects.toThrow('changed')
   expect(files.get('main.typ')).toBe('Later human text')
-  await registry.call('read', { path: 'main.typ' })
-  expect((await registry.call('remove', { path: 'main.typ' })).content).toEqual([
+  await registry.call('read', { file_path: 'main.typ' })
+  const removed = await registry.call('remove', { file_path: 'main.typ' })
+  expect(removed.structuredContent).toEqual({
+    path: 'main.typ', applied: true, saved: true
+  })
+  expect(removed.content).toEqual([
     { type: 'text', text: 'Removed main.typ.' }
   ])
   expect(files.has('main.typ')).toBe(false)

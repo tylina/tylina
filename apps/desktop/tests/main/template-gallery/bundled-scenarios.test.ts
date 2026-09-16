@@ -38,7 +38,7 @@ describe('bundled scenario templates', () => {
     const catalog = await loadBundledScenarioCatalog({ skillsRootPath, previewRootPath })
     const publicRootUrl = pathToFileURL(`${resourceRootPath}${sep}`)
 
-    expect(catalog).toHaveLength(29)
+    expect(catalog).toHaveLength(30)
     expect(new Set(catalog.map((template) => template.source))).toEqual(
       new Set(['tylina-scenarios'])
     )
@@ -53,6 +53,18 @@ describe('bundled scenario templates', () => {
         entrypoint: 'main.typ'
       },
       thumbnailUrl: './template-previews/scenarios/academic/research-paper.png'
+    }))
+    expect(catalog).toContainEqual(expect.objectContaining({
+      spec: 'tylina:scenario/tables/data-table@1.0.0',
+      authors: ['Tylina contributors'],
+      repository: 'https://github.com/tylina/tylina-skill',
+      categories: ['tables'],
+      keywords: expect.arrayContaining(['table', 'comparison', 'data']),
+      template: {
+        path: 'tables/data-table',
+        entrypoint: 'main.typ'
+      },
+      thumbnailUrl: './template-previews/scenarios/tables/data-table.png'
     }))
     expect(catalog).toContainEqual(expect.objectContaining({
       spec: 'tylina:scenario/cv/basic-resume@1709e90',
@@ -123,6 +135,26 @@ describe('bundled scenario templates', () => {
       .resolves.toContain('#let research-paper')
     await expect(readFile(join(targetDirPath, 'references.bib'), 'utf8'))
       .resolves.toContain('@online{typst-docs')
+  })
+
+  test('materializes a reusable data-table workspace', async () => {
+    const catalog = await loadBundledScenarioCatalog({ skillsRootPath, previewRootPath })
+    const template = catalog.find((candidate) =>
+      candidate.spec === 'tylina:scenario/tables/data-table@1.0.0'
+    )
+    if (!template) throw new Error('Missing data table scenario')
+    const rootPath = await mkdtemp(join(tmpdir(), 'tylina-table-init-'))
+    const targetDirPath = join(rootPath, 'target')
+    const initialize = createBundledScenarioInitializer({
+      skillsRootPath,
+      loadCatalog: async () => catalog
+    })
+
+    await expect(initialize(template, targetDirPath)).resolves.toBe('main.typ')
+    await expect(readFile(join(targetDirPath, 'table-style.typ'), 'utf8'))
+      .resolves.toContain('#let data-table')
+    await expect(readFile(join(targetDirPath, 'README.md'), 'utf8'))
+      .resolves.toContain('Keep every supplied value')
   })
 
   test('copies the complete trusted leaf and ignores renderer-supplied paths', async () => {

@@ -100,12 +100,13 @@ SDK 嵌入与 DSH native socket 同样传递 compiler/commands 请求的取消�
 
 `editor.state` 对应内部 `tylina_editor_context`，通过当前编辑器读取 mode、surface、active/main file、
 revision 和 selection/caret。正文选区返回零基 UTF-16 半开范围与最多 32768 字符；
-内部 revision hash 不出现在 Agent 选区回执中，不要求模型手工计算。
+内部文件版本不出现在 Agent 选区回执中，不要求模型手工计算。
 超长选区明确截断。Source 使用当前 Monaco model，Document 使用真实 source-backed range。
 切换聊天焦点不清除选择；过期 model、不同文件或不能映射时返回 unavailable，不猜测选中文字。
-Lens 草稿以 draft 标记，没有 canonical SHA-256，范围只属于该临时编辑器。
+Lens 草稿以 draft 标记，没有 canonical 文件版本，范围只属于该临时编辑器。
 
-浏览器 `edit` 接受 path、oldText、newText，要求原文精确且唯一匹配。
+浏览器 `edit` 使用 DSH 通用的 file_path、old_string、new_string 和可选 replace_all；
+默认要求原文精确且唯一匹配。
 宿主内部的 `tylina_edit_file` 使用完整 SHA-256 与范围替换，不暴露给模型。
 范围全部相对于同一原始 source，拒绝重叠、越界、拆分 UTF-16 surrogate pair 和过期版本；
 验证后经既有 workspace write transaction 一次提交，保留 History、换行策略和 Visual Diff。
@@ -164,12 +165,8 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
 
 ### Workspace 与控制
 
-- `tylina_workspace_info`：返回 workspace root、live main file、main 是否可用、
-  source/resource 文件数量，以及可直接读取的 packaged Skills 与内置 Slides themes root。
-- 内部 `tylina_tool_runtime`：用于应用自身管理运行时，不向模型暴露；Agent 使用宿主进程工具。
-  内部请求优先返回可执行的全局 `uv` 绝对路径；全局不可用时，
-  立即返回后台安装状态，不阻塞当前 Agent 工作。结果同时提供 Tylina-managed cache、
-  Python 与 tool directory 环境变量。失败后只有显式 `retry: true` 才会重试。
+- `tylina_workspace_info`：返回 workspace root、live main file、main 是否可用，
+  以及已知的 source/resource 文件数量。Packaged resource host path 不进入回执。
 - `tylina_set_main_file`：接收 canonical workspace-relative `.typ` 路径；
   先用真实 Typst/Tinymist 编译候选文档，成功后才请求当前 Tylina 窗口切换 main。
   返回 previous main 与确认后的 current main。
@@ -188,10 +185,9 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
   默认拒绝已有 destination；只有显式 `overwrite: true` 才允许替换。
 - `tylina_import_document`：读取一个明确的 workspace-relative PDF、DOCX、PPTX 或 XLSX，
   复用共享 `document-formats` adapter 提取 conservative Markdown，并写入明确的 `.md` destination。
-  调用方可以先省略 source SHA-256；这次只固定 binary snapshot，返回 `source-hash-required`
-  及其格式、字节数和 hash，不解析也不写入。第二次调用必须传回同一个 hash。
-  已有 destination 必须传当前 SHA-256；新 destination 使用 `null`。
-  source 在解析前固定为一次 canonical binary snapshot，结果通过普通文件 transaction 进入 History 和持久化。
+  source 在单次调用内固定为一次 canonical binary snapshot；destination 必须是新的 `.md` 文件。
+  结果通过普通文件 transaction 进入 History 和持久化；
+  替换已有内容应使用 Agent 的普通文件工具。
   扫描 PDF 未完整识别时默认只返回 `ocr-required` 和有界 receipt，不创建不完整文件；
   Agent 必须显式选择本机 OCR 语言，或设置 `allowIncomplete` 才能发布部分结果。
   OCR 只使用宿主提供的固定 worker、WASM core 与语言模型，不接受调用方提供的 runtime path，
@@ -199,8 +195,7 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
   Web 解析运行在 ingestion Worker；Node、独立 SDK 与 DSH 复用同一 adapter。
   发布包中的 Node 主模块、worker、WASM core 和模型均来自同一固定 Web assets 版本；
   Electron 使用 unpacked physical assets，不能依赖 `app.asar` 内部路径碰巧可被 worker 读取。
-  Web Agent 的 `read` 可以返回 binary hash 与字节数；缺少 binary-safe host reader 的 DSH
-  在同一个 `tylina` gateway 中显式开放只读 `file.read`，普通文件编辑仍归 Harness 所有。
+  Web、DSH、Electron 与 standalone SDK 使用相同参数；Agent 不读取或回传内部文件版本。
 
 ### 文档结构与验证
 
@@ -209,7 +204,7 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
 - `tylina_evaluate_document`：在 current main 的成功编译 snapshot 上执行一个 Typst code-mode expression；
   使用同一个 compiler world、标准库与 document introspector，local scope 为空，
   与 `typst eval --in` 的核心语义一致。输入最多 64 KiB，JSON 结果最多 512 KiB；
-  返回 main SHA-256、value 与有界 warnings，错误使用真实 Typst evaluation diagnostic。
+  返回 main file、value 与有界 warnings，错误使用真实 Typst evaluation diagnostic。
   它只读 canonical source，但 expression 可能按正常编译规则读取 workspace 或获取 package，
   因此 annotation 同时声明 read-only 与 open-world。
 - `tylina_document_outline`：返回 main source 中 provider-derived headings、level 与一基 source location。
@@ -218,8 +213,9 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
 - `tylina_render_summary`：返回 live main 的页面数量与 point 尺寸，不传输 SVG。
 - `tylina_render_overview`：从一基起始页返回最多八张 36–72 PPI PNG；
   用于先定位页面，再请求细节。
-- `tylina_render_page`：按一基页号返回一张 36–288 PPI PNG。文本只显示页码与尺寸；
-  structured receipt 内保留 source/image SHA-256 供宿主核对，不要求模型处理。
+- `tylina_render_page`：按一基页号返回一张 36–288 PPI PNG。
+  文本 JSON 回执包含有界页面 metadata，image content 携带实际 PNG；
+  structured receipt 不重复 Base64 或内部版本。
 
 ### Catalog 与 Skills
 
@@ -230,17 +226,18 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
   Agent 只按选择结果渐进读取对应 Skill 或 recipe；metadata 不是修改 source 或添加依赖的授权。
 - `tylina_search_images`：使用 exact query 搜索 Openverse 固定公开 API，
   只允许 `public-domain` 或 `adaptable` 明确许可政策，并可选 square、tall 或 wide 比例。
-  结果仅保留受控 raster candidate，返回原始作品页、归因、许可、尺寸、Openverse preview URL
-  与 normalized metadata SHA-256；不返回或请求 provider-controlled 原图 URL。
+  结果仅保留受控 raster candidate，返回原始作品页、归因、许可、尺寸与 Openverse preview URL；
+  不返回或请求 provider-controlled 原图 URL。
   Openverse 自己也不保证 catalog license 准确，因此每项都标记 `licenseReviewRequired`，
   Agent 在发布前必须让用户复核作品页，不能自动选择或声称许可已经验证。
-- `tylina_import_image`：导入一次 `tylina_search_images` 中人工或 Agent 明确选择的候选。
-  调用必须传回候选 UUID、相同许可政策与 metadata SHA-256；工具重新读取固定 detail endpoint，
-  核对许可和 metadata 后，只从 Openverse 固定 preview proxy 下载最多 2 MiB 的 PNG、JPEG 或 WebP。
+- `tylina_import_image`：导入一个由人工或 Agent 明确选择的 Openverse 候选。
+  调用只传候选 UUID、许可政策与新的 destination；工具重新读取固定 detail endpoint，
+  并核对当前 metadata 是否完整、许可是否仍满足政策，
+  然后只从 Openverse 固定 preview proxy 下载最多 2 MiB 的 PNG、JPEG 或 WebP。
   redirect、空响应、MIME 与 magic bytes 不符、destination 扩展名不符
-  或 stale hash 均在写入前失败。
+  均在写入前失败。导入结果返回当前作品页、许可和 attribution，发布前仍须人工复核。
   destination 使用 canonical workspace-relative path，并通过内部 bounded Base64 transport
-  进入普通 canonical resource transaction；现有文件仍要求 full-file hash，
+  进入 create-only canonical resource transaction；替换已有资源使用 Agent 的普通文件工具，
   不在 source 自动插入引用。
 - `tylina_list_templates`：读取主进程共享 Template Registry 的有界分页结果；
   结果同时包含官方 Typst Universe template package 和随应用发布的 Tylina Slides 主题，
@@ -249,7 +246,7 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
   它是 Web search、`typst init` 与手写样式之前的权威发现入口。
 - `tylina_inspect_template`：只接受列表返回的精确 `spec`，并按需返回该版本的
   README 或 `theme.md`、`typst.toml`、模板入口源码、有界文件清单和预览图。
-  文本携带 byte count、SHA-256 与截断状态；图片作为 MCP image content 返回，
+  文本携带 byte count 与截断状态；图片作为 MCP image content 返回，
   不把 base64 重复写入 structured content。
 - `tylina_materialize_template`：把已选择并 inspect 的精确模板复制到当前 session workspace。
   未指定 destination 时，根目录没有内容不同的已有文件则直接物化；
@@ -257,8 +254,8 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
   `themes/<name>/` 或 `templates/<name>/`。相同文件跳过，已有空文件和非空文件都不覆盖。
   返回实际 destination、entrypoint、created、unchanged
   与 avoided conflicts，供 Agent 后续迁移内容和切换 main。
-- `tylina_read_skill_resource`：读取 packaged Skills root 内一个有界 UTF-8 text resource；
-  不读取 workspace、package cache、二进制主题资产或任意宿主路径。
+- `tylina_read_skill_resource`：读取 `skill.list` 选中的 bundled 或已启用 user/workspace Skill 文本资源；
+  不读取 workspace、package cache、二进制主题资产或任意其它宿主路径。
   `_shared/docs/index.json` 是内置 Typst 与 Touying 文档镜像的稳定发现入口；
   每个 collection index 声明 portable `resourceBase` 和 focused routes。
 
@@ -285,10 +282,13 @@ Inspection tools 在每次调用时捕获 canonical workspace，并在开始时�
 已连接编辑器的快照读取失败时不能退回磁盘旧版本，也不能重新递归扫描 workspace。
 Template list 与 Gallery 共用主进程中的一个五分钟 catalog snapshot；
 分页和 Gallery 过滤不会各自联网，也不会逐项解析 package。
-只有 inspect 精确 `spec` 才通过 Tinymist 定位 exact-version package root。
+只有 template inspect 的精确 `spec` 才通过 Tinymist 定位 exact-version template root。
 Package list 使用相同官方 index URL，但保留非 template entries，
 并在当前 tool service 内缓存十分钟；
 请求取消会中止尚未完成的默认网络读取，失败明确返回 unavailable，不能伪装为空 catalog。
+当前没有通用 `package.inspect`；`package.list` 的 metadata 只能用于发现，
+Agent 必须读取返回的固定版本 recipe，或通过所选 exact `spec` 的官方文档核对 API，
+不能把 list 结果描述为已经检查过 package source。
 Openverse search 与 import 分别独立计入上游 anonymous rate limit，不自动重试或绕过限流。
 Web 直接使用 CORS-enabled public API；Electron 使用 Chromium network stack，SDK/DSH 使用宿主 fetch。
 所有宿主使用相同固定 origin、无凭据、无 redirect、有界 response 与取消契约。
@@ -310,18 +310,11 @@ Agent 在没有当前回执时结束，main 最多发起两次同一任务内的
 `tylina_set_main_file` 不写 source；其 mutation annotation 是 non-destructive。
 `tylina_export_document` 会写 workspace output，annotation 标记为 destructive，
 使 Agent permission surface 可以在调用前表达文件写入风险。
-`tylina_import_document` 也可能创建或替换 destination，因此声明为不可重放的 destructive mutation；
-`source-hash-required` 与 `ocr-required` 回执均没有写入；调用方分别补回精确 hash，
-或补充明确的 OCR policy 后重新调用。
+`tylina_import_document` 只创建新的 destination，因此声明为 non-destructive、不可重放的 mutation；
+`ocr-required` 回执没有写入；调用方补充明确的 OCR policy 后再调用。
 `tylina_materialize_template` 只增加 workspace 文件，annotation 是 non-destructive mutation；
 相同 workspace 状态下重复调用只会跳过 byte-identical 文件，因此 annotation 声明幂等；
 若用户在两次调用之间修改文件，后一次调用仍以冲突隔离或失败保护新状态。
-
-`tylina_tool_runtime` 是唯一的可选命令行 runtime discovery surface，
-不为每个 packaged Python script 注册独立 MCP tool。
-Agent 必须直接使用返回的 `uvExecutable` 与 `environment`；
-不得再次自行安装 `uv` 或修改 shell profile。
-`installing` 和 `failed` 都不影响普通 Typst 编辑、编译、验证与导出。
 
 模板 package metadata、README、源码、文件名和网络错误均是不可信输入。
 主进程必须按 catalog 中的可信 `spec` 重新解析 package，拒绝 caller-controlled host path、

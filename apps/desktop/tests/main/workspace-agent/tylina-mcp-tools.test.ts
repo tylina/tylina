@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -12,38 +11,6 @@ import {
 } from '../../../src/main/workspace-agent/tylina-mcp-tools'
 
 describe('Tylina MCP tools', () => {
-  test('returns one reusable tool runtime bound to the active workspace', async () => {
-    const toolRuntime = vi.fn(async () => ({
-      kind: 'tool-runtime' as const,
-      status: 'ready' as const,
-      uvExecutable: '/usr/local/bin/uv',
-      uvSource: 'system' as const,
-      environment: { UV_CACHE_DIR: '/runtime/cache' }
-    }))
-    const service = createTylinaMcpToolService({
-      rootPath: '/workspace',
-      mainFilePath: null,
-      skillsRootPath: '/skills',
-      intelligence: {} as DocumentIntelligenceService,
-      appControl: {
-        getCurrentMainFile: vi.fn(),
-        setMainFile: vi.fn(),
-        exportDocument: vi.fn(),
-        toolRuntime
-      }
-    })
-
-    await expect(service.toolRuntime()).resolves.toEqual({
-      workspaceRoot: '/workspace',
-      skillsRoot: '/skills',
-      status: 'ready',
-      uvExecutable: '/usr/local/bin/uv',
-      uvSource: 'system',
-      environment: { UV_CACHE_DIR: '/runtime/cache' }
-    })
-    expect(toolRuntime).toHaveBeenCalledWith({ retry: false }, undefined)
-  })
-
   test('uses an injected registry loader without reading the workspace', async () => {
     const loadTemplateCatalog = vi.fn(async () => [{
       source: 'typst-universe' as const,
@@ -115,7 +82,6 @@ describe('Tylina MCP tools', () => {
         getCurrentMainFile: vi.fn(),
         setMainFile: vi.fn(),
         exportDocument: vi.fn(),
-        toolRuntime: vi.fn(),
         materializeTemplate
       }
     })
@@ -148,8 +114,7 @@ describe('Tylina MCP tools', () => {
         mainFile: 'slides.typ'
       })),
       setMainFile: vi.fn(),
-      exportDocument: vi.fn(),
-      toolRuntime: vi.fn()
+      exportDocument: vi.fn()
     }
     const service = createTylinaMcpToolService({
       rootPath,
@@ -209,8 +174,7 @@ describe('Tylina MCP tools', () => {
           mainFile: 'main.typ'
         })),
         setMainFile,
-        exportDocument: vi.fn(),
-        toolRuntime: vi.fn()
+        exportDocument: vi.fn()
       }
     })
 
@@ -252,8 +216,7 @@ describe('Tylina MCP tools', () => {
           mainFile: 'slides.typ'
         })),
         setMainFile: vi.fn(),
-        exportDocument,
-        toolRuntime: vi.fn()
+        exportDocument
       }
     })
 
@@ -611,13 +574,11 @@ describe('Tylina MCP tools', () => {
     await expect(service.renderPage({ page: 1, ppi: 144 })).resolves.toEqual({
       valid: true,
       mainFile: 'paper.typ',
-      mainFileSha256: createHash('sha256').update('= Second\n').digest('hex'),
       page: 1,
       ppi: 144,
       pageSizePoints: { width: 595, height: 842 },
       imageSizePixels: { width: 1190, height: 1684 },
       mimeType: 'image/png',
-      imageSha256: createHash('sha256').update(pngBytes).digest('hex'),
       pngBase64: pngBytes.toString('base64')
     })
     expect(renderPngPage).toHaveBeenCalledWith({
@@ -640,7 +601,6 @@ describe('Tylina MCP tools', () => {
     })).resolves.toEqual({
       valid: true,
       mainFile: 'paper.typ',
-      mainFileSha256: createHash('sha256').update('= Second\n').digest('hex'),
       totalPageCount: 1,
       startPage: 1,
       requestedPageCount: 6,
@@ -651,7 +611,6 @@ describe('Tylina MCP tools', () => {
         pageSizePoints: { width: 595, height: 842 },
         imageSizePixels: { width: 397, height: 561 },
         mimeType: 'image/png',
-        imageSha256: createHash('sha256').update(pngBytes).digest('hex'),
         pngBase64: pngBytes.toString('base64')
       }]
     })

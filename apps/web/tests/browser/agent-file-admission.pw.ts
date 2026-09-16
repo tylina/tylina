@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readToolText } from './fixtures/read-tool-result'
 
 test('Agent files use the embedded FS lazily and cancelled reads leave no stale admission or error banner', async ({ page }) => {
   await page.route('**/agent-files-host', (route) => route.fulfill({ contentType: 'text/html', body:
@@ -29,22 +30,22 @@ test('Agent files use the embedded FS lazily and cancelled reads leave no stale 
     })
     Object.assign(window, { editor, state })
   })
-  const call = (command: string, args = {}) => page.evaluate(({ command, args }) =>
-    (window as any).editor.callTool(
-      ({ 'file.read': 'tylina_read_file', 'file.edit': 'tylina_edit_file', 'file.list': 'tylina_list_files' } as Record<string, string>)[command] ?? 'tylina',
-      command.startsWith('file.') ? args : { command, args }), { command, args })
-  expect((await call('file.list')).structuredContent.files).toEqual([{ file: 'papers', kind: 'directory' }])
-  expect((await call('file.list', { directory: 'papers' })).structuredContent.files).toHaveLength(2)
+  const call = (name: string, input: object = {}) => page.evaluate(({ name, input }) =>
+    (window as any).editor.callTool(name, input), { name, input })
+  expect((await call('list')).structuredContent.files).toEqual([{ file: 'papers', kind: 'directory' }])
+  expect((await call('list', { path: 'papers' })).structuredContent.files).toHaveLength(2)
   expect(await page.evaluate(() => (window as any).state.reads)).toEqual([])
-  const read = (await call('file.read', { file: 'papers/notes.txt' })).structuredContent
-  expect(read.text).toBe('\uFEFFOriginal\r\n')
-  expect((await call('file.edit', { file: 'papers/notes.txt', expectedSha256: read.sha256,
-    edits: [{ start: 1, end: 9, text: 'Changed' }] })).structuredContent.saved).toBe(true)
-  expect((await call('file.read', { file: 'papers/notes.txt' })).structuredContent.text).toBe('\uFEFFChanged\r\n')
+  const read = (await call('read', { file_path: 'papers/notes.txt' })).structuredContent
+  expect(readToolText({ structuredContent: read })).toBe('\uFEFFOriginal')
+  expect((await call('edit', { file_path: 'papers/notes.txt',
+    old_string: 'Original',
+    new_string: 'Changed'
+  })).structuredContent.saved).toBe(true)
+  expect(readToolText(await call('read', { file_path: 'papers/notes.txt' }))).toBe('\uFEFFChanged')
   await page.evaluate(() => {
     const controller = new AbortController()
     Object.assign(window, { controller, outcome: null })
-    void (window as any).editor.callTool('tylina_read_file', { file: 'papers/slow.txt' },
+    void (window as any).editor.callTool('read', { file_path: 'papers/slow.txt' },
       { signal: controller.signal }).then(() => { (window as any).outcome = 'unexpected success' },
       (error: Error) => { (window as any).outcome = error.name })
   })
@@ -52,8 +53,11 @@ test('Agent files use the embedded FS lazily and cancelled reads leave no stale 
   await page.evaluate(() => (window as any).controller.abort())
   await expect.poll(() => page.evaluate(() => (window as any).outcome)).toBe('AbortError')
   await expect.poll(() => page.evaluate(() => (window as any).state.aborted)).toBe(true)
-  expect((await call('file.list', { directory: 'papers' })).structuredContent.files).toContainEqual({ file: 'papers/slow.txt', kind: 'unloaded' })
+  expect((await call('list', { path: 'papers' })).structuredContent.files)
+    .toContainEqual({ file: 'papers/slow.txt', kind: 'unloaded' })
   expect(await page.evaluate(() => (window as any).state.errors)).toEqual([])
-  expect((await call('file.read', { file: 'papers/notes.txt' })).structuredContent.text).toBe('\uFEFFChanged\r\n')
+  expect(readToolText(await call('read', { file_path: 'papers/notes.txt' }))).toBe('\uFEFFChanged')
+  expect((await page.evaluate(() => (window as any).editor.getWorkspace())).files['papers/notes.txt'])
+    .toBe('\uFEFFChanged\r\n')
   await page.evaluate(() => (window as any).editor.dispose())
 })

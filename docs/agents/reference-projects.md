@@ -251,9 +251,8 @@ SVG/PNG residual layer，不能从 SVG 文本恢复语义。
   其中跨文件的 package 版本必须重新对照 Universe，不能直接复制。
 - [SeaSlides](https://github.com/touying-typ/seaslides)
   可参考 source brief、主题分层、content design、executor 与逐页复核的完整演示工作流；
-  Tylina 内置经过筛选的文档、主题、recipe 与脚本快照，记录精确 upstream revision。
-  脚本通过通用 `tylina_tool_runtime` 使用全局或 Tylina-managed `uv`，
-  只在当前 workspace 执行，不依赖 `local/` checkout，也不能持久化 provider secrets。
+  Tylina 内置经过筛选的文档、主题与 recipe，记录精确 upstream revision。
+  上游 Python helper 只在 `local/` research checkout 中用于对照，不进入产品 Skill 或 runtime。
 - Touying 或其它 package 的领域 Skill 必须再对照官方仓库、Typst Universe
   和 Tylina 的真实 sidecar fixture；
   参考 Skill 中的固定版本、CLI、文件布局和 Agent 专用脚本不能直接成为 Tylina contract。

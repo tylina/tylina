@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { createHash } from 'node:crypto'
 import { configureAgent } from './fixtures/agent-product-ui'
 import { startAgentApi } from './fixtures/agent-api'
 import { savedMain, savedWorkspace, webMenuAction } from './helpers'
 
 const cases = [
-  { label: 'bundled Slides', query: 'Monochrome', spec: 'tylina:slides/plain/monochrome@4.0', file: 'demo.typ', destination: 'themes/monochrome' },
-  { label: 'Universe', query: 'charged-ieee', spec: '@preview/charged-ieee:0.1.4', file: 'main.typ', destination: 'templates/charged-ieee' }
+  { label: 'bundled Slides', artifact: 'slides', query: 'Monochrome', spec: 'tylina:slides/plain/monochrome@4.0', file: 'demo.typ', destination: 'themes/monochrome' },
+  { label: 'bundled table', artifact: 'table', query: 'data-table', spec: 'tylina:scenario/tables/data-table@1.0.0', file: 'main.typ', destination: 'templates/data-table' },
+  { label: 'Universe', artifact: 'universe', query: 'charged-ieee', spec: '@preview/charged-ieee:0.1.4', file: 'main.typ', destination: 'templates/charged-ieee' }
 ]
 for (const fixture of cases) test(`browser Agent inspects and materializes ${fixture.label} across turns, preserving existing files and compiling the real entrypoint`, async ({ page }) => {
   test.setTimeout(180_000)
@@ -17,24 +17,26 @@ for (const fixture of cases) test(`browser Agent inspects and materializes ${fix
     if (last && round !== 3) results.push(JSON.parse(last.content))
     if (round === 4) entrypoint = results.at(-1)?.entrypoint ?? 'unavailable.typ'
     const calls: Record<number, [string, object]> = {
-      0: ['tylina_list_templates', { query: fixture.query }],
-      1: ['tylina_inspect_template', { spec: fixture.spec, include: ['documentation', 'manifest', 'entrypoint', 'files', 'thumbnail'] }],
-      3: ['tylina_materialize_template', { spec: fixture.spec }],
-      4: ['tylina_materialize_template', { spec: fixture.spec, destination: fixture.destination }],
-      5: ['tylina_materialize_template', { spec: fixture.spec, destination: '.' }],
-      6: ['tylina_set_main_file', { file: entrypoint }],
-      7: ['tylina_validate_document', {}],
-      8: ['tylina_render_page', { page: 1, ppi: 72 }]
+      0: ['template.list', { query: fixture.query }],
+      1: ['template.inspect', { spec: fixture.spec, include: ['documentation', 'manifest', 'entrypoint', 'files', 'thumbnail'] }],
+      3: ['template.create', { spec: fixture.spec }],
+      4: ['template.create', { spec: fixture.spec, destination: fixture.destination }],
+      5: ['template.create', { spec: fixture.spec, destination: '.' }],
+      6: ['document.setMain', { file: entrypoint }],
+      7: ['document.validate', {}],
+      8: ['render.page', { page: 1, ppi: 72 }]
     }
     const call = calls[round]
-    return call ? { tool: { name: call[0], arguments: JSON.stringify(call[1]) } }
+    return call ? { tool: { name: 'tylina', arguments: JSON.stringify({ command: call[0], args: call[1] }) } }
       : { text: round === 2 ? 'The exact template was inspected.' : 'The template was materialized and compiled.' }
   })
   try {
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
-    if (fixture.label === 'bundled Slides') await page.route('https://packages.typst.org/preview/index.json', (route) => route.abort())
+    if (fixture.spec.startsWith('tylina:')) {
+      await page.route('https://packages.typst.org/preview/index.json', (route) => route.abort())
+    }
     await page.goto('/')
     await page.getByTestId('document-input-bridge').waitFor()
     const picker = page.waitForEvent('filechooser')
@@ -54,11 +56,13 @@ for (const fixture of cases) test(`browser Agent inspects and materializes ${fix
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).not.toBeVisible()
     expect(await savedMain(page)).toBe(original)
     expect(results[0]).toMatchObject({ available: true, templates: expect.arrayContaining([expect.objectContaining({ spec: fixture.spec })]) })
-    if (fixture.label === 'bundled Slides') expect(results[0].unavailableSources).toEqual(['typst-universe'])
+    if (fixture.spec.startsWith('tylina:')) {
+      expect(results[0].unavailableSources).toEqual(['typst-universe'])
+    }
     const inspected = results[1]
     expect(inspected).toMatchObject({ available: true, entrypoint: { path: fixture.file, truncated: false }, files: { truncated: false }, thumbnail: { mimeType: fixture.label === 'Universe' ? 'image/webp' : 'image/png' } })
     expect(inspected.documentation.content.length).toBeGreaterThan(10)
-    expect(inspected.entrypoint.sha256).toBe(createHash('sha256').update(inspected.entrypoint.content).digest('hex'))
+    expect(inspected.entrypoint).not.toHaveProperty('sha256')
     if (fixture.label === 'Universe') {
       expect(inspected.manifest).toMatchObject({ path: 'typst.toml', mediaType: 'application/toml' })
       expect(inspected.manifest.content).toContain('charged-ieee')
@@ -83,7 +87,23 @@ for (const fixture of cases) test(`browser Agent inspects and materializes ${fix
     expect(await savedMain(page)).toBe(inspected.entrypoint.content)
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     await expect(page.locator('.typst-doc').first()).toBeVisible()
-    await page.screenshot({ path: `../../.benchmarks/web-agent-template-${fixture.label === 'Universe' ? 'universe' : 'slides'}.png` })
+    if (fixture.artifact === 'table') {
+      await webMenuAction(page, 'Edit', 'Undo')
+      await expect.poll(() => savedMain(page)).toBe(original)
+      expect(Object.keys((await savedWorkspace(page))!.files).sort())
+        .toEqual(Object.keys(after.files).sort())
+      await webMenuAction(page, 'Edit', 'Undo')
+      await expect.poll(async () => Object.keys((await savedWorkspace(page))!.files).sort())
+        .toEqual(Object.keys(before.files).sort())
+      expect(await savedMain(page)).toBe(original)
+      await webMenuAction(page, 'Edit', 'Redo')
+      await expect.poll(async () => Object.keys((await savedWorkspace(page))!.files).sort())
+        .toEqual(Object.keys(after.files).sort())
+      expect(await savedMain(page)).toBe(original)
+      await webMenuAction(page, 'Edit', 'Redo')
+      await expect.poll(() => savedMain(page)).toBe(inspected.entrypoint.content)
+    }
+    await page.screenshot({ path: `../../.benchmarks/web-agent-template-${fixture.artifact}.png` })
     await page.reload()
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 60_000 })
     expect(await savedMain(page)).toBe(inspected.entrypoint.content)
@@ -93,7 +113,10 @@ for (const fixture of cases) test(`browser Agent inspects and materializes ${fix
 })
 
 test('stopping Agent template download leaves the canonical workspace unchanged', async ({ page }) => {
-  const api = await startAgentApi(() => ({ tool: { name: 'tylina_materialize_template', arguments: JSON.stringify({ spec: cases[0].spec }) } }))
+  const api = await startAgentApi(() => ({ tool: {
+    name: 'tylina',
+    arguments: JSON.stringify({ command: 'template.create', args: { spec: cases[0].spec } })
+  } }))
   let release!: () => void
   const gate = new Promise<void>((resolve) => { release = resolve })
   let started!: () => void

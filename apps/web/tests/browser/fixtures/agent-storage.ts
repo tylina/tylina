@@ -16,7 +16,7 @@ export async function verifyAgentStorage() {
     const stale = await second.read(conversation.id)
     check(stale, 'The conversation cannot be read from another connection')
     conversation.messages.push({ role: 'assistant', content: null, reasoning_content: 'Keep tool decisions for recovery.',
-      tool_calls: ['completed', 'unknown'].map((id) => ({ id, type: 'function', function: { name: 'tylina_write_file', arguments: '{}' } })) },
+      tool_calls: ['completed', 'unknown'].map((id) => ({ id, type: 'function', function: { name: 'write', arguments: '{}' } })) },
     { role: 'tool', tool_call_id: 'completed', content: '{"files":["main.typ"]}' })
     conversation.journal.push({ kind: 'tool', id: 'unknown', name: 'Write a file', input: '{}', status: 'in_progress', edit: true })
     await first.save(conversation)

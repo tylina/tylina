@@ -44,7 +44,7 @@ export function createBrowserSkillResourceReader(base: URL, options: {
     }
     return result
   })().catch((error) => { manifest = null; throw error })
-  const read = createSkillResourceReader({ sha256, async read(path) {
+  const read = createSkillResourceReader({ async read(path) {
     signal.throwIfAborted()
     const entry = (await assets()).get(path)
     if (!entry) throw new Error('Skill resource is unavailable')

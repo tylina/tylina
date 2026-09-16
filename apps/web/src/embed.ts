@@ -10,6 +10,9 @@ import { mountToolbar } from './toolbar'
 import helpAssets from 'virtual:tylina-help'
 import './web.css'
 
+type BrowserHost = Awaited<ReturnType<typeof createBrowserHost>>
+type EmbeddedToolSession = Awaited<ReturnType<BrowserHost['agent']['openTools']>>
+
 const root = document.getElementById('root')!
 const toolbar = document.getElementById('web-toolbar')!
 const notice = document.getElementById('web-notice')!
@@ -24,6 +27,8 @@ let stopped = false
 let mutations = Promise.resolve()
 let persistenceFailure = false
 const toolCalls = new Set<AbortController>()
+let toolSession: Promise<EmbeddedToolSession> | undefined
+let toolSessionLifetime: AbortController | undefined
 
 function report(error: unknown, context?: 'workspace-persistence') {
   persistenceFailure = context === 'workspace-persistence'
@@ -35,9 +40,32 @@ function report(error: unknown, context?: 'workspace-persistence') {
 
 function releaseEditor() {
   for (const controller of toolCalls) controller.abort(new Error('The editor workspace was closed'))
+  toolSessionLifetime?.abort(new Error('The editor workspace was closed'))
+  void toolSession?.then((tools) => tools.dispose()).catch(() => undefined)
+  toolSession = undefined
+  toolSessionLifetime = undefined
   disposers.splice(0).forEach((dispose) => dispose())
   editor?.dispose(); browser?.dispose()
   editor = undefined; browser = undefined; remote = undefined; database = undefined
+}
+
+function openToolSession(): Promise<EmbeddedToolSession> {
+  if (!browser) return Promise.reject(new Error('No workspace is open'))
+  if (toolSession) return toolSession
+  const current = browser.lifecycle.snapshot()
+  if (!current) return Promise.reject(new Error('No workspace is open'))
+  const owner = browser
+  const lifetime = new AbortController()
+  toolSessionLifetime = lifetime
+  const opening = owner.agent.openTools(current.rootPath, lifetime.signal).catch((error) => {
+    if (toolSession === opening) {
+      toolSession = undefined
+      toolSessionLifetime = undefined
+    }
+    throw error
+  })
+  toolSession = opening
+  return opening
 }
 
 async function openWorkspace(workspace: EmbeddedWorkspace, revision?: string) {
@@ -135,11 +163,11 @@ function connect(event: MessageEvent) {
       if (!config || !browser) throw new Error('The editor has not opened a workspace')
       if (method === 'listTools' || method === 'callTool') {
         if (config.tools !== true) throw new Error('This host did not enable document tools')
-        const current = browser.lifecycle.snapshot()
-        if (!current) throw new Error('No workspace is open')
         if (method === 'listTools') {
-          const tools = await browser.agent.openTools(current.rootPath, requestSignal)
-          try { return tools.registry.definitions().filter(tool => tool.name === 'tylina') } finally { tools.dispose() }
+          requestSignal.throwIfAborted()
+          const tools = await openToolSession()
+          requestSignal.throwIfAborted()
+          return tools.registry.definitions()
         }
         const call = params as { name: string; input: unknown }
         if (!call || typeof call.name !== 'string' || toolCalls.size >= 16) throw new Error('Invalid document tool call')
@@ -147,12 +175,10 @@ function connect(event: MessageEvent) {
         toolCalls.add(controller)
         const signal = AbortSignal.any([controller.signal, requestSignal])
         try {
-          const tools = await browser.agent.openTools(current.rootPath, signal)
-          try {
-            const registry = call.name === 'tylina' ? tools.registry : tools.operations
-            return await registry.call(call.name, call.input, { signal })
-          }
-          finally { tools.dispose() }
+          signal.throwIfAborted()
+          const tools = await openToolSession()
+          signal.throwIfAborted()
+          return await tools.registry.call(call.name, call.input, { signal })
         } finally { toolCalls.delete(controller) }
       }
       if (method === 'loadWorkspace') {

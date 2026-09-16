@@ -69,7 +69,10 @@ export async function openBrowserPiSession(options: BrowserPiOptions) {
           structured?.status === 'failed' || structured?.status === 'unavailable') {
           throw new Error(result.content.filter((part) => part.type === 'text').map((part) => part.text).join('\n').slice(0, 256 * 1024))
         }
-        return { content: result.content, details: result.structuredContent ?? {} }
+        return {
+          content: result.content,
+          details: piToolDetails(definition.name, result.structuredContent)
+        }
       }
     }))
     const attached = await AgentHarness.create({ session, models, model: options.model, tools,
@@ -155,4 +158,10 @@ export async function openBrowserPiSession(options: BrowserPiOptions) {
       }
     }
   } catch (error) { await close().catch(() => undefined); throw error }
+}
+
+function piToolDetails(name: string, value: object | undefined): object {
+  if (name !== 'read' || !value || !('lines' in value)) return value ?? {}
+  const { lines: _, ...metadata } = value as Record<string, unknown>
+  return metadata
 }

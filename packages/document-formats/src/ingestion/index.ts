@@ -16,7 +16,6 @@ export interface SourceIngestionReceipt {
   sourceName: string
   sourceFormat: SourceDocumentFormat
   sourceBytes: number
-  sourceSha256: string
   pageCount?: number
   slideCount?: number
   sheetCount?: number
@@ -77,8 +76,6 @@ export async function ingestSourceDocument(
   }
   const format = detectSourceDocumentFormat(request.name)
   if (!format) throw new Error(`Unsupported source document format: ${request.name}`)
-  const sourceSha256 = await sha256(request.bytes)
-  request.signal?.throwIfAborted()
   let markdown: string
   let warnings: SourceIngestionWarning[]
   let resources: import('./resources').SourceIngestionResource[] = []
@@ -119,7 +116,6 @@ export async function ingestSourceDocument(
       sourceName: request.name,
       sourceFormat: format,
       sourceBytes: request.bytes.byteLength,
-      sourceSha256,
       pageCount,
       slideCount,
       sheetCount,
@@ -145,9 +141,4 @@ export function detectSourceDocumentFormat(name: string): SourceDocumentFormat |
     return extension
   }
   return null
-}
-
-async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
-  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('')
 }

@@ -13,8 +13,8 @@ export async function serveModel(request, response, failAfterWrite = false) {
   const body = JSON.parse(Buffer.concat(parts).toString('utf8'))
   assert.equal(body.stream, true)
   assert.equal(body.reasoning_effort, 'max')
-  assert.equal(body.tools.length, 18)
-  const steps = ['tylina_read_file', 'tylina_write_file', 'tylina_validate_document', 'tylina_render_page']
+  assert.equal(body.tools.length, 6)
+  const steps = ['read', 'write', 'tylina', 'tylina']
   const answers = body.messages.filter((message) => message.role === 'tool')
   const index = answers.length, name = steps[index]
   if (failAfterWrite && index === 2) { response.writeHead(503); response.end(); return }
@@ -23,9 +23,16 @@ export async function serveModel(request, response, failAfterWrite = false) {
   }
   let delta = { content: 'Edited, compiled and rendered the document.' }, finish = 'stop'
   if (name) {
-    const input = index === 0 ? { file: 'main.typ' } : index === 1 ? { file: 'main.typ',
-      contents: '= Pi browser session\n\nEdited through the real Tylina document tool.',
-      expectedSha256: JSON.parse(answers[0].content).sha256 } : index === 2 ? {} : { page: 1, ppi: 48 }
+    const input = index === 0
+      ? { file_path: 'main.typ' }
+      : index === 1
+        ? {
+            file_path: 'main.typ',
+            content: '= Pi browser session\n\nEdited through the real Tylina document tool.'
+          }
+        : index === 2
+          ? { command: 'document.validate', args: {} }
+          : { command: 'render.page', args: { page: 1, ppi: 48 } }
     delta = { reasoning_content: 'Inspect the current document before editing.',
       tool_calls: [{ index: 0, id: `http-tool-${index}`, type: 'function', function: { name, arguments: JSON.stringify(input) } }] }
     finish = 'tool_calls'

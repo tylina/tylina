@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { execFile } from 'node:child_process'
 import { cp, mkdtemp, mkdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
@@ -59,7 +58,7 @@ try {
   assert.ok(help.structuredContent.commands.some(({ command }) => command === 'document.export'))
   assert.ok(help.structuredContent.commands.some(({ command }) => command === 'document.import'))
   assert.ok(help.structuredContent.commands.every(({ command }) =>
-    !command.startsWith('file.') && command !== 'runtime.prepare' && command !== 'skill.read'))
+    !command.startsWith('file.')))
   assert.equal((await invoke('document.validate')).structuredContent.valid, true)
   transport = new StdioClientTransport({ command: process.execPath,
     args: [cli, 'mcp', '--workspace', project, '--main', 'main.typ'], cwd: directory, env, stderr: 'pipe' })
@@ -76,19 +75,12 @@ try {
   }
   const text = await readFile(join(project, 'main.typ'), 'utf8')
   await writeFile(join(project, 'main.typ'), text.replace('Original text.', 'Edited by an external Agent connection.'))
-  const source = await readFile(join(project, 'source.pdf'))
-  const sourceInspection = await call('document.import', { source: 'source.pdf',
-    destination: 'source.md', expectedDestinationSha256: null })
-  assert.equal(sourceInspection.structuredContent.status, 'source-hash-required')
-  assert.equal(sourceInspection.structuredContent.sourceBytes, source.byteLength)
   const imported = await call('document.import', { source: 'source.pdf',
-    expectedSourceSha256: sourceInspection.structuredContent.sourceSha256,
-    destination: 'source.md', expectedDestinationSha256: null })
+    destination: 'source.md' })
   assert.equal(imported.structuredContent.status, 'written')
   assert.match(await readFile(join(project, 'source.md'), 'utf8'), /Standalone SDK imported this evidence\./)
-  const scan = await readFile(join(project, 'scan.pdf'))
-  const recognized = await call('document.import', { source: 'scan.pdf', expectedSourceSha256: sha256(scan),
-    destination: 'scan.md', expectedDestinationSha256: null,
+  const recognized = await call('document.import', { source: 'scan.pdf',
+    destination: 'scan.md',
     ocr: { languages: ['eng'], maxPages: 1, rasterPpi: 144 } })
   assert.equal(recognized.structuredContent.status, 'written', JSON.stringify(recognized.structuredContent))
   assert.match((await readFile(join(project, 'scan.md'), 'utf8')).replaceAll(/\s+/gu, ' '), /TYLINA SDK OCR TEST/i)
@@ -116,10 +108,6 @@ try {
 } finally {
   await client?.close(); await transport?.close()
   await rm(directory, { recursive: true, force: true })
-}
-
-function sha256(bytes) {
-  return createHash('sha256').update(bytes).digest('hex')
 }
 
 function createTextPdf(text) {

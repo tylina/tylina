@@ -4,9 +4,8 @@ import { createWorkspacePathExtension } from '@tylina/editor-host/workspace-path
 import { decodeBase64 } from '@tylina/editor-host/base64'
 import type { TylinaMcpSnapshotRequest, TylinaMcpWorkspaceSnapshot } from './ports'
 import { createTylinaMcpDisplayRelativePath } from './workspace-paths'
-import { sha256 } from './crypto'
 
-/** Capture canonical memory bytes before awaiting hashing or compiler work. */
+/** Capture canonical memory bytes before awaiting compiler work. */
 export async function createMemoryMcpWorkspaceSnapshot(
   current: PersistedWorkspaceRecord | null,
   {
@@ -30,7 +29,6 @@ export async function createMemoryMcpWorkspaceSnapshot(
     return {
       ...result,
       workspace: null,
-      mainFileSha256: null,
       ...(materializedResource ? { materializedResource } : {})
     }
   }
@@ -45,7 +43,6 @@ export async function createMemoryMcpWorkspaceSnapshot(
   return {
     ...result,
     workspace,
-    mainFileSha256: await sha256(snapshot.files[mainFilePath].contents),
     ...(materializedResource ? { materializedResource } : {})
   }
 }

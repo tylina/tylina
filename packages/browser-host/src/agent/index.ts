@@ -6,6 +6,7 @@ import type { BrowserWorkspaceStore } from '../workspace/store'
 import type { createBrowserLifecycle } from '../lifecycle'
 import { createEvent } from '../events'
 import type { BrowserAgentTemplates } from './templates'
+import type { ManagedSkillService } from '@tylina/agent-tools/managed-skills'
 
 export interface BrowserAgentOptions {
   resolveFiles?: import('@tylina/document-intelligence/protocol').WorkerTransportOptions['resolveFiles']
@@ -15,6 +16,7 @@ export interface BrowserAgentOptions {
   lifecycle: ReturnType<typeof createBrowserLifecycle>
   intelligence: TylinaMcpIntelligence
   readSkillResource: ReadTylinaMcpSkillResource
+  managedSkills: ManagedSkillService
   templates: BrowserAgentTemplates
   pdfOcrRuntimeAssets: import('@tylina/document-formats/ingestion').PdfOcrRuntimeAssets
   showSettings(): void
@@ -58,6 +60,7 @@ export function createBrowserAgent(options: BrowserAgentOptions) {
       models: async (input, signal) => (await load()).connections.models(input, signal),
       onChanged: catalog.subscribe
     },
+    managedSkills: options.managedSkills,
     listAgents: async () => (await load()).api.listAgents(),
     listConfiguredAgents: async () => [], listConfiguredMcpServers: async () => [],
     saveConfiguredAgent: unavailable, removeConfiguredAgent: unavailable,

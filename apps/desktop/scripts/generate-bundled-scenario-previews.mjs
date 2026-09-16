@@ -37,6 +37,7 @@ const scenarioPpi = {
   longform: 48,
   poster: 20,
   'social-cover': 36,
+  tables: 48,
   'theorem-proof': 48
 }
 

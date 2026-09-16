@@ -3,6 +3,7 @@ import { selectWorkspaceLocation, type WorkspaceOpenRequest } from '@tylina/edit
 
 export interface WorkspaceOpeningOptions {
   current(): PersistedWorkspaceRecord
+  sourceRevision(): number
   currentKind(): PersistedWorkspaceOpenResult['recentEntry']['kind']
   prepare(): Promise<boolean>
   canNavigate(): boolean

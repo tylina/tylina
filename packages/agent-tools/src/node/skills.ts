@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { lstat, readFile, realpath } from 'node:fs/promises'
 import { isAbsolute, join, relative, sep } from 'node:path'
 import { createSkillResourceReader, loadCoreSkillInstructions, type ReadTylinaMcpSkillResource } from '@tylina/agent-tools/skills'
@@ -11,7 +10,6 @@ export function loadTylinaMcpCoreSkillInstructions({ skillsRootPath }: { skillsR
 export function createTylinaMcpSkillResourceReader({ skillsRootPath }: { skillsRootPath: string }): ReadTylinaMcpSkillResource {
   let trustedRoot: Promise<string> | null = null
   return createSkillResourceReader({
-    sha256: (bytes) => createHash('sha256').update(bytes).digest('hex'),
     async read(path, limit) {
       const rootPath = await (trustedRoot ??= resolveTrustedSkillsRoot(skillsRootPath))
       const candidatePath = join(rootPath, ...path.split('/'))

@@ -20,7 +20,15 @@ function setup() {
   const prepare = vi.fn(async () => true)
   const canNavigate = vi.fn(() => true)
   const currentKind = vi.fn((): 'workspace' | 'file' => 'workspace')
-  const opening = createWorkspaceOpening(() => ({ current: () => current, currentKind, apply, navigate, prepare, canNavigate }))
+  const opening = createWorkspaceOpening(() => ({
+    current: () => current,
+    sourceRevision: () => 0,
+    currentKind,
+    apply,
+    navigate,
+    prepare,
+    canNavigate
+  }))
   return { opening, apply, navigate, prepare, canNavigate, currentKind, edit: () => { current = workspace('/a', 'typed during save').workspace } }
 }
 

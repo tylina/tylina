@@ -15,11 +15,10 @@ export function requireInspectionRequest(request: TemplateInspectionRequest): vo
   }
 }
 
-export function templateInspectionText({ path, mediaType, bytes, sha256, prefix }: {
+export function templateInspectionText({ path, mediaType, bytes, prefix }: {
   path: string
   mediaType: TemplateInspectionText['mediaType']
   bytes: number
-  sha256: string
   prefix: Uint8Array
 }): TemplateInspectionText {
   const bounded = prefix.subarray(0, MAX_INSPECTION_TEXT_BYTES)
@@ -27,5 +26,5 @@ export function templateInspectionText({ path, mediaType, bytes, sha256, prefix 
   let content: string
   try { content = new TextDecoder('utf-8', { fatal: true }).decode(bounded, { stream: truncated }) }
   catch { throw new Error('Template inspection text is not valid UTF-8') }
-  return { path, mediaType, bytes, sha256, content, truncated }
+  return { path, mediaType, bytes, content, truncated }
 }

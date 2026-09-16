@@ -8,8 +8,7 @@ import type { WorkspaceSourceSnapshot } from '../editor/source-repository/types'
 
 /** Capture known source/model state synchronously; never query preview DOM or trigger compilation. */
 export async function readTylinaEditorContext(state: EditorState, monaco: ActiveMonacoCommandSelection | null,
-  lens: SourceLensDraft | null, hash: (source: string) => Promise<string> = hashSource,
-  canonical?: WorkspaceSourceSnapshot): Promise<TylinaEditorContext> {
+  lens: SourceLensDraft | null, canonical?: WorkspaceSourceSnapshot): Promise<TylinaEditorContext> {
   if (canonical?.mainFilePath === null) {
     const result: TylinaEditorContext = { mainFile: null, activeFile: null, mode: state.mode,
       surface: 'document', revision: canonical.revision, selectionStatus: 'none', selection: null }
@@ -23,7 +22,7 @@ export async function readTylinaEditorContext(state: EditorState, monaco: Active
       start < 0 || end < start || end > source.length) return result
     result.selectionStatus = 'available'
     result.selection = { file, kind: 'source', start, end, text: source.slice(start, Math.min(end, start + 32768)),
-      truncated: end - start > 32768, sourceSha256: await hash(source) }
+      truncated: end - start > 32768 }
     return result
   }
   const { workspace } = state
@@ -66,11 +65,6 @@ export async function readTylinaEditorContext(state: EditorState, monaco: Active
   const { start, end } = range
   result.selectionStatus = 'available'
   result.selection = { file, kind, start, end, text: source.slice(start, Math.min(end, start + 32768)),
-    truncated: end - start > 32768, sourceSha256: kind === 'source' ? await hash(source) : null }
+    truncated: end - start > 32768 }
   return result
-}
-
-async function hashSource(source: string): Promise<string> {
-  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(source))
-  return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }

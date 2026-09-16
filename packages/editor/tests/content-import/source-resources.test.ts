@@ -62,7 +62,6 @@ function ingestionFixture() {
       sourceName: 'source.docx',
       sourceFormat: 'docx' as const,
       sourceBytes: 4,
-      sourceSha256: 'a'.repeat(64),
       textCharacters: 56,
       resourceCount: 1,
       resourceBytes: 4,

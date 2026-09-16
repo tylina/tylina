@@ -9,6 +9,16 @@ export interface ToolAnnotations {
   title: string; readOnlyHint: boolean; destructiveHint: boolean; idempotentHint: boolean; openWorldHint: boolean
 }
 export interface ToolInvocationContext { signal?: AbortSignal }
+export type PortableToolInputSchema = Exclude<
+  Parameters<typeof z.fromJSONSchema>[0],
+  boolean
+>
+export interface ToolDefinition {
+  name: string
+  description: string
+  inputSchema: PortableToolInputSchema
+  annotations: ToolAnnotations
+}
 export interface RegisteredTool {
   name: string
   description: string
@@ -28,11 +38,11 @@ export class ToolRegistry {
       execute: (input, context = {}) => { context.signal?.throwIfAborted(); return execute(configuration.inputSchema.parse(input), context) } })
   }
   tools(): RegisteredTool[] { return [...this.entries.values()] }
-  definitions() {
+  definitions(): ToolDefinition[] {
     return this.tools().map(({ name, description, inputSchema, annotations }) => {
       const schema = z.toJSONSchema(inputSchema, { io: 'input' })
       // Zod attaches non-enumerable Standard Schema functions. Transports receive only the JSON Schema data.
-      const portable = JSON.parse(JSON.stringify(schema)) as typeof schema
+      const portable = JSON.parse(JSON.stringify(schema)) as PortableToolInputSchema
       return { name, description, inputSchema: portable, annotations }
     })
   }

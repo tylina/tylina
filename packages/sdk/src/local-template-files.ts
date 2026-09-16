@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { lstat, realpath } from 'node:fs/promises'
 import { posix } from 'node:path'
 import type { TemplateCatalogPackage } from '@tylina/editor-host/template-gallery'
@@ -36,11 +35,11 @@ export async function materializeLocalTemplate(root: string, files: ReturnType<t
   }
   const entrypoint = normalizePortableRelativePath(resolved.entryPath, 'Template entrypoint')
   if (!inventory.some(({ file }) => file === entrypoint)) throw new Error('Template entrypoint does not exist')
-  const contents: { file: string; bytes: Uint8Array<ArrayBuffer>; sha256: string }[] = []
+  const contents: { file: string; bytes: Uint8Array<ArrayBuffer> }[] = []
   for (const entry of inventory) {
     const data = await source.readFile(entry.file, signal)
     if (!data || data.bytes.length !== entry.size || data.version !== entry.version) throw new Error('Template changed during materialization')
-    contents.push({ file: entry.file, bytes: Uint8Array.from(data.bytes), sha256: createHash('sha256').update(data.bytes).digest('hex') })
+    contents.push({ file: entry.file, bytes: Uint8Array.from(data.bytes) })
   }
   const { plan, relocated, avoidedConflicts } = await chooseTemplateMaterializationPlan({ template, destination,
     async planAt(destination) {
@@ -58,7 +57,7 @@ export async function materializeLocalTemplate(root: string, files: ReturnType<t
         const existing = await target.stat(file, signal)
         if (existing && (existing.kind !== 'file' || existing.size !== entry.bytes.length)) { conflicts.push(file); continue }
         const previous = existing ? await files.read(file, signal) : null
-        if (previous && previous.sha256 !== entry.sha256) { conflicts.push(file); continue }
+        if (previous && !sameBytes(previous.bytes, entry.bytes)) { conflicts.push(file); continue }
         if (previous) unchanged.push(file)
         // Include unchanged files in preflight: a concurrent edit must not invalidate the selected template silently.
         changes.push({ file, bytes: entry.bytes, expectedSha256: previous?.sha256 ?? null })
@@ -71,4 +70,12 @@ export async function materializeLocalTemplate(root: string, files: ReturnType<t
     destination: plan.destination, entrypoint: joinTemplatePath(plan.destination, entrypoint), relocated,
     createdFiles: plan.changes.map(({ file }) => file).filter((file) => !plan.unchanged.includes(file)),
     unchangedFiles: plan.unchanged, avoidedConflicts }
+}
+
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  if (left.byteLength !== right.byteLength) return false
+  for (let index = 0; index < left.byteLength; index += 1) {
+    if (left[index] !== right[index]) return false
+  }
+  return true
 }

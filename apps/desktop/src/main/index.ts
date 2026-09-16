@@ -4,7 +4,6 @@ import { createDesktopEngineOperations } from './engine-operations'
 import { registerEditorTypographySettings } from './editor-typography'
 import { registerEditorSettingsIpc } from './editor-settings-ipc'
 import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, shell } from 'electron'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import desktopPackage from '../../package.json'
@@ -124,6 +123,8 @@ import {
 import { WORKSPACE_TERMINAL_CHANNELS } from '@tylina/editor-host/workspace-terminal'
 import { createWorkspaceAgentService } from './workspace-agent/service'
 import { registerWorkspaceAgentIpc } from './workspace-agent/ipc'
+import { createManagedSkillService } from '@tylina/agent-tools/managed-skills'
+import { createDesktopManagedSkillStorage } from './workspace-agent/managed-skill-storage'
 import { createBuiltInMcpLauncher, resolveBuiltInMcpOcrAssetsRoot } from './workspace-agent/built-in-mcp'
 import { registerExternalAgentConnectionIpc } from './workspace-agent/external-connection-ipc'
 import {
@@ -153,13 +154,6 @@ import {
 import {
   createTylinaMcpRendererControl
 } from './workspace-agent/tylina-mcp-renderer-control'
-import {
-  createManagedToolRuntime,
-  resolveInstalledUv
-} from './workspace-agent/managed-tool-runtime'
-import {
-  createStandaloneUvInstaller
-} from './workspace-agent/uv-standalone-installer'
 import { WORKSPACE_AGENT_CHANNELS } from '@tylina/editor-host/workspace-agent'
 import {
   APPLICATION_MENU_CHANNELS,
@@ -243,25 +237,6 @@ const workspaceAgentCatalogService = createWorkspaceAgentCatalogService({
 const sidecarProcessOptions = createDefaultSidecarProcessOptions()
 const inspectWorkspaceAgentExecutable =
   createExecutableInspector(process.platform)
-const managedToolRuntime = createManagedToolRuntime({
-  runtimeRootPath: join(workspacePersistencePaths.versionDir, 'tool-runtime'),
-  platform: process.platform,
-  resolveSystemUv: () => resolveInstalledUv({
-    platform: process.platform,
-    env: process.env,
-    homeDirectory: homedir(),
-    resolveOnPath: () => resolveConfiguredExecutable('uv', {
-      env: process.env,
-      platform: process.platform,
-      canExecute: inspectWorkspaceAgentExecutable
-    }),
-    canExecute: inspectWorkspaceAgentExecutable
-  }),
-  canExecute: inspectWorkspaceAgentExecutable,
-  installManagedUv: createStandaloneUvInstaller({
-    platform: process.platform
-  })
-})
 const templatePreviewRootPath = resolveBundledSlideThemePreviewRootPath({
   isPackaged: app.isPackaged,
   appPath: app.getAppPath()
@@ -312,13 +287,18 @@ const templateWorkspaceMaterializer = createTemplateWorkspaceMaterializer({
   resolveTemplate: resolveTemplatePackage
 })
 let editorWindow: BrowserWindow | null = null
+const managedSkills = createManagedSkillService({
+  storage: createDesktopManagedSkillStorage(
+    join(workspacePersistencePaths.versionDir, 'managed-skills')
+  )
+})
 const tylinaMcpRendererControl = createTylinaMcpRendererControl({
   ipcMain,
   getWindow: () => editorWindow
 })
 const tylinaMcpAppControlServer = createTylinaMcpAppControlServer({
   rendererControl: tylinaMcpRendererControl,
-  toolRuntime: managedToolRuntime,
+  managedSkills,
   templates: {
     listTemplates: (request) => listTylinaMcpTemplates({
       loadCatalog: templateRegistry.loadCatalog,
@@ -353,7 +333,6 @@ const workspaceAgentMcpService = createWorkspaceAgentMcpService({
   testCwd: workspacePersistencePaths.versionDir
 })
 const workspaceAgentService = createWorkspaceAgentService({
-  skillsRootPath: builtInSkillsRootPath,
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   defaultAgentId: null,
   listAgents: () => workspaceAgentCatalogService.listAgents(),
@@ -395,9 +374,12 @@ const applicationWindowLifecycle = new ApplicationWindowLifecycle({
     try {
       await workspaceAgentService.dispose()
     } finally {
-      await tylinaMcpAppControlServer.dispose()
-      managedToolRuntime.dispose()
-      tylinaMcpRendererControl.dispose()
+      try {
+        await tylinaMcpAppControlServer.dispose()
+      } finally {
+        tylinaMcpRendererControl.dispose()
+        managedSkills.dispose()
+      }
     }
   },
   onQuitPreparationError: (error) => {
@@ -462,7 +444,8 @@ registerWorkspaceAgentIpc(
   ipcMain,
   workspaceAgentService,
   workspaceAgentCatalogService,
-  workspaceAgentMcpService
+  workspaceAgentMcpService,
+  managedSkills
 )
 registerPresenterIpc(ipcMain, presenterService)
 ipcMain.handle(EDITOR_SETTINGS_CHANNELS.requestShowSettings, (event, value: unknown) => {

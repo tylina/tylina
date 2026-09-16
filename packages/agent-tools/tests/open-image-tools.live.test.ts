@@ -1,13 +1,10 @@
-import { createHash } from 'node:crypto'
 import { expect, test } from 'vitest'
 import { createTylinaMcpOpenImageToolMethods } from '../src/open-image-tools'
 
 const liveTest = process.env.TYLINA_LIVE_OPENVERSE === '1' ? test : test.skip
 
 liveTest('searches the real anonymous Openverse API without provider credentials', async () => {
-  const tools = createTylinaMcpOpenImageToolMethods({
-    sha256: (value) => createHash('sha256').update(value).digest('hex')
-  })
+  const tools = createTylinaMcpOpenImageToolMethods({})
   const result = await tools.searchImages({
     query: 'scientific diagram',
     licensePolicy: 'public-domain',

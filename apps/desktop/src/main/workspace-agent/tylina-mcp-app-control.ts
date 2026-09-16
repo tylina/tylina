@@ -22,10 +22,6 @@ import {
 import type {
   TylinaMcpRendererControl
 } from './tylina-mcp-renderer-control'
-import type {
-  TylinaToolRuntime,
-  TylinaToolRuntimeStatus
-} from './managed-tool-runtime'
 import {
   normalizeTylinaMcpTemplateControlRequest,
   normalizeTylinaMcpTemplateControlResult,
@@ -41,6 +37,16 @@ import type {
   TylinaMcpTemplateMaterializationResult,
   TylinaMcpTemplateMaterializeRequest
 } from '@tylina/agent-tools/templates'
+import { createSkillResourceReader } from '@tylina/agent-tools/skills'
+import type { ManagedSkillService } from '@tylina/agent-tools/managed-skills'
+import type { TylinaMcpSkillResourceResult } from '@tylina/agent-tools/skills'
+import {
+  normalizeManagedSkillControlRequest,
+  normalizeManagedSkillControlResult,
+  type TylinaMcpManagedSkillCatalogEntry,
+  type TylinaMcpManagedSkillControlRequest,
+  type TylinaMcpManagedSkillControlResult
+} from './tylina-mcp-managed-skills'
 
 const CONTROL_PATH = '/v1/control'
 const MAX_CONTROL_BODY_BYTES = 3 * 1024 * 1024
@@ -74,19 +80,12 @@ export type TylinaMcpAppControlRequest =
       overwrite: boolean
       ppi: number
     }
-  | {
-      kind: 'get-tool-runtime'
-      retry: boolean
-    }
+  | TylinaMcpManagedSkillControlRequest
   | TylinaMcpTemplateControlRequest
-
-export type TylinaMcpToolRuntimeControlResult = TylinaToolRuntimeStatus & {
-  kind: 'tool-runtime'
-}
 
 type TylinaMcpAppControlResult =
   | TylinaMcpRendererResult
-  | TylinaMcpToolRuntimeControlResult
+  | TylinaMcpManagedSkillControlResult
   | TylinaMcpTemplateControlResult
 
 export interface TylinaMcpAppControlSession {
@@ -128,7 +127,8 @@ export interface TylinaMcpAppControlClient {
     TylinaMcpRendererResult,
     { kind: 'export-document' }
   >>
-  toolRuntime(request?: { retry?: boolean }): Promise<TylinaMcpToolRuntimeControlResult>
+  listManagedSkills(): Promise<TylinaMcpManagedSkillCatalogEntry[]>
+  readManagedSkillResource(path: string): Promise<TylinaMcpSkillResourceResult>
   listTemplates(
     request: TylinaMcpTemplateListRequest
   ): Promise<TylinaMcpTemplateListResult>
@@ -160,13 +160,13 @@ interface ControlSessionRecord {
 
 export function createTylinaMcpAppControlServer({
   rendererControl,
-  toolRuntime,
   templates,
+  managedSkills,
   now = () => Date.now()
 }: {
   rendererControl: TylinaMcpRendererControl
-  toolRuntime?: TylinaToolRuntime
   templates?: TylinaMcpTemplateControl
+  managedSkills?: ManagedSkillService
   now?: () => number
 }): TylinaMcpAppControlServer {
   const sessions = new Map<string, ControlSessionRecord>()
@@ -277,7 +277,8 @@ export function createTylinaMcpAppControlServer({
         // File commands use the canonical editor and durability owners; views own no file transaction.
         // Neither should wait behind compilation or exports in this queue.
         const result = controlRequest.kind === 'get-workspace-snapshot' || controlRequest.kind === 'file-command' || controlRequest.kind === 'presenter-control' || controlRequest.kind === 'get-view-state' || controlRequest.kind === 'set-view' || controlRequest.kind === 'get-editor-context' || controlRequest.kind === 'get-current-main-file' ||
-          controlRequest.kind === 'get-tool-runtime' ||
+          controlRequest.kind === 'list-managed-skills' ||
+          controlRequest.kind === 'read-managed-skill-resource' ||
           controlRequest.kind === 'list-templates' ||
           controlRequest.kind === 'inspect-template'
           ? await executeControlRequest(session, controlRequest, controller.signal)
@@ -317,16 +318,26 @@ export function createTylinaMcpAppControlServer({
   ): Promise<TylinaMcpAppControlResult> {
     signal?.throwIfAborted()
     const { rootPath, workspaceIdentityPath } = session
-    if (request.kind === 'get-tool-runtime') {
-      const status = toolRuntime
-        ? await toolRuntime.request({ retry: request.retry })
-        : {
-            status: 'unavailable' as const,
-            environment: {},
-            message: 'Tylina tool runtime is unavailable.',
-            retryable: false as const
-          }
-      return { kind: 'tool-runtime', ...status }
+    if (request.kind === 'list-managed-skills') {
+      if (!managedSkills) return { kind: 'list-managed-skills', skills: [] }
+      return {
+        kind: 'list-managed-skills',
+        skills: (await managedSkills.listActive(workspaceIdentityPath)).map((skill) => ({
+          id: skill.id,
+          scope: skill.scope,
+          path: `${skill.scope}/${skill.id}/SKILL.md`
+        }))
+      }
+    }
+    if (request.kind === 'read-managed-skill-resource') {
+      if (!managedSkills) throw new Error('Managed Skills are unavailable')
+      const reader = createSkillResourceReader({
+        read: (path) => managedSkills.readResource(workspaceIdentityPath, path)
+      })
+      return {
+        kind: 'read-managed-skill-resource',
+        result: await reader({ path: request.path })
+      }
     }
     if (request.kind === 'list-templates') {
       if (!templates) throw new Error('Tylina template registry is unavailable')
@@ -574,12 +585,19 @@ export function createTylinaMcpAppControlClient({
       }
       return result
     },
-    async toolRuntime({ retry = false } = {}) {
-      const result = await execute({ kind: 'get-tool-runtime', retry })
-      if (result.kind !== 'tool-runtime') {
+    async listManagedSkills() {
+      const result = await execute({ kind: 'list-managed-skills' })
+      if (result.kind !== 'list-managed-skills') {
         throw new Error('Tylina MCP control returned the wrong result kind')
       }
-      return result
+      return result.skills
+    },
+    async readManagedSkillResource(path) {
+      const result = await execute({ kind: 'read-managed-skill-resource', path })
+      if (result.kind !== 'read-managed-skill-resource') {
+        throw new Error('Tylina MCP control returned the wrong result kind')
+      }
+      return result.result
     },
     async listTemplates(request) {
       const result = await execute({ kind: 'list-templates', ...request })
@@ -623,12 +641,8 @@ function normalizeControlRequest(value: unknown): TylinaMcpAppControlRequest | n
   if (candidate.kind === 'get-current-main-file') {
     return { kind: 'get-current-main-file' }
   }
-  if (
-    candidate.kind === 'get-tool-runtime' &&
-    typeof candidate.retry === 'boolean'
-  ) {
-    return { kind: 'get-tool-runtime', retry: candidate.retry }
-  }
+  const managedSkillRequest = normalizeManagedSkillControlRequest(candidate)
+  if (managedSkillRequest) return managedSkillRequest
   const templateRequest = normalizeTylinaMcpTemplateControlRequest(candidate)
   if (templateRequest) return templateRequest
   const mainFile = candidate.mainFile
@@ -802,10 +816,10 @@ function readBearerToken(request: IncomingMessage): string | null {
 }
 
 function requireControlResult(value: unknown): TylinaMcpAppControlResult {
+  const managedSkillResult = normalizeManagedSkillControlResult(value)
+  if (managedSkillResult) return managedSkillResult
   const templateResult = normalizeTylinaMcpTemplateControlResult(value)
   if (templateResult) return templateResult
-  const toolRuntime = normalizeToolRuntimeResult(value)
-  if (toolRuntime) return toolRuntime
   const response = normalizeTylinaMcpRendererResponse({
     requestId: 'control-client',
     ok: true,
@@ -813,74 +827,6 @@ function requireControlResult(value: unknown): TylinaMcpAppControlResult {
   })
   if (response?.ok && response.result) return response.result
   throw new Error('Tylina MCP control returned an invalid result')
-}
-
-function normalizeToolRuntimeResult(
-  value: unknown
-): TylinaMcpToolRuntimeControlResult | null {
-  if (!value || typeof value !== 'object') return null
-  const candidate = value as Record<string, unknown>
-  if (
-    candidate.kind !== 'tool-runtime' ||
-    typeof candidate.status !== 'string' ||
-    !candidate.environment ||
-    typeof candidate.environment !== 'object' ||
-    Array.isArray(candidate.environment) ||
-    Object.values(candidate.environment).some((item) => typeof item !== 'string')
-  ) return null
-  const environment = candidate.environment as Record<string, string>
-  if (
-    candidate.status === 'ready' &&
-    typeof candidate.uvExecutable === 'string' &&
-    isAbsolute(candidate.uvExecutable) &&
-    (candidate.uvSource === 'system' || candidate.uvSource === 'managed')
-  ) {
-    return {
-      kind: 'tool-runtime',
-      status: 'ready',
-      uvExecutable: candidate.uvExecutable,
-      uvSource: candidate.uvSource,
-      environment
-    }
-  }
-  if (
-    candidate.status === 'installing' &&
-    typeof candidate.message === 'string'
-  ) {
-    return {
-      kind: 'tool-runtime',
-      status: 'installing',
-      environment,
-      message: candidate.message
-    }
-  }
-  if (
-    candidate.status === 'failed' &&
-    typeof candidate.message === 'string' &&
-    candidate.retryable === true
-  ) {
-    return {
-      kind: 'tool-runtime',
-      status: 'failed',
-      environment,
-      message: candidate.message,
-      retryable: true
-    }
-  }
-  if (
-    candidate.status === 'unavailable' &&
-    typeof candidate.message === 'string' &&
-    candidate.retryable === false
-  ) {
-    return {
-      kind: 'tool-runtime',
-      status: 'unavailable',
-      environment,
-      message: candidate.message,
-      retryable: false
-    }
-  }
-  return null
 }
 
 function isExportFormat(value: unknown): value is TylinaMcpExportFormat {

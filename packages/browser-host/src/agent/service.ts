@@ -242,11 +242,12 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
           },
           async verifyCompletion() {
             if (!modified && session.data.harness !== 'pi') return null
-            const before = files.snapshot()
+            const before = files.sourceIdentity()
             const validation = await documentTools.validateDocument()
             signal.throwIfAborted()
-            const current = files.snapshot()
-            if (JSON.stringify([before.files, before.resources, before.mainFilePath]) !== JSON.stringify([current.files, current.resources, current.mainFilePath])) {
+            const current = files.sourceIdentity()
+            if (!before || !current || before.rootPath !== current.rootPath ||
+              before.sourceRevision !== current.sourceRevision) {
               return 'The workspace changed while final compilation was pending. Inspect and validate the current document before completing.'
             }
             return validation.valid ? null : `The current workspace does not compile: ${JSON.stringify(validation).slice(0, 8192)}. Fix it and validate again.`

@@ -51,7 +51,6 @@ export function SourceDocumentReport({
     <div
       className={`contentImportDocumentReport${receipt.requiresOcr ? ' requiresOcr' : ''}`}
       data-source-format={receipt.sourceFormat}
-      title={`SHA-256 ${receipt.sourceSha256}`}
     >
       <div className="contentImportDocumentSummary">
         <IconFileDescription size={16} stroke={1.7} />
@@ -62,9 +61,6 @@ export function SourceDocumentReport({
       </div>
       <div className="contentImportDocumentReceipt">
         <span>{formatBytes(receipt.sourceBytes, locale)}</span>
-        <code title={`SHA-256 ${receipt.sourceSha256}`}>
-          SHA-256 {receipt.sourceSha256.slice(0, 12)}…
-        </code>
       </div>
       {receipt.ocr ? (
         <div className="contentImportOcrReceipt" title={receipt.ocr.modelVersion}>

@@ -93,9 +93,9 @@ export function createTylinaMcpPackageToolMethods({
           loadSkillMap()
         ])
         signal?.throwIfAborted()
-        const query = request.query?.trim().toLocaleLowerCase() ?? ''
-        const category = request.category?.trim().toLocaleLowerCase()
-        const discipline = request.discipline?.trim().toLocaleLowerCase()
+        const query = request.query?.trim().toLowerCase() ?? ''
+        const category = request.category?.trim().toLowerCase()
+        const discipline = request.discipline?.trim().toLowerCase()
         const matches = catalog
           .filter((entry) => !category || includesFolded(entry.categories, category))
           .filter((entry) => !discipline || includesFolded(entry.disciplines, discipline))
@@ -135,8 +135,8 @@ export function createTylinaMcpPackageToolMethods({
 
 function packageSearchScore(entry: TypstPackageCatalogEntry, query: string): number {
   if (!query) return 0
-  const name = entry.name.toLocaleLowerCase()
-  const spec = entry.spec.toLocaleLowerCase()
+  const name = entry.name.toLowerCase()
+  const spec = entry.spec.toLowerCase()
   if (name === query || spec === query) return 100
   if (name.startsWith(query)) return 80
   if (name.includes(query)) return 60
@@ -152,16 +152,16 @@ function packageSearchScore(entry: TypstPackageCatalogEntry, query: string): num
     ...entry.keywords,
     ...entry.categories,
     ...entry.disciplines
-  ].map((value) => value.toLocaleLowerCase())
+  ].map((value) => value.toLowerCase())
   const terms = query.split(/\s+/u).filter(Boolean)
   if (!terms.every((term) => fields.some((field) => field.includes(term)))) return -1
   return 20 + terms.filter((term) => name.includes(term)).length * 4 +
     terms.filter((term) => entry.keywords.some((keyword) =>
-      keyword.toLocaleLowerCase().includes(term))).length
+      keyword.toLowerCase().includes(term))).length
 }
 
 function includesFolded(values: string[], expected: string): boolean {
-  return values.some((value) => value.toLocaleLowerCase() === expected)
+  return values.some((value) => value.toLowerCase() === expected)
 }
 
 function packageUniverseUrl(entry: TypstPackageCatalogEntry): string {
@@ -182,16 +182,16 @@ function packageSkillHints(
   map: PackageSkillMap | null
 ): { skillPaths: string[]; recipePath?: string } {
   if (!map) return { skillPaths: [] }
-  const exact = map.packageRoutes[entry.name.toLocaleLowerCase()]
+  const exact = map.packageRoutes[entry.name.toLowerCase()]
   const paths = new Set(map.defaultPaths)
   if (exact) {
     for (const path of exact.skillPaths) paths.add(path)
   } else {
     for (const category of entry.categories) {
-      for (const path of map.categoryRoutes[category.toLocaleLowerCase()] ?? []) paths.add(path)
+      for (const path of map.categoryRoutes[category.toLowerCase()] ?? []) paths.add(path)
     }
     for (const discipline of entry.disciplines) {
-      for (const path of map.disciplineRoutes[discipline.toLocaleLowerCase()] ?? []) paths.add(path)
+      for (const path of map.disciplineRoutes[discipline.toLowerCase()] ?? []) paths.add(path)
     }
   }
   return {
@@ -214,7 +214,7 @@ function parsePackageSkillMap(value: string): PackageSkillMap {
 function routeMap(value: unknown): Record<string, string[]> {
   if (!isRecord(value)) return {}
   return Object.fromEntries(Object.entries(value).map(([key, paths]) => [
-    key.toLocaleLowerCase(),
+    key.toLowerCase(),
     stringArray(paths)
   ]))
 }
@@ -229,7 +229,7 @@ function packageRouteMap(
     const recipePath = typeof route.recipe_path === 'string'
       ? route.recipe_path
       : undefined
-    entries.push([name.toLocaleLowerCase(), {
+    entries.push([name.toLowerCase(), {
       skillPaths: stringArray(route.skill_paths),
       ...(recipePath ? { recipePath } : {})
     }])

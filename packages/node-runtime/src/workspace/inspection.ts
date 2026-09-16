@@ -10,7 +10,6 @@ const MAX_MATERIALIZED_RESOURCE_BYTES = 32 * 1024 * 1024
 export interface NativeWorkspaceInspection {
   workspace: WorkspaceState | null
   mainFileRelativePath: string | null
-  mainFileSha256: string | null
   sourceFileCount: number
   resourceFileCount: number
   materializedResource?: {
@@ -21,10 +20,9 @@ export interface NativeWorkspaceInspection {
 
 /** Standalone inspection reads only explicit source paths; directory discovery belongs to file.list. */
 export async function loadTylinaMcpWorkspaceSnapshot({ rootPath, mainFilePath,
-  materializedSourceFilePath = mainFilePath, materializedResourceFilePath, sha256, signal
+  materializedSourceFilePath = mainFilePath, materializedResourceFilePath, signal
 }: { rootPath: string; mainFilePath: string | null; materializedSourceFilePath?: string | null;
-  materializedResourceFilePath?: string | null;
-  sha256(value: string | Uint8Array): string; signal?: AbortSignal
+  materializedResourceFilePath?: string | null; signal?: AbortSignal
 }): Promise<NativeWorkspaceInspection> {
   signal?.throwIfAborted()
   const filesystem = createNodeWorkspaceFileSystem(await realpath(rootPath))
@@ -73,11 +71,10 @@ export async function loadTylinaMcpWorkspaceSnapshot({ rootPath, mainFilePath,
     return {
       ...result,
       workspace: null,
-      mainFileSha256: null,
       ...(materializedResource ? { materializedResource } : {})
     }
   }
-  return { ...result, mainFileSha256: sha256(files[mainFilePath]), workspace: createWorkspaceState({
+  return { ...result, workspace: createWorkspaceState({
     rootPath, mainFilePath, rootAccess: 'filesystem', diskRevision: randomUUID(), files
   }), ...(materializedResource ? { materializedResource } : {}) }
 }

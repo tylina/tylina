@@ -120,7 +120,8 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
   const { preference: localePreference, locale, t } = useI18n()
   const {
     editorState, setEditorState, editorStateRef, editorSourceRuntimeRef,
-    documentSourceCommandsRef, replaceEditorState, workspaceSourceProjectionRef
+    documentSourceCommandsRef, replaceEditorState, switchEditorMainFile,
+    workspaceSourceProjectionRef
   } = useAppEditorRuntime({ initialEditorState, editorSourceRuntime })
   const { quickInsertOpenRequest, requestQuickInsert } = useQuickInsertRequest()
   const { executeCurrentSourceCommand, executeCurrentTextColor } =
@@ -205,6 +206,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     editorStateRef,
     setEditorState,
     replaceEditorState,
+    switchEditorMainFile,
     isWorkspaceSidebarCollapsed,
     onLoadSidebarCollapsed: setWorkspaceSidebarCollapsed,
     hasDocumentIntelligence: Boolean(documentIntelligence),
@@ -821,7 +823,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     viewControl, presenterControl: presenterController.control,
     readEditorContext: () => readTylinaEditorContext(
       editorStateRef.current, readActiveMonacoCommandSelection(), sourceLensDraftRef.current,
-      undefined, editorSourceRuntimeRef.current!.repository.getSnapshot()
+      editorSourceRuntimeRef.current!.repository.getSnapshot()
     ),
     api: documentToolControl,
     activeWorkspace: {

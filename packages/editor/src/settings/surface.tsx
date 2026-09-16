@@ -36,10 +36,12 @@ import {
 
 export function AppSettingsSurface({
   api,
-  agentApi
+  agentApi,
+  workspaceRootPath = ''
 }: {
   api?: EditorSettingsApi
   agentApi?: WorkspaceAgentApi
+  workspaceRootPath?: string
 }): JSX.Element | null {
   const [openSection, setOpenSection] =
     useState<EditorSettingsSection | null>(null)
@@ -55,6 +57,7 @@ export function AppSettingsSurface({
       key={openSection}
       api={api}
       agentApi={agentApi}
+      workspaceRootPath={workspaceRootPath}
       initialCategory={openSection}
       onClose={() => setOpenSection(null)}
     />
@@ -64,11 +67,13 @@ export function AppSettingsSurface({
 function ConnectedAppSettingsModal({
   api,
   agentApi,
+  workspaceRootPath,
   initialCategory,
   onClose
 }: {
   api: EditorSettingsApi
   agentApi?: WorkspaceAgentApi
+  workspaceRootPath: string
   initialCategory: EditorSettingsSection
   onClose(): void
 }): JSX.Element {
@@ -172,6 +177,8 @@ function ConnectedAppSettingsModal({
       mcpSettings={agentApi
         ? { configured: configuredMcpServers, processes: agentApi.configuration?.mcpProcesses }
         : undefined}
+      managedSkills={agentApi?.managedSkills}
+      workspaceRootPath={workspaceRootPath}
       onUpdate={handleUpdate}
       onClose={onClose}
     />

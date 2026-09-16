@@ -6,7 +6,6 @@ import { createTylinaMcpPackageToolMethods } from './package-tools'
 import { createTylinaMcpDocumentImportTool } from './document-import-tools'
 import { createTylinaMcpOpenImageToolMethods } from './open-image-tools'
 import { createTylinaMcpDisplayRelativePath, resolveTylinaMcpSourceFilePath, resolveTylinaMcpWorkspaceRelativePath } from './workspace-paths'
-import { decodeImageBase64 } from './image-bytes'
 import type { TylinaMcpToolServiceOptions, TylinaMcpSnapshotRequest } from './ports'
 import type { TylinaMcpToolService, TylinaMcpDiagnostic, TylinaMcpOutlineHeading, TylinaMcpSemanticTarget, TylinaMcpRenderPageFailure } from './contracts'
 export type * from './contracts'
@@ -50,7 +49,7 @@ export const DEFAULT_MCP_SEMANTIC_TARGET_KINDS = [
 export function createTylinaMcpToolService({
   rootPath, mainFilePath, intelligence, loadTemplateCatalog, loadPackageCatalog,
   inspectTemplate, readSkillResource,
-  appControl, skillsRootPath = null, bundledSlideThemesRoot = null, loadSnapshot: loadWorkspaceSnapshot, sha256,
+  appControl, loadSnapshot: loadWorkspaceSnapshot,
   pdfOcrRuntimeAssets, sourceDocumentIngestion, openImageRequest, dispose
 }: TylinaMcpToolServiceOptions): TylinaMcpToolService {
   const loadSkillResource = readSkillResource ?? (async ({ path }) => ({
@@ -91,13 +90,11 @@ export function createTylinaMcpToolService({
   const fileCommand = appControl?.fileCommand?.bind(appControl)
   const openImageTools = createTylinaMcpOpenImageToolMethods({
     request: openImageRequest,
-    sha256,
     fileCommand
   })
   const importDocument = createTylinaMcpDocumentImportTool({
     rootPath,
     loadSnapshot,
-    sha256,
     fileCommand,
     pdfOcrRuntimeAssets,
     ingest: sourceDocumentIngestion
@@ -134,30 +131,7 @@ export function createTylinaMcpToolService({
         mainFileAvailable: snapshot.workspace !== null,
         sourceFileCount: snapshot.sourceFileCount,
         resourceFileCount: snapshot.resourceFileCount,
-        fileCountsScope: 'known',
-        skillsRoot: skillsRootPath,
-        bundledSlideThemesRoot
-      }
-    },
-
-    async toolRuntime({ retry = false } = {}, signal) {
-      signal?.throwIfAborted()
-      if (!appControl?.toolRuntime) {
-        return {
-          workspaceRoot: rootPath,
-          skillsRoot: skillsRootPath,
-          status: 'unavailable',
-          environment: {},
-          message: 'Tylina tool runtime is unavailable.',
-          retryable: false
-        }
-      }
-      const { kind: _, ...runtime } = await appControl.toolRuntime({ retry }, signal)
-      signal?.throwIfAborted()
-      return {
-        workspaceRoot: rootPath,
-        skillsRoot: skillsRootPath,
-        ...runtime
+        fileCountsScope: 'known'
       }
     },
 
@@ -170,7 +144,7 @@ export function createTylinaMcpToolService({
         rootPath,
         file
       )
-      if (createWorkspacePathExtension(candidateMainFilePath).toLocaleLowerCase() !== '.typ') {
+      if (createWorkspacePathExtension(candidateMainFilePath).toLowerCase() !== '.typ') {
         throw new Error('Tylina main file must be a .typ file')
       }
       const snapshot = await loadSnapshot({
@@ -282,8 +256,7 @@ export function createTylinaMcpToolService({
       const snapshot = await loadCurrentSnapshot(signal)
       if (
         !snapshot.workspace ||
-        !snapshot.mainFileRelativePath ||
-        !snapshot.mainFileSha256
+        !snapshot.mainFileRelativePath
       ) {
         return missingMainResult(snapshot.mainFileRelativePath)
       }
@@ -295,7 +268,6 @@ export function createTylinaMcpToolService({
         return {
           valid: true,
           mainFile: snapshot.mainFileRelativePath,
-          mainFileSha256: snapshot.mainFileSha256,
           value: evaluation.value,
           ...(evaluation.warnings?.length
             ? { warnings: evaluation.warnings }
@@ -320,7 +292,6 @@ export function createTylinaMcpToolService({
       if (
         !snapshot.workspace ||
         !snapshot.mainFileRelativePath ||
-        !snapshot.mainFileSha256 ||
         !currentMainFilePath
       ) {
         return missingMainResult(snapshot.mainFileRelativePath)
@@ -337,7 +308,6 @@ export function createTylinaMcpToolService({
         return {
           valid: true,
           mainFile: snapshot.mainFileRelativePath,
-          mainFileSha256: snapshot.mainFileSha256,
           scope: 'main-file',
           headingCount,
           headings,
@@ -373,8 +343,7 @@ export function createTylinaMcpToolService({
         })
         if (
           !snapshot.workspace ||
-          !snapshot.mainFileRelativePath ||
-          !snapshot.mainFileSha256
+          !snapshot.mainFileRelativePath
         ) {
           return missingMainResult(snapshot.mainFileRelativePath)
         }
@@ -396,9 +365,7 @@ export function createTylinaMcpToolService({
         return {
           valid: true,
           mainFile: snapshot.mainFileRelativePath,
-          mainFileSha256: snapshot.mainFileSha256,
           sourceFile: createTylinaMcpDisplayRelativePath(rootPath, sourceFilePath),
-          sourceFileSha256: await sha256(source),
           scope: 'source-file',
           targetCount,
           targets,
@@ -450,8 +417,7 @@ export function createTylinaMcpToolService({
       const snapshot = await loadCurrentSnapshot(signal)
       if (
         !snapshot.workspace ||
-        !snapshot.mainFileRelativePath ||
-        !snapshot.mainFileSha256
+        !snapshot.mainFileRelativePath
       ) {
         return missingMainResult(snapshot.mainFileRelativePath)
       }
@@ -462,9 +428,7 @@ export function createTylinaMcpToolService({
           pageCount,
           ppi
         }, signal)
-        const pages = await Promise.all(overview.pages.map(async (page) => {
-          const pngBytes = decodeImageBase64(page.pngBase64)
-          return {
+        const pages = overview.pages.map((page) => ({
             page: page.pageIndex + 1,
             pageSizePoints: {
               width: page.pageSize.width,
@@ -475,15 +439,12 @@ export function createTylinaMcpToolService({
               height: page.pixelHeight
             },
             mimeType: 'image/png' as const,
-            imageSha256: await sha256(pngBytes),
             pngBase64: page.pngBase64
-          }
-        }))
+          }))
         const lastPage = pages.at(-1)?.page ?? startPage - 1
         return {
           valid: true,
           mainFile: snapshot.mainFileRelativePath,
-          mainFileSha256: snapshot.mainFileSha256,
           totalPageCount: overview.totalPageCount,
           startPage,
           requestedPageCount: pageCount,
@@ -509,8 +470,7 @@ export function createTylinaMcpToolService({
       const snapshot = await loadCurrentSnapshot(signal)
       if (
         !snapshot.workspace ||
-        !snapshot.mainFileRelativePath ||
-        !snapshot.mainFileSha256
+        !snapshot.mainFileRelativePath
       ) {
         return missingMainResult(snapshot.mainFileRelativePath)
       }
@@ -520,11 +480,9 @@ export function createTylinaMcpToolService({
           pageIndex: page - 1,
           ppi
         }, signal)
-        const pngBytes = decodeImageBase64(rendered.pngBase64)
         return {
           valid: true,
           mainFile: snapshot.mainFileRelativePath,
-          mainFileSha256: snapshot.mainFileSha256,
           page: rendered.pageIndex + 1,
           ppi: rendered.ppi,
           pageSizePoints: {
@@ -536,7 +494,6 @@ export function createTylinaMcpToolService({
             height: rendered.pixelHeight
           },
           mimeType: 'image/png',
-          imageSha256: await sha256(pngBytes),
           pngBase64: rendered.pngBase64
         }
       } catch (error) {

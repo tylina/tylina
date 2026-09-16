@@ -1,12 +1,11 @@
 import type { TemplateMaterializationRequest, TemplateMaterializationSuccess, TemplateMaterializationFailure, TemplateMaterializationResult } from '@tylina/templates/inspection'
 export type { TemplateMaterializationRequest, TemplateMaterializationSuccess, TemplateMaterializationFailure, TemplateMaterializationResult } from '@tylina/templates/inspection'
-import { createHash } from 'node:crypto'
-import { createReadStream } from 'node:fs'
 import { constants } from 'node:fs'
 import {
   copyFile,
   lstat,
   mkdir,
+  open,
   realpath,
   rmdir,
   stat,
@@ -323,17 +322,30 @@ async function filesEqual(leftPath: string, rightPath: string): Promise<boolean>
   const [left, right] = await Promise.all([stat(leftPath), stat(rightPath)])
   if (left.size !== right.size) return false
   if (left.size === 0) return true
-  const [leftHash, rightHash] = await Promise.all([
-    hashFile(leftPath),
-    hashFile(rightPath)
+  const [leftHandle, rightHandle] = await Promise.all([
+    open(leftPath, 'r'),
+    open(rightPath, 'r')
   ])
-  return leftHash === rightHash
-}
-
-async function hashFile(path: string): Promise<string> {
-  const hash = createHash('sha256')
-  for await (const chunk of createReadStream(path)) hash.update(chunk)
-  return hash.digest('hex')
+  const chunkSize = 64 * 1024
+  const leftBytes = Buffer.allocUnsafe(chunkSize)
+  const rightBytes = Buffer.allocUnsafe(chunkSize)
+  try {
+    for (let offset = 0; offset < left.size; offset += chunkSize) {
+      const length = Math.min(chunkSize, left.size - offset)
+      const [leftRead, rightRead] = await Promise.all([
+        leftHandle.read(leftBytes, 0, length, offset),
+        rightHandle.read(rightBytes, 0, length, offset)
+      ])
+      if (leftRead.bytesRead !== length || rightRead.bytesRead !== length ||
+        Buffer.compare(
+          leftBytes.subarray(0, length),
+          rightBytes.subarray(0, length)
+        ) !== 0) return false
+    }
+    return true
+  } finally {
+    await Promise.allSettled([leftHandle.close(), rightHandle.close()])
+  }
 }
 
 function pathsForAction(

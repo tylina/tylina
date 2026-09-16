@@ -9,13 +9,16 @@ test('Agent text creation does not decode unrelated resources to check the works
   const lifecycle = createBrowserLifecycle(() => undefined)
   let saved: PersistedWorkspaceRecord = { rootPath: '/workspace', mainFilePath: null, activeSourceFilePath: null,
     files: {}, resources: { '/workspace/large.bin': { path: '/workspace/large.bin', kind: 'other', contentsBase64: 'AAAA'.repeat(1024 * 1024) } } }
-  lifecycle.api.updateWorkspaceState!(saved)
+  lifecycle.api.updateWorkspaceState!(saved, 0)
   lifecycle.api.readyForOpenTypstPaths!()
   lifecycle.api.onCanChangeWorkspace!(() => true)
   lifecycle.api.onSave!(async () => true)
   const transaction = {
     readWorkspace: async () => saved,
-    writeWorkspace(next: PersistedWorkspaceRecord) { saved = next; lifecycle.api.updateWorkspaceState!(next) }
+    writeWorkspace(next: PersistedWorkspaceRecord) {
+      saved = next
+      lifecycle.api.updateWorkspaceState!(next, 1)
+    }
   }
   const store = { database: { transaction: async (update: (tx: typeof transaction) => unknown) => update(transaction) },
     notifyExternalChange() {} } as unknown as BrowserWorkspaceStore

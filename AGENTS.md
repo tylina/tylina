@@ -37,6 +37,20 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
   They never enter canonical source, history, Monaco, clipboard data, or user files.
 - Do not parse or normalize paths with feature-local drive-letter, slash, or percent-encoding regexes.
   Use standard path, URL, or URI libraries, and keep native paths, virtual paths, URIs, and provider paths separate.
+- Do not add SHA-256 or another hash as decorative metadata, a UI badge, a trust claim, or a speculative cache key.
+  Before adding one, identify the exact invariant it enforces and why an existing revision, stable ID, byte count,
+  or direct comparison is insufficient. Hashes are appropriate for byte-exact optimistic concurrency across an
+  external boundary, verification of pinned downloaded artifacts, and content-addressed storage that actually
+  deduplicates or verifies content. A hash is not encryption, a signature, authenticity, or user trust.
+  Do not make an Agent read, calculate, store, or return a hash for a later operation; keep optimistic concurrency
+  inside the host adapter behind ordinary read/edit/write tools. Expose a hash to users only when they explicitly
+  need to verify a pinned external artifact.
+- Prefer an existing standard format and the state owner's existing primitives. Do not add a private manifest,
+  proof token, shadow catalog, duplicate metadata, compatibility layer, cache, or persisted state field until the
+  concrete invariant and owner are identified and the simpler direct design is shown insufficient.
+- A secret or encryption is justified only by a real authorization or confidentiality boundary with defined key
+  ownership, lifetime, recovery, and rotation. Random identifiers can correlate a pending operation; they do not
+  establish trust, integrity, authenticity, or encryption.
 - Delete obsolete scaffold, heuristic, compatibility, and fallback paths when the current design makes them wrong.
 
 ## Work Method

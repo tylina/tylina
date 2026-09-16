@@ -45,12 +45,13 @@ const coreSkillInstructions = await loadTylinaMcpCoreSkillInstructions({
 })
 
 const handle = serveStdio(() => {
-  const tools = createToolServiceFromEnvironment(process.env)
+  const { tools, control } = createToolServiceFromEnvironment(process.env)
   activeTools.add(tools)
   return createTylinaMcpServer({
     tools,
     version: SERVER_VERSION,
-    coreSkillInstructions
+    coreSkillInstructions,
+    listSkills: () => control.listManagedSkills()
   })
 }, {
   onerror(error) {
@@ -73,7 +74,10 @@ installStdioServerLifecycle({
 
 function createToolServiceFromEnvironment(
   env: NodeJS.ProcessEnv
-): TylinaMcpToolService {
+): {
+  tools: TylinaMcpToolService
+  control: ReturnType<typeof createTylinaMcpAppControlClient>
+} {
   const rootPath = readAbsoluteEnvironmentPath(
     env,
     'TYLINA_MCP_WORKSPACE_ROOT',
@@ -87,28 +91,34 @@ function createToolServiceFromEnvironment(
   const configuredSidecar = readSidecarOptions(env)
   const controlEndpoint = readLoopbackControlEndpoint(env)
   const controlToken = readEnvironmentText(env, TYLINA_MCP_CONTROL_ENV.token)
-  return createTylinaMcpToolService({
+  const control = createTylinaMcpAppControlClient({
+    endpoint: controlEndpoint,
+    token: controlToken
+  })
+  const bundledSkillReader = createTylinaMcpSkillResourceReader({
+    skillsRootPath
+  })
+  const readSkillResource = (request: { path: string }) =>
+    request.path.startsWith('user/') || request.path.startsWith('workspace/')
+      ? control.readManagedSkillResource(request.path)
+      : bundledSkillReader(request)
+  const tools = createTylinaMcpToolService({
     rootPath: rootPath as string,
     mainFilePath,
-    skillsRootPath,
     ...(ocrAssetsRootPath
       ? { pdfOcrRuntimeAssets: createNodePdfOcrRuntimeAssets(ocrAssetsRootPath) }
       : {}),
-    readSkillResource: createTylinaMcpSkillResourceReader({
-      skillsRootPath
-    }),
+    readSkillResource,
     openImageRequest: (input, init) => net.fetch(
       input instanceof URL ? input.href : input,
       { ...init, bypassCustomProtocolHandlers: true }
     ),
-    appControl: createTylinaMcpAppControlClient({
-      endpoint: controlEndpoint,
-      token: controlToken
-    }),
+    appControl: control,
     intelligence: createDocumentIntelligenceService(
       configuredSidecar ?? createDefaultSidecarProcessOptions(rootPath as string)
     )
   })
+  return { tools, control }
 }
 
 function readLoopbackControlEndpoint(env: NodeJS.ProcessEnv): string {

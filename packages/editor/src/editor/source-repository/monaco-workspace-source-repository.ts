@@ -150,7 +150,21 @@ export class MonacoWorkspaceSourceRepository {
   }
 
   setMainFilePath(filePath: string | null): WorkspaceSourceSnapshot {
-    return this.#repository.setMainFilePath(filePath)
+    const snapshot = this.#repository.getSnapshot()
+    if (snapshot.mainFilePath === filePath) return snapshot
+    const result = this.applyWorkspaceTextEdit({
+      workspaceId: snapshot.id,
+      workspaceRevision: snapshot.revision,
+      label: 'Switch workspace main file',
+      code: 'tylina.switchMainFile',
+      files: [],
+      mainFilePath: filePath
+    })
+    if (result.status === 'invalid') throw new Error(result.reason)
+    if (result.status === 'stale') {
+      throw new Error('Workspace changed while switching its main file')
+    }
+    return result.snapshot
   }
 
   replaceBaseline(baseline: WorkspaceSourceBaseline): WorkspaceSourceSnapshot {

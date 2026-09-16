@@ -172,14 +172,13 @@ export function createWorkspaceAgentService({
   listAgents,
   defaultAgentId,
   homePath = homedir(),
-  draftsDirPath, skillsRootPath
+  draftsDirPath
 }: {
   createRuntime: CreateWorkspaceAgentRuntime
   listAgents: () => Promise<WorkspaceAgentCatalog>
   defaultAgentId: string | null
   homePath?: string
   draftsDirPath?: string
-  skillsRootPath?: string
 }): WorkspaceAgentService {
   const sessions = new Map<string, OwnedAgentSession>()
   const deletingSessions = new Set<string>()
@@ -453,7 +452,7 @@ export function createWorkspaceAgentService({
         content = await createWorkspaceAgentPromptContent({
           cwd: session.descriptor.cwd,
           prompt,
-          skill, skillsRootPath,
+          skill,
           attachments
         })
       } catch (error) {

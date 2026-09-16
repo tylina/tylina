@@ -31,6 +31,7 @@ export type SettingsItemId =
   | 'agent-summary'
   | 'mcp-servers'
   | 'built-in-skills'
+  | 'managed-skills'
 
 export interface SettingsCategory {
   id: SettingsCategoryId
@@ -163,6 +164,12 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     category: 'integrations',
     labelKey: 'settings.builtInSkills',
     descriptionKey: 'settings.builtInSkillsDescription'
+  },
+  {
+    id: 'managed-skills',
+    category: 'integrations',
+    labelKey: 'settings.managedSkills',
+    descriptionKey: 'settings.managedSkillsDescription'
   },
   { id: 'compiler-html', category: 'advanced', labelKey: 'settings.compilerHtml', descriptionKey: 'settings.compilerHtmlDescription' },
   { id: 'compiler-a11y-extras', category: 'advanced', labelKey: 'settings.compilerAccessibility', descriptionKey: 'settings.compilerAccessibilityDescription' }

@@ -1,7 +1,5 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/pi-agent-core'
 import { ToolRegistry } from '@tylina/agent-tools/registry'
-import { createTylinaToolDefinitions } from '@tylina/agent-tools/catalog'
-import { createBrowserFileToolDefinitions } from '../file-tools'
 import type { StoredAgentSession } from '../storage'
 import type { runAgentTurn } from '../turn'
 import type { JournalEntry } from '../journal'
@@ -11,13 +9,23 @@ import { openBrowserPiSession } from './runtime'
 import { projectPiConversation } from './projection'
 
 const context = BACKGROUND_CONTEXT
+const restoredToolInfo: Readonly<Record<string, { title: string; edit: boolean }>> = {
+  tylina: { title: 'Tylina', edit: true },
+  read: { title: 'Read file', edit: false },
+  edit: { title: 'Edit file', edit: true },
+  write: { title: 'Write file', edit: true },
+  remove: { title: 'Delete file', edit: true },
+  list: { title: 'List directory', edit: false }
+}
 const project = async (runtime: Awaited<ReturnType<typeof openBrowserPiSession>>, data: StoredAgentSession, tools: ToolRegistry) => {
   const watch = await runtime.lane.watch(context)
   try {
-    const definitions = tools.definitions().length ? tools.definitions() : [...createTylinaToolDefinitions(), ...createBrowserFileToolDefinitions()]
+    const definitions = tools.definitions()
     const view = projectPiConversation(watch.snapshot, (name) => {
       const definition = definitions.find((tool) => tool.name === name)
-      return { title: definition?.annotations.title ?? name, edit: definition?.annotations.readOnlyHint === false }
+      return definition
+        ? { title: definition.annotations.title, edit: definition.annotations.readOnlyHint === false }
+        : restoredToolInfo[name] ?? { title: name, edit: false }
     })
     data.journal = view.journal; data.usage = view.usage
     data.title = await runtime.harness.getName(context) ?? data.title

@@ -15,7 +15,6 @@ describe('source document import report', () => {
             sourceName: 'mixed.pdf',
             sourceFormat: 'pdf',
             sourceBytes: 512,
-            sourceSha256: 'a'.repeat(64),
             pageCount: 2,
             textCharacters: 19,
             resourceCount: 0,
@@ -39,7 +38,7 @@ describe('source document import report', () => {
     expect(html).toContain('mixed.pdf')
     expect(html).toContain('PDF · 2 页 · 19 个字符')
     expect(html).toContain('512 B')
-    expect(html).toContain('SHA-256 aaaaaaaaaaaa…')
+    expect(html).not.toContain('SHA-256')
     expect(html).toContain('PDF 第 2 页没有可提取或可识别的文字。')
     expect(html).toContain('1 个 PDF 页面仍需 OCR 或人工转写。')
     expect(html).not.toContain('has no extractable text layer')
@@ -56,7 +55,6 @@ describe('source document import report', () => {
             sourceName: 'scan.pdf',
             sourceFormat: 'pdf',
             sourceBytes: 1_024,
-            sourceSha256: 'b'.repeat(64),
             pageCount: 2,
             textCharacters: 16,
             resourceCount: 0,

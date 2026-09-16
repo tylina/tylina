@@ -7,7 +7,7 @@ import { normalizeWorkspaceInspectionSnapshot, type WorkspaceInspectionHandler }
 
 /** Map the session's canonical overlays into its native storage root, including virtual Drafts. */
 export async function loadCanonicalTylinaMcpSnapshot(request: TylinaMcpSnapshotRequest,
-  read: WorkspaceInspectionHandler, sha256: (value: string) => string): Promise<TylinaMcpWorkspaceSnapshot> {
+  read: WorkspaceInspectionHandler): Promise<TylinaMcpWorkspaceSnapshot> {
   const { rootPath, mainFilePath, materializedSourceFilePath = mainFilePath,
     materializedResourceFilePath } = request
   const relative = (path: string | null) => {
@@ -45,13 +45,12 @@ export async function loadCanonicalTylinaMcpSnapshot(request: TylinaMcpSnapshotR
     return {
       ...result,
       workspace: null,
-      mainFileSha256: null,
       ...(materializedResource ? { materializedResource } : {})
     }
   }
   if (sourceFile && !Object.hasOwn(snapshot.files, sourceFile)) throw new Error('The requested Typst source was not materialized')
   const absolute = (file: string) => createWorkspacePathChild({ rootPath, relativePath: file })
-  return { ...result, mainFileSha256: sha256(snapshot.files[mainFile]), workspace: createWorkspaceState({
+  return { ...result, workspace: createWorkspaceState({
     rootPath, mainFilePath: absolute(mainFile), rootAccess: 'filesystem', diskRevision: randomUUID(),
     files: Object.fromEntries(Object.entries(snapshot.files).map(([file, contents]) => [absolute(file), contents])),
     resources: Object.fromEntries(Object.entries(snapshot.resources).map(([file, resource]) => {

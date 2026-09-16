@@ -105,10 +105,10 @@ test('Pi cancellation, provider failure and interrupted reload preserve edits wi
   test.setTimeout(120_000)
   const contents = '= Pi recovery\n\nThis edit must happen once.\n'
   const api = await startAgentApi((round, body) => {
-    if (round === 0) return { tool: { name: 'read', arguments: '{"path":"main.typ"}' } }
+    if (round === 0) return { tool: { name: 'read', arguments: '{"file_path":"main.typ"}' } }
     if (round === 1) {
       api.stallNext()
-      return { tool: { name: 'write', arguments: JSON.stringify({ path: 'main.typ', content: contents }) } }
+      return { tool: { name: 'write', arguments: JSON.stringify({ file_path: 'main.typ', content: contents }) } }
     }
     return { text: `Recovered response ${round}.` }
   })

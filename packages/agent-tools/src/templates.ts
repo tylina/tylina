@@ -117,7 +117,6 @@ export interface TylinaMcpTemplateInspection {
     url?: string
     mimeType: string
     bytes: number
-    sha256: string
     base64: string
   } | null
 }

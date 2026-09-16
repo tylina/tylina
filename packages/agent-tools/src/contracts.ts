@@ -12,8 +12,6 @@ export interface TylinaMcpWorkspaceInfo {
   sourceFileCount: number
   resourceFileCount: number
   fileCountsScope: 'known'
-  skillsRoot: string | null
-  bundledSlideThemesRoot: string | null
 }
 
 export interface TylinaMcpSetMainFileResult {
@@ -28,17 +26,6 @@ export interface TylinaMcpExportDocumentResult {
   paths: string[]
 }
 
-export interface TylinaMcpToolRuntimeResult {
-  workspaceRoot: string
-  skillsRoot: string | null
-  status: 'ready' | 'installing' | 'failed' | 'unavailable'
-  uvExecutable?: string
-  uvSource?: 'system' | 'managed'
-  environment: Record<string, string>
-  message?: string
-  retryable?: boolean
-}
-
 export interface TylinaMcpValidationResult {
   valid: boolean
   mainFile: string | null
@@ -51,7 +38,6 @@ export interface TylinaMcpValidationResult {
 export interface TylinaMcpDocumentEvaluation {
   valid: true
   mainFile: string
-  mainFileSha256: string
   value: DocumentEvaluationValue
   warnings?: string[]
 }
@@ -97,7 +83,6 @@ export interface TylinaMcpOutlineHeading {
 export interface TylinaMcpDocumentOutline {
   valid: true
   mainFile: string
-  mainFileSha256: string
   scope: 'main-file'
   headingCount: number
   headings: TylinaMcpOutlineHeading[]
@@ -127,9 +112,7 @@ export interface TylinaMcpSemanticTarget {
 export interface TylinaMcpSemanticTargets {
   valid: true
   mainFile: string
-  mainFileSha256: string
   sourceFile: string
-  sourceFileSha256: string
   scope: 'source-file'
   targetCount: number
   targets: TylinaMcpSemanticTarget[]
@@ -143,7 +126,6 @@ export type TylinaMcpSemanticTargetsResult =
 export interface TylinaMcpRenderedPage {
   valid: true
   mainFile: string
-  mainFileSha256: string
   page: number
   ppi: number
   pageSizePoints: {
@@ -155,7 +137,6 @@ export interface TylinaMcpRenderedPage {
     height: number
   }
   mimeType: 'image/png'
-  imageSha256: string
   pngBase64: string
 }
 
@@ -171,7 +152,6 @@ export type TylinaMcpRenderPageResult =
 export interface TylinaMcpRenderedOverview {
   valid: true
   mainFile: string
-  mainFileSha256: string
   totalPageCount: number
   startPage: number
   requestedPageCount: number
@@ -183,7 +163,6 @@ export interface TylinaMcpRenderedOverview {
     pageSizePoints: { width: number; height: number }
     imageSizePixels: { width: number; height: number }
     mimeType: 'image/png'
-    imageSha256: string
     pngBase64: string
   }>
 }
@@ -200,7 +179,6 @@ export interface TylinaMcpToolService extends TylinaMcpTemplateToolMethods,
   setView(change: import('@tylina/editor-host/view-control').TylinaViewChange, signal?: AbortSignal): Promise<import('@tylina/editor-host/view-control').TylinaViewState>
   workspaceInfo(signal?: AbortSignal): Promise<TylinaMcpWorkspaceInfo>
   editorContext(signal?: AbortSignal): Promise<import('@tylina/editor-host/editor-context').TylinaEditorContext>
-  toolRuntime(request?: { retry?: boolean }, signal?: AbortSignal): Promise<TylinaMcpToolRuntimeResult>
   setMainFile(request: { file: string }, signal?: AbortSignal): Promise<TylinaMcpSetMainFileResult>
   exportDocument(request: {
     format: TylinaMcpExportFormat

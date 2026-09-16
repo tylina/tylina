@@ -44,7 +44,7 @@ export async function probe(resume = false) {
       calls++
       const result = await editor.callTool(name, input, { signal: context.abortSignal })
       if (result.isError) throw new Error(JSON.stringify(result.content))
-      receipts[name] = result
+      receipts[name === 'tylina' ? input.command : name] = result
       return { content: result.content, details: result.structuredContent ?? {} }
     }
   }))
@@ -64,8 +64,8 @@ export async function probe(resume = false) {
     const result = { open, name: await harness.getName(context), effort: await lane.getThinkingLevel(context),
       entries: await lane.findEntries(undefined, context), modelCalls, toolCalls: calls,
       appends: faults.appends, bytes: faults.bytes, toolCount: definitions.length, source: workspace.files['main.typ'],
-      validation: receipts.tylina_validate_document?.structuredContent,
-      rendered: receipts.tylina_render_page?.content.some((item) => item.type === 'image' && item.mimeType === 'image/png') }
+      validation: receipts['document.validate']?.structuredContent,
+      rendered: receipts['render.page']?.content.some((item) => item.type === 'image' && item.mimeType === 'image/png') }
     document.querySelector('#status').textContent = resume ? 'Restored session: no model or tool calls' : 'Pi edited, compiled and rendered the document'
     return result
   } finally { await harness.close(context); await repo.close(context); editor.dispose() }

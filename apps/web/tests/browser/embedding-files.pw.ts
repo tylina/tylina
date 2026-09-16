@@ -60,11 +60,17 @@ for (const mode of ['WASM', 'Native'] as const) test(`${mode} reads computed dep
     const frame = page.frameLocator('#editor iframe')
     await expect(frame.getByTitle('main.typ', { exact: true })).toBeVisible({ timeout: 30_000 })
     // A connected Agent can choose a main before any document bytes have entered the editor.
-    const main = await page.evaluate(() => (window as any).embedding.callTool('tylina_set_main_file', { file: 'main.typ' }))
+    const main = await page.evaluate(() => (window as any).embedding.callTool('tylina', {
+      command: 'document.setMain',
+      args: { file: 'main.typ' }
+    }))
     expect(main.isError, JSON.stringify(main)).not.toBe(true)
     await expect(frame.locator('.typst-doc')).toBeVisible({ timeout: 90_000 })
     await expect.poll(() => page.evaluate(() => (window as any).filesystemReads)).toEqual(['main.typ', 'chapter.typ', 'data/value.txt'])
-    const validated = await page.evaluate(() => (window as any).embedding.callTool('tylina_validate_document', {}))
+    const validated = await page.evaluate(() => (window as any).embedding.callTool('tylina', {
+      command: 'document.validate',
+      args: {}
+    }))
     expect(validated.isError, JSON.stringify(validated)).not.toBe(true)
     const snapshot = await page.evaluate(async () => (window as any).embedding.getWorkspace())
     expect(snapshot.files['data/value.txt']).toContain('中文')
@@ -72,8 +78,13 @@ for (const mode of ['WASM', 'Native'] as const) test(`${mode} reads computed dep
     expect(snapshot.resources['unrelated.bin']).toBeUndefined()
     // Exercise the live tool surface too: all three requested export formats are supported.
     for (const format of ['pdf', 'png', 'svg']) {
-      const result = await page.evaluate(async (format) => (window as any).embedding.callTool('tylina_export_document', {
-        format, destination: format === 'pdf' ? 'exports/document.pdf' : `exports/${format}`, ppi: 48,
+      const result = await page.evaluate(async (format) => (window as any).embedding.callTool('tylina', {
+        command: 'document.export',
+        args: {
+          format,
+          destination: format === 'pdf' ? 'exports/document.pdf' : `exports/${format}`,
+          ppi: 48
+        }
       }), format)
       expect(result.isError, JSON.stringify(result)).not.toBe(true)
     }

@@ -70,6 +70,7 @@ import {
 } from '@tylina/editor-host/application-update'
 import { createDocumentIntelligencePreloadApi } from './document-intelligence'
 import { CITATION_METADATA_CHANNELS } from '@tylina/editor-host/citation-metadata'
+import { createManagedSkillsPreload } from './managed-skills'
 
 const workspaceLinks = createWorkspaceLinksPreload(ipcRenderer)
 
@@ -799,6 +800,7 @@ const api: TylinaApi = {
     manageExternalConnection(request) {
       return ipcRenderer.invoke(EXTERNAL_AGENT_CONNECTION_CHANNEL, request)
     },
+    managedSkills: createManagedSkillsPreload(ipcRenderer),
     listAgents() {
       return ipcRenderer.invoke(WORKSPACE_AGENT_CHANNELS.listAgents)
     },

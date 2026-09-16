@@ -39,7 +39,6 @@ test('searches package metadata and returns focused Skill routes', async () => {
     path: '_shared/packages/skill-map.json',
     mediaType: 'application/json' as const,
     bytes: 1,
-    sha256: 'hash',
     content: JSON.stringify({
       default_paths: ['typst-authoring/SKILL.md'],
       category_routes: {
@@ -108,7 +107,6 @@ test('uses broad category and discipline routes only without an exact package ro
       path: '_shared/packages/skill-map.json',
       mediaType: 'application/json' as const,
       bytes: 1,
-      sha256: 'hash',
       content: JSON.stringify({
         default_paths: ['typst-authoring/SKILL.md'],
         category_routes: { visualization: ['typst-charts/SKILL.md'] },

@@ -351,9 +351,12 @@ main 选择只控制文档入口；取消 main 后仍报告未保存内容并自
 轻量 change 通知只表示可读取新 snapshot，不在每次输入时复制全部资源；通知可以直接携带
 workspace-relative main/active 选择，让宿主保存导航偏好而不读取正文。
 宿主在初始化时显式启用 `tools` 后，可通过实例专属 port 发现并调用共享文档工具。
-工具读取当前 canonical workspace，包括未保存的文本；文件修改复用 SHA-256 检查、
-外部变更协调与 History。取消等待真实操作收口；切换或关闭工作区会取消该实例的工具调用。
-Web 与 Electron 的公开文件命令通过同一 renderer gateway 执行，返回相同的编辑与持久化回执；
+工具读取当前 canonical workspace，包括未保存的文本；
+公开文件工具使用普通 read/edit/write 接口，
+renderer gateway 在内部执行精确并发校验、外部变更协调与 History。
+取消等待真实操作收口；切换或关闭工作区会取消该实例的工具调用。
+Web 的公开文件命令通过同一 renderer gateway 执行，返回编辑与持久化回执；
+Native Agent 使用宿主文件工具，Electron watcher 把外部修改接回 canonical transaction。
 不能先写宿主存储，再等待界面刷新来代替 canonical 文件事务。
 MessagePort 以请求 ID 传递取消，接收端创建自己的 AbortSignal；不再为工具单独维护取消事件协议。
 超时通知接收端停止对应工作，连接关闭取消全部接收端请求；已完成请求移除监听。
@@ -400,8 +403,8 @@ Electron 的 main adapter 只负责 binary discovery、窗口转发与 IPC。
 独立 Node Agent 文件命令使用该能力；每页最多 256 项，游标绑定目录身份和版本，变化时拒绝继续。
 Node 实现不保留目录句柄或全部索引，续页略过此前名称，只 stat 本页条目；取消及失败结束本次枚举。
 嵌入、DSH 和共享目录索引仍使用原有整目录边界，不能把新增可选接口视为已经完成它们的分页。
-可执行文件发现、uv 管理与 Skill 文件读取也通过共享 Node 模块提供；
-Electron 只注入其网络和路径适配，宿主销毁必须等待自己启动的安装进程收口。
+可执行文件发现与 Skill 文件读取通过共享 Node 模块提供；
+Electron 只注入其网络和路径适配。
 
 ### VS Code 集成
 
@@ -517,7 +520,7 @@ Node 仅接受 Agent 文件系统 provider 明确映射到宿主的目录，不�
 插件通过 Agent 子 context 声明所需服务并注册共享文档、文件与 Skill 工具。
 一个会话只能由一个活动编辑器连接拥有工具，执行时再次核对 Agent identity。
 读取包括未保存编辑，工具修改进入 canonical source 与 Undo；图片经过 Harness AttachmentStore。
-脚本运行环境使用 Harness 项目和完整 Skill 目录，优先系统 uv，缺失时按需准备受管理的 uv。
+宿主文件工具使用 Harness 项目；Skill text 通过注册服务或 `skill.read` 渐进读取。
 共享创作说明进入 Agent 待处理上下文，打开文档本身不启动模型推理。
 嵌入编辑器的 Agent 入口返回其绑定的 Harness 会话；隐藏文档保留编辑状态和工具连接。
 独立浏览器草稿仍使用 Tylina 自己的浏览器 Agent。
@@ -538,7 +541,7 @@ Node 仅接受 Agent 文件系统 provider 明确映射到宿主的目录，不�
 关闭、重连、换项目或窗口交接立即撤销旧 endpoint，旧客户端不能自动跟随新项目。
 MCP 入口复用 Harness 的 Host/Origin 检查，另以当前 capability 认证机器客户端。
 官方 SDK 校验共用 schema；2025 客户端保留有界的协议 session，以关联单独发送的取消通知，
-新协议使用 per-request transport。两者均调用同一个 live editor 和 Node script runtime。
+新协议使用 per-request transport。两者均调用同一个 live editor 和编译／provider owner。
 编辑器生命周期结束会取消 pending MCP calls，不自动重放结果不明的修改。
 同源编译资源请求携带宿主会话，跨源 package registry 请求不携带登录凭据。
 按需读取的 Skills manifest 与内容寻址资源同样携带同源会话，保留大小、路径和 hash 校验。
@@ -640,7 +643,7 @@ Settings 通过独立的 typed management IPC 读取和修改配置。
 只完成真实 MCP initialize 和 tools/list 后关闭，不调用任何工具。
 配置变化不修改 live runtime；
 新建、恢复或重连会话时才重新取得内置与用户配置服务器的完整快照。
-Main 只把已验证的 session cwd、workspace-relative main file、packaged Skills root
+Main 只把已验证的 session cwd、workspace-relative main file
 和现有 sidecar launch 转换为该内置 server 的进程环境。
 没有 main file 时仍可查询 workspace，但 compile 与 render 明确返回 unavailable，
 不能猜测 `main.typ` 或其它候选。
@@ -649,13 +652,13 @@ provider-backed main-file outline、source-file semantic targets、
 官方 Typst Universe templates 列表、rendered page summary、
 有界 PNG overview、按 PPI 获取单页 PNG，
 把 inspect 后的精确模板冲突安全地物化到 active session workspace，
-Native Agent 使用已有文件与进程工具，Skill 通过只读 host 路径提供。
+Native Agent 使用已有文件与进程工具；Skill 通过 `skill.list` 和 `skill.read` 按需提供，
+不向模型暴露应用安装目录。
 Web harness 提供普通 read/edit/write/remove/list，内部沿用 canonical 文件事务与并发校验；
 这些宿主文件能力不作为额外的 Tylina MCP 工具暴露。
-Workspace info 同时返回 packaged Skills 与内置 Slides themes 的只读 host root；
-具备文件系统能力的 Agent 可以按 Skill 指引检查这些目录，
-但跨 Agent 的可靠模板复制仍使用同一个主进程 materializer。
-内部 Skill resource reader 单文件最多 128 KiB；返回 media type、byte count 与 SHA-256，
+Workspace info 只返回工作区和 main 等文档身份；
+跨 Agent 的可靠模板复制仍使用同一个主进程 materializer。
+内部 Skill resource reader 单文件最多 128 KiB；返回 media type、byte count 与内容，
 拒绝绝对路径、越界、symlink、二进制和不支持的扩展名。
 Templates 列表与 Template Gallery 共用官方 preview package index loader；
 MCP 单次最多返回 50 项有界 metadata，并在进程内缓存五分钟 catalog snapshot。
@@ -673,9 +676,9 @@ MCP 再把路径限制为 workspace-relative，并以一基行列返回最多 10
 provider 总数或任一上游预算超限时必须返回 truncation 标记。
 Overview 在同一次 sidecar query 和 compiled snapshot 中渲染连续页面；
 单次最多 8 页、36–72 PPI、总计 450 万像素和 16 MiB base64，
-并返回总页数、实际页码、下一起始页和逐页图像 hash。
+并返回总页数、实际页码、下一起始页和页面尺寸。
 超预算必须失败，不能降采样后伪称请求值，也不能混用不同磁盘 revision 的页面。
-单页 inspection 接受 12–288 PPI，并返回 point/pixel 尺寸与 source/image hash；
+单页 inspection 接受 12–288 PPI，并返回 main file、point/pixel 尺寸与实际 PNG；
 低 PPI 用于固定画布的真实 feed 或 thumbnail 检查，不能伪报目标像素尺寸。
 文档工具、模板 metadata、参数 schema、图像结果与会话指引由 `packages/agent-tools` 共用。
 已连接编辑器的 Native adapter 从 renderer owner 捕获一次 canonical source/resource 快照，
@@ -683,7 +686,7 @@ Overview 在同一次 sidecar query 和 compiled snapshot 中渲染连续页面�
 需要检查尚未载入的源码时复用单文件 admission，快照失败不能回退磁盘旧版本。
 独立 Native adapter 只枚举 root 直接子项并有界读取指定源码，编译器继续按需加载依赖。
 `workspace.info` 的计数只代表已知条目，显式返回 `fileCountsScope: known`。
-Memory adapter 在异步 hash 与 WASM 编译前捕获 canonical source 和 resource bytes；
+Memory adapter 在异步 WASM 编译前捕获 canonical source 和 resource bytes；
 它拒绝其它 workspace、未物化文件和 filesystem root，不把编译产物写回源码。
 MCP server 与浏览器 function calling 经同一命令入口按需发布参数、默认值与结果，
 宿主分别负责工作区读取、app control、资源与 compiler 生命周期。
@@ -692,11 +695,23 @@ MCP server 与浏览器 function calling 经同一命令入口按需发布参数
 视图命令复用真实控制器，返回 observed state，均沿用 [MCP 契约](mcp-tools.md)。
 模板物化只新增缺失文件或跳过相同文件，任何不同的已有文件都会触发隔离或失败，
 其磁盘变化继续由既有 watcher、external edit、History 与 Visual Diff 边界接收。
-Skill resource reader 只拥有 packaged Skills root，
+Skill resource reader 分别受 packaged Skills root 与 managed Skill owner 限制，
+只能读取 bundled 或已启用且仍匹配审查版本的 user/workspace Skill；
 不能借 portable path 读取 workspace、package cache 或其它宿主文件。
-`packages/agent-tools` 共用资源路径、文本类型、UTF-8、128 KiB 上限与 SHA-256 结果契约。
+`packages/agent-tools` 共用资源路径、文本类型、UTF-8 与 128 KiB 上限。
 Electron adapter 负责可信目录和文件系统读取；Web 构建从同一目录发布内容寻址的文本资源。
 浏览器按需获取 manifest 和指定资源，校验长度与 hash，并限制内存缓存；打开文档不预载 Skills。
+已安装 Skill 的 descriptor 与 ZIP 内容分开持久化；启停和信任变更只更新 descriptor，
+不会重新解包或重写 archive。读取资源时才加载对应 revision，并共享同一在途读取；
+异步加载后必须重新读取 descriptor；
+信任被撤销、禁用、移除或 revision 变化时不能返回旧资源。
+已解包内容最多缓存四份、总计 32 MiB。更新内容会产生新的 opaque revision，
+相同内容的重新安装只更新 metadata。
+revision 只用于拒绝过期设置操作，不作为签名或信任证明。
+持久化 owner 在创建 descriptor 的同一事务中限制任一 workspace 可见 Skill 不超过 64 个，
+并限制所有 workspace 合计不超过 4096 个；安装预览不能代替该原子检查。
+浏览器列表通过 scope 与 workspace index 只读取 user 和当前 workspace descriptor，
+不能在每次设置刷新时扫描其它 workspace。
 浏览器的模型 transport 与 Agent adapter 位于 `packages/browser-host/src/agent`。
 新建浏览器会话默认使用 Pi `AgentHarness` 与 `JsonlSessionRepo`；
 新建会话时选择 Pi 或 AI SDK，并选择独立的模型连接；创建后固定 harness。
@@ -740,10 +755,11 @@ Pi 与 AI SDK 统一沿用连接的图像能力声明；禁用图像时保留历
 但仅向当前模型发送明确的不可见说明；API 明确声明不支持图像时也不能发送。
 Tool loop 由宿主验证最终文档，最多允许两次验证续轮，不把缺少编译回执的结果标记为完成。
 Browser Agent 的文件适配器通过 lifecycle 同步读取当前 canonical snapshot，
-不依赖 React effect 中滞后的观察通知。写入以读取时的 SHA-256 校验目标文件，
+不依赖 React effect 中滞后的观察通知。底层写入以读取时的 SHA-256 校验目标文件，
+该 CAS 版本保留在宿主内，普通 Agent `read/edit/write` 不接收或回传它；
 先保存用户编辑，再在 IndexedDB transaction 中重新检查当前与持久化 bytes 和输入门控。
 可编辑文本在写入事务前使用共用的整文件换行规则；二进制资源保留原 bytes。
-回执的 SHA-256 对应实际接收与保存的 bytes；发生换行归一化时返回 `lineEndingsNormalized: true`。
+内部回执的 SHA-256 对应实际接收与保存的 bytes；发生换行归一化时记录 normalization。
 即使归一化后与当前内容相同，也必须先通过原有 SHA-256 和并发修改检查。
 外部写入不提前推进编辑器保存基准；它经过已有 watcher、reconcile、History 与冲突边界，
 并等待编辑器接收目标 bytes 后才返回成功。已持久化但尚未接收的修改明确报告需要复核，不能自动重放。
@@ -777,7 +793,9 @@ Pi 保留原模型选择，发送前失效时要求在会话设置中选择其�
 接受 prompt 后，流式错误由 session event 单独投影，避免重复错误与恢复已发送的输入；
 用户显式重试继续原会话，不能覆盖后来输入的 composer draft。
 Browser Agent 导出使用共享 Tinymist export pipeline 捕获内存 bytes，
-复核 canonical source 与资源未变后，通过相同文件 transaction 保存 PDF 或页面资源。
+同时捕获编辑器 owner 的 source revision；异步导出返回后只比较 root 与该 revision，
+不能序列化整份 source/resource map 来制造第二套变化检测。
+确认 canonical source 与资源未变后，通过相同文件 transaction 保存 PDF 或页面资源。
 Draft 的 export command 使用与 LSP didOpen 相同的 provider path，不能把虚拟宿主路径直接交给 Tinymist。
 Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
 普通 session 请求不能选择任意 executable、传入环境变量或访问 stdio。
@@ -869,21 +887,9 @@ destination 必须位于该 session workspace，已有输出只有显式 overwri
 Package cache 和 packaged resources 的 host path 不跨模板结果暴露，
 Agent 只获得 workspace-relative destination、entrypoint 与有界文件结果。
 
-可选脚本不按脚本名注册 MCP tools。唯一的 `tylina_tool_runtime` 先通过标准 PATH resolution
-检查可执行的全局 `uv`；存在时直接返回该绝对路径，不下载私有副本。
-全局 `uv` 不可用时，main 在 Tylina `v1/tool-runtime` 下启动一次有界后台安装，
-MCP 立即返回 `installing`，不能等待安装完成后才回复 Agent。
-安装使用固定版本的官方 standalone installer、`UV_UNMANAGED_INSTALL` 与
-`UV_NO_MODIFY_PATH`，不能修改 shell profile、全局 PATH 或用户项目配置。
-成功后返回可复用绝对路径和 Tylina-managed cache、Python、tool directory 环境变量；
-Python bytecode cache 不能写回 packaged Skill resources；
-失败返回有界原因，只有显式 retry 才重试，并且不能阻断普通编辑、编译、验证或导出。
-
-Packaged SeaSlides scripts 始终以 `tylina_workspace_info` 的 root 为工作目录，
-禁止调用 `project_manager.py init` 或创建 `projects/...`。
-这些脚本只补充 source conversion、asset preparation、可选 PPTX 与 workflow audit；
-live main、Typst semantics、validation、render、selection 和 export 仍以 Tylina MCP、
-provider 与 canonical source 为准。
+Agent 不取得 packaged resource 的 host path，也不由 Tylina 安装 Python 或脚本 runtime。
+保留的 SeaSlides 资料只提供设计与 authoring 参考；跨宿主能力由 TypeScript、Rust/WASM、
+Tylina MCP、provider 与 canonical source owner 实现。
 
 `usage_update` 是当前 session 的 context window 与可选累计费用状态。
 Main 只接受有限、非负的安全整数 token count，并把有效 ISO currency 与 finite cost 投影为 typed state；
@@ -1802,27 +1808,27 @@ receipt 记录 provider/version/model、语言、raster PPI、尝试／成功页
 用户编辑 raw text、关闭 tab 或关闭工具后不得继续用旧 bytes 覆盖当前输入。
 Office adapter 输出 conservative Markdown；
 显式 package relationship 拥有的受支持图片成为 image resource。
-图表 part 与 Office Math XML 片段成为 data resource；
+图表根 part、内部 relationship 文件与可达依赖按原 package 路径进入一个标准 ZIP data resource；
+Office Math XML 片段成为独立 data resource；
 embedded object 强制以不可执行的 `.bin` resource 保留。
-资源 collector 最多接受 31 项、32 MiB，复用同一 package part；
+资源 collector 最多接受 31 项、32 MiB；图表 bundle 同样限制内部 part 数与展开字节数，
+并复用同一 package part；
 外部、缺失或不支持的关系目标一律拒绝。
 保留原始 part 不代表完成 Typst 语义转换，结果仍以结构化 warning 区分 preserved 与 omitted。
-每次结果携带格式、原始大小、SHA-256、页／slide／sheet 数、
+每次结果携带格式、原始大小、页／slide／sheet 数、
 提取字符数和资源数量／字节数，
 供 UI、Agent 与后续导入审计复用；这些 metadata 不改变最终 canonical Typst。
-统一 `document.import` 命令先固定一个 workspace binary snapshot；调用方省略 source hash 时，
-只返回 `source-hash-required` 与格式、字节数、SHA-256，不开始解析或写入。
-调用方补回该 hash 后，命令只能解析与它完全一致的 source snapshot，
-并把 conservative Markdown 与接受的资源通过一个不可拆分的 canonical file/resource transaction
-写入明确的 `.md` 与 workspace `assets/`；
-existing destination 必须提供当前 hash，`null` 只表示创建缺失文件。
+统一 `document.import` 命令在单次调用内固定一个 workspace binary snapshot，
+并只解析这次捕获的 bytes；Agent 不读取、计算或回传 source 版本。
+命令把 conservative Markdown 与接受的资源通过一个不可拆分的 canonical file/resource transaction
+写入新的 `.md` 与 workspace `assets/`；
+已有 destination 必须拒绝；替换内容继续使用 Agent 宿主的普通文件工具。
 内部 batch command 只承载受控 adapter 的 bounded bytes，不进入公共 Agent file tool 目录。
 扫描 PDF 未恢复时默认返回无写入的 `ocr-required`；只有明确的本机语言策略或
 `allowIncomplete` 才能发布。Web 在 ingestion Worker 中解析，Node 直接复用相同 adapter；
 Node OCR 的主模块、worker、WASM core 与模型由发行资源提供物理绝对路径，
 不从 Agent 参数、网络 CDN、应用源码目录或打包器推断运行时资源。
-Web Agent 的普通 `read` 对 binary 只返回字节数与 SHA-256；不具备 binary-safe host reader 的 DSH
-通过统一 gateway 开放 canonical `file.read`，但普通编辑仍使用 Harness 文件工具。
+Web、DSH、Electron 与 standalone SDK 使用同一导入参数，不公开内部 CAS 版本。
 ingestion 的 opaque resource reference 仅用于 host 分配无冲突路径；
 它不能进入 source、History、clipboard 或用户文件。
 当前 tab 持有 path-resolved Markdown 与尚未提交的资源，
@@ -2224,7 +2230,7 @@ Browser Agent 的 catalog 结果显式标记不可用来源，不能把部分结
 WASM 解包器从真实 manifest 选择完整模板目录，另行返回只读 manifest 与模板优先的 README；
 这些 package 资料不能扩大写入 workspace 的文件范围。
 Gallery 与 Agent 按需共用最多四份、总计 32 MiB 的已解包模板缓存，关闭宿主清理缓存。
-Inspection 返回完整 bytes 与 SHA-256、最多 64 KiB 的 UTF-8 文本、256 个文件路径与受限缩略图。
+Inspection 返回 byte count、最多 64 KiB 的 UTF-8 文本、256 个文件路径与受限缩略图。
 
 - `[template].path` 决定复制的完整模板目录；
 - `[template].entrypoint` 只决定初始 active/main file；
@@ -2250,7 +2256,7 @@ Agent 还可以把 exact `spec` 物化到当前已有 workspace：
 - Agent 对已有 source 的迁移继续走正常受审计编辑、validation 和 main switch。
 
 Browser materialization 把新增文件与 byte-identical 文件共同纳入一次 compare-and-swap；
-任一目标在等待 hash 或保存期间变化时，整笔写入失败，不能跳过后来已改变的文件。
+任一目标在比较或保存期间变化时，整笔写入失败，不能跳过后来已改变的文件。
 它复用普通 Agent 文件 transaction、watcher、History 与输入门控，并保留旧 main；
 选择新 main 必须另经真实编译与共享 workspace transaction。
 取消未完成下载或解包不能创建模板文件，辅助的最近使用状态不能撤销已完成的文件写入。
@@ -2261,7 +2267,7 @@ catalog spec 重新取得可信目录，不能使用 renderer 回传的 path。
 Universe 与内置主题复用同一套受限目录复制器和空目标检查；远端 catalog 失败时，内置主题仍可离线使用。
 
 Template inspection、initialization 与 materialization 共用 resolver，但职责不同：
-inspection 只读 exact-version package cache 或 packaged resource，不能写 workspace；
+inspection 只读 exact-version template cache 或 packaged resource，不能写 workspace；
 Gallery initialization 只写空目标目录；materialization 只创建缺失路径，
 不能从 MCP main process 覆盖当前 renderer 中可能尚未保存的 source。
 Watcher 接受 materialization 的新增文件后，
@@ -2292,6 +2298,9 @@ Undo history 记录 source/resource action，而不是 SVG、DOM、preview 或�
 - undo/redo 由统一 command router 按 active owner/resource 分发。普通输入是 file-local；
   触及多个 files/resources 的 WorkspaceEdit 是一个 non-splittable atomic workspace element；
   只有它仍位于所有 affected resource 顶部时才 undo/redo，否则报告 conflict 而不 split/flush stacks；
+- 显式 main file 切换是独立 workspace history element，并同时关联切换前后的 main model；
+  它必须保持前一笔多文件事务可达；Undo 先恢复旧 main，再撤销前一笔事务，
+  Redo 按相反顺序恢复；
 - Monaco standalone public bulk edit 不足以处理 multi-model/resource history，原生 `MultiModelEditStackElement` 也允许按文件 split。
   只有固定版本、带 contract/upgrade tests 的 `MonacoUndoAdapter` 可封装 internal `UndoRedoService`/edit-stack data 并施加 Tylina
   atomic policy；其它模块不能 import private API；

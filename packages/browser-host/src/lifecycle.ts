@@ -1,18 +1,24 @@
 import { createWorkspacePathChild } from '@tylina/editor-host/workspace-path'
 import type { WorkspaceOpenRequest } from '@tylina/editor-host/workspace-navigation'
-import type { ApplicationLifecycleApi, WorkspaceOpenLoader, WorkspaceOpenHandler } from '@tylina/editor-host/application-lifecycle'
+import type {
+  ApplicationLifecycleApi,
+  CanonicalWorkspaceSnapshot,
+  WorkspaceOpenLoader,
+  WorkspaceOpenHandler
+} from '@tylina/editor-host/application-lifecycle'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { conflictingPaths } from './workspace/model'
 import { createEvent } from './events'
 
 export function createBrowserLifecycle(onError: (error: Error) => void) {
-  let readWorkspace: (() => PersistedWorkspaceRecord | null) | null = null
+  let readWorkspace: (() => CanonicalWorkspaceSnapshot | null) | null = null
   let canChangeWorkspace: (() => boolean) | null = null
   let openWorkspace: WorkspaceOpenHandler | null = null
   let cancelWorkspaceOpen: (() => void) | null = null
   let prepare: (() => Promise<boolean>) | null = null
   let save: (() => Promise<boolean>) | null = null
   let current: PersistedWorkspaceRecord | null = null
+  let currentSourceRevision = 0
   const saved = new Map<string, PersistedWorkspaceRecord>()
   const open = createEvent<string>()
   const pendingPaths: string[] = []
@@ -21,7 +27,12 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
   const pendingOpens = new Set<() => void>()
   const change = createEvent()
   const workspaceChange = createEvent<PersistedWorkspaceRecord>()
-  const canonical = () => readWorkspace ? readWorkspace() : current
+  const canonicalState = (): CanonicalWorkspaceSnapshot | null => readWorkspace
+    ? readWorkspace()
+    : current
+      ? { workspace: current, sourceRevision: currentSourceRevision }
+      : null
+  const canonical = () => canonicalState()?.workspace ?? null
   const pending = () => {
     const workspace = canonical()
     return workspace !== null && (!saved.has(workspace.rootPath) ||
@@ -54,7 +65,15 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
       ready = true; pendingPaths.splice(0).forEach((path) => open.emit(path))
       if (changed) change.emit()
     },
-    updateWorkspaceState(workspace) { current = workspace; change.emit(); workspaceChange.emit(workspace) }
+    updateWorkspaceState(workspace, sourceRevision) {
+      if (!Number.isSafeInteger(sourceRevision) || sourceRevision < 0) {
+        throw new Error('The canonical workspace source revision is invalid')
+      }
+      current = workspace
+      currentSourceRevision = sourceRevision
+      change.emit()
+      workspaceChange.emit(workspace)
+    }
   }
   return { api, flush, canChangeWorkspace: () => canChangeWorkspace?.() ?? false, hasPendingChanges: pending, subscribe: change.subscribe,
     subscribeWorkspace: workspaceChange.subscribe,
@@ -63,6 +82,12 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
       catch (error) { onError(error instanceof Error ? error : new Error(String(error))); return false }
     },
     isReady: () => ready && current !== null,
+    sourceIdentity: () => {
+      const snapshot = canonicalState()
+      return snapshot === null
+        ? null
+        : { rootPath: snapshot.workspace.rootPath, sourceRevision: snapshot.sourceRevision }
+    },
     location: () => { const workspace = canonical(); return workspace === null ? null : { rootPath: workspace.rootPath, mainFilePath: workspace.mainFilePath, activeSourceFilePath: workspace.activeSourceFilePath } },
     identity: () => { const workspace = canonical(); return workspace === null ? null : { rootPath: workspace.rootPath, mainFilePath: workspace.mainFilePath } },
     async openWorkspace(request: WorkspaceOpenRequest, signal?: AbortSignal, load?: WorkspaceOpenLoader) {
@@ -96,6 +121,6 @@ export function createBrowserLifecycle(onError: (error: Error) => void) {
       while (saved.size > 2) saved.delete(saved.keys().next().value!)
       change.emit()
     },
-    dispose() { disposed = true; readWorkspace = null; canChangeWorkspace = null; cancelWorkspaceOpen?.(); cancelWorkspaceOpen = null; pendingOpens.forEach((cancel) => cancel()); pendingPaths.length = 0; window.removeEventListener('beforeunload', beforeUnload); document.removeEventListener('visibilitychange', visibility); open.clear(); change.clear(); workspaceChange.clear(); saved.clear(); openWorkspace = null; prepare = null; save = null; current = null }
+    dispose() { disposed = true; readWorkspace = null; canChangeWorkspace = null; cancelWorkspaceOpen?.(); cancelWorkspaceOpen = null; pendingOpens.forEach((cancel) => cancel()); pendingPaths.length = 0; window.removeEventListener('beforeunload', beforeUnload); document.removeEventListener('visibilitychange', visibility); open.clear(); change.clear(); workspaceChange.clear(); saved.clear(); openWorkspace = null; prepare = null; save = null; current = null; currentSourceRevision = 0 }
   }
 }

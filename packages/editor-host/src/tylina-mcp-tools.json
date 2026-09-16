@@ -4,7 +4,6 @@
   "setView": "tylina_set_view",
   "editorContext": "tylina_editor_context",
   "workspaceInfo": "tylina_workspace_info",
-  "toolRuntime": "tylina_tool_runtime",
   "setMainFile": "tylina_set_main_file",
   "exportDocument": "tylina_export_document",
   "importDocument": "tylina_import_document",

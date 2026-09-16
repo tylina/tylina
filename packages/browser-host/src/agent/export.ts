@@ -20,14 +20,19 @@ export function createAgentExport(workspace: ReturnType<typeof createAgentWorksp
     if (singleFile && createWorkspacePathExtension(target).toLowerCase() !== `.${extension}`) {
       throw new Error(`A ${extension.toUpperCase()} export requires a .${extension} destination`)
     }
+    const beforeIdentity = workspace.sourceIdentity()
+    if (!beforeIdentity || beforeIdentity.rootPath !== rootPath) {
+      throw new Error('The Agent workspace is no longer open')
+    }
     signal.throwIfAborted()
     const result = await control({ kind: 'export-document', requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath,
       mainFileRelativePath: mainFile, format, destinationPath: target, destinationRelativePath: destination, overwrite, ppi, delivery: 'bytes' }, signal)
     signal.throwIfAborted()
     if (result.kind !== 'export-document' || result.format !== format || result.prepared?.workspaceRootPath !== rootPath ||
       result.prepared.format !== format) throw new Error('The editor did not return the requested export')
-    const current = workspace.snapshot()
-    if (JSON.stringify([before.files, before.resources, before.mainFilePath]) !== JSON.stringify([current.files, current.resources, current.mainFilePath])) {
+    const currentIdentity = workspace.sourceIdentity()
+    if (!currentIdentity || currentIdentity.rootPath !== beforeIdentity.rootPath ||
+      currentIdentity.sourceRevision !== beforeIdentity.sourceRevision) {
       throw new Error('The workspace changed while export was pending. Export the current document again.')
     }
     const { files } = createExportDownloads(result.prepared)

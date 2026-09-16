@@ -5,7 +5,7 @@ Portable document tools for Electron MCP, browser function calling and embedding
 - `catalog` owns the tool names, Zod schemas, defaults, annotations and result projection.
   `registry` validates calls and exposes the same definitions as JSON Schema.
 - `tools` owns provider-backed validation, source semantics, rendering and app-control actions.
-  `ports` keeps workspace snapshots, hashing, templates, resource reads and lifecycle with the host.
+  `ports` keeps workspace snapshots, templates, resource reads and lifecycle with the host.
 - `memory-snapshot` captures canonical browser source and resources before asynchronous work.
   Electron's adapter reads its filesystem and owns its sidecar.
 - `templates` bounds results from the shared template registry. Template inspection and

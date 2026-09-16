@@ -22,30 +22,15 @@ test('standalone SDK imports a binary PDF through the shared command and file tr
     }
   })
   try {
-    const inspected = await commands.query<{
-      status: string
-      sourceSha256: string
-    }>('document.import', {
-      source: 'source.pdf',
-      destination: 'source.md',
-      expectedDestinationSha256: null
-    })
-    expect(inspected).toMatchObject({
-      status: 'source-hash-required',
-      sourceBytes: source.byteLength,
-      sourceFormat: 'pdf'
-    })
     const result = await commands.query('document.import', {
       source: 'source.pdf',
-      expectedSourceSha256: inspected.sourceSha256,
-      destination: 'source.md',
-      expectedDestinationSha256: null
+      destination: 'source.md'
     })
     expect(result).toMatchObject({
       status: 'written',
       receipt: {
         sourceFormat: 'pdf',
-        sourceSha256: inspected.sourceSha256,
+        sourceBytes: source.byteLength,
         requiresOcr: false
       },
       write: { applied: true, saved: true }

@@ -23,13 +23,54 @@ import type {
 } from './agent-catalog'
 import type { WorkspaceAgentService } from './service'
 import type { WorkspaceAgentMcpService } from './mcp-service'
+import type { ManagedSkillService } from '@tylina/agent-tools/managed-skills'
+import type {
+  ManagedSkillCommitArchiveRequest,
+  ManagedSkillListRequest,
+  ManagedSkillMutationRequest,
+  ManagedSkillPrepareArchiveRequest,
+  ManagedSkillSetEnabledRequest,
+  ManagedSkillSetTrustRequest
+} from '@tylina/editor-host/managed-skills'
 
 export function registerWorkspaceAgentIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   service: WorkspaceAgentService,
   catalogService: WorkspaceAgentCatalogService,
-  mcpService: WorkspaceAgentMcpService
+  mcpService: WorkspaceAgentMcpService,
+  managedSkills: ManagedSkillService
 ): void {
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.managedSkillsList,
+    (_event, request: ManagedSkillListRequest) => managedSkills.list(request)
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.managedSkillsReview,
+    (_event, request: ManagedSkillMutationRequest) => managedSkills.review(request)
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.managedSkillsPrepare,
+    (_event, request: ManagedSkillPrepareArchiveRequest) => managedSkills.prepareArchive(request)
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.managedSkillsCommit,
+    (_event, request: ManagedSkillCommitArchiveRequest) =>
+      managedSkills.commitArchive(request)
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.managedSkillsSetEnabled,
+    (_event, request: ManagedSkillSetEnabledRequest) =>
+      managedSkills.setEnabled(request)
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.managedSkillsSetTrust,
+    (_event, request: ManagedSkillSetTrustRequest) =>
+      managedSkills.setTrust(request)
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.managedSkillsRemove,
+    (_event, request: ManagedSkillMutationRequest) => managedSkills.remove(request)
+  )
   ipcMain.handle(
     WORKSPACE_AGENT_CHANNELS.listAgents,
     () => service.listAgents()

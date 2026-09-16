@@ -32,7 +32,8 @@ export async function verifyGitStorage() {
   const db = await openWorkspaceDatabase(name), secondDb = await openWorkspaceDatabase(name)
   const store = new BrowserWorkspaceStore(db, name), secondStore = new BrowserWorkspaceStore(secondDb, name)
   const lifecycle = createBrowserLifecycle((error) => { throw error }), secondLifecycle = createBrowserLifecycle((error) => { throw error })
-  lifecycle.api.updateWorkspaceState!(workspace); secondLifecycle.api.updateWorkspaceState!(workspace)
+  lifecycle.api.updateWorkspaceState!(workspace, 0)
+  secondLifecycle.api.updateWorkspaceState!(workspace, 0)
   lifecycle.api.onSave!(async () => true); secondLifecycle.api.onSave!(async () => true)
   const first = createBrowserGit(store, lifecycle, name), second = createBrowserGit(secondStore, secondLifecycle, name)
   try {

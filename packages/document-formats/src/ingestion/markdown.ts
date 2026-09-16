@@ -40,7 +40,13 @@ export interface MarkdownTableLinkCell {
   href: string
 }
 
-export type MarkdownTableCell = string | MarkdownTableLinkCell
+export interface MarkdownTableInlineMarkdownCell {
+  /** Markdown assembled by an ingestion parser from already escaped inline parts. */
+  inlineMarkdown: string
+}
+
+export type MarkdownTableCell = string | MarkdownTableLinkCell |
+  MarkdownTableInlineMarkdownCell
 
 export function markdownTable(rows: readonly (readonly MarkdownTableCell[])[]): string {
   if (rows.length === 0) return ''
@@ -59,6 +65,7 @@ export function markdownTable(rows: readonly (readonly MarkdownTableCell[])[]): 
 
 function escapeTableCell(value: MarkdownTableCell): string {
   if (typeof value === 'string') return escapeMarkdownInline(normalizeInlineText(value))
+  if ('inlineMarkdown' in value) return normalizeInlineText(value.inlineMarkdown)
   return `[${escapeMarkdownInline(normalizeInlineText(value.text))}](${value.href})`
 }
 

@@ -38,10 +38,8 @@ test('rejects a repeated render of the same image and PPI', () => {
   const evidence = createEvidence()
   evidence.events.push(...toolPair('render-duplicate', 'tylina_render_page', {
     mainFile: 'demo.typ',
-    mainFileSha256: 'main-a',
     page: 1,
     ppi: 72,
-    imageSha256: 'image-full',
     imageSizePixels: { width: 1080, height: 1350 }
   }))
   evidence.toolNames.push('mcp.Tylina.tylina_render_page')
@@ -51,14 +49,19 @@ test('rejects a repeated render of the same image and PPI', () => {
   )
 })
 
-test('allows a dependency edit that changes the rendered image but not the main-file hash', () => {
+test('allows a dependency edit that changes the rendered image at the same page and PPI', () => {
   const evidence = createEvidence()
+  evidence.events.push(...toolPair(
+    'dependency-edit',
+    'edit',
+    { path: 'dependency.typ', applied: true },
+    { file_path: 'dependency.typ' },
+    'edit'
+  ))
   evidence.events.push(...toolPair('render-after-dependency-edit', 'tylina_render_page', {
     mainFile: 'demo.typ',
-    mainFileSha256: 'main-a',
     page: 1,
     ppi: 72,
-    imageSha256: 'image-full-after-dependency-edit',
     imageSizePixels: { width: 1080, height: 1350 }
   }))
   evidence.toolNames.push('mcp.Tylina.tylina_render_page')
@@ -82,30 +85,25 @@ function createEvidence() {
     ...toolPair('summary', 'tylina_render_summary', { pageCount: 1 }),
     ...toolPair('render-full', 'tylina_render_page', {
       mainFile: 'demo.typ',
-      mainFileSha256: 'main-a',
       page: 1,
       ppi: 72,
-      imageSha256: 'image-full',
       imageSizePixels: { width: 1080, height: 1350 }
     }),
     ...toolPair('render-feed', 'tylina_render_page', {
       mainFile: 'demo.typ',
-      mainFileSha256: 'main-a',
       page: 1,
       ppi: 24,
-      imageSha256: 'image-feed',
       imageSizePixels: { width: 360, height: 450 }
     })
   ]
   return {
     testCase,
     beforeWorkspace: {
-      'main.typ': { sha256: 'empty', bytes: 0, source: '' }
+      'main.typ': { bytes: 0, source: '' }
     },
     afterWorkspace: {
-      'main.typ': { sha256: 'empty', bytes: 0, source: '' },
+      'main.typ': { bytes: 0, source: '' },
       'demo.typ': {
-        sha256: 'main-a',
         bytes: 42,
         source: 'Design #linebreak()Systems'
       }
@@ -124,13 +122,14 @@ function createEvidence() {
   }
 }
 
-function toolPair(id, tool, structuredContent, input = {}) {
+function toolPair(id, tool, structuredContent, input = {}, kind = null) {
   const title = `mcp.Tylina.${tool}`
   return [
     {
       type: 'tool-call',
       toolCallId: id,
       title,
+      kind,
       status: 'in_progress',
       details: { input: JSON.stringify(input) }
     },
@@ -138,6 +137,7 @@ function toolPair(id, tool, structuredContent, input = {}) {
       type: 'tool-call',
       toolCallId: id,
       title: null,
+      kind,
       status: 'completed',
       details: {
         output: JSON.stringify({ result: { structuredContent } })

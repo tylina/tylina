@@ -93,7 +93,7 @@ TYLINA_WEB_PRODUCTION=1 pnpm --filter @tylina/web exec playwright test file-tree
 node apps/desktop/tests/integrations/electron-file-tree-history.mjs
 TYLINA_FILE_TREE_DRAFT=1 node apps/desktop/tests/integrations/electron-file-tree-history.mjs
 node apps/desktop/tests/integrations/electron-resource-history.mjs
-node apps/desktop/tests/integrations/electron-agent-draft.mjs
+node apps/desktop/tests/integrations/electron-mainless-workspace.mjs
 ```
 
 Run GUI suites serially, after builds finish. File-tree checks exercise actual rename, delete and drag/move

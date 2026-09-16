@@ -165,14 +165,9 @@ function worksheetMarkdown(
     let preservedInPart = resources.imageOccurrences - before
     for (const chart of charts) {
       const relationshipId = attribute(chart, 'id')
-      const link = resources.packagePartLink(
+      const link = resources.chartBundleLink(
         relationshipId ? drawingRelationships.get(relationshipId) : undefined,
-        {
-          relationshipKind: 'chart',
-          label: 'Excel chart source',
-          kind: 'data',
-          mimeType: 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml'
-        }
+        'Excel chart source bundle'
       )
       if (link) {
         drawings.push(link)
@@ -204,7 +199,7 @@ function worksheetMarkdown(
   if (preservedCharts > 0) {
     warnings.push({
       code: 'xlsx-chart-preserved',
-      message: `${preservedCharts} Excel chart part(s) were preserved as original OOXML chart resources.`,
+      message: `${preservedCharts} Excel chart(s) were preserved as OOXML source bundles with readable internal relationship dependencies.`,
       part: partName,
       count: preservedCharts
     })

@@ -4,6 +4,7 @@ import { once } from 'node:events'
 import { posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createRuntimeSocket } from '../../../../integrations/dsh-tylina/plugin/src/socket'
+import { readToolText } from './fixtures/read-tool-result'
 
 const fixture = `/@fs/${fileURLToPath(new URL('./fixtures/embedding-cancellation.html', import.meta.url))}`
 const sdk = `/@fs/${fileURLToPath(new URL('../../../../packages/embed/src/index.ts', import.meta.url))}`
@@ -98,8 +99,10 @@ for (const mode of ['WASM', 'Native'] as const) test(`${mode} embedding cancels 
     await expect.poll(() => page.evaluate(() => (window as any).cancelResult), { timeout: 15_000 }).toBe('AbortError')
     expect((await call('document.validate')).structuredContent.valid).toBe(true)
     expect((await page.evaluate(() => (window as any).editor.getWorkspace())).mainFile).toBe('main.typ')
-    const read = (await call('file.read', { file: 'main.typ' })).structuredContent
-    await call('file.write', { file: 'main.typ', contents: '= Recovered\n\nEditing remains available.', expectedSha256: read.sha256 })
+    await page.evaluate(() => (window as any).editor.callTool('read', { file_path: 'main.typ' }))
+    await page.evaluate(() => (window as any).editor.callTool('write', { file_path: 'main.typ',
+      content: '= Recovered\n\nEditing remains available.'
+    }))
     expect((await call('document.validate')).structuredContent.valid).toBe(true)
     await expect(frame.locator('.typst-doc')).toBeVisible()
     await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
@@ -131,7 +134,9 @@ for (const mode of ['WASM', 'Native'] as const) test(`${mode} embedding cancels 
     await frame.getByTestId('monaco-source-editor').click({ position: { x: 90, y: 12 } })
     await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
     await page.keyboard.insertText('\n\nHuman editing after cancellation.')
-    await expect.poll(async () => (await call('file.read', { file: 'main.typ' })).structuredContent.text)
+    await expect.poll(async () => readToolText(await page.evaluate(() => (
+      window as any
+    ).editor.callTool('read', { file_path: 'main.typ' }))))
       .toContain('Human editing after cancellation.')
     await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     if (mode === 'Native') {

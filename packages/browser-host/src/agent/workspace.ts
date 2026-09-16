@@ -119,7 +119,7 @@ export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceSt
       sha256: change.bytes === null ? null : await sha256(change.bytes),
       ...(change.lineEndingsNormalized ? { lineEndingsNormalized: true } : {}) }))) }
   }
-  return { snapshot, apply,
+  return { snapshot, sourceIdentity: lifecycle.sourceIdentity, apply,
     async read(file: string, signal?: AbortSignal) {
       signal?.throwIfAborted()
       const path = absolute(file)

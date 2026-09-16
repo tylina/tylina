@@ -41,15 +41,34 @@ describe('workspace Agent IPC', () => {
         toolCount: 3
       }))
     } as unknown as WorkspaceAgentMcpService
+    const managedSkills = {
+      review: vi.fn(async (request: Record<string, unknown>) => ({
+        ...request,
+        reviewId: 'skill-review-1'
+      }))
+    }
     registerWorkspaceAgentIpc(
       ipcMain as never,
       {} as WorkspaceAgentService,
       {} as WorkspaceAgentCatalogService,
-      mcpService
+      mcpService,
+      managedSkills as never
     )
 
     const send = vi.fn()
     const event = { sender: { send } }
+    await expect(invoke(
+      handlers,
+      WORKSPACE_AGENT_CHANNELS.managedSkillsReview,
+      event,
+      {
+        scope: 'user',
+        id: 'lab-policy',
+        workspaceRootPath: null,
+        revision: 'revision-1'
+      }
+    )).resolves.toMatchObject({ reviewId: 'skill-review-1' })
+    expect(send).not.toHaveBeenCalled()
     await expect(invoke(
       handlers,
       WORKSPACE_AGENT_CHANNELS.listConfiguredMcpServers,

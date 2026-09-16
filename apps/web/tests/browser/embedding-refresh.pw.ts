@@ -37,7 +37,10 @@ test('external host bytes refresh the same WASM editor, preserving its source hi
   }, { driver, file, external })
   await expect.poll(main).toBe(external)
   expect(await monaco!.evaluate((element) => element.isConnected)).toBe(true)
-  expect((await call('tylina_validate_document')).structuredContent.valid).toBe(true)
+  expect((await call('tylina', {
+    command: 'document.validate',
+    args: {}
+  })).structuredContent.valid).toBe(true)
   expect(await page.evaluate(async (url) => (await import(/* @vite-ignore */ url)).bytes(0), driver)).toEqual([...Buffer.from('External bytes.')])
   const edit = async (name: string) => {
     await first.getByRole('button', { name: 'Main menu', exact: true }).click()

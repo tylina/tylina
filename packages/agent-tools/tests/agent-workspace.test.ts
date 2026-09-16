@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest'
 import { createMemoryMcpWorkspaceSnapshot } from '@tylina/agent-tools/memory-snapshot'
 import { createTylinaMcpDisplayRelativePath, resolveTylinaMcpWorkspaceRelativePath } from '@tylina/agent-tools/workspace-paths'
-import { sha256 } from '@tylina/agent-tools/crypto'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { createPersistedDraftWorkspaceRootPath } from '@tylina/editor-host/virtual-workspace-path'
 
@@ -22,12 +21,11 @@ test('memory tools capture exact bytes while retaining the index of dependencies
   const pending = createMemoryMcpWorkspaceSnapshot(current, { rootPath, mainFilePath: path })
   current.files[path].contents = '= After'; current.resources[image].contentsBase64 = 'AQ=='
   const captured = await pending
-  expect(captured.mainFileSha256).toBe(await sha256(original))
   expect(captured.workspace?.files[path].contents).toBe(original)
   expect(captured.workspace?.resources[image].contentsBase64).toBe('AA==')
   expect(captured).toMatchObject({ mainFileRelativePath: 'main.typ', sourceFileCount: 1, resourceFileCount: 1 })
   expect((await createMemoryMcpWorkspaceSnapshot(current, { rootPath, mainFilePath: path })).workspace?.files[path].contents).toBe('= After')
-  expect(await createMemoryMcpWorkspaceSnapshot(current, { rootPath, mainFilePath: null })).toMatchObject({ workspace: null, mainFileSha256: null })
+  expect(await createMemoryMcpWorkspaceSnapshot(current, { rootPath, mainFilePath: null })).toMatchObject({ workspace: null })
   expect(await createMemoryMcpWorkspaceSnapshot(current, {
     rootPath,
     mainFilePath: null,

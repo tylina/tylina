@@ -40,7 +40,7 @@ export interface EmbeddingOptions {
   onSaveRequest?(): void | Promise<void>
   onHistory?(direction: 'undo' | 'redo', filePath?: string): void | Promise<void>
   createRuntime?(): EmbeddedRuntime
-  /** Explicitly grant this host access to the current document tools and canonical edits. */
+  /** Grant the host the Tylina document command and ordinary read/edit/write/remove/list tools. */
   tools?: boolean
   toolbar?: boolean
   theme?: 'light' | 'dark' | 'system'

@@ -58,7 +58,7 @@ try {
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto(`http://127.0.0.1:${server.address().port}`)
   const fresh = await page.evaluate(async () => (await import('/probe.js')).probe())
-  assert.equal(fresh.toolCount, 18)
+  assert.equal(fresh.toolCount, 6)
   assert.equal(fresh.modelCalls, 5)
   assert.equal(fresh.toolCalls, 4)
   assert.equal(fresh.rendered, true)
@@ -93,7 +93,7 @@ try {
   assert.equal(beforeCrash.savedSource, beforeCrash.expected)
   assert.equal(beforeCrash.toolCalls, 2)
   assert.equal(beforeCrash.entries.filter((entry) => entry.type === 'message' &&
-    entry.message.role === 'toolResult' && entry.message.toolName === 'tylina_write_file').length, 0)
+    entry.message.role === 'toolResult' && entry.message.toolName === 'write').length, 0)
   await writing.close()
   const recovering = await crashContext.newPage()
   await recovering.goto(origin)
@@ -110,7 +110,7 @@ try {
   assert.equal(continued.modelCalls, 1)
   assert.equal(continued.toolCalls, 0, 'explicit continuation must not replay the unacknowledged write')
   const receipt = continued.entries.filter((entry) => entry.type === 'message' &&
-    entry.message.role === 'toolResult' && entry.message.toolName === 'tylina_write_file')
+    entry.message.role === 'toolResult' && entry.message.toolName === 'write')
   assert.equal(receipt.length, 1)
   assert.equal(receipt[0].message.isError, true)
   assert.match(JSON.stringify(receipt[0].message.content), /interrupt/i)

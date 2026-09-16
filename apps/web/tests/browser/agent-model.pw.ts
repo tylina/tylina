@@ -18,7 +18,7 @@ test('browser model transport runs the shared tool loop over CORS and SSE with r
       const result = await pending
       expect(result.models).toEqual(['fixture-model'])
       expect(result.last).toMatchObject({ role: 'assistant', content: 'The document compiles.' })
-      expect(result.states).toEqual(['tylina_validate_document:running', 'tylina_validate_document:completed', 'tylina_render_page:running', 'tylina_render_page:completed'])
+      expect(result.states).toEqual(['tylina:running', 'tylina:completed', 'tylina:running', 'tylina:completed'])
       expect(result.deltas).toContain('先编译文档。')
       const requests = api.requests.filter((request) => request.mode === mode)
       expect(requests).toHaveLength(3)
@@ -26,7 +26,8 @@ test('browser model transport runs the shared tool loop over CORS and SSE with r
       expect(requests[1].body.messages[1].reasoning_content).toBe('先编译文档。')
       expect(JSON.parse(requests[1].body.messages[2].content)).toMatchObject({ valid: true, mainFile: 'main.typ' })
       const last = requests[2].body.messages
-      const imageMessages = last.filter((message: { content: unknown }) => Array.isArray(message.content))
+      const imageMessages = last.filter((message: { content: unknown }) => Array.isArray(message.content) &&
+        message.content.some((part: { image_url?: unknown }) => part.image_url))
       expect(imageMessages.length).toBe(images ? 1 : 0)
       if (images) expect(imageMessages[0].content[1].image_url.url).toMatch(/^data:image\/png;base64,iVBOR/)
       else expect(last.at(-1).content).toContain('model has not seen these images')

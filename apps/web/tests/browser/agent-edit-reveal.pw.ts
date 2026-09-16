@@ -8,8 +8,8 @@ for (const slides of [false, true]) for (const nested of [false, true]) test(`Ag
   const source = nested ? '#set page(width: 600pt, height: 420pt)\n#let slide(body) = { pagebreak(weak: true); block(body) }\n#slide[= First page\nKeep this page.]\n#slide[= Second page\nKeep this too.]\n#slide[= Third page\nChange this sentence.]\n' : plain
   const api = await startAgentApi((round) => {
     const calls = [
-      { name: 'read', arguments: '{"path":"main.typ"}' },
-      { name: 'edit', arguments: JSON.stringify({ path: 'main.typ', oldText: 'Change this sentence.', newText: 'The Agent updated this sentence.' }) },
+      { name: 'read', arguments: '{"file_path":"main.typ"}' },
+      { name: 'edit', arguments: JSON.stringify({ file_path: 'main.typ', old_string: 'Change this sentence.', new_string: 'The Agent updated this sentence.' }) },
       { name: 'tylina', arguments: '{"command":"document.validate"}' }
     ]
     return round < calls.length ? { tool: calls[round] } : { text: 'The third page was updated.' }

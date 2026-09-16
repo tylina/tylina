@@ -24,6 +24,12 @@ describe('settings search model', () => {
       translate: (key) => translate('en', key)
     })
     expect(integrations.map((item) => item.id)).toEqual(['mcp-servers'])
+
+    const installedSkills = filterSettingsSearchItems({
+      query: 'installed skill zip',
+      translate: (key) => translate('en', key)
+    })
+    expect(installedSkills.map((item) => item.id)).toEqual(['managed-skills'])
   })
 
   test('returns the complete stable index for an empty query', () => {

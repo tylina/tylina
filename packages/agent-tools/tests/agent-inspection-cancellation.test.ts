@@ -7,11 +7,11 @@ import type { TylinaMcpIntelligence, TylinaMcpSnapshotRequest } from '@tylina/ag
 function setup() {
   const controller = new AbortController()
   const workspace = createWorkspaceState({ rootPath: '/project', mainFilePath: '/project/main.typ', files: { '/project/main.typ': '= Main' } })
-  const loadSnapshot = vi.fn(async (_request: TylinaMcpSnapshotRequest) => ({ workspace, mainFileRelativePath: 'main.typ', mainFileSha256: 'hash', sourceFileCount: 1, resourceFileCount: 0 }))
+  const loadSnapshot = vi.fn(async (_request: TylinaMcpSnapshotRequest) => ({ workspace, mainFileRelativePath: 'main.typ', sourceFileCount: 1, resourceFileCount: 0 }))
   const validateWorkspace = vi.fn(async () => ({ valid: true }))
   const getCurrentMainFile = vi.fn(async () => ({ kind: 'get-current-main-file' as const, mainFile: 'main.typ' }))
   const service = createTylinaMcpToolService({ rootPath: workspace.rootPath, mainFilePath: workspace.mainFilePath,
-    sha256: async () => 'hash', loadSnapshot, intelligence: { validateWorkspace } as unknown as TylinaMcpIntelligence,
+    loadSnapshot, intelligence: { validateWorkspace } as unknown as TylinaMcpIntelligence,
     appControl: { getCurrentMainFile, setMainFile: vi.fn(), exportDocument: vi.fn() } })
   return { controller, loadSnapshot, validateWorkspace, getCurrentMainFile, registry: createTylinaToolRegistry(service) }
 }
@@ -27,7 +27,7 @@ test.each([
   expect(loadSnapshot).not.toHaveBeenCalled(); expect(validateWorkspace).not.toHaveBeenCalled()
 })
 
-test('document eval uses the canonical snapshot and returns a source receipt', async () => {
+test('document eval uses the canonical snapshot without exposing its internal version', async () => {
   const workspace = createWorkspaceState({
     rootPath: '/project',
     mainFilePath: '/project/main.typ',
@@ -37,11 +37,9 @@ test('document eval uses the canonical snapshot and returns a source receipt', a
   const service = createTylinaMcpToolService({
     rootPath: workspace.rootPath,
     mainFilePath: workspace.mainFilePath,
-    sha256: async () => 'hash',
     loadSnapshot: async () => ({
       workspace,
       mainFileRelativePath: 'main.typ',
-      mainFileSha256: 'hash',
       sourceFileCount: 1,
       resourceFileCount: 0
     }),
@@ -60,7 +58,6 @@ test('document eval uses the canonical snapshot and returns a source receipt', a
     structuredContent: {
       valid: true,
       mainFile: 'main.typ',
-      mainFileSha256: 'hash',
       value: 4
     }
   })

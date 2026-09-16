@@ -4,7 +4,6 @@ import { createTylinaMcpToolService } from '@tylina/agent-tools/tools'
 import { createMemoryMcpWorkspaceSnapshot } from '@tylina/agent-tools/memory-snapshot'
 import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
 import { createTylinaCommandRegistry } from '@tylina/agent-tools/commands'
-import { sha256 } from '@tylina/agent-tools/crypto'
 import { createAgentWorkspace } from './workspace'
 import { registerWorkspaceFileCommandTools } from '@tylina/agent-tools/file-command-gateway'
 import { createAgentExport } from './export'
@@ -12,6 +11,7 @@ import { registerBrowserFileTools } from './file-tools'
 import { createAgentTemplateTools } from './templates'
 import type { BrowserAgentOptions } from './index'
 import { ingestSourceDocumentOffMainThread } from '@tylina/document-formats/ingestion-worker'
+import { createSkillResourceReader } from '@tylina/agent-tools/skills'
 
 /** The HTTP Agent and embedding hosts operate on the same current source and transactions. */
 export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
@@ -19,6 +19,17 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
 }, rootPath: string, signal: AbortSignal, mutated: () => void = () => undefined) {
   signal.throwIfAborted()
   const files = createAgentWorkspace(rootPath, options.store, options.lifecycle, options.resolveFiles, options.resolveDirectory)
+  const managedSkillReader = createSkillResourceReader({
+    async read(path, limit) {
+      const bytes = await options.managedSkills.readResource(rootPath, path)
+      if (bytes.length > limit) throw new Error('The managed Skill resource exceeds its read limit')
+      return bytes
+    }
+  })
+  const readSkillResource = async (request: { path: string }) =>
+    request.path.startsWith('user/') || request.path.startsWith('workspace/')
+      ? managedSkillReader(request)
+      : options.readSkillResource(request)
   const fileCommand = async (
     request: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommand,
     requestSignal?: AbortSignal
@@ -31,7 +42,7 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
     return result.data
   }
   const documentTools = createTylinaMcpToolService({ rootPath, mainFilePath: files.snapshot().mainFilePath,
-    intelligence: options.intelligence, sha256, readSkillResource: options.readSkillResource,
+    intelligence: options.intelligence, readSkillResource,
     pdfOcrRuntimeAssets: options.pdfOcrRuntimeAssets,
     sourceDocumentIngestion: ingestSourceDocumentOffMainThread,
     async loadSnapshot(request) {
@@ -110,7 +121,17 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
   })
   const operations = createTylinaToolRegistry(documentTools)
   registerWorkspaceFileCommandTools(operations, fileCommand, mutated)
-  const registry = createTylinaCommandRegistry(operations.definitions(), operations.call.bind(operations))
-  registerBrowserFileTools(registry, operations.call.bind(operations), options.readSkillResource)
+  const registry = createTylinaCommandRegistry(
+    operations.definitions(),
+    operations.call.bind(operations),
+    {
+      listSkills: async () => (await options.managedSkills.listActive(rootPath)).map((skill) => ({
+        id: skill.id,
+        scope: skill.scope,
+        path: `${skill.scope}/${skill.id}/SKILL.md`
+      }))
+    }
+  )
+  registerBrowserFileTools(registry, operations.call.bind(operations))
   return { registry, operations, documentTools, files, dispose: () => documentTools.dispose() }
 }

@@ -1,6 +1,5 @@
 import { verifyEditAnimation } from '../../../../integrations/dsh-tylina/tests/edit-animation.mjs'
 import assert from 'node:assert/strict'
-import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -74,29 +73,16 @@ try {
     return result.structuredContent
   }
   assert.equal(await readFile(join(project, 'main.typ'), 'utf8'), 'Human and Agent write together.')
-  const sourceBytes = await readFile(join(project, 'source.pdf'))
-  const inspected = await call('document.import', {
-    source: 'source.pdf',
-    destination: 'source.md',
-    expectedDestinationSha256: null
-  })
-  assert.equal(inspected.status, 'source-hash-required')
-  assert.equal(inspected.sourceBytes, sourceBytes.byteLength)
   const imported = await call('document.import', {
     source: 'source.pdf',
-    expectedSourceSha256: inspected.sourceSha256,
-    destination: 'source.md',
-    expectedDestinationSha256: null
+    destination: 'source.md'
   })
   assert.equal(imported.status, 'written')
   assert.match(await readFile(join(project, 'source.md'), 'utf8'), /External MCP imported this evidence\./)
   if (packaged) {
-    const scan = await readFile(join(project, 'scan.pdf'))
     const recognized = await call('document.import', {
       source: 'scan.pdf',
-      expectedSourceSha256: sha256(scan),
       destination: 'scan.md',
-      expectedDestinationSha256: null,
       ocr: { languages: ['eng'], maxPages: 1, rasterPpi: 144 }
     })
     assert.equal(recognized.status, 'written')
@@ -161,10 +147,6 @@ function createTextPdf(text) {
     `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
   ])
-}
-
-function sha256(bytes) {
-  return createHash('sha256').update(bytes).digest('hex')
 }
 
 function createJpegPdf(jpeg, width, height) {

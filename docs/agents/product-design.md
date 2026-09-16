@@ -205,6 +205,14 @@ MCP 与 Skills 分类固定显示始终启用的 Tylina 文档工具，
 运行中的会话继续使用创建时的不可变工具快照。
 内置 Skills 在同一分类中说明可用任务和入口，
 不显示不会影响真实运行行为的假开关。
+已安装 Skills 使用相邻的独立设置项，并能由设置搜索直接找到；
+安装和更新先进入内容审查，
+显示用户／workspace 范围、压缩包文件名、文件清单和 `SKILL.md`，
+不把文件名伪装成来源认证，也不把内部摘要或虚构权限拆成装饰性 card。
+撤销信任立即停用；再次信任先重新打开当前内容审查。
+Skill 设置不收集 credential 或 secret，需要凭据的 provider 继续使用 Agent／MCP 配置。
+启停、撤销信任和移除立即影响下一次 Skill 发现与资源读取，
+不重启或迁移运行中的 Agent session。
 设置变化不能重建 workspace、编辑状态、history、Terminal、Agent 或编译会话。
 Agent 会话设置根据侧栏的实际宽度调整布局；窄侧栏把名称、说明与选择器上下排列，
 保持模型和推理强度的名称完整可读。Web 与 Electron 使用同一布局和关闭后焦点恢复规则。
@@ -1377,7 +1385,8 @@ Tinymist、Typesetter 和 Hilbert 证明 Typst 写作还需要一组高价值工
 - Import Content 的文件入口接受 UTF-8 文本及 PDF、DOCX、PPTX、XLSX；
   二进制文件在独立 Worker 中按受限大小、条目数和展开体积读取，
   转成带 provenance receipt 的 Markdown Source tab，再走同一真实 parser、workspace preview 与插入事务。
-  receipt 显示原文件名、格式、字节数、SHA-256、页／slide／sheet 数量、提取字符数与警告。
+  receipt 显示原文件名、格式、字节数、页／slide／sheet 数量、提取字符数与警告；
+  临时 Source owner 持有实际捕获的 bytes，不计算或显示装饰性 content hash。
   DOCX 保留正文、可证明的 heading、列表、表格与安全链接；PPTX 保留 slide 顺序、普通文本、
   表格与 speaker notes；XLSX 保留 sheet、单元格值、共享字符串和可见公式 source。
   图片、图表、嵌入对象和无法无损表示的 Office 公式必须明确报告，不能静默宣称已导入。

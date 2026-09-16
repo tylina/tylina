@@ -8,11 +8,14 @@ test('host reads use synchronous canonical state before observer notifications c
   try {
     const observed: PersistedWorkspaceRecord = { rootPath: '/workspace', mainFilePath: '/workspace/main.typ',
       activeSourceFilePath: '/workspace/main.typ', resources: {}, files: { '/workspace/main.typ': { path: '/workspace/main.typ', contents: 'Before' } } }
-    lifecycle.api.updateWorkspaceState!(observed); lifecycle.acceptSaved(observed)
+    lifecycle.api.updateWorkspaceState!(observed, 0); lifecycle.acceptSaved(observed)
     let current = structuredClone(observed)
-    lifecycle.api.onReadWorkspace!(() => current)
+    let sourceRevision = 0
+    lifecycle.api.onReadWorkspace!(() => ({ workspace: current, sourceRevision }))
     current.files['/workspace/main.typ'].contents = 'The latest synchronous keystroke'
+    sourceRevision += 1
     expect(lifecycle.snapshot()!.files['/workspace/main.typ'].contents).toBe('The latest synchronous keystroke')
+    expect(lifecycle.sourceIdentity()).toEqual({ rootPath: '/workspace', sourceRevision: 1 })
     expect(lifecycle.hasPendingChanges()).toBe(true)
     lifecycle.snapshot()!.files['/workspace/main.typ'].contents = 'A caller cannot mutate canonical source'
     expect(current.files['/workspace/main.typ'].contents).toBe('The latest synchronous keystroke')

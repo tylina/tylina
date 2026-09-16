@@ -308,12 +308,16 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
 统一命令、Skills 和三宿主接入的当前任务集中在本文开头，协议行为见 [MCP 契约](mcp-tools.md)。
 
 - [ ] 在现有内置 catalog、共享 Typst core 和按需领域 references 上，
-      论文、定理／证明、笔记、报告、作业和试卷已有可物化的离线多文件 scenario、
-      真实 Typst 0.15 编译变体与 Gallery 预览；继续补表格 template，
+      论文、定理／证明、笔记、报告、作业、试卷和语义表格已有可物化的离线多文件
+      scenario、真实 Typst 0.15 编译变体与 Gallery 预览；
       保持 Touying 当前 recipe 的 package-version fixture，
       并让每项覆盖真实 Agent、selection、空行、失败和撤销。
-- [ ] 内置 Skills 稳定后，实现 user/workspace Skills 的安装、启停、更新、来源、信任、
-      配置和失败恢复。
+- [ ] 收口 user/workspace Skills 管理。
+      标准 `SKILL.md` ZIP 已支持安装、启停、内容更新、版本化审阅与信任；
+      Web 使用 IndexedDB，Electron 使用原子 registry 与独立 ZIP 对象，动态 `skill.list` 和资源读取
+      只暴露当前 workspace 中已启用且受信的 Skill。
+      继续完成目录／远端安装、宿主能力兼容提示、跨窗口更新、损坏恢复 UI，
+      以及 packaged Electron 和真实 Web 的安装、更新、失败恢复验收。
 - [ ] 为统一命令目录增加跨 include 的 compiled/exported outline 等只读能力。
 - [ ] 为会话资料库补重命名、置顶、归档和导出；
       在会话切换器中把等待授权或输入与普通后台运行明确区分。
@@ -332,9 +336,10 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
 - [ ] 继续参考 Tinymist 完成 on-enter、lint、resource drop 与文件选择导入，避免前端复制 Typst 语义。
 - [ ] 为 Import Content 增加真实 TeX parser/converter；
       未接入前 TeX 解释必须明确 unavailable，不能用正则或原文回贴冒充转换。
-- [ ] DOCX/PPTX/XLSX 已把显式 relationship 图片、原始 chart part、Office Math XML 片段和 inert
-      embedded object 接入 Web/Electron/Agent 共用的受控 source/resource transaction；
-      继续补图表依赖 part、可证明的公式／图表语义转换、
+- [ ] DOCX/PPTX/XLSX 已把显式 relationship 图片、chart 根 part 与可达内部依赖、
+      Office Math XML 片段和 inert embedded object 接入 Web/Electron/Agent 共用的受控
+      source/resource transaction；图表以保留原 package 路径的标准 ZIP 发布；
+      继续补可证明的公式／图表语义转换、
       真实 Office fixture 与跨客户端验收，
       不能把保留原始资源写成已完成可编辑转换。
 - [ ] 用 packaged Electron 和真实中英日扫描文档验收 PDF OCR 的取消、缓存、低置信度、
@@ -358,7 +363,10 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       补齐 arrow/effect parity，
       并把同一 fixture 与上游 typ2pptx 输出做视觉和 object-count 对照；
       浏览器 OOXML structure 回归不能替代真实客户端。
-- [ ] 完成外部 package/source 的只读 navigation UX，不允许 Document 或 lens 编辑 workspace 外文件。
+- [ ] 完成跨 Web／Electron／SDK 的 exact-version package inspection 与只读 source navigation；
+      复用真实 package resolver，限制读取路径、文件数与字节数，不能用 repository HEAD、
+      template-only command 或私有 cache 协议冒充所选版本；
+      不允许 Document 或 lens 编辑 workspace 外文件。
 
 ## P2: Typst 写作结构
 

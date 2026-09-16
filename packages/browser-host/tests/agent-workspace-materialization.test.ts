@@ -12,7 +12,7 @@ function fixture() {
   disposals.push(() => lifecycle.dispose())
   const workspace: PersistedWorkspaceRecord = { rootPath: '/drafts/fresh', mainFilePath: null,
     activeSourceFilePath: null, files: {}, resources: {} }
-  lifecycle.api.updateWorkspaceState!(workspace)
+  lifecycle.api.updateWorkspaceState!(workspace, 0)
   lifecycle.api.readyForOpenTypstPaths!()
   lifecycle.api.onCanChangeWorkspace!(() => true)
   const save = vi.fn(async () => false)
@@ -34,7 +34,7 @@ test('a fresh Draft reaches the normal save gate before Agent creates files', as
 test('workspace switching while resolving an absent file cannot save or write the old workspace', async () => {
   const f = fixture()
   const agent = createAgentWorkspace(f.workspace.rootPath, f.store, f.lifecycle, async () => {
-    f.lifecycle.api.updateWorkspaceState!({ ...f.workspace, rootPath: '/drafts/other' })
+    f.lifecycle.api.updateWorkspaceState!({ ...f.workspace, rootPath: '/drafts/other' }, 0)
     return []
   })
   await expect(agent.apply([{ file: 'new.typ', bytes: new Uint8Array([65]), expectedSha256: null }],

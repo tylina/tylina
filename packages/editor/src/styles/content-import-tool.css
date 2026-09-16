@@ -331,14 +331,6 @@
   gap: 8px;
 }
 
-.contentImportDocumentReceipt code {
-  overflow: hidden;
-  color: var(--tylina-text-faint);
-  font-family: var(--tylina-font-mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .contentImportOcrReceipt {
   display: flex;
   margin: 7px 0 0 23px;

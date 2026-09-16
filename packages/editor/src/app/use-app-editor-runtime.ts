@@ -37,7 +37,7 @@ interface AppEditorRuntime {
   editorSourceRuntimeRef: MutableRefObject<EditorSourceRuntime>
   documentSourceCommandsRef: RefObject<DocumentSourceCommands>
   replaceEditorState(nextState: EditorState, options?: WorkspaceRefreshOptions): void
-  switchEditorMainFile(filePath: string): void
+  switchEditorMainFile(filePath: string): boolean
 }
 
 export function useAppEditorRuntime({
@@ -101,11 +101,12 @@ export function useAppEditorRuntime({
     const currentState = editorStateRef.current
     const switchedState = switchEditorWorkspaceMainFile(currentState, filePath)
     if (switchedState === currentState) {
-      return
+      return currentState.workspace.mainFilePath === filePath
     }
     const snapshot = editorSourceRuntimeRef.current.repository.setMainFilePath(filePath)
     documentSourceCommandsRef.current?.reset()
     setEditorState(projectWorkspaceSourceSnapshot(switchedState, snapshot))
+    return true
   }, [])
 
   return {

@@ -1,4 +1,4 @@
-import { strToU8, zipSync } from 'fflate'
+import { strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, test } from 'vitest'
 
 import { ingestSourceDocument } from '../src/ingestion/index'
@@ -59,7 +59,6 @@ describe('portable source document ingestion', () => {
     expect(result.warnings).toContainEqual(expect.objectContaining({
       code: 'docx-related-content-omitted'
     }))
-    expect(result.receipt.sourceSha256).toMatch(/^[a-f0-9]{64}$/u)
   })
 
   test('extracts relationship-owned Word images as bounded import resources', async () => {
@@ -104,8 +103,59 @@ describe('portable source document ingestion', () => {
     }))
   })
 
+  test('preserves Word table images and equations in their cells', async () => {
+    const image = tinyPng()
+    const bytes = officeArchive({
+      '[Content_Types].xml': contentTypes('word/document.xml'),
+      'word/_rels/document.xml.rels': relationships([
+        ['rIdImage', 'image', 'media/table.png']
+      ]),
+      'word/media/table.png': image,
+      'word/document.xml': `<?xml version="1.0"?>
+        <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+          xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"
+          xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"
+          xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"
+          xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+          xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+          <w:body><w:tbl><w:tr><w:tc><w:p>
+            <w:r><w:t>Evidence </w:t><w:drawing><wp:inline>
+              <wp:docPr name="Table figure" descr="Table figure"/>
+              <a:graphic><a:graphicData><pic:pic><pic:blipFill>
+                <a:blip r:embed="rIdImage"/>
+              </pic:blipFill></pic:pic></a:graphicData></a:graphic>
+            </wp:inline></w:drawing></w:r>
+            <m:oMath><m:r><m:t>x + 1</m:t></m:r></m:oMath>
+          </w:p></w:tc></w:tr></w:tbl></w:body>
+        </w:document>`
+    })
+
+    const result = await ingestSourceDocument({ name: 'table-resources.docx', bytes })
+
+    expect(result.markdown).toContain(
+      '![Table figure](tylina-import-resource://resource-1)'
+    )
+    expect(result.markdown).toContain(
+      '[Office equation source](tylina-import-resource://resource-2)'
+    )
+    expect(result.resources).toEqual([
+      expect.objectContaining({ sourcePart: 'word/media/table.png', bytes: image }),
+      expect.objectContaining({
+        sourcePart: 'word/document.xml#equation-1',
+        suggestedName: 'equation-1.omml.xml'
+      })
+    ])
+    expect(result.warnings).not.toContainEqual(expect.objectContaining({
+      code: 'docx-media-omitted'
+    }))
+    expect(result.warnings).toContainEqual(expect.objectContaining({
+      code: 'docx-math-preserved'
+    }))
+  })
+
   test('preserves Word chart parts and embedded objects without executing them', async () => {
     const embedded = Uint8Array.from([0xd0, 0xcf, 0x11, 0xe0])
+    const chartWorkbook = Uint8Array.from([0x50, 0x4b, 0x03, 0x04])
     const bytes = officeArchive({
       '[Content_Types].xml': contentTypes('word/document.xml'),
       'word/_rels/document.xml.rels': relationships([
@@ -113,6 +163,12 @@ describe('portable source document ingestion', () => {
         ['rIdObject', 'oleObject', 'embeddings/object1.bin']
       ]),
       'word/charts/chart1.xml': '<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"/>',
+      'word/charts/_rels/chart1.xml.rels': relationships([
+        ['rIdStyle', 'chartStyle', 'style1.xml'],
+        ['rIdWorkbook', 'package', '../embeddings/chart-data.xlsx']
+      ]),
+      'word/charts/style1.xml': '<cs:chartStyle xmlns:cs="http://schemas.microsoft.com/office/drawing/2012/chartStyle"/>',
+      'word/embeddings/chart-data.xlsx': chartWorkbook,
       'word/embeddings/object1.bin': embedded,
       'word/document.xml': `<?xml version="1.0"?>
         <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -128,16 +184,27 @@ describe('portable source document ingestion', () => {
 
     const result = await ingestSourceDocument({ name: 'objects.docx', bytes })
 
-    expect(result.markdown).toContain('[Word chart source](')
+    expect(result.markdown).toContain('[Word chart source bundle](')
     expect(result.markdown).toContain('[Embedded Word object](')
     expect(result.resources).toEqual([
-      expect.objectContaining({ sourcePart: 'word/charts/chart1.xml', kind: 'data' }),
+      expect.objectContaining({
+        sourcePart: 'word/charts/chart1.xml',
+        suggestedName: 'chart1.ooxml-chart.zip',
+        mimeType: 'application/zip',
+        kind: 'data'
+      }),
       expect.objectContaining({
         sourcePart: 'word/embeddings/object1.bin',
         suggestedName: 'object1.bin',
         kind: 'other',
         bytes: embedded
       })
+    ])
+    expect(Object.keys(unzipSync(result.resources[0].bytes)).sort()).toEqual([
+      'word/charts/_rels/chart1.xml.rels',
+      'word/charts/chart1.xml',
+      'word/charts/style1.xml',
+      'word/embeddings/chart-data.xlsx'
     ])
     expect(result.warnings).toContainEqual(expect.objectContaining({
       code: 'docx-chart-preserved'
@@ -258,10 +325,15 @@ describe('portable source document ingestion', () => {
 
     const result = await ingestSourceDocument({ name: 'objects.pptx', bytes })
 
-    expect(result.markdown).toContain('[PowerPoint chart source](')
+    expect(result.markdown).toContain('[PowerPoint chart source bundle](')
     expect(result.markdown).toContain('[Embedded PowerPoint object](')
     expect(result.resources).toEqual([
-      expect.objectContaining({ sourcePart: 'ppt/charts/chart1.xml', kind: 'data' }),
+      expect.objectContaining({
+        sourcePart: 'ppt/charts/chart1.xml',
+        suggestedName: 'chart1.ooxml-chart.zip',
+        mimeType: 'application/zip',
+        kind: 'data'
+      }),
       expect.objectContaining({
         sourcePart: 'ppt/embeddings/object1.bin', kind: 'other', bytes: embedded
       })
@@ -363,7 +435,7 @@ describe('portable source document ingestion', () => {
 
     expect(result.markdown).toContain('## Observations')
     expect(result.markdown).toContain('![Observed values](tylina-import-resource://resource-1)')
-    expect(result.markdown).toContain('[Excel chart source](')
+    expect(result.markdown).toContain('[Excel chart source bundle](')
     expect(result.markdown).toContain('[Embedded Excel object](')
     expect(result.resources).toEqual([
       expect.objectContaining({
@@ -371,7 +443,12 @@ describe('portable source document ingestion', () => {
         mimeType: 'image/png',
         bytes: image
       }),
-      expect.objectContaining({ sourcePart: 'xl/charts/chart1.xml', kind: 'data' }),
+      expect.objectContaining({
+        sourcePart: 'xl/charts/chart1.xml',
+        suggestedName: 'chart1.ooxml-chart.zip',
+        mimeType: 'application/zip',
+        kind: 'data'
+      }),
       expect.objectContaining({
         sourcePart: 'xl/embeddings/object1.bin', kind: 'other', bytes: embedded
       })

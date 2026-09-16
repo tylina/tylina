@@ -1,7 +1,6 @@
 import { createBrowserCompiler } from '../../../../../packages/wasm-runtime/src'
 import { createTylinaMcpToolService } from '@tylina/agent-tools/tools'
 import { createMemoryMcpWorkspaceSnapshot } from '@tylina/agent-tools/memory-snapshot'
-import { sha256 } from '@tylina/agent-tools/crypto'
 import { createPersistedDraftWorkspaceRootPath } from '@tylina/editor-host/virtual-workspace-path'
 import { resolveTylinaMcpWorkspaceRelativePath } from '@tylina/agent-tools/workspace-paths'
 import { decodeImageBase64 } from '@tylina/agent-tools/image-bytes'
@@ -21,7 +20,7 @@ export async function verifyAgentTools() {
       [path('章节 #%/part.typ')]: { path: path('章节 #%/part.typ'), contents: '== Included\n\n#figure(table(columns: 2, [A], [B]), caption: [Measured values])' }
     } }
   const compiler = createBrowserCompiler()
-  const tools = createTylinaMcpToolService({ rootPath, mainFilePath: workspace.mainFilePath, intelligence: compiler, sha256,
+  const tools = createTylinaMcpToolService({ rootPath, mainFilePath: workspace.mainFilePath, intelligence: compiler,
     loadSnapshot: (request) => createMemoryMcpWorkspaceSnapshot(workspace, request), dispose: () => compiler.dispose() })
   const registry = createTylinaToolRegistry(tools)
   try {
@@ -36,8 +35,6 @@ export async function verifyAgentTools() {
     if (!page.valid || !overview.valid || !outline.valid || !targets.valid) throw new Error('The actual WASM document tools failed')
     const bytes = decodeImageBase64(page.pngBase64)
     if (Array.from(bytes.subarray(0, 8)).join(',') !== '137,80,78,71,13,10,26,10') throw new Error('The provider did not return PNG bytes')
-    if (page.imageSha256 !== await sha256(bytes) || page.mainFileSha256 !== await sha256(source)) throw new Error('Render provenance did not match actual bytes')
-    for (const page of overview.pages) if (page.imageSha256 !== await sha256(decodeImageBase64(page.pngBase64))) throw new Error('Overview provenance did not match')
     workspace.files[path('main.typ')].contents = '= Latest\n'
     const latest = await tools.documentOutline()
     workspace.files[path('main.typ')].contents = '#unknown-function('
@@ -55,7 +52,7 @@ export async function verifyAgentCancellation() {
     activeSourceFilePath: path, resources: {}, files: { [path]: { path, contents: '= Warmup' } } }
   let cancellations = 0
   const compiler = createBrowserCompiler({ onCancel: () => { cancellations++ } })
-  const tools = createTylinaMcpToolService({ rootPath, mainFilePath: path, intelligence: compiler, sha256,
+  const tools = createTylinaMcpToolService({ rootPath, mainFilePath: path, intelligence: compiler,
     loadSnapshot: (request) => createMemoryMcpWorkspaceSnapshot(workspace, request), dispose: () => compiler.dispose() })
   const registry = createTylinaToolRegistry(tools)
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -100,7 +97,6 @@ export async function verifyAgentDocumentImport() {
     rootPath,
     mainFilePath: null,
     intelligence: compiler,
-    sha256,
     pdfOcrRuntimeAssets: createBundledPdfOcrRuntimeAssets(
       new URL('/', location.href)
     ),
@@ -136,27 +132,11 @@ export async function verifyAgentDocumentImport() {
   })
   try {
     const registry = createTylinaToolRegistry(tools)
-    const inspected = await registry.call(TYLINA_MCP_TOOLS.importDocument, {
-      source: 'source.pdf',
-      destination: 'source.md',
-      expectedDestinationSha256: null
-    })
-    const inspectedContent = inspected.structuredContent as {
-      status?: unknown
-      sourceSha256?: unknown
-    } | undefined
-    if (inspectedContent?.status !== 'source-hash-required' ||
-      typeof inspectedContent.sourceSha256 !== 'string') {
-      throw new Error('Document import did not return source metadata')
-    }
     const result = await registry.call(TYLINA_MCP_TOOLS.importDocument, {
       source: 'source.pdf',
-      expectedSourceSha256: inspectedContent.sourceSha256,
-      destination: 'source.md',
-      expectedDestinationSha256: null
+      destination: 'source.md'
     })
     return {
-      inspected: inspectedContent,
       receipt: result.structuredContent,
       markdown: workspace.files[path('source.md')]?.contents
     }
@@ -184,7 +164,6 @@ export async function verifyAgentOpenImageImport() {
     rootPath,
     mainFilePath: null,
     intelligence: compiler,
-    sha256,
     loadSnapshot: (request) => createMemoryMcpWorkspaceSnapshot(workspace, request),
     appControl: {
       async fileCommand(request) {
@@ -221,7 +200,7 @@ export async function verifyAgentOpenImageImport() {
     })
     const search = searched.structuredContent as {
       available: boolean
-      results?: Array<{ id: string; metadataSha256: string }>
+      results?: Array<{ id: string }>
     }
     const candidate = search.results?.[0]
     if (!search.available || !candidate) {
@@ -229,10 +208,8 @@ export async function verifyAgentOpenImageImport() {
     }
     const imported = await registry.call(TYLINA_MCP_TOOLS.importImage, {
       id: candidate.id,
-      expectedMetadataSha256: candidate.metadataSha256,
       licensePolicy: 'public-domain',
-      destination: 'assets/diagram.png',
-      expectedDestinationSha256: null
+      destination: 'assets/diagram.png'
     })
     const resource = workspace.resources[path('assets/diagram.png')]
     if (!resource?.contentsBase64) throw new Error('Browser open-image import did not publish bytes')

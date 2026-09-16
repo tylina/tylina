@@ -1,5 +1,5 @@
 import { sha256 } from './crypto'
-import type { WorkspaceFileTools } from './files'
+import { MAX_WORKSPACE_TEXT_CODE_UNITS, type WorkspaceFileTools } from './files'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
 import { createWorkspacePathChild, createWorkspacePathParent, createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
 import { isCanonicalVirtualWorkspaceRelativePath } from '@tylina/editor-host/virtual-workspace-path'
@@ -156,7 +156,9 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
       return result.sort((a, b) => a.file.localeCompare(b.file))
     },
     async writeText(file, contents, expectedSha256, signal) {
-      if (contents.length > 384 * 1024) throw new Error('Edited source exceeds the text write budget')
+      if (contents.length > MAX_WORKSPACE_TEXT_CODE_UNITS) {
+        throw new Error('Edited source exceeds the text write budget')
+      }
       return applyChanges([{
         file,
         expectedSha256,
@@ -164,7 +166,7 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
       }], signal)
     },
     async writeImport(request, signal) {
-      if (request.contents.length > 384 * 1024) {
+      if (request.contents.length > MAX_WORKSPACE_TEXT_CODE_UNITS) {
         throw new Error('Edited source exceeds the text write budget')
       }
       return applyChanges([

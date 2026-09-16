@@ -36,15 +36,6 @@ describe('Tylina MCP app control', () => {
         paths: ['slides.pdf']
       }
     })
-    const toolRuntime = {
-      request: vi.fn(async () => ({
-        status: 'ready' as const,
-        uvExecutable: '/usr/local/bin/uv',
-        uvSource: 'system' as const,
-        environment: { UV_CACHE_DIR: '/runtime/cache' }
-      })),
-      dispose: vi.fn()
-    }
     const materializeTemplate = vi.fn(async ({ spec, destination }: {
       spec: string
       workspaceRootPath: string
@@ -66,7 +57,6 @@ describe('Tylina MCP app control', () => {
     }))
     const server = createTylinaMcpAppControlServer({
       rendererControl: { request, dispose: vi.fn() },
-      toolRuntime,
       templates: {
         listTemplates: vi.fn(async () => ({
           available: true as const,
@@ -116,13 +106,6 @@ describe('Tylina MCP app control', () => {
         format: 'pdf',
         paths: ['slides.pdf']
       })
-      await expect(client.toolRuntime()).resolves.toEqual({
-        kind: 'tool-runtime',
-        status: 'ready',
-        uvExecutable: '/usr/local/bin/uv',
-        uvSource: 'system',
-        environment: { UV_CACHE_DIR: '/runtime/cache' }
-      })
       await expect(client.listTemplates({ offset: 0, limit: 20 }))
         .resolves.toMatchObject({
           available: true,
@@ -155,7 +138,6 @@ describe('Tylina MCP app control', () => {
         kind: 'export-document',
         destinationPath: join(canonicalRootPath, 'slides.pdf')
       }), expect.any(AbortSignal))
-      expect(toolRuntime.request).toHaveBeenCalledWith({ retry: false })
       expect(materializeTemplate).toHaveBeenCalledWith({
         spec: 'tylina:slides/rich/amber-glass@4.0',
         workspaceRootPath: canonicalRootPath

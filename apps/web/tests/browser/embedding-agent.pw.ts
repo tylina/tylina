@@ -28,11 +28,12 @@ test('the host owns Agent navigation while document tools retain real main and e
   expect(await opens()).toBe(3)
   const call = (name: string, input: unknown = {}) => page.evaluate(async ({ driver, name, input }) =>
     (await import(/* @vite-ignore */ driver)).callTool(0, name, input), { driver, name, input })
-  expect((await call('tylina_workspace_info')).structuredContent.mainFile).toBe('中文 #? %25.typ')
-  await call('tylina_write_file', { file: 'next.typ', contents: '= Host Agent\n\nShared tools.', expectedSha256: null })
-  await call('tylina_set_main_file', { file: 'next.typ' })
-  expect((await call('tylina_validate_document')).structuredContent.valid).toBe(true)
-  await call('tylina_export_document', { format: 'pdf', destination: 'exports/Host.pdf' })
+  const command = (command: string, args: object = {}) => call('tylina', { command, args })
+  expect((await command('workspace.info')).structuredContent.mainFile).toBe('中文 #? %25.typ')
+  await call('write', { file_path: 'next.typ', content: '= Host Agent\n\nShared tools.' })
+  await command('document.setMain', { file: 'next.typ' })
+  expect((await command('document.validate')).structuredContent.valid).toBe(true)
+  await command('document.export', { format: 'pdf', destination: 'exports/Host.pdf' })
   const bytes = await page.evaluate(async (url) => {
     const workspace = await (await import(/* @vite-ignore */ url)).snapshot(0)
     return [...workspace.resources['exports/Host.pdf'].slice(0, 5)]
@@ -42,7 +43,7 @@ test('the host owns Agent navigation while document tools retain real main and e
   await first.getByRole('button', { name: 'Agent', exact: true }).click()
   await expect(first.locator('#web-notice')).toHaveText('The host conversation is unavailable')
   await expect(first.locator('.workspaceAgentDock')).toHaveCount(0)
-  expect((await call('tylina_validate_document')).structuredContent.valid).toBe(true)
+  expect((await command('document.validate')).structuredContent.valid).toBe(true)
   await page.evaluate(async (url) => {
     const api = await import(/* @vite-ignore */ url)
     api.rejectAgentOpen(false)

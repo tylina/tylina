@@ -88,8 +88,7 @@ test('compiles a candidate before asking Tylina to change the main file', async 
         mainFile: 'main.typ'
       })),
       setMainFile,
-      exportDocument: vi.fn(),
-      toolRuntime: vi.fn()
+      exportDocument: vi.fn()
     },
     intelligence: createDocumentIntelligenceService({
       ...sidecarOptions
@@ -212,18 +211,17 @@ test('renders the latest persisted dependency instead of a cached sidecar snapsh
 
     expect(after.valid).toBe(true)
     if (!before.valid || !after.valid) return
-    expect(after.mainFileSha256).toBe(before.mainFileSha256)
-    expect(after.imageSha256).not.toBe(before.imageSha256)
+    expect(after.pngBase64).not.toBe(before.pngBase64)
     const overviewAfter = await service.renderOverview({
       startPage: 1,
       pageCount: 6,
       ppi: 48
     })
     if (!overviewBefore.valid || !overviewAfter.valid) return
-    expect(overviewAfter.pages[0].imageSha256)
-      .not.toBe(overviewBefore.pages[0].imageSha256)
-    expect(overviewAfter.pages[1].imageSha256)
-      .toBe(overviewBefore.pages[1].imageSha256)
+    expect(overviewAfter.pages[0].pngBase64)
+      .not.toBe(overviewBefore.pages[0].pngBase64)
+    expect(overviewAfter.pages[1].pngBase64)
+      .toBe(overviewBefore.pages[1].pngBase64)
   } finally {
     service.dispose()
     await rm(rootPath, { recursive: true, force: true })

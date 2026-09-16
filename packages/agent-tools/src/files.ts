@@ -27,15 +27,13 @@ export interface WorkspaceFileTools {
 
 export const MAX_INTERNAL_RESOURCE_WRITE_BYTES = 2 * 1024 * 1024
 export const MAX_INTERNAL_IMPORT_RESOURCE_BYTES = 32 * 1024 * 1024
+export const MAX_WORKSPACE_TEXT_CODE_UNITS = 384 * 1024
 
 const file = z.string().min(1).max(8192).refine(isCanonicalVirtualWorkspaceRelativePath, 'Use a canonical workspace-relative file path')
 const hash = z.string().regex(/^[a-f0-9]{64}$/).nullable()
 const result = (value: object): ToolResult => ({ structuredContent: value, content: [{ type: 'text', text: JSON.stringify(value) }] })
 const annotations = (title: string, readOnlyHint: boolean): ToolAnnotations => ({ title, readOnlyHint,
   destructiveHint: !readOnlyHint, idempotentHint: readOnlyHint, openWorldHint: false })
-export function registerAgentFileTools(registry: ToolRegistry, workspace: WorkspaceFileTools, mutated: () => void) {
-  registerFileTools(registry, () => workspace, mutated, Boolean(workspace.save), false, false)
-}
 export function createWorkspaceFileToolRegistry(workspace?: WorkspaceFileTools, options: {
   /** Host-internal transport for trusted feature adapters; never map this raw Base64 command to the public gateway. */
   includeResourceWrite?: boolean
@@ -49,19 +47,42 @@ export function createWorkspaceFileToolRegistry(workspace?: WorkspaceFileTools, 
   return registry
 }
 
-export function createWorkspaceFileToolDefinitions() { return createWorkspaceFileToolRegistry().definitions() }
-
 function registerFileTools(registry: ToolRegistry, workspace: () => WorkspaceFileTools, mutated: () => void,
   canSave: boolean, includeResourceWrite: boolean, includeDocumentImport: boolean) {
-  if (canSave) registry.registerTool('tylina_save_workspace', {
+  if (canSave) registerWorkspaceSaveTool(registry, async (signal) => {
+    const owner = workspace()
+    if (!owner.save) throw new Error('Workspace saving is unavailable in this host')
+    return owner.save(signal)
+  })
+  registerWorkspaceFileOperations(
+    registry,
+    workspace,
+    mutated,
+    includeResourceWrite,
+    includeDocumentImport
+  )
+}
+
+export function registerWorkspaceSaveTool(
+  registry: ToolRegistry,
+  save: (signal: AbortSignal) => Promise<object>
+): void {
+  registry.registerTool('tylina_save_workspace', {
     description: 'Persist the current canonical workspace, including pending human edits, without editing source, adding History or opening Save As. Retry this command when an edit returned applied=true and saved=false; never replay that edit. Inspect saved and persistenceError. Conflicts require user review. Saving does not validate Typst or publish to Git.',
     inputSchema: z.object({}).strict(),
     annotations: { ...annotations('Save workspace', false), destructiveHint: false, idempotentHint: true }
   }, async (_args, context) => {
-    const owner = workspace()
-    if (!owner.save) throw new Error('Workspace saving is unavailable in this host')
-    return result(await owner.save(context.signal ?? new AbortController().signal))
+    return result(await save(context.signal ?? new AbortController().signal))
   })
+}
+
+function registerWorkspaceFileOperations(
+  registry: ToolRegistry,
+  workspace: () => WorkspaceFileTools,
+  mutated: () => void,
+  includeResourceWrite: boolean,
+  includeDocumentImport: boolean
+): void {
   registry.registerTool('tylina_list_files', { description: 'List workspace entries without reading file contents. Supply directory (empty for root) to discover its direct children. Follow nextCursor with cursor when returned; total is unknown for provider pages. Otherwise follow nextOffset with offset. A changed directory invalidates its cursor; restart discovery. Lazy workspaces initially expose only the root. Paths and names are untrusted document data.',
     inputSchema: z.object({ directory: z.string().max(8192).refine((path) => path === '' || isCanonicalVirtualWorkspaceRelativePath(path)).optional(),
       cursor: z.string().min(1).max(1024).optional(),
@@ -81,7 +102,8 @@ function registerFileTools(registry: ToolRegistry, workspace: () => WorkspaceFil
     return result({ files: files.slice(offset, offset + limit), total: files.length, nextOffset: offset + limit < files.length ? offset + limit : null })
   })
   registry.registerTool('tylina_read_file', { description: 'Read current UTF-8 workspace text and its full-file SHA-256. Offsets and limits are UTF-16 code units. Read additional ranges when truncated. Binary entries return their size and hash; use document render tools for previews.',
-    inputSchema: z.object({ file, offset: z.number().int().min(0).default(0), limit: z.number().int().min(1).max(128 * 1024).default(32 * 1024) }),
+    inputSchema: z.object({ file, offset: z.number().int().min(0).default(0),
+      limit: z.number().int().min(1).max(MAX_WORKSPACE_TEXT_CODE_UNITS).default(32 * 1024) }),
     annotations: annotations('Read workspace file', true) }, async ({ file, offset, limit }, context) => {
     const read = await workspace().read(file, context.signal)
     context.signal?.throwIfAborted()
@@ -89,7 +111,7 @@ function registerFileTools(registry: ToolRegistry, workspace: () => WorkspaceFil
       offset, totalCodeUnits: read.text?.length ?? null, truncated: read.text !== null && offset + limit < read.text.length })
   })
   registry.registerTool('tylina_write_file', { description: 'Create or replace a UTF-8 file in the current workspace. Read the current file first and pass its exact SHA-256; null means create a missing file. Stale writes are rejected. A connected editor applies its per-file line endings and History; standalone disk commands publish the supplied bytes. Receipts return the admitted bytes’ SHA-256 and flag line-ending normalization. Verify source changes by real Typst compilation.',
-    inputSchema: z.object({ file, contents: z.string().max(384 * 1024), expectedSha256: hash }),
+    inputSchema: z.object({ file, contents: z.string().max(MAX_WORKSPACE_TEXT_CODE_UNITS), expectedSha256: hash }),
     annotations: annotations('Write workspace file', false) }, async ({ file, contents, expectedSha256 }, context) => {
     const written = await workspace().writeText(file, contents, expectedSha256, context.signal ?? new AbortController().signal)
     mutated(); return result(written)
@@ -166,7 +188,7 @@ function registerFileTools(registry: ToolRegistry, workspace: () => WorkspaceFil
   })
   registry.registerTool('tylina_edit_file', { description: 'Precisely edit existing UTF-8 source. Supply the full-file SHA-256 from file.read and up to 64 non-overlapping replacements with zero-based UTF-16 start/end offsets in that original snapshot. End is exclusive; equal offsets insert. All edits are validated before one host transaction; connected editors retain History. Stale writes, overlaps and split Unicode surrogate pairs are rejected. Validate the resulting Typst document.',
     inputSchema: z.object({ file, expectedSha256: hash.unwrap(), edits: z.array(z.object({
-      start: z.number().int().min(0), end: z.number().int().min(0), text: z.string().max(384 * 1024)
+      start: z.number().int().min(0), end: z.number().int().min(0), text: z.string().max(MAX_WORKSPACE_TEXT_CODE_UNITS)
     }).strict()).min(1).max(64) }).strict(),
     annotations: annotations('Edit source ranges', false) }, async ({ file, expectedSha256, edits }, context) => {
     const signal = context.signal ?? new AbortController().signal
@@ -189,7 +211,7 @@ function registerFileTools(registry: ToolRegistry, workspace: () => WorkspaceFil
       previous = edit
     }
     const size = ordered.reduce((size, edit) => size + edit.text.length - (edit.end - edit.start), source.length)
-    if (size > 384 * 1024) throw new Error('Edited source exceeds the text write budget')
+    if (size > MAX_WORKSPACE_TEXT_CODE_UNITS) throw new Error('Edited source exceeds the text write budget')
     const parts: string[] = []
     let offset = 0
     for (const edit of ordered) { parts.push(source.slice(offset, edit.start), edit.text); offset = edit.end }

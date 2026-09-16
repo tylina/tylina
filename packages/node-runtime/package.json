@@ -11,8 +11,6 @@
     "./workspace": "./src/workspace/index.ts",
     "./git": "./src/git/index.ts",
     "./executables": "./src/executables.ts",
-    "./tool-runtime": "./src/tool-runtime.ts",
-    "./uv-installer": "./src/uv-installer.ts",
     "./repository-clone": "./src/git/repository-clone.ts"
   },
   "scripts": {

@@ -21,7 +21,8 @@ test('shared Agent tools inspect real WASM semantics, latest canonical source an
   await append(page, '\nEdits remain available during Agent compilation.\n')
   const result = await running
   expect(result.toolNames.sort()).toEqual(Object.values(toolNames).sort())
-  expect(result.info).toMatchObject({ mainFile: 'main.typ', sourceFileCount: 2, mainFileAvailable: true, skillsRoot: null })
+  expect(result.info).toMatchObject({ mainFile: 'main.typ', sourceFileCount: 2, mainFileAvailable: true })
+  expect(result.info).not.toHaveProperty('skillsRoot')
   expect(result.outline).toMatchObject({ valid: true, scope: 'main-file', headings: [{ title: 'Main', location: { file: 'main.typ' } }] })
   expect(result.targets).toMatchObject({ valid: true, targetCount: 3, sourceFile: '章节 #%/part.typ' })
   expect(result.targets.targets.every((target: { location: { file: string } }) => target.location.file === '章节 #%/part.typ')).toBe(true)
@@ -40,10 +41,6 @@ test('shared Agent import parses binary PDF off-thread and publishes conservativ
     await import(`/@fs/${path}`)
   ).verifyAgentDocumentImport(), fixture)
   expect(result).toMatchObject({
-    inspected: {
-      status: 'source-hash-required',
-      sourceFormat: 'pdf'
-    },
     receipt: {
       status: 'written',
       receipt: { sourceFormat: 'pdf', requiresOcr: false },

@@ -48,14 +48,18 @@ test('embedded file browsing discovers only opened directories and sends explici
   await expect(frame.getByTitle('chapters/part.typ', { exact: true })).toBeVisible()
   expect(await page.evaluate(() => (window as any).reads)).toEqual([])
   expect(await page.evaluate(() => (window as any).saves)).toEqual([])
-  const listed = await page.evaluate(() => (window as any).embedding.callTool('tylina_list_files', { directory: 'chapters/nested' }))
+  const listed = await page.evaluate(() => (window as any).embedding.callTool('list', {
+    path: 'chapters/nested'
+  }))
   expect(listed.isError, JSON.stringify(listed)).not.toBe(true)
   expect(listed.structuredContent.files).toEqual([{ file: 'chapters/nested/note.txt', kind: 'unloaded' }])
-  const read = await page.evaluate(() => (window as any).embedding.callTool('tylina_read_file', { file: 'chapters/nested/note.txt' }))
+  const read = await page.evaluate(() => (window as any).embedding.callTool('read', {
+    file_path: 'chapters/nested/note.txt'
+  }))
   expect(read.isError, JSON.stringify(read)).not.toBe(true)
-  const removed = await page.evaluate((sha256) => (window as any).embedding.callTool('tylina_delete_files', {
-    files: [{ file: 'chapters/nested/note.txt', expectedSha256: sha256 }]
-  }), read.structuredContent.sha256)
+  const removed = await page.evaluate(() => (window as any).embedding.callTool('remove', {
+    file_path: 'chapters/nested/note.txt'
+  }))
   expect(removed.isError, JSON.stringify(removed)).not.toBe(true)
   const saves = await page.evaluate(() => (window as any).saves)
   expect(saves.at(-1).context.removals).toEqual({ removedFiles: ['chapters/nested/note.txt'], removedFolders: [] })

@@ -20,7 +20,6 @@ export interface TemplateInspectionText {
   path: string
   mediaType: 'text/markdown' | 'text/plain' | 'application/toml' | 'text/x-typst'
   bytes: number
-  sha256: string
   content: string
   truncated: boolean
 }
@@ -30,7 +29,6 @@ export interface TemplateInspectionImage {
   url?: string
   mimeType: string
   bytes: number
-  sha256: string
   base64: string
 }
 

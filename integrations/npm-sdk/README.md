@@ -275,9 +275,11 @@ Web assets and native runtime together; older binaries require complete input sn
 
 ## One command interface for Agents and scripts
 
-Grant `tools: true` when creating an editor. `listTools()` advertises one tool, **tylina**.
-Use `{command: 'document.validate'}` or `{command: 'render.page', args: {page: 1}}` directly.
-Use `help` only for an unfamiliar command. Native Agents use their own filesystem and process tools.
+Grant `tools: true` when creating an editor. The browser embedding advertises **tylina** plus the
+familiar `read`, `edit`, `write`, `remove`, and `list` workspace tools. Native MCP advertises only
+**tylina** because native Agents already own filesystem and process tools. Use
+`{command: 'document.validate'}` or `{command: 'render.page', args: {page: 1}}` directly. Use `help`
+only for an unfamiliar command.
 
 ```ts
 import { createTylinaCommandClient } from 'tylina-sdk/client'
@@ -285,7 +287,8 @@ import { createTylinaCommandClient } from 'tylina-sdk/client'
 const tylina = createTylinaCommandClient((name, input, options) => editor.callTool(name, input, options))
 const state = await tylina.query('editor.state')
 const skills = await tylina.query('skill.list')
-const workspace = await tylina.query('workspace.info') // Read Skills using the host and workspace.skillsRoot
+const workspace = await tylina.query('workspace.info')
+const authoring = await tylina.query('skill.read', { path: 'typst-authoring/SKILL.md' })
 await tylina.execute('document.validate')
 const exported = await tylina.execute('document.export', {
   format: 'pdf', destination: 'exports/paper.pdf', overwrite: false,
@@ -293,15 +296,16 @@ const exported = await tylina.execute('document.export', {
 ```
 
 `editor.state` reads the active/main file, view, caret and selection even after focus moves to chat.
-Canonical selections carry exact zero-based UTF-16 offsets and a full-file SHA-256. A Lens selection
-is explicitly a draft: its offsets cannot be used to edit the canonical file. Long selections report
+Canonical selections carry exact zero-based UTF-16 offsets without exposing the host's internal
+file version. A Lens selection is explicitly a draft: its offsets cannot be used to edit the
+canonical file. Long selections report
 truncation. Unavailable or stale mappings are reported instead of guessed from preview text.
 
 The gateway provides editor-specific capabilities, not generic filesystem operations. Native Agents
-read and edit through their harness; the browser Agent host supplies familiar `read`, `edit`, `write`
-and `list` tools. Browser `edit` replaces a unique `oldText` with `newText`; the host performs revision
-checks internally. Models do not supply hashes or offsets. Validate changed source and inspect affected
-pages. `document.export` supports PDF, PNG, SVG and both PPTX modes; PDF/PPTX take a file,
+read and edit through their harness. Browser file tools use the same conventional `file_path`,
+`old_string`, `new_string`, and optional `replace_all` arguments as DSH. The host performs revision
+checks internally; models do not supply hashes or mutation offsets. Validate changed source and inspect
+affected pages. `document.export` supports PDF, PNG, SVG and both PPTX modes; PDF/PPTX take a file,
 while PNG/SVG take a directory.
 
 ### Retry a save without repeating an edit

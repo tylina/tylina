@@ -292,7 +292,11 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
           onInsert={symbolPaletteController.insertSymbol}
         />
       ) : null}
-      <AppSettingsSurface api={editorSettings} agentApi={workspaceAgent} />
+      <AppSettingsSurface
+        api={editorSettings}
+        agentApi={workspaceAgent}
+        workspaceRootPath={activeWorkspaceRootPath}
+      />
       <QuickExportNotice notice={exportController.quickExportNotice} />
       <ImagePasteNotice notice={imagePasteController.notice} />
       <WorkspaceSaveNotice

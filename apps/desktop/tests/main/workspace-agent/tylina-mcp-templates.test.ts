@@ -158,7 +158,6 @@ describe('Tylina MCP templates', () => {
           path: 'main.typ',
           mediaType: 'text/x-typst',
           bytes: 8,
-          sha256: 'abc',
           content: '= Paper\n',
           truncated: false
         }

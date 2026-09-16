@@ -213,7 +213,7 @@ Prompt composer 是第一阶段的核心体验，不是普通的纯文本输入�
 
 - 只创建可移除、可检查的 context attachment，不移动或修改原文件。
 - 显示名称、类型、范围和可用状态。
-- 文件发生变化后，发送前使用正确 revision 或提示用户刷新。
+- 文件发生变化后，由宿主在发送前刷新附件或提示用户；Agent 不处理内部 revision。
 - Agent 不支持该类型时明确解释，不能静默丢弃。
 - 超出范围、缺失或不可访问时保持 prompt 可编辑，并给出可恢复状态。
 
@@ -268,8 +268,8 @@ Skills 可以从以下入口使用：
 Agent 可以根据当前文档推荐 Skill，
 但不能在用户不知情时自动执行修改。
 
-用户自定义、团队共享、在线安装和复杂 Skill dependencies 属于后续能力。
-第一阶段先保证内置 Skills 可发现、可理解、可运行。
+团队共享、在线来源、签名分发和复杂 Skill dependencies 属于后续能力。
+内置 Skills 与本地安装的用户／workspace Skills 共用按需发现和资源读取边界。
 可复用领域能力是 `integrations/tylina-skill/skills` 下的真实 Skill 包；
 顶层包统一命名为 `typst-<domain>`，并包含 `SKILL.md` 与 `agents/openai.yaml`。
 内置 MCP server 在 session 初始化时加载一次唯一的 `typst-authoring` core，
@@ -277,14 +277,44 @@ Agent 可以根据当前文档推荐 Skill，
 content/str 类型边界。普通 prompt 不能重复嵌入完整 core 或其他 Skill 正文。
 界面任务入口不是重复 Skill 包；catalog 用 `<verb>-<object>` id 把入口映射为一个
 领域 Skill 与一个 mode。显式选择领域 Skill 时，prompt 只发送短路由；
-Agent 首次需要该领域时，根据 `workspace.info` 的资源路径，
-通过宿主 Skill loader 或文件工具读取 `SKILL.md`；Web 使用资源 reader，并复用已有上下文。
+Agent 首次需要该领域时，通过 `skill.list` 发现资源，
+再用 `skill.read` 读取 `SKILL.md`；Web 和 Native 使用同一有界命令。
 TypeScript 只保留可序列化 id、target、兼容别名和 UI presentation，
 不能再保存第二份任务正文或依赖表。旧入口名只允许在输入归一化边界存在，
 不能继续出现在 catalog、资源目录或新持久化状态中。
 
-内置 Skills 稳定后，再建设用户与 workspace 两级 Skills 管理，
-覆盖安装、启停、更新、来源与信任检查、配置和失败恢复。
+用户与 workspace 两级 Skills 管理当前接受本地 ZIP；安装状态属于应用资料，
+不进入 canonical workspace、Git、workspace ZIP 或文档 History。
+ZIP 根目录必须包含标准 `SKILL.md`；只额外接受一层共同包装目录。
+Skill identity 与说明直接来自 `SKILL.md` 的标准 YAML frontmatter，
+不能要求 Tylina 专用 manifest，也不能复制一份会漂移的 metadata。
+压缩包、单文件、展开总量、文件数和路径长度都有固定上限；
+重复路径、越界路径和无效 UTF-8 入口在写入前拒绝。
+
+安装或更新必须先显示压缩包文件名、scope、文件清单和 `SKILL.md` 的有界纯文本预览。
+有时限的安装事务 ID 只定位当前进程中已经展示的待提交 ZIP，不是 secret 或内容身份。
+持久化后的不透明 revision 只用于拒绝 stale mutation，不表达内容、真实性或权限。
+这里的“信任”只表示用户审查并允许 Agent 读取当前内容，
+不证明来源真实性或代码安全。
+任何内容变化都会重置信任并停用 Skill；原内容在新审查提交前继续可用。
+撤销信任立即停用；恢复信任必须重新读取持久化 ZIP 并在界面审查当前内容，
+不能由一个直接切换的设置开关完成。
+
+信任只允许当前 Skill 出现在发现结果中并读取其有界文本资源。
+Skill 不能自行取得 network、tool、command 或 workspace 权限；
+实际能力继续由 Agent、MCP、workspace transaction 与宿主授权边界控制。
+Skill 管理不保存 credential 或 secret；需要凭据的 provider 使用既有 Agent／MCP 配置边界。
+Web 使用独立 IndexedDB，Electron 使用原子 registry 与 revision-named ZIP object。
+每个宿主实例第一次载入持久化内容时解析 ZIP 并核对标准入口、路径、预算与 descriptor；
+同 revision 的并发读取共享一次载入；已验证内容使用最多四份、总计 32 MiB 的有界缓存，
+安装、更新和删除会明确替换或清除对应项；
+宿主关闭时丢弃待审事务、在途索引和展开缓存，
+关闭后的旧 API 不能继续读取或修改安装状态。
+
+只有已信任且已启用的 Skill 才进入 `skill.list`；资源路径分别是
+`user/<id>/...` 和 `workspace/<id>/...`，workspace Skill 只对安装时的 workspace identity 可见。
+资源读取仍只返回受支持的有界 UTF-8 文本，归档文件不会被自动执行。
+目录来源、远端更新、跨设备同步、宿主能力兼容提示和损坏恢复 UI 仍是后续工作。
 
 Skills 内容遵守以下边界：
 
@@ -311,12 +341,11 @@ Skills 内容遵守以下边界：
 - 精简的目标是消除重复，不是删除高频正确性边界。
   mutation gate、markup/code/content mode、数学完整性与真实 validation 必须留在 core；
   对反复出现且会生成无效源码的错误，保留最小正反例并用测试防止回退。
-- 新写公式默认使用 MiTeX raw content：行内 ``#mi(`...`)``，行间 ``#mitex(`...`)``；
-  已有文档的已验证 native math 可以保留。只有 Agent 已熟练掌握每个 token 的 Typst 原生写法，
-  并在写入前确信首稿即可通过验证时，才可以新写 `$...$`；公式短或简单本身不是理由。
-  信心不足时必须从一开始使用 MiTeX，不能先试错 native syntax 再回退。
+- 新写公式默认使用原生 Typst `$...$` 数学语法，不能把 LaTeX 反斜杠命令直接写进原生数学；
+  只有用户提供的 LaTeX 需要保留其作者格式，
+  或已有文档本来使用 MiTeX 时，才继续使用 MiTeX。
   禁止用普通文本、字符串、`#raw(...)`、代码样式或 Unicode 上下标与运算符伪装公式；
-  MiTeX 的 backtick 参数是数学渲染输入，不等于可见 raw text。
+  MiTeX 的 backtick 参数是数学渲染输入，不等于可见 raw text。所有公式都必须经过真实编译；
   编译成功只证明语法可接受，公式仍须与来源核对并检查渲染结果。
 - 内置任务入口组合共享 Typst core、目标类型与一种 workflow；
   review 不默认修改，source 修改后做真实 validation，
@@ -328,8 +357,9 @@ Skills 内容遵守以下边界：
   在线 catalog 更新不能静默改变已有工作区的可复现结果。
 - 涉及布局的 Skill 必须完成真实编译和页面图像复核；
   编译成功不能替代 overflow、碰撞、对比度、缺失元素和跨页节奏检查。
-- 安装的 Skill 只能声明所需工具、网络、文件与修改范围；
-  Tylina 根据来源、签名或内容变化重新评估信任，不能把说明文本当成天然安全代码。
+- 安装 Skill 中关于工具、网络、文件或修改范围的文字只是非可信指令，不能授予能力；
+  当前只有内容变化会重置审查状态，压缩包文件名不是来源认证，
+  签名分发仍属于后续能力。
 
 当前内置 catalog 显式区分创作与审阅：
 通用 Typst 创作、数学证明创作和语义表格创建不再由对应的 review/clarify 入口代替。
@@ -356,7 +386,8 @@ Touying、speaker notes、动画或页数假设。它们共享 Typst core 的 wo
 选择、检查和物化真实模板。Agent 只有在模板文件进入当前 workspace、正确 entrypoint
 被选中并完成真实验证后，才能声称已经应用模板。
 
-论文、定理／证明、报告、笔记、作业和试卷另有 Tylina 自有的离线 scenario workspace；
+论文、定理／证明、报告、笔记、作业、试卷和语义表格另有 Tylina 自有的离线
+scenario workspace；
 每项使用显式 `main.typ`，把可复用样式与 authored content 分开，并带真实 Typst 0.15
 编译回归和 Gallery 预览。教育模板从同一 canonical question source 生成 learner 与
 solution variant；source 可见性不能描述成答案保密。自有 scenario 使用独立精确版本、
@@ -389,7 +420,7 @@ Selection、insertion、document 和 blank 只决定目标范围，不能扩大�
 Agent 必须先调用 `tylina_list_templates`，再考虑 Web search、package CLI 或手写样式。
 Catalog metadata 只证明模板存在；
 Agent 选择并 inspect exact `spec` 后，必须调用 `tylina_materialize_template`，
-或在该工具不可用时从 workspace info 返回的受信 resource root 精确复制目录；
+该工具不可用时必须报告边界，不能猜测私有 resource root 或手工转录模板；
 所需文件进入当前 workspace、current main 选择正确且验证成功后，
 Agent 才能声称已经应用模板。
 `assignment` 处理普通课程作业；正式试卷、测验、答案版与地区化练习单进入独立
@@ -397,7 +428,8 @@ Agent 才能声称已经应用模板。
 空 workspace 中的教育任务可以主动用 `exam`、`worksheet` 等词检索 Template Registry，
 也可以通过 `package.list` 搜索非模板组件。
 中文试卷在当前 catalog 返回时把 `ezexam`、`examora` 等中文候选加入 shortlist，
-但仍须 inspect exact spec，不能硬编码版本或凭包名猜 API。
+但 `package.list` 只完成发现；仍须读取返回的固定版本 recipe，
+或按 exact spec 核对官方版本文档，不能硬编码版本或凭包名猜 API。
 国际课程、阿拉伯语或院校专用模板只有在用户语境确实匹配时才能进入 shortlist，
 不能因为搜索结果看起来像试卷就套用其地区规范。
 模板先按语言、作品类型、当前 API、许可证、编译器兼容性、预览和所需能力筛选；
@@ -424,10 +456,10 @@ packaged build 把相同目录作为只读 resources 发布；
 渐进读取需要的 text reference；main 不把整个 reference tree 塞进 prompt。
 顶层 Skill 和常用 workflow 中的 packaged text path 必须能直接作为该工具的 `path`；
 不能依赖 ACP Agent 恰好设置了 `SKILL_DIR` 或 `TYLINA_SKILLS_ROOT`。
-只有执行脚本或复制二进制资源时，才把 workspace info 或 tool runtime 返回的 `skillsRoot`
-解析成 host path；最终 Typst source 不能运行时依赖 packaged Skills root。
+Agent 不取得 packaged Skills host path；二进制模板和资源只通过其 owner 物化到 workspace。
+最终 Typst source 不能运行时依赖 packaged Skills root。
 该工具只读取受信 packaged root 内的 UTF-8 文本，拒绝绝对路径、越界、symlink、
-不支持的扩展名和超过 128 KiB 的单文件，并返回 byte count 与 SHA-256。
+不支持的扩展名和超过 128 KiB 的单文件，并返回 byte count。
 
 main/active document context 是 session 上下文，不是每轮 prompt 模板。
 renderer 只在首次发送，或用户实际更换上下文条目后再次发送 workspace resource link；
@@ -605,16 +637,18 @@ Agent 可以把 Skills 或其它能力暴露为 commands，
 Tylina MCP 的第一阶段提供：
 
 - 获取当前 workspace 与 main file 状态。
-- 返回 packaged Skills 与内置 Slides themes 的只读 host root，
-  让具备文件系统能力的 Agent 可以直接检查稳定资源目录。
-- 编译候选 workspace-relative `.typ` 文件，成功后通过当前 Tylina 窗口切换 main file。
+- 通过 `skill.list` 和 `skill.read` 渐进发现 bundled 与已启用的安装 Skill；
+  不向 Agent 暴露应用安装路径或要求它遍历资源目录。
+- 编译候选 workspace-relative `.typ` 文件；成功后通过当前 Tylina 窗口，
+  把 main file 切换作为独立 WorkspaceEdit；
+  普通 Undo 先恢复原 main，再到达此前的 Agent 多文件事务。
 - 通过既有 Tinymist export pipeline 导出 current main 的 PDF、PNG、SVG、图片型 PPTX
   或实验性可编辑 PPTX；PDF/PPTX 是单文件，PNG/SVG 是多页目录。
 - 从一个 workspace PDF、DOCX、PPTX 或 XLSX 提取 conservative Markdown；
-  无 source hash 的第一次调用只返回 `source-hash-required` metadata，补回精确 hash 后才解析，
-  并用 destination hash 通过 canonical file transaction 发布到 `.md`。
-  OOXML 中由 relationship 明确拥有的图片、图表 part、Office Math XML 片段和 inert embedded object
-  与 Markdown 在同一 source/resource transaction 中发布；中间引用不能进入 canonical source。
+  单次调用固定 source binary snapshot，并通过 create-only canonical file transaction 发布到新的 `.md`。
+  OOXML 中由 relationship 明确拥有的图片、图表根 part 及其可达内部依赖、Office Math XML 片段
+  和 inert embedded object 与 Markdown 在同一 source/resource transaction 中发布；
+  图表按原 package 路径封装为标准 ZIP，中间引用不能进入 canonical source。
   扫描 PDF 默认只返回 `ocr-required`；明确选择随宿主发行的本机 OCR 语言后才识别，
   Agent 不能指定 worker、WASM、模型路径或远端 OCR 服务。
 - 使用真实 Typst/Tinymist compile。
@@ -625,33 +659,32 @@ Tylina MCP 的第一阶段提供：
   每项包含 kind、有界 source preview 与一基 exact location。
 - 在 current main 的成功编译 snapshot 上运行一个不超过 64 KiB 的 Typst code-mode expression；
   复用真实 compiler world、标准库与 document introspector，返回不超过 512 KiB 的 JSON value、
-  main SHA-256 与有界 warnings。local scope 为空，不能把 source binding 隐式注入 expression。
+  main file 与有界 warnings。local scope 为空，不能把 source binding 隐式注入 expression。
 - 从官方 Typst Universe preview index 搜索包括非模板在内的最新 package metadata；
   结果带 exact spec、compiler compatibility、license、provenance，
   并通过 packaged `_shared/packages/skill-map.json` 指向相关领域 Skill 与可选 pinned recipe。
 - 通过 Openverse 固定公开 API 搜索有明确许可政策的图片候选；
-  返回原始落地页、完整归因、许可、受控预览地址和 metadata SHA-256。
-  导入前重新获取并绑定相同 metadata，只下载 Openverse 固定 raster preview proxy，
+  返回原始落地页、完整归因、许可、受控预览地址和尺寸。
+  导入按候选 ID 重新获取当前 metadata、执行当前许可政策并下载固定 raster preview proxy，
+  不依赖隐藏的搜索会话状态，
   通过 canonical resource transaction 写入 workspace；不请求 provider-controlled 原图 URL。
 - 从主进程共享 Template Registry 返回最新 Typst Universe template package
   与内置 Tylina Slides 主题 metadata；支持有界 query、category、discipline、offset 和 limit，
   单次最多返回 50 项，并显式标记上游不可用或单项 metadata 截断。
 - 对列表返回的 exact `spec` 渐进 inspect README 或 `theme.md`、manifest、entry source、
-  bounded file inventory 与 thumbnail；文本返回 byte count、SHA-256 和截断状态，
+  bounded file inventory 与 thumbnail；文本返回 byte count 和截断状态，
   图片使用 MCP image content。
 - 把已 inspect 的 exact `spec` 物化到当前 active workspace；
   只新增缺失文件或跳过相同文件，已有不同文件不覆盖，
   自动使用无冲突的 `themes/` 或 `templates/` 子目录。
-- 按 portable relative path 读取一个受信 packaged Skill UTF-8 text resource；
-  单文件最多 128 KiB，并返回 media type、byte count 与 SHA-256。
-- 通过一个 `tylina_tool_runtime` 返回可复用的 `uv` 绝对路径与隔离环境；
-  优先使用可执行的全局 `uv`，缺失时只启动非阻塞、有超时的 Tylina-managed 后台安装。
+- 按 `skill.list` 返回的 portable path 读取 bundled 或已启用的 user/workspace Skill UTF-8 text resource；
+  单文件最多 128 KiB，并返回 media type 与 byte count。
 - 按需返回页面数量与尺寸摘要；
   摘要只序列化 compiled snapshot 的页号与 point 尺寸，不生成或跨 IPC 传输 SVG。
 - 按一基起始页返回最多连续 8 页的 36–72 PPI PNG overview，
-  同时返回总页数、实际页码、下一起始页和逐页图像哈希。
+  同时返回总页数、实际页码、下一起始页和页面尺寸。
 - 按一基页号与 12–288 PPI 返回单页 PNG，
-  同时返回 main file、页面 point/pixel 尺寸、main file SHA-256 与图像 SHA-256。
+  同时返回 main file、页面 point/pixel 尺寸与实际 PNG。
 
 Inspection 能力只读最新的持久化文件，并在每次调用开始时查询 live current main；
 切换 main 不写 source，导出只写用户指定的 workspace output；
@@ -660,9 +693,9 @@ Inspection 能力只读最新的持久化文件，并在每次调用开始时查
 不能缩小后伪称用户请求的分辨率，也不能把旧页面图像用于修改后的视觉判断。
 Diagnostics 必须来自 Typst/Tinymist 的真实 span，不能从编译错误字符串反向猜文件或范围；
 MCP 返回 workspace-relative file 和一基行列，并明确报告数量截断。
-Outline 只声明 `main-file` scope，并用 main file SHA-256 绑定持久化 snapshot；
+Outline 只声明 `main-file` scope，并从同一次 current main snapshot 返回；
 不能从 preview 删除 heading marker，也不能把未展开的 include 伪装成完整 compiled outline。
-Semantic targets 只声明 `source-file` scope，并同时返回 main/source file SHA-256；
+Semantic targets 只声明 `source-file` scope，并返回 main/source file 身份；
 路径必须由标准 path library 收敛到 scanner 已确认的 workspace `.typ` 文件，
 preview 是不可信文档内容，不能作为 provider identity 或修改授权。
 Templates 工具不维护 Tylina 私有静态目录，也不在 MCP 子进程维护第二份 catalog cache。
@@ -670,28 +703,28 @@ Template Gallery 与 Agent 共用主进程 Template Registry 的五分钟 snapsh
 避免分页、Gallery 与 Agent 各自联网或跨页漂移。
 Package discovery 保留 official index 中的非 template entries，按 tool service 缓存十分钟；
 它不下载单项 package，也不把动态 metadata 写回 bundled Skill catalog。
-List 只读 metadata，不逐项下载 package；inspect 精确 `spec` 时才由 Tinymist
-解析 exact-version package root，并按 include 集合读取所需资源。
+List 只读 metadata，不逐项下载 package；当前没有通用 `package.inspect`。
+已核查 package 可以把固定版本 recipe 放在 bundled Skill resource 中；
+其余候选必须按返回的 exact `spec` 核对官方版本文档，
+无法取得可靠文档时不能声称已经检查 API。
 Package metadata、文档、源码、图片和网络错误都视为不可信输入；
-结果必须有界，且 list、inspect 与 materialize 的 MCP annotation 必须声明 `openWorldHint`。
+结果必须有界，且 list、template inspect 与 materialize 的 MCP annotation 必须声明 `openWorldHint`。
 Links 只表达 provenance 或外部 fallback，不能用 repository HEAD 替代所选 package version。
 Openverse 搜索不改写 query、不自动选择结果，也不把 catalog license 当作已经人工核实；
 默认许可政策只允许 public-domain 或可署名修改的 CC0、PDM、CC BY 与 CC BY-SA。
 搜索结果中的外部 URL 只用于 provenance；
 导入根据固定 UUID 重新访问 Openverse detail 和 preview endpoint，
-拒绝 redirect、敏感内容、许可变化、metadata hash 变化、非 raster bytes、
+拒绝 redirect、敏感内容、不符合当前政策的许可、不完整 metadata、非 raster bytes、
 MIME/扩展名不符和超限响应。
-Skill resource 工具只接受 canonical relative path，使用标准 host path ownership 检查
-限制在 packaged Skills root；它不读取 workspace、package cache 或任意宿主路径，
+Skill resource 工具只接受 `skill.list` 返回的 canonical relative path；
+bundled resource 受 packaged Skills root 限制，
+managed resource 只读取已启用且内容仍匹配审查版本的 Skill。
+它不读取 workspace、package cache 或任意宿主路径，
 也不返回二进制主题资产。`_shared/docs/index.json` 是 Typst 与 Touying 文档镜像的
 稳定 discovery root；领域 Skill 跟随 collection index 读取一个 focused resource，
 不能把完整镜像注入 prompt。
-Tool runtime 不为每个 Python script 注册独立 MCP tool，也不把完整脚本目录注入 prompt。
-Agent 只在所选 Skill 需要脚本时调用它，随后直接执行返回的 `uvExecutable`，
-传入返回的 environment，并使用当前 workspace root 作为 cwd。
-`installing` 时 Agent 应继续使用原生 Tylina 工具；`failed` 不得触发 Agent 自行安装另一个 `uv`。
-Packaged SeaSlides scripts 不能新建第二个 project root，不能取代 Tylina 的真实编译、
-source mapping、main selection、render 或 export pipeline。
+Tylina 不打包 SeaSlides Python runtime；保留的上游资料只提供设计和 authoring 参考。
+Source ingestion、图片、模板、编译、main selection、render 与 export 使用跨 Web/Node 的共享能力。
 Overview 必须在一个 sidecar snapshot 中渲染，限制总像素和编码字节；
 达到文档末尾可以少于请求页数，超预算不能静默降 PPI 或漏页。
 完整工具名、输入、路径、安全与失败契约见 `docs/agents/mcp-tools.md`。

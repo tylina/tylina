@@ -42,11 +42,14 @@ export async function probeRuntime(resume = false, action = 'run') {
       tools: { definitions: () => definitions, async call(name, input, options) {
         toolCalls++
         const result = await editor.callTool(name, input, options)
-        if (action === 'cancel' && name === 'tylina_write_file') controller.abort()
+        if (action === 'cancel' && name === 'write') controller.abort()
         return result
       } }, emit: (event) => events.push(event), async verifyCompletion() {
         validations++
-        const result = await editor.callTool('tylina_validate_document', {})
+        const result = await editor.callTool('tylina', {
+          command: 'document.validate',
+          args: {}
+        })
         return result.structuredContent.valid ? null : JSON.stringify(result.content)
       } })
     if (!resume) {

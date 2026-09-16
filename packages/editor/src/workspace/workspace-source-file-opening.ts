@@ -21,6 +21,7 @@ interface OpenWorkspaceSourceFileOptions {
   editorStateRef: MutableRefObject<EditorState>
   setEditorState: Dispatch<SetStateAction<EditorState>>
   replaceEditorState(state: EditorState, options?: { history: 'admission' }): void
+  switchEditorMainFile?(filePath: string): boolean
   diskWorkspaceRef: MutableRefObject<PersistedWorkspaceRecord | null>
   requestGenerationRef: MutableRefObject<number>
   onBrowsingWorkspaceFileOpened?(workspace: PersistedWorkspaceRecord): void
@@ -35,6 +36,7 @@ export function openWorkspaceSourceFile({
   editorStateRef,
   setEditorState,
   replaceEditorState,
+  switchEditorMainFile,
   diskWorkspaceRef,
   requestGenerationRef,
   onBrowsingWorkspaceFileOpened,
@@ -74,6 +76,9 @@ export function openWorkspaceSourceFile({
       }
       const nextState = switchEditorWorkspaceMainFile(currentState, filePath)
       if (nextState === currentState) return Promise.resolve(false)
+      if (switchEditorMainFile) {
+        return Promise.resolve(switchEditorMainFile(filePath))
+      }
       replaceEditorState(nextState)
       return Promise.resolve(true)
     }

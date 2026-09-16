@@ -17,10 +17,11 @@ without install scripts. Later runs can omit it. The test bundles for `platform:
 Node polyfills, uses a disposable browser origin, and writes its report under `.benchmarks/pi-harness-probe`.
 
 The product Pi provider sends real HTTP/SSE requests to the controlled model fixture, preserving
-reasoning, exact tool IDs, image receipts, usage and the selected effort. It drives four **real**
-embedded Tylina tools: read, SHA-guarded write,
-WASM validation, and page PNG rendering. All 18 shared tool definitions are supplied to Pi with
-sequential execution and `replay: never`. Pi persists the messages and receipts in its own JSONL
+reasoning, exact tool IDs, image receipts, usage and the selected effort. It drives the six public
+browser tools: `tylina`, `read`, `edit`, `write`, `remove` and `list`. The fixture uses `read` and
+`write`, then invokes real WASM validation and page PNG rendering through `tylina`.
+Concurrency revisions stay inside the browser host. Pi receives only these six definitions,
+with sequential execution and `replay: never`. Pi persists the messages and receipts in its own JSONL
 session through an OPFS byte adapter. Reload must preserve the source, transcript, session name and
 `max` effort without any model calls, tool replay or additional session appends. An injected OPFS
 write failure must fault the Harness before a model call. The fixture does not prove live inference
@@ -33,7 +34,7 @@ interrupted tool receipt and complete without replaying the write. A second relo
 that transcript without another model call, tool execution or session append.
 
 The product `openBrowserPiSession` runtime is also exercised directly with the same HTTP fixture,
-the transactional IndexedDB store and all 18 tool definitions. It owns Pi's session, tool execution,
+the transactional IndexedDB store and the six public tools. It owns Pi's session, tool execution,
 model calls, cancellation and final document verification. Reload preserves the transcript, name
 and effort without writes or requests. Cancellation immediately after a real write and an HTTP 503
 after the write both retain the document; explicit continuation runs validation and rendering without
@@ -53,7 +54,7 @@ conversations. The product boundary and remaining acceptance requirements are:
   their original runtime; importing them into Pi is optional and does not gate new Pi conversations.
   Never silently reinterpret an active run or discard existing conversations.
 - Carry the verified interrupted-write recovery into the actual conversation dock, with explicit
-  continuation, cancellation and stale-hash rejection. The isolated probe does not prove that UI.
+  continuation, cancellation and stale-revision rejection. The isolated probe does not prove that UI.
 - Integrate Pi lane events, branches, compaction, effort and provider model identity with the shared
   conversation dock, history and final-compilation verification. Model context and session storage
   compaction are separate concerns.

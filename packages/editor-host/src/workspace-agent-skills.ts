@@ -238,9 +238,9 @@ export function createWorkspaceAgentSkillInstruction(
   const domainResourceInstruction = entrypoint.skill === 'typst-authoring'
     ? 'Tylina session instructions contain the shared document context.'
     : [
-        `Use the bundled ${entrypoint.skill}/SKILL.md if it is not already loaded.`,
-        'Use the host Skill loader or file reader with skillsRoot from workspace.info;',
-        'in a browser use the resource reader. Do not substitute a similarly named host or global Skill.'
+        `Read ${entrypoint.skill}/SKILL.md with the Tylina skill.read command if it is not already loaded.`,
+        'Read only the references that its workflow selects.',
+        'Do not substitute a similarly named host or global Skill.'
       ].join(' ')
   return [
     `Tylina built-in Skill explicitly selected by the user: ${invocation.id}.`,

@@ -216,7 +216,41 @@ export const SKILLS_EN = {
     'Task guidance available from Agent, document selections, and blank lines.',
   'settings.builtInSkillsCount': '{count} included · A Skill never sends automatically.',
   'settings.builtInSkillsHint':
-    'A Skill prepares an editable prompt for the current target. It never sends or changes the document automatically.'
+    'A Skill prepares an editable prompt for the current target. It never sends or changes the document automatically.',
+  'settings.managedSkills': 'Installed Skills',
+  'settings.managedSkillsDescription':
+    'Install reviewed Skill ZIPs for this user profile or the current workspace.',
+  'settings.managedSkillsUnavailable': 'This host does not support installed Skills.',
+  'settings.managedSkillsLoading': 'Loading installed Skills…',
+  'settings.managedSkillsEmpty': 'No additional Skills are installed.',
+  'settings.skillInstallScope': 'Installation scope',
+  'settings.skillScopeUser': 'User',
+  'settings.skillScopeWorkspace': 'Workspace',
+  'settings.skillChooseZip': 'Choose ZIP…',
+  'settings.skillArchiveSize': 'Choose a non-empty Skill ZIP no larger than 8 MB.',
+  'settings.skillReviewTitle': 'Review Skill installation',
+  'settings.skillReviewInstall': 'Install {name}',
+  'settings.skillReviewUpdate': 'Update {name}',
+  'settings.skillReviewTrust': 'Review {name}',
+  'settings.skillArchiveFile': 'Archive file',
+  'settings.skillScope': 'Scope',
+  'settings.skillFiles': '{count} files · {size}',
+  'settings.skillReviewEntrypoint': 'Review SKILL.md instructions',
+  'settings.skillReviewEntrypointTruncated':
+    'Preview truncated at 32 KiB. Inspect the source ZIP before trusting the full content.',
+  'settings.skillTrustWarning':
+    'A Skill provides instructions and files to the Agent. It cannot grant itself network, tool, command, or workspace access; those remain controlled by the host.',
+  'settings.skillInstallDisabled': 'Keep for later review',
+  'settings.skillTrustAndInstall': 'Trust and install',
+  'settings.skillReviewRequired': 'Review required',
+  'settings.skillEnabled': 'Enabled',
+  'settings.skillDisabled': 'Disabled',
+  'settings.skillEnable': 'Enable Skill',
+  'settings.skillReview': 'Review',
+  'settings.skillTrustCurrent': 'Trust this content',
+  'settings.skillRevokeTrust': 'Revoke trust',
+  'settings.skillRemove': 'Remove',
+  'settings.skillRemoveConfirm': 'Remove {name} and its locally stored resources?'
 } as const
 
 export type SkillsTranslationKey = keyof typeof SKILLS_EN
@@ -378,5 +412,38 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'settings.builtInSkills': '内置 Skills',
   'settings.builtInSkillsDescription': '可从 Agent、文档选区和空行使用的任务指导。',
   'settings.builtInSkillsCount': '内置 {count} 项 · Skill 不会自动发送。',
-  'settings.builtInSkillsHint': 'Skill 只为当前目标准备可编辑提示，不会自动发送或修改文档。'
+  'settings.builtInSkillsHint': 'Skill 只为当前目标准备可编辑提示，不会自动发送或修改文档。',
+  'settings.managedSkills': '已安装 Skills',
+  'settings.managedSkillsDescription': '为当前用户资料或当前工作区安装经过审查的 Skill ZIP。',
+  'settings.managedSkillsUnavailable': '当前宿主不支持安装 Skills。',
+  'settings.managedSkillsLoading': '正在载入已安装 Skills…',
+  'settings.managedSkillsEmpty': '尚未安装额外的 Skill。',
+  'settings.skillInstallScope': '安装范围',
+  'settings.skillScopeUser': '用户',
+  'settings.skillScopeWorkspace': '工作区',
+  'settings.skillChooseZip': '选择 ZIP…',
+  'settings.skillArchiveSize': '请选择不超过 8 MB 的非空 Skill ZIP。',
+  'settings.skillReviewTitle': '审查 Skill 安装',
+  'settings.skillReviewInstall': '安装 {name}',
+  'settings.skillReviewUpdate': '更新 {name}',
+  'settings.skillReviewTrust': '审查 {name}',
+  'settings.skillArchiveFile': '压缩包文件',
+  'settings.skillScope': '范围',
+  'settings.skillFiles': '{count} 个文件 · {size}',
+  'settings.skillReviewEntrypoint': '审查 SKILL.md 指令',
+  'settings.skillReviewEntrypointTruncated':
+    '预览在 32 KiB 处截断；信任完整内容前请检查来源 ZIP。',
+  'settings.skillTrustWarning':
+    'Skill 只向 Agent 提供指令和文件，不能自行获得网络、工具、命令或工作区权限；这些权限仍由宿主管理。',
+  'settings.skillInstallDisabled': '保留，稍后再审查',
+  'settings.skillTrustAndInstall': '信任并安装',
+  'settings.skillReviewRequired': '需要审查',
+  'settings.skillEnabled': '已启用',
+  'settings.skillDisabled': '已停用',
+  'settings.skillEnable': '启用 Skill',
+  'settings.skillReview': '审查',
+  'settings.skillTrustCurrent': '信任当前内容',
+  'settings.skillRevokeTrust': '撤销信任',
+  'settings.skillRemove': '移除',
+  'settings.skillRemoveConfirm': '移除 {name} 及其本地资源？'
 }

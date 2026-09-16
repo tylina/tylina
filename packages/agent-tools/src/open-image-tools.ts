@@ -2,6 +2,10 @@ import { encodeBase64 } from '@tylina/editor-host/base64'
 import { createWorkspacePathExtension } from '@tylina/editor-host/workspace-path'
 import { isCanonicalVirtualWorkspaceRelativePath } from '@tylina/editor-host/virtual-workspace-path'
 import type { WorkspaceFileCommandHandler } from '@tylina/editor-host/workspace-file-commands'
+import {
+  toTylinaMcpPublicationReceipt,
+  type TylinaMcpPublicationReceipt
+} from './file-command-gateway'
 
 export const TYLINA_OPEN_IMAGE_LICENSE_POLICIES = [
   'public-domain',
@@ -30,7 +34,6 @@ const MAX_ATTRIBUTION_LENGTH = 4_096
 const REQUEST_TIMEOUT_MS = 15_000
 const SEARCH_CACHE_TTL_MS = 5 * 60 * 1_000
 const MAX_SEARCH_CACHE_ENTRIES = 32
-const SHA256_PATTERN = /^[a-f0-9]{64}$/u
 const UUID_PATTERN = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u
 const RASTER_EXTENSIONS = 'jpg,jpeg,png,webp'
 
@@ -57,7 +60,6 @@ export interface TylinaMcpOpenImageCandidate {
   fileType?: 'jpg' | 'png' | 'webp'
   width?: number
   height?: number
-  metadataSha256: string
   previewUrl: string
 }
 
@@ -91,10 +93,8 @@ export type TylinaMcpOpenImageSearchResult = {
 
 export interface TylinaMcpOpenImageImportRequest {
   id: string
-  expectedMetadataSha256: string
   licensePolicy: TylinaOpenImageLicensePolicy
   destination: string
-  expectedDestinationSha256: string | null
 }
 
 export interface TylinaMcpOpenImageImportResult {
@@ -103,15 +103,13 @@ export interface TylinaMcpOpenImageImportResult {
   sourceUrl: string
   id: string
   destination: string
-  metadataSha256: string
   mimeType: 'image/jpeg' | 'image/png' | 'image/webp'
   bytes: number
-  imageSha256: string
   attribution: string
   sourcePageUrl: string
   license: TylinaMcpOpenImageCandidate['license']
   licenseReviewRequired: true
-  write: Record<string, unknown>
+  write: TylinaMcpPublicationReceipt
 }
 
 export interface TylinaMcpOpenImageToolMethods {
@@ -127,17 +125,20 @@ export interface TylinaMcpOpenImageToolMethods {
 
 export function createTylinaMcpOpenImageToolMethods({
   request = (...args) => fetch(...args),
-  sha256,
   fileCommand
 }: {
   request?: typeof fetch
-  sha256(value: string | Uint8Array<ArrayBuffer>): string | Promise<string>
   fileCommand?: WorkspaceFileCommandHandler
 }): TylinaMcpOpenImageToolMethods {
   const searchCache = new Map<string, {
     expiresAt: number
     result: Extract<TylinaMcpOpenImageSearchResult, { available: true }>
   }>()
+  const pruneExpiredSearches = (timestamp: number): void => {
+    for (const [key, search] of searchCache) {
+      if (search.expiresAt <= timestamp) searchCache.delete(key)
+    }
+  }
   return {
     async searchImages(input, signal) {
       try {
@@ -175,15 +176,14 @@ export function createTylinaMcpOpenImageToolMethods({
         if (Array.isArray(root.warnings) && root.warnings.length > 0) {
           throw new Error('Openverse returned an unstable partially valid search response')
         }
-        const candidates = await Promise.all(root.results.slice(0, input.limit).map(async (value) => {
+        const candidates = root.results.slice(0, input.limit).map((value) => {
           const metadata = normalizeCandidate(value, input.licensePolicy)
           if (!metadata) return null
           return {
             ...metadata,
-            metadataSha256: await sha256(JSON.stringify(metadata)),
             previewUrl: openverseThumbnailUrl(metadata.id)
           }
-        }))
+        })
         signal?.throwIfAborted()
         const results = candidates.filter((value): value is TylinaMcpOpenImageCandidate => value !== null)
         const result = {
@@ -200,12 +200,14 @@ export function createTylinaMcpOpenImageToolMethods({
           omittedCount: candidates.length - results.length,
           results
         } as const
+        pruneExpiredSearches(Date.now())
         if (searchCache.size >= MAX_SEARCH_CACHE_ENTRIES) {
           const oldest = searchCache.keys().next().value
           if (oldest !== undefined) searchCache.delete(oldest)
         }
+        const expiresAt = Date.now() + SEARCH_CACHE_TTL_MS
         searchCache.set(cacheKey, {
-          expiresAt: Date.now() + SEARCH_CACHE_TTL_MS,
+          expiresAt,
           result
         })
         return structuredClone(result)
@@ -227,10 +229,6 @@ export function createTylinaMcpOpenImageToolMethods({
       }
       requireUuid(input.id)
       requireLicensePolicy(input.licensePolicy)
-      requireSha256(input.expectedMetadataSha256, 'metadata')
-      if (input.expectedDestinationSha256 !== null) {
-        requireSha256(input.expectedDestinationSha256, 'destination')
-      }
       if (!isCanonicalVirtualWorkspaceRelativePath(input.destination)) {
         throw new Error('Use a canonical workspace-relative image destination')
       }
@@ -251,17 +249,12 @@ export function createTylinaMcpOpenImageToolMethods({
       if (!metadata || metadata.id !== input.id) {
         throw new Error('Openverse returned invalid metadata for the selected image')
       }
-      const metadataSha256 = await sha256(JSON.stringify(metadata))
-      if (metadataSha256 !== input.expectedMetadataSha256) {
-        throw new Error('The selected image metadata changed. Search again and review its current license and attribution.')
-      }
       const { bytes, mimeType } = await fetchOpenverseRaster(
         request,
         openverseThumbnailUrl(input.id),
         signal
       )
       assertDestinationExtension(input.destination, mimeType)
-      const imageSha256 = await sha256(bytes)
       signal?.throwIfAborted()
       const write = await fileCommand({
         kind: 'file-command',
@@ -269,7 +262,7 @@ export function createTylinaMcpOpenImageToolMethods({
         args: {
           file: input.destination,
           contentsBase64: encodeBase64(bytes),
-          expectedSha256: input.expectedDestinationSha256,
+          expectedSha256: null,
           resourceKind: 'image'
         }
       }, signal)
@@ -279,22 +272,19 @@ export function createTylinaMcpOpenImageToolMethods({
         sourceUrl: OPENVERSE_SOURCE_URL,
         id: input.id,
         destination: input.destination,
-        metadataSha256,
         mimeType,
         bytes: bytes.byteLength,
-        imageSha256,
         attribution: metadata.attribution,
         sourcePageUrl: metadata.sourcePageUrl,
         license: metadata.license,
         licenseReviewRequired: true,
-        write
+        write: toTylinaMcpPublicationReceipt(write)
       }
     }
   }
 }
 
-type CandidateMetadata = Omit<TylinaMcpOpenImageCandidate,
-  'metadataSha256' | 'previewUrl'>
+type CandidateMetadata = Omit<TylinaMcpOpenImageCandidate, 'previewUrl'>
 
 function normalizeCandidate(
   value: unknown,
@@ -546,12 +536,6 @@ function assertDestinationExtension(
 
 function requireUuid(value: string): void {
   if (!UUID_PATTERN.test(value)) throw new Error('The Openverse image id is invalid')
-}
-
-function requireSha256(value: string, owner: string): void {
-  if (!SHA256_PATTERN.test(value)) {
-    throw new Error(`The expected ${owner} SHA-256 is invalid`)
-  }
 }
 
 function externalUrl(value: unknown): string | undefined {

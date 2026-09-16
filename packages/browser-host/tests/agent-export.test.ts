@@ -17,7 +17,11 @@ describe('browser Agent export', () => {
         filePaths: [`${rootPath}/main.typ`]
       }
       const apply = vi.fn(async () => ({ files: [] }))
-      const workspace = { snapshot: () => snapshot, apply }
+      const workspace = {
+        snapshot: () => snapshot,
+        sourceIdentity: () => ({ rootPath, sourceRevision: 1 }),
+        apply
+      }
       const bytes = Uint8Array.from([0x50, 0x4b, 0x03, 0x04])
       const control = vi.fn(async () => ({
         kind: 'export-document' as const,
@@ -77,5 +81,54 @@ describe('browser Agent export', () => {
       ppi: 144
     })).rejects.toThrow('.pptx destination')
     expect(control).not.toHaveBeenCalled()
+  })
+
+  test('rejects an export compiled for an earlier canonical source revision', async () => {
+    const rootPath = '/drafts/export'
+    const snapshot = {
+      rootPath,
+      mainFilePath: `${rootPath}/main.typ`,
+      activeSourceFilePath: `${rootPath}/main.typ`,
+      files: { [`${rootPath}/main.typ`]: { contents: '= Slides' } },
+      resources: {}
+    }
+    let sourceRevision = 1
+    const apply = vi.fn()
+    const workspace = {
+      snapshot: () => snapshot,
+      sourceIdentity: () => ({ rootPath, sourceRevision }),
+      apply
+    }
+    const control = vi.fn(async () => {
+      sourceRevision += 1
+      return {
+        kind: 'export-document' as const,
+        format: 'pdf' as const,
+        paths: [],
+        prepared: {
+          workspaceRootPath: rootPath,
+          mainFilePath: `${rootPath}/main.typ`,
+          format: 'pdf' as const,
+          extension: 'pdf',
+          response: { path: null, data: null },
+          dataBytes: new Uint8Array([1]),
+          destination: null,
+          reveal: false
+        }
+      }
+    })
+
+    await expect(createAgentExport(
+      workspace as never,
+      control as never,
+      new AbortController().signal
+    )({
+      mainFile: 'main.typ',
+      format: 'pdf',
+      destination: 'exports/review.pdf',
+      overwrite: false,
+      ppi: 144
+    })).rejects.toThrow('workspace changed while export was pending')
+    expect(apply).not.toHaveBeenCalled()
   })
 })

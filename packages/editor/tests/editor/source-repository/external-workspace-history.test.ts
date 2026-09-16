@@ -82,6 +82,35 @@ describe('external workspace updates on the shared Monaco history', () => {
     expect(text()).toBe('Original.')
   })
 
+  it('keeps an explicit main-file switch reachable above an external file transaction', async () => {
+    const { runtime, workspace, main } = setup()
+    const nextMain = `${workspace.rootPath}/chapter.typ`
+    runtime.syncWorkspace({
+      ...workspace,
+      files: {
+        [main]: { path: main, contents: 'Original. Typed.' },
+        [nextMain]: { path: nextMain, contents: 'New main.' }
+      }
+    }, { history: 'external' })
+
+    runtime.repository.setMainFilePath(nextMain)
+    expect(runtime.repository.getSnapshot().mainFilePath).toBe(nextMain)
+
+    expect((await runtime.repository.undo(nextMain)).status).toBe('applied')
+    expect(runtime.repository.getSnapshot().mainFilePath).toBe(main)
+    expect(runtime.repository.getSnapshot().files.has(nextMain)).toBe(true)
+
+    expect((await runtime.repository.undo(main)).status).toBe('applied')
+    expect(runtime.repository.getSnapshot().files.has(nextMain)).toBe(false)
+
+    expect((await runtime.repository.redo(main)).status).toBe('applied')
+    expect(runtime.repository.getSnapshot().files.has(nextMain)).toBe(true)
+    expect(runtime.repository.getSnapshot().mainFilePath).toBe(main)
+
+    expect((await runtime.repository.redo(main)).status).toBe('applied')
+    expect(runtime.repository.getSnapshot().mainFilePath).toBe(nextMain)
+  })
+
   it('rejects atomic history when a resource was changed independently after admission', async () => {
     const { runtime, workspace, main, image, text } = setup()
     const files = { [main]: { path: main, contents: 'External.' } }

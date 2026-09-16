@@ -20,7 +20,7 @@ function setup() {
   const prepare = vi.fn(async () => true)
   const apply = vi.fn((result: PersistedWorkspaceOpenResult) => { current = result.workspace })
   const opening = createWorkspaceOpening(() => ({ current: () => current, currentKind: () => 'workspace',
-    prepare, canNavigate: () => true, apply, navigate: () => true }))
+    sourceRevision: () => 0, prepare, canNavigate: () => true, apply, navigate: () => true }))
   links.lifecycle.onOpenWorkspace!((location, load = undefined) => opening.open(load!, location))
   links.lifecycle.onCancelWorkspaceOpen!(opening.invalidate)
   return { links, ipc, finish, prepare, apply, opening }

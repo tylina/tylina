@@ -12,6 +12,14 @@ import {
 import {
   WORKSPACE_AGENT_SKILL_IDS
 } from '@tylina/editor-host/workspace-agent-skills'
+import type {
+  ManagedSkillContentReview,
+  ManagedSkillDescriptor,
+  ManagedSkillInstallReview,
+  ManagedSkillsApi
+} from '@tylina/editor-host/managed-skills'
+import { MAX_MANAGED_SKILL_ARCHIVE_BYTES } from '@tylina/editor-host/managed-skills'
+import { createDeferred } from '../test-support/deferred'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true
@@ -161,30 +169,288 @@ describe('AppSettingsModal', () => {
     expect(container.querySelectorAll('[data-settings-built-in-skill]'))
       .toHaveLength(WORKSPACE_AGENT_SKILL_IDS.length)
   })
+
+  test('reviews a standard Skill archive before installing it', async () => {
+    const review = managedSkillReview()
+    const installed = managedSkillDescriptor({ trusted: true, enabled: true })
+    const managedSkills: ManagedSkillsApi = {
+      list: vi.fn()
+        .mockResolvedValueOnce([])
+        .mockResolvedValue([installed]),
+      review: vi.fn(),
+      prepareArchive: vi.fn(async () => review),
+      commitArchive: vi.fn(async () => installed),
+      setEnabled: vi.fn(),
+      setTrust: vi.fn(),
+      remove: vi.fn()
+    }
+    const { container } = renderSettings({ managedSkills })
+    await act(async () => findButton(container, 'MCP & Skills').click())
+    await vi.waitFor(() => expect(managedSkills.list).toHaveBeenCalledWith({
+      workspaceRootPath: '/workspace/paper'
+    }))
+
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')
+    const file = new File([new Uint8Array([1, 2, 3])], 'lab-policy.zip', {
+      type: 'application/zip'
+    })
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] })
+    await act(async () => input?.dispatchEvent(new Event('change', { bubbles: true })))
+    await vi.waitFor(() => expect(managedSkills.prepareArchive).toHaveBeenCalled())
+    expect(managedSkills.prepareArchive).toHaveBeenCalledWith(expect.objectContaining({
+      scope: 'user',
+      workspaceRootPath: '/workspace/paper',
+      archiveFileName: 'lab-policy.zip',
+      bytes: new Uint8Array([1, 2, 3])
+    }))
+    expect(container.textContent).not.toContain(installed.revision)
+    expect(container.textContent).toContain(
+      'It cannot grant itself network, tool, command, or workspace access'
+    )
+    expect(container.textContent).toContain('references/policy.md')
+    expect(container.textContent).toContain('# Lab Policy')
+
+    await act(async () => findButton(container, 'Trust and install').click())
+    expect(managedSkills.commitArchive).toHaveBeenCalledWith({
+      reviewId: review.reviewId,
+      trust: true
+    })
+    expect(container.querySelector('[data-managed-skill="user/lab-policy"]'))
+      .not.toBeNull()
+    expect(container.textContent).toContain('Enabled')
+  })
+
+  test('rejects an oversized Skill ZIP before reading or sending its bytes', async () => {
+    const managedSkills: ManagedSkillsApi = {
+      list: vi.fn(async () => []),
+      review: vi.fn(),
+      prepareArchive: vi.fn(),
+      commitArchive: vi.fn(),
+      setEnabled: vi.fn(),
+      setTrust: vi.fn(),
+      remove: vi.fn()
+    }
+    const { container } = renderSettings({ managedSkills })
+    await act(async () => findButton(container, 'MCP & Skills').click())
+    const input = container.querySelector<HTMLInputElement>('input[type="file"]')
+    const file = new File([], 'too-large.zip', { type: 'application/zip' })
+    Object.defineProperty(file, 'size', {
+      configurable: true,
+      value: MAX_MANAGED_SKILL_ARCHIVE_BYTES + 1
+    })
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] })
+
+    await act(async () => input?.dispatchEvent(new Event('change', { bubbles: true })))
+
+    expect(managedSkills.prepareArchive).not.toHaveBeenCalled()
+    expect(container.querySelector('[role="alert"]')?.textContent)
+      .toContain('no larger than 8 MB')
+  })
+
+  test('requires an installed Skill content review before restoring trust', async () => {
+    const skill = managedSkillDescriptor({ trusted: false, enabled: false })
+    const review = managedSkillContentReview(skill)
+    const trusted = managedSkillDescriptor({ trusted: true, enabled: false })
+    const managedSkills: ManagedSkillsApi = {
+      list: vi.fn(async () => [skill]),
+      review: vi.fn(async () => review),
+      prepareArchive: vi.fn(),
+      commitArchive: vi.fn(),
+      setEnabled: vi.fn(),
+      setTrust: vi.fn(async () => trusted),
+      remove: vi.fn()
+    }
+    const { container } = renderSettings({ managedSkills })
+    await act(async () => findButton(container, 'MCP & Skills').click())
+    await vi.waitFor(() => expect(container.querySelector(
+      '[data-managed-skill="user/lab-policy"]'
+    )).not.toBeNull())
+
+    await act(async () => findButton(container, 'Review').click())
+    expect(managedSkills.review).toHaveBeenCalledWith({
+      scope: 'user',
+      id: 'lab-policy',
+      workspaceRootPath: null,
+      revision: skill.revision
+    })
+    expect(container.textContent).toContain('# Lab Policy')
+    await act(async () => findButton(container, 'Trust this content').click())
+    expect(managedSkills.setTrust).toHaveBeenCalledWith(expect.objectContaining({
+      revision: skill.revision,
+      trusted: true
+    }))
+  })
+
+  test('refreshes installed Skill state when the host window regains focus', async () => {
+    const enabled = managedSkillDescriptor({ trusted: true, enabled: true })
+    const disabled = managedSkillDescriptor({ trusted: true, enabled: false })
+    const managedSkills: ManagedSkillsApi = {
+      list: vi.fn()
+        .mockResolvedValueOnce([enabled])
+        .mockResolvedValue([disabled]),
+      review: vi.fn(),
+      prepareArchive: vi.fn(),
+      commitArchive: vi.fn(),
+      setEnabled: vi.fn(),
+      setTrust: vi.fn(),
+      remove: vi.fn()
+    }
+    const { container } = renderSettings({ managedSkills })
+    await act(async () => findButton(container, 'MCP & Skills').click())
+    await vi.waitFor(() => expect(container.textContent).toContain('Enabled'))
+
+    await act(async () => window.dispatchEvent(new Event('focus')))
+
+    await vi.waitFor(() => expect(container.textContent).toContain('Disabled'))
+    expect(managedSkills.list).toHaveBeenCalledTimes(2)
+  })
+
+  test('does not let an older focus refresh overwrite a completed Skill mutation', async () => {
+    const enabled = managedSkillDescriptor({ trusted: true, enabled: true })
+    const disabled = managedSkillDescriptor({ trusted: true, enabled: false })
+    const staleRefresh = createDeferred<ManagedSkillDescriptor[]>()
+    const managedSkills: ManagedSkillsApi = {
+      list: vi.fn()
+        .mockResolvedValueOnce([enabled])
+        .mockReturnValueOnce(staleRefresh.promise)
+        .mockResolvedValue([disabled]),
+      review: vi.fn(),
+      prepareArchive: vi.fn(),
+      commitArchive: vi.fn(),
+      setEnabled: vi.fn(async () => disabled),
+      setTrust: vi.fn(),
+      remove: vi.fn()
+    }
+    const { container } = renderSettings({ managedSkills })
+    await act(async () => findButton(container, 'MCP & Skills').click())
+    await vi.waitFor(() => expect(container.textContent).toContain('Enabled'))
+
+    await act(async () => window.dispatchEvent(new Event('focus')))
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-managed-skill="user/lab-policy"] [role="switch"]'
+      )?.click()
+    })
+    await vi.waitFor(() => expect(container.textContent).toContain('Disabled'))
+
+    await act(async () => staleRefresh.resolve([enabled]))
+
+    await vi.waitFor(() => expect(managedSkills.list).toHaveBeenCalledTimes(3))
+    expect(container.textContent).toContain('Disabled')
+    expect(container.querySelector<HTMLButtonElement>(
+      '[data-managed-skill="user/lab-policy"] [role="switch"]'
+    )?.getAttribute('aria-checked')).toBe('false')
+  })
+
+  test('keeps a completed Skill mutation visible when reconciliation fails', async () => {
+    const enabled = managedSkillDescriptor({ trusted: true, enabled: true })
+    const disabled = managedSkillDescriptor({ trusted: true, enabled: false })
+    const managedSkills: ManagedSkillsApi = {
+      list: vi.fn()
+        .mockResolvedValueOnce([enabled])
+        .mockRejectedValueOnce(new Error('registry unavailable')),
+      review: vi.fn(),
+      prepareArchive: vi.fn(),
+      commitArchive: vi.fn(),
+      setEnabled: vi.fn(async () => disabled),
+      setTrust: vi.fn(),
+      remove: vi.fn()
+    }
+    const { container } = renderSettings({ managedSkills })
+    await act(async () => findButton(container, 'MCP & Skills').click())
+    await vi.waitFor(() => expect(container.textContent).toContain('Enabled'))
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-managed-skill="user/lab-policy"] [role="switch"]'
+      )?.click()
+    })
+
+    await vi.waitFor(() => expect(container.textContent).toContain('registry unavailable'))
+    expect(container.textContent).toContain('Disabled')
+    expect(container.querySelector<HTMLButtonElement>(
+      '[data-managed-skill="user/lab-policy"] [role="switch"]'
+    )?.getAttribute('aria-checked')).toBe('false')
+  })
+
+  test('does not apply a completed Skill mutation to a different workspace', async () => {
+    const paper = {
+      ...managedSkillDescriptor({ trusted: true, enabled: true }),
+      scope: 'workspace' as const,
+      id: 'paper-skill',
+      workspaceRootPath: '/workspace/paper'
+    }
+    const disabledPaper = { ...paper, enabled: false }
+    const book = {
+      ...managedSkillDescriptor({ trusted: true, enabled: true }),
+      scope: 'workspace' as const,
+      id: 'book-skill',
+      workspaceRootPath: '/workspace/book'
+    }
+    const mutation = createDeferred<ManagedSkillDescriptor>()
+    const managedSkills: ManagedSkillsApi = {
+      list: vi.fn(async ({ workspaceRootPath }) =>
+        workspaceRootPath === '/workspace/paper' ? [paper] : [book]),
+      review: vi.fn(),
+      prepareArchive: vi.fn(),
+      commitArchive: vi.fn(),
+      setEnabled: vi.fn(() => mutation.promise),
+      setTrust: vi.fn(),
+      remove: vi.fn()
+    }
+    const { container, rerender } = renderSettings({ managedSkills })
+    await act(async () => findButton(container, 'MCP & Skills').click())
+    await vi.waitFor(() => expect(container.textContent).toContain('paper-skill'))
+
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>(
+        '[data-managed-skill$="/paper-skill"] [role="switch"]'
+      )?.click()
+    })
+    expect(managedSkills.setEnabled).toHaveBeenCalledOnce()
+    await act(async () => rerender('/workspace/book'))
+    await vi.waitFor(() => expect(container.textContent).toContain('book-skill'))
+    expect(container.textContent).not.toContain('paper-skill')
+
+    await act(async () => mutation.resolve(disabledPaper))
+
+    await vi.waitFor(() => expect(container.querySelector<HTMLButtonElement>(
+      '[data-managed-skill$="/book-skill"] [role="switch"]'
+    )?.disabled).toBe(false))
+    expect(managedSkills.list).toHaveBeenCalledTimes(2)
+    expect(container.textContent).toContain('book-skill')
+    expect(container.textContent).not.toContain('paper-skill')
+  })
 })
 
 function renderSettings({
   onUpdate = vi.fn(async (_update: AppSettingsUpdate) => undefined),
-  onClose = vi.fn(() => undefined)
+  onClose = vi.fn(() => undefined),
+  managedSkills
 }: {
   onUpdate?: (update: AppSettingsUpdate) => Promise<void>
   onClose?: () => void
+  managedSkills?: ManagedSkillsApi
 } = {}): {
   container: HTMLDivElement
   onUpdate: (update: AppSettingsUpdate) => Promise<void>
+  rerender(workspaceRootPath: string): void
 } {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
   roots.push(root)
-  act(() => root.render(
+  const render = (workspaceRootPath: string) => root.render(
     <AppSettingsModal
       values={values}
+      managedSkills={managedSkills}
+      workspaceRootPath={workspaceRootPath}
       onUpdate={onUpdate}
       onClose={onClose}
     />
-  ))
-  return { container, onUpdate }
+  )
+  act(() => render('/workspace/paper'))
+  return { container, onUpdate, rerender: render }
 }
 
 function findButton(container: HTMLElement, label: string): HTMLButtonElement {
@@ -218,6 +484,53 @@ function setSelectValue(select: HTMLSelectElement | null, value: string): void {
 
 function text(container: HTMLElement): string {
   return container.textContent?.replace(/\s+/g, ' ') ?? ''
+}
+
+function managedSkillDescriptor({
+  trusted,
+  enabled
+}: {
+  trusted: boolean
+  enabled: boolean
+}): ManagedSkillDescriptor {
+  const revision = 'revision-1'
+  return {
+    scope: 'user',
+    id: 'lab-policy',
+    workspaceRootPath: null,
+    description: 'Apply reviewed laboratory writing conventions.',
+    revision,
+    trusted,
+    enabled,
+    fileCount: 2,
+    totalBytes: 4_096
+  }
+}
+
+function managedSkillReview(): ManagedSkillInstallReview {
+  return {
+    scope: 'user',
+    id: 'lab-policy',
+    workspaceRootPath: null,
+    description: 'Apply reviewed laboratory writing conventions.',
+    archiveFileName: 'lab-policy.zip',
+    fileCount: 2,
+    totalBytes: 4_096,
+    reviewId: 'review-1',
+    operation: 'install',
+    files: ['SKILL.md', 'references/policy.md'],
+    entrypointPreview: '---\nname: lab-policy\ndescription: Policy.\n---\n\n# Lab Policy\n',
+    entrypointPreviewTruncated: false
+  }
+}
+
+function managedSkillContentReview(skill: ManagedSkillDescriptor): ManagedSkillContentReview {
+  return {
+    ...skill,
+    files: ['SKILL.md', 'references/policy.md'],
+    entrypointPreview: '---\nname: lab-policy\ndescription: Policy.\n---\n\n# Lab Policy\n',
+    entrypointPreviewTruncated: false
+  }
 }
 
 const values: AppSettingsValues = {

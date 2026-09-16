@@ -26,6 +26,7 @@ const BUNDLED_SCENARIO_IDS = [
   'longform',
   'poster',
   'social-cover',
+  'tables',
   'theorem-proof'
 ] as const
 
@@ -385,6 +386,12 @@ function createScenarioMetadata(
         disciplines: ['design']
       }
     }
+    case 'tables':
+      return {
+        description: 'Semantic data-table workspace',
+        keywords: ['table', 'data'],
+        disciplines: []
+      }
     case 'education':
       return {
         description: 'Education workspace',

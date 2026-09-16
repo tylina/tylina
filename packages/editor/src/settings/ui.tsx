@@ -45,6 +45,8 @@ import {
   type AppAgentSettings
 } from './agent-settings'
 import { BuiltInSkillSettingsItem } from './built-in-skills'
+import { ManagedSkillSettingsItem } from './managed-skills'
+import type { ManagedSkillsApi } from '@tylina/editor-host/managed-skills'
 import {
   McpSettingsItem,
   type AppMcpSettings
@@ -91,6 +93,8 @@ export function AppSettingsModal({
   values,
   agentSettings,
   mcpSettings,
+  managedSkills,
+  workspaceRootPath = '',
   onUpdate,
   onClose
 }: {
@@ -98,6 +102,8 @@ export function AppSettingsModal({
   values: AppSettingsValues
   agentSettings?: AppAgentSettings
   mcpSettings?: AppMcpSettings
+  managedSkills?: ManagedSkillsApi
+  workspaceRootPath?: string
   onUpdate(update: AppSettingsUpdate): Promise<void>
   onClose(): void
 }): JSX.Element {
@@ -283,6 +289,8 @@ export function AppSettingsModal({
                         values={values}
                         agentSettings={agentSettings}
                         mcpSettings={mcpSettings}
+                        managedSkills={managedSkills}
+                        workspaceRootPath={workspaceRootPath}
                         disabled={pendingId !== null}
                         onUpdate={applyUpdate}
                       />
@@ -293,7 +301,11 @@ export function AppSettingsModal({
           </main>
         </div>
 
-        {!visibleItems.some((item) => item.id === 'agent-summary' || item.id === 'mcp-servers') && <footer className="appSettingsFooter">
+        {!visibleItems.some((item) =>
+          item.id === 'agent-summary' ||
+          item.id === 'mcp-servers' ||
+          item.id === 'managed-skills'
+        ) && <footer className="appSettingsFooter">
           <IconCheck size={13} stroke={1.8} aria-hidden="true" />
           <span>{t('settings.savedAutomatically')}</span>
         </footer>}
@@ -307,6 +319,8 @@ function SettingsItem({
   values,
   agentSettings,
   mcpSettings,
+  managedSkills,
+  workspaceRootPath,
   disabled,
   onUpdate
 }: {
@@ -314,6 +328,8 @@ function SettingsItem({
   values: AppSettingsValues
   agentSettings?: AppAgentSettings
   mcpSettings?: AppMcpSettings
+  managedSkills?: ManagedSkillsApi
+  workspaceRootPath: string
   disabled: boolean
   onUpdate(update: AppSettingsUpdate): Promise<void>
 }): JSX.Element {
@@ -325,6 +341,13 @@ function SettingsItem({
   }
   if (id === 'mcp-servers') return <McpSettingsItem settings={mcpSettings} />
   if (id === 'built-in-skills') return <BuiltInSkillSettingsItem />
+  if (id === 'managed-skills') return (
+    <ManagedSkillSettingsItem
+      key={workspaceRootPath}
+      api={managedSkills}
+      workspaceRootPath={workspaceRootPath}
+    />
+  )
   const item = SETTINGS_SEARCH_ITEMS.find((candidate) => candidate.id === id)
   if (!item) return <></>
   const control = createSettingControl({ id, values, disabled, onUpdate, t })
@@ -707,6 +730,7 @@ function getItemIcon(item: SettingsItemId): JSX.Element {
     case 'agent-summary': return <IconRobot {...props} />
     case 'mcp-servers': return <IconBrain {...props} />
     case 'built-in-skills': return <IconSparkles {...props} />
+    case 'managed-skills': return <IconSparkles {...props} />
     case 'compiler-html':
     case 'compiler-a11y-extras': return <IconCode {...props} />
   }

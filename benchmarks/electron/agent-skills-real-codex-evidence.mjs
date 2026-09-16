@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { readFile, readdir } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 
@@ -18,6 +17,17 @@ const DOMAIN_SKILL_RESOURCES = {
   'build-chart': 'typst-charts',
   'build-diagram': 'typst-diagrams',
   'write-pseudocode': 'typst-pseudocode'
+}
+
+const TYLINA_COMMAND_TOOL_NAMES = {
+  'document.validate': 'tylina_validate_document',
+  'render.page': 'tylina_render_page',
+  'render.summary': 'tylina_render_summary',
+  'document.setMain': 'tylina_set_main_file',
+  'template.list': 'tylina_list_templates',
+  'template.inspect': 'tylina_inspect_template',
+  'template.create': 'tylina_materialize_template',
+  'document.export': 'tylina_export_document'
 }
 
 export function assertRealCodexSkillCase({
@@ -50,7 +60,7 @@ export function assertRealCodexSkillCase({
     throw new Error('A current-document component task must retain main.typ and not create another document')
   }
   assertExpectedText(testCase, workspaceSource, response)
-  assertRequiredTools(testCase, toolNames)
+  assertRequiredTools(testCase, toolNames, events)
   assertRetainedMainFileSwitch({
     caseId: testCase.id,
     activeMainFile,
@@ -99,27 +109,29 @@ function assertExpectedText(testCase, workspaceSource, response) {
   }
 }
 
-function assertRequiredTools(testCase, toolNames) {
+function assertRequiredTools(testCase, toolNames, events) {
+  const observed = observedToolNames(toolNames, events)
   if (testCase.mutation === 'required') {
-    assertTool(toolNames, 'tylina_validate_document', testCase.id)
+    assertTool(observed, 'tylina_validate_document', testCase.id)
   }
   if (testCase.requireTemplate) {
     for (const tool of [
       'tylina_list_templates',
       'tylina_inspect_template',
       'tylina_materialize_template'
-    ]) assertTool(toolNames, tool, testCase.id)
-    assertTool(toolNames, 'tylina_set_main_file', testCase.id)
+    ]) assertTool(observed, tool, testCase.id)
+    assertTool(observed, 'tylina_set_main_file', testCase.id)
   }
   if (testCase.requireRender) {
-    assertTool(toolNames, 'tylina_render_page', testCase.id)
+    assertTool(observed, 'tylina_render_page', testCase.id)
   }
 }
 
 function assertToolBoundaries(testCase, toolNames, events) {
+  const observed = observedToolNames(toolNames, events)
   if (
     testCase.allowExport !== true &&
-    toolNames.some((name) => name.includes('tylina_export_document'))
+    observed.some((name) => name.includes('tylina_export_document'))
   ) {
     throw new Error(`${testCase.id} exported an artifact that the user did not request`)
   }
@@ -127,11 +139,7 @@ function assertToolBoundaries(testCase, toolNames, events) {
     throw new Error(`${testCase.id} bypassed Tylina validation with a shell compile`)
   }
   for (const [tool, maximum] of Object.entries(testCase.maxToolCalls ?? {})) {
-    const count = events.filter((event) =>
-      event.type === 'tool-call' &&
-      event.status === 'in_progress' &&
-      event.title?.includes(tool)
-    ).length
+    const count = startedToolNames(events).filter((name) => name.includes(tool)).length
     if (count > maximum) {
       throw new Error(
         `${testCase.id} called ${tool} ${count} times; expected at most ${maximum}`
@@ -141,24 +149,32 @@ function assertToolBoundaries(testCase, toolNames, events) {
 }
 
 function assertRenderEvidence(testCase, events) {
-  const renderResults = readCompletedToolCalls(events)
+  const renderCalls = readCompletedToolCalls(events)
     .filter((call) => call.title.includes('tylina_render_page'))
+  const renderResults = renderCalls
     .map((call) => readStructuredToolResult(call.output))
     .filter(Boolean)
   if (testCase.forbidDuplicateRenderVariants) {
-    const observed = new Set()
-    for (const result of renderResults) {
-      const key = [
-        result.imageSha256 ?? result.mainFileSha256,
-        result.page,
-        result.ppi
-      ].join(':')
-      if (observed.has(key)) {
+    const observed = new Map()
+    for (const call of renderCalls) {
+      const result = readStructuredToolResult(call.output)
+      if (!result) continue
+      const key = [result.page, result.ppi].join(':')
+      const previous = observed.get(key)
+      const changed = previous && events.slice(
+        previous.completedIndex + 1,
+        call.startedIndex
+      ).some((event) =>
+        event.type === 'tool-call' &&
+        event.status === 'completed' &&
+        event.kind === 'edit'
+      )
+      if (previous && !changed) {
         throw new Error(
           `${testCase.id} rendered an unchanged page/PPI variant more than once: ${key}`
         )
       }
-      observed.add(key)
+      observed.set(key, call)
     }
   }
   for (const expected of testCase.expectRenderPixels ?? []) {
@@ -211,33 +227,55 @@ function assertRetainedMainFileSwitch({ caseId, activeMainFile, events, required
 export function readCompletedToolCalls(events) {
   const titles = new Map()
   const commands = new Map()
-  const operationNames = { 'document.validate': 'tylina_validate_document', 'render.page': 'tylina_render_page',
-    'render.summary': 'tylina_render_summary', 'document.setMain': 'tylina_set_main_file',
-    'template.list': 'tylina_list_templates', 'template.inspect': 'tylina_inspect_template',
-    'template.create': 'tylina_materialize_template', 'document.export': 'tylina_export_document' }
+  const started = new Map()
   const calls = []
-  for (const event of events) {
+  for (const [eventIndex, event] of events.entries()) {
     if (event.type !== 'tool-call' || typeof event.toolCallId !== 'string') continue
     if (typeof event.title === 'string') titles.set(event.toolCallId, event.title)
     try {
       const input = JSON.parse(event.details?.input ?? '{}')
       const command = input.command ?? input.arguments?.command
-      if (typeof command === 'string') commands.set(event.toolCallId, operationNames[command] ?? command)
+      if (typeof command === 'string') {
+        commands.set(event.toolCallId, TYLINA_COMMAND_TOOL_NAMES[command] ?? command)
+      }
     } catch { /* Native command text is not JSON. */ }
+    if (event.status === 'in_progress' && !started.has(event.toolCallId)) {
+      started.set(event.toolCallId, eventIndex)
+    }
     if (event.status !== 'completed') continue
     calls.push({
       title: commands.get(event.toolCallId) ?? titles.get(event.toolCallId) ?? event.title ?? '',
-      output: event.details?.output
+      output: event.details?.output,
+      startedIndex: started.get(event.toolCallId) ?? eventIndex,
+      completedIndex: eventIndex
     })
   }
   return calls
 }
 
+function observedToolNames(toolNames, events) {
+  return unique([...toolNames, ...startedToolNames(events)])
+}
+
+function startedToolNames(events) {
+  return events
+    .filter((event) => event.type === 'tool-call' && event.status === 'in_progress')
+    .map((event) => {
+      try {
+        const input = JSON.parse(event.details?.input ?? '{}')
+        const command = input.command ?? input.arguments?.command
+        if (typeof command === 'string') return TYLINA_COMMAND_TOOL_NAMES[command] ?? command
+      } catch { /* Native command text is not JSON. */ }
+      return event.title ?? ''
+    })
+}
+
 export function readStructuredToolResult(output) {
   if (typeof output !== 'string') return null
+  const text = output.split('\n\nImage ·', 1)[0]
   try {
-    const envelope = JSON.parse(output)
-    return envelope?.result?.structuredContent ?? null
+    const envelope = JSON.parse(text)
+    return envelope?.result?.structuredContent ?? envelope
   } catch {
     return null
   }
@@ -258,7 +296,6 @@ export async function snapshotTypstWorkspace(rootPath) {
   for (const path of await collectTypstFiles(rootPath)) {
     const source = await readFile(path, 'utf8')
     files[relative(rootPath, path)] = {
-      sha256: createHash('sha256').update(source).digest('hex'),
       bytes: Buffer.byteLength(source),
       source
     }

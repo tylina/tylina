@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { readToolText } from './fixtures/read-tool-result'
 
 test('a narrow file drawer preserves double-click main selection after opening Source', async ({ page }) => {
   await page.setViewportSize({ width: 500, height: 800 })
@@ -47,15 +48,16 @@ test('a workspace without main supports human Source edits, per-file Undo and li
   await expect(source).toContainText('Notes')
   const call = (command: string, args = {}) => page.evaluate(({ command, args }) =>
     (window as any).editor.callTool('tylina', { command, args }), { command, args })
-  const read = async (file: string) => (await call('file.read', { file })).structuredContent.text
+  const read = async (path: string) => readToolText(await page.evaluate((path) =>
+    (window as any).editor.callTool('read', { file_path: path }), path))
   await source.click({ position: { x: 100, y: 12 } })
   await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
   await page.keyboard.insertText(' Added')
-  await expect.poll(() => read('notes.txt')).toBe('Notes 中文\r\nSecond line. Added')
+  await expect.poll(() => read('notes.txt')).toBe('Notes 中文\nSecond line. Added')
   await page.keyboard.press('ControlOrMeta+Z')
-  await expect.poll(() => read('notes.txt')).toBe('Notes 中文\r\nSecond line.')
+  await expect.poll(() => read('notes.txt')).toBe('Notes 中文\nSecond line.')
   await page.keyboard.press('ControlOrMeta+Shift+Z')
-  await expect.poll(() => read('notes.txt')).toBe('Notes 中文\r\nSecond line. Added')
+  await expect.poll(() => read('notes.txt')).toBe('Notes 中文\nSecond line. Added')
   await page.keyboard.press('ControlOrMeta+A')
   expect((await call('editor.state')).structuredContent).toMatchObject({ mainFile: null, activeFile: 'notes.txt',
     surface: 'source', selectionStatus: 'available', selection: { text: 'Notes 中文\r\nSecond line. Added' } })
@@ -67,13 +69,15 @@ test('a workspace without main supports human Source edits, per-file Undo and li
   await expect.poll(() => read('other.txt')).toBe('Other notes. Two')
   await page.keyboard.press('ControlOrMeta+Z')
   await expect.poll(() => read('other.txt')).toBe('Other notes.')
-  expect(await read('notes.txt')).toBe('Notes 中文\r\nSecond line. Added')
+  expect(await read('notes.txt')).toBe('Notes 中文\nSecond line. Added')
   expect((await call('workspace.save')).structuredContent.saved).toBe(true)
   const saved = await page.evaluate(() => (window as any).editor.getWorkspace())
   expect(saved.mainFile).toBeNull()
   expect(saved.files).toEqual({ 'notes.txt': 'Notes 中文\r\nSecond line. Added', 'other.txt': 'Other notes.' })
   await page.screenshot({ path: '../../.benchmarks/web-mainless-source.png' })
-  expect((await call('file.write', { file: 'main.typ', contents: 'A real document.', expectedSha256: null })).isError).not.toBe(true)
+  expect((await page.evaluate(() => (window as any).editor.callTool('write', { file_path: 'main.typ',
+    content: 'A real document.'
+  }))).isError).not.toBe(true)
   expect((await call('document.setMain', { file: 'main.typ' })).isError).not.toBe(true)
   await expect(frame.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
   await expect(frame.locator('.typst-doc')).toBeVisible()

@@ -38,25 +38,26 @@ export function createAgentTemplateTools(templates: BrowserAgentTemplates, works
         const entrypoint = normalizePortableRelativePath(prepared.entrypoint, 'Template entrypoint')
         if (!prepared.files.some((file) => file.path === entrypoint)) throw new Error('Template entrypoint is missing')
         let size = 0
-        const sources = new Map<string, { file: ImportedFile; hash: string }>()
+        const sources = new Map<string, ImportedFile>()
         for (const file of prepared.files) {
           const path = normalizePortableRelativePath(file.path, 'Template file')
           if (path !== file.path || sources.has(path)) throw new Error('Template contains conflicting file paths')
           size += file.bytes.length
           if (file.bytes.length > MAX_MATERIALIZED_TEMPLATE_FILE_BYTES || size > MAX_MATERIALIZED_TEMPLATE_TOTAL_BYTES) throw new Error('Template exceeds the materialization byte budget')
-          sources.set(path, { file, hash: await sha256(file.bytes as Uint8Array<ArrayBuffer>) })
+          sources.set(path, file)
         }
         const { plan, relocated, avoidedConflicts } = await chooseTemplateMaterializationPlan({
           template: prepared.template, destination: request.destination,
           async planAt(destination) {
             const files = []
-            for (const { file, hash } of sources.values()) {
+            for (const file of sources.values()) {
               signal.throwIfAborted()
               const relative = joinTemplatePath(destination, file.path)
               const path = createWorkspacePathChild({ rootPath, relativePath: relative })
               const current = agentWorkspaceFileBytes(before, path)
               const expectedSha256 = current === null ? null : await sha256(current)
-              let conflict = Boolean(before.folders?.includes(path)) || (current !== null && expectedSha256 !== hash)
+              let conflict = Boolean(before.folders?.includes(path)) ||
+                (current !== null && !sameBytes(current, file.bytes))
               let parent = createWorkspacePathParent(path)
               while (createWorkspacePathRelative({ rootPath, path: parent })) {
                 if (before.files[parent] || before.resources[parent]) conflict = true
@@ -88,6 +89,14 @@ export function createAgentTemplateTools(templates: BrowserAgentTemplates, works
   }
 }
 
+function sameBytes(left: Uint8Array, right: Uint8Array): boolean {
+  if (left.byteLength !== right.byteLength) return false
+  for (let index = 0; index < left.byteLength; index += 1) {
+    if (left[index] !== right[index]) return false
+  }
+  return true
+}
+
 async function inspectBrowserTemplate(templates: BrowserAgentTemplates, request: TemplateInspectionRequest,
   signal: AbortSignal): Promise<TemplateInspectionSuccess> {
   requireInspectionRequest(request)
@@ -96,7 +105,7 @@ async function inspectBrowserTemplate(templates: BrowserAgentTemplates, request:
   const text = async (file: ImportedFile | null, mediaType?: 'application/toml' | 'text/x-typst') => file === null ? null
     : templateInspectionText({ path: file.path, mediaType: mediaType ?? (file.path.endsWith('.typ') ? 'text/x-typst'
       : file.path.endsWith('.md') ? 'text/markdown' : 'text/plain'), bytes: file.bytes.length,
-    sha256: await sha256(file.bytes as Uint8Array<ArrayBuffer>), prefix: file.bytes })
+    prefix: file.bytes })
   if (request.include.includes('documentation')) result.documentation = await text(prepared.documentation)
   if (request.include.includes('manifest')) result.manifest = await text(prepared.manifest, 'application/toml')
   if (request.include.includes('entrypoint')) {
@@ -120,7 +129,12 @@ async function inspectBrowserTemplate(templates: BrowserAgentTemplates, request:
       const mimeType = imageMimeTypeForFileName(url.pathname)
       if (!mimeType || !['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(mimeType)) throw new Error('Unsupported template thumbnail type')
       const bytes = await loadAsset({ url: url.href, maxBytes: MAX_INSPECTION_IMAGE_BYTES, signal, redirect: 'error' })
-      result.thumbnail = { url: url.href, mimeType, bytes: bytes.length, sha256: await sha256(bytes), base64: encodeBase64(bytes) }
+      result.thumbnail = {
+        url: url.href,
+        mimeType,
+        bytes: bytes.length,
+        base64: encodeBase64(bytes)
+      }
     }
   }
   signal.throwIfAborted()

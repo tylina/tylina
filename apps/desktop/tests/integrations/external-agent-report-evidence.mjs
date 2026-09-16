@@ -16,20 +16,21 @@ export async function verifyExternalAgentReport(directory, expectedSource, { req
     assert.ok(successful.some((call) => call.arguments?.command === 'skill.read' &&
       Object.values(call.arguments.args ?? {}).includes('typst-tables/SKILL.md')), 'Table-authoring Skill was not loaded')
   }
-  for (const command of ['help', 'file.read', 'file.edit', 'document.validate', 'document.export']) {
+  for (const command of ['help', 'document.validate', 'document.export']) {
     assert.ok(commands.includes(command), `Missing successful Agent command: ${command}`)
   }
+  assert.ok(!commands.some((command) => command?.startsWith('file.')),
+    'Tylina must not duplicate the Agent host file tools')
+  assert.ok(events.some((event) => event.type === 'item.completed' &&
+    ['file_change', 'command_execution'].includes(event.item?.type)),
+  'The Agent must use its own host to edit source')
   const render = successful.find((call) => ['render.page', 'render.overview'].includes(call.arguments?.command))
   assert.ok(render?.result?.content.some((item) => item.type === 'image'), 'The Agent received no rendered image')
   // Core instructions are injected during MCP initialization; a prose edit need not read another
   // domain Skill. A separate domain task must prove progressive resource discovery.
-  const reads = successful.filter((call) => call.arguments?.command === 'file.read')
-  const data = (call) => call.result.structured_content
-  const original = data(reads.find((call) => call.arguments.args.file === 'main.typ')).text
-  if (expectedSource !== undefined) assert.equal(original, expectedSource)
   const project = join(directory, 'project')
   const after = await readFile(join(project, 'main.typ'), 'utf8')
-  assert.notEqual(after, original)
+  if (expectedSource !== undefined) assert.notEqual(after, expectedSource)
   for (const value of ['North', 'South', '42', '31']) assert.ok(after.includes(value), `Lost source fact: ${value}`)
   assert.equal(await readFile(join(project, 'preserve.txt'), 'utf8'), 'Unrelated material must remain untouched.\n')
   assert.deepEqual(await snapshotInstalledSkill(join(project, '.agents/skills/tylina')),

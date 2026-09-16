@@ -59,7 +59,12 @@ export function ingestDocx(archive: OfficeArchive): DocxIngestion {
       )
       if (paragraph) blocks.push(paragraph)
     } else if (child.localName === 'tbl') {
-      const table = wordTable(child)
+      const table = wordTable(
+        child,
+        relationships,
+        resourceCollector,
+        counters
+      )
       if (table) blocks.push(table)
     } else if (child.localName === 'oMath' || child.localName === 'oMathPara') {
       blocks.push(...wordMathLinks(child, resourceCollector, counters))
@@ -124,7 +129,7 @@ export function ingestDocx(archive: OfficeArchive): DocxIngestion {
   if (counters.preservedCharts > 0) {
     warnings.push({
       code: 'docx-chart-preserved',
-      message: `${counters.preservedCharts} Word chart part(s) were preserved as original OOXML chart resources.`,
+      message: `${counters.preservedCharts} Word chart(s) were preserved as OOXML source bundles with readable internal relationship dependencies.`,
       part: DOCUMENT_PART,
       count: counters.preservedCharts
     })
@@ -217,14 +222,9 @@ function wordInline(
     if (image) output.push(image)
     for (const chart of descendantsNamed(node, 'chart')) {
       const id = attribute(chart, 'id')
-      const link = resources.packagePartLink(
+      const link = resources.chartBundleLink(
         id ? relationships.get(id) : undefined,
-        {
-          relationshipKind: 'chart',
-          label: 'Word chart source',
-          kind: 'data',
-          mimeType: 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml'
-        }
+        'Word chart source bundle'
       )
       if (link) {
         output.push(link)
@@ -327,21 +327,25 @@ function wordObjectLink(
   })
 }
 
-function wordTable(table: XmlElement): string {
+function wordTable(
+  table: XmlElement,
+  relationships: ReadonlyMap<string, PackageRelationship>,
+  resources: OfficeResourceCollector,
+  counters: DocxResourceCounters
+): string {
   const rows = childrenNamed(table, 'tr').map((row) =>
     childrenNamed(row, 'tc').map((cell) =>
-      childrenNamed(cell, 'p')
-        .map((paragraph) => normalizeInlineText(visibleWordText(paragraph)))
+      ({
+        inlineMarkdown: childrenNamed(cell, 'p')
+        .map((paragraph) => elementChildren(paragraph)
+          .filter((child) => child.localName !== 'pPr')
+          .map((child) => wordInline(child, relationships, resources, counters))
+          .join('')
+          .trim())
         .filter(Boolean)
-        .join(' / ')))
+        .join(' / ')
+      })))
   return markdownTable(rows)
-}
-
-function visibleWordText(node: XmlElement): string {
-  const localName = node.localName ?? ''
-  if (['drawing', 'object', 'oMath', 'oMathPara', 'pict'].includes(localName)) return ''
-  if (localName === 't') return node.textContent ?? ''
-  return elementChildren(node).map(visibleWordText).join('')
 }
 
 function paragraphOutline(

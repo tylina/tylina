@@ -8,7 +8,7 @@ for (const slides of [false, true]) test(`Aurora Agent edit reveals its actual f
   test.setTimeout(180_000)
   const observations = await observeDocumentNavigation(page, 700, ['sourceRangeToRenderedSelectionBoxes'], 400)
   const api = await startAgentApi((round) => round === 0
-    ? { tool: { name: 'edit', arguments: JSON.stringify({ path: 'demo.typ', oldText: 'Thank You', newText: 'See You' }) } }
+    ? { tool: { name: 'edit', arguments: JSON.stringify({ file_path: 'demo.typ', old_string: 'Thank You', new_string: 'See You' }) } }
     : { text: 'The ending slide was updated.' })
   try {
     await page.addInitScript(() => {
@@ -65,8 +65,8 @@ for (const harness of ['ai-sdk', 'pi'] as const) test(`${harness} file edits lin
   test.setTimeout(120_000)
   const api = await startAgentApi((round) => {
     const calls = [
-      { name: 'edit', arguments: JSON.stringify({ path: 'Review.typ', oldText: 'Original sentence.', newText: 'First edit.' }) },
-      { name: 'edit', arguments: JSON.stringify({ path: 'Review.typ', oldText: 'First edit.', newText: 'Second edit.' }) }
+      { name: 'edit', arguments: JSON.stringify({ file_path: 'Review.typ', old_string: 'Original sentence.', new_string: 'First edit.' }) },
+      { name: 'edit', arguments: JSON.stringify({ file_path: 'Review.typ', old_string: 'First edit.', new_string: 'Second edit.' }) }
     ]
     return round < calls.length ? { tool: calls[round] } : { text: 'Both edits are complete.' }
   })
@@ -119,9 +119,9 @@ for (const harness of ['ai-sdk', 'pi'] as const) test(`${harness} file edits lin
 for (const typing of [false, true]) test(`Cherry card ${typing ? 'typing animation' : 'visual History'} preserves nested content`, async ({ page }, info) => {
   test.setTimeout(120_000)
   const api = await startAgentApi((round) => round === 0
-    ? { tool: { name: 'edit', arguments: JSON.stringify({ path: 'demo.typ',
-      oldText: typing ? 'brief bloom of cherry blossoms.' : 'under blooming sakura trees',
-      newText: typing ? 'brief bloom of cherry blossoms, and the impermanence it honours.' : 'beneath the blooming trees' }) } }
+    ? { tool: { name: 'edit', arguments: JSON.stringify({ file_path: 'demo.typ',
+      old_string: typing ? 'brief bloom of cherry blossoms.' : 'under blooming sakura trees',
+      new_string: typing ? 'brief bloom of cherry blossoms, and the impermanence it honours.' : 'beneath the blooming trees' }) } }
     : { text: 'The card wording was updated.' })
   try {
     await page.addInitScript(() => {
@@ -181,7 +181,7 @@ for (const slides of [false, true]) test(`independent paragraph edits animate ac
   const after = before.replace('its old ending', 'a longer, carefully revised ending')
     .replace('another old ending', 'its own independently revised ending')
   const api = await startAgentApi((round) => round === 0
-    ? { tool: { name: 'edit', arguments: JSON.stringify({ path: 'Paragraphs.typ', oldText: before, newText: after }) } }
+    ? { tool: { name: 'edit', arguments: JSON.stringify({ file_path: 'Paragraphs.typ', old_string: before, new_string: after }) } }
     : { text: 'Both paragraphs were revised.' })
   try {
     await page.addInitScript(() => {

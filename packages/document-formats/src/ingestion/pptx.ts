@@ -90,14 +90,9 @@ export function ingestPptx(archive: OfficeArchive): PptxIngestion {
     }
     for (const chart of descendantsNamed(slide, 'chart')) {
       const relationshipId = attribute(chart, 'id')
-      const link = resourceCollector.packagePartLink(
+      const link = resourceCollector.chartBundleLink(
         relationshipId ? relationshipsForSlide.get(relationshipId) : undefined,
-        {
-          relationshipKind: 'chart',
-          label: 'PowerPoint chart source',
-          kind: 'data',
-          mimeType: 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml'
-        }
+        'PowerPoint chart source bundle'
       )
       if (link) {
         blocks.push(link)
@@ -169,7 +164,7 @@ export function ingestPptx(archive: OfficeArchive): PptxIngestion {
   if (preservedCharts > 0) {
     warnings.push({
       code: 'pptx-chart-preserved',
-      message: `${preservedCharts} PowerPoint chart part(s) were preserved as original OOXML chart resources.`,
+      message: `${preservedCharts} PowerPoint chart(s) were preserved as OOXML source bundles with readable internal relationship dependencies.`,
       count: preservedCharts
     })
   }

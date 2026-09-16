@@ -84,16 +84,21 @@ temporary Lens and tool drafts retain their local history until committed.
 performs a host disk save. These capabilities are optional.
 
 Enable `tools: true` at initialization to let your application's Agent use
-`editor.listTools()` and `editor.callTool(name, input, { signal })`. These are
-the same single `tylina` command tool used by Tylina's Agent. Call it with
-`{ command: 'help', args: {} }` to discover available commands, then load only the
-Skills and resources needed for the task. Read `file.read` before writing and pass
-its exact `sha256` as `expectedSha256` to `file.edit` or `file.write`;
-use `null` only to create a missing file.
-Reads include current unsaved source, stale writes fail, and changes enter the
-normal editor history. After edits, call `document.validate` and inspect
-its result before claiming success. Cancellation waits for the operation to
-settle; the iframe cancels outstanding calls when its workspace closes.
+`editor.listTools()` and `editor.callTool(name, input, { signal })`. The public
+tool set contains the single `tylina` document command plus familiar
+`read`, `edit`, `write`, `remove`, and `list` workspace tools. Call `tylina`
+with `{ command: 'help', args: {} }` to discover document commands, then load
+only the Skills and resources needed for the task. File concurrency versions
+remain inside the host; an Agent never passes a hash. Reads include current
+unsaved source, stale writes fail, and changes enter normal editor history.
+The file tools use conventional `file_path`, `old_string`, `new_string`, and
+optional `replace_all` arguments. Text reads use one-based line `offset` values,
+line-count `limit` values, and numbered output; continue from the offset shown
+when more lines remain.
+After edits, call `document.validate` through `tylina` and inspect its result
+before claiming success. Unlisted internal tools cannot be invoked by guessing
+their names. Cancellation waits for the actual operation to settle; the iframe
+cancels outstanding calls when its workspace closes.
 
 If your platform already has a conversation UI, provide `onOpenAgent()` to own
 the Agent entry point. The document icon, Display/Tools menus and Agent shortcut

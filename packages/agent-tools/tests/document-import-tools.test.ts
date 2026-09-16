@@ -4,8 +4,6 @@ import { createTylinaMcpDocumentImportTool } from '@tylina/agent-tools/document-
 import type { TylinaMcpWorkspaceSnapshot } from '@tylina/agent-tools/ports'
 import type { SourceIngestionResource } from '@tylina/document-formats/ingestion'
 
-const sourceSha256 = 'a'.repeat(64)
-
 function setup(result: {
   markdown: string
   requiresOcr?: boolean
@@ -16,7 +14,6 @@ function setup(result: {
   const snapshot: TylinaMcpWorkspaceSnapshot = {
     workspace: null,
     mainFileRelativePath: null,
-    mainFileSha256: null,
     sourceFileCount: 0,
     resourceFileCount: 1,
     materializedResource: { path: sourcePath, bytes }
@@ -32,7 +29,6 @@ function setup(result: {
       sourceName: 'source.pdf',
       sourceFormat: 'pdf' as const,
       sourceBytes: bytes.byteLength,
-      sourceSha256,
       pageCount: 1,
       textCharacters: result.markdown.length,
       resourceCount: result.resources?.length ?? 0,
@@ -52,7 +48,6 @@ function setup(result: {
   const importDocument = createTylinaMcpDocumentImportTool({
     rootPath: '/workspace',
     loadSnapshot,
-    sha256: async () => sourceSha256,
     ingest,
     fileCommand,
     pdfOcrRuntimeAssets: {
@@ -71,19 +66,19 @@ test('imports one exact binary snapshot through the canonical text transaction',
   })
   const signal = new AbortController().signal
 
-  await expect(importDocument({
+  const imported = await importDocument({
     source: 'source.pdf',
-    expectedSourceSha256: sourceSha256,
     destination: 'notes/source.md',
-    expectedDestinationSha256: null,
     allowIncomplete: false
-  }, signal)).resolves.toMatchObject({
+  }, signal)
+  expect(imported).toMatchObject({
     status: 'written',
     source: 'source.pdf',
     destination: 'notes/source.md',
-    receipt: { sourceSha256, requiresOcr: false },
+    receipt: { requiresOcr: false },
     write: { applied: true, saved: true }
   })
+  expect(imported.write).toEqual({ applied: true, saved: true })
   expect(loadSnapshot).toHaveBeenCalledWith({
     rootPath: '/workspace',
     mainFilePath: null,
@@ -106,28 +101,6 @@ test('imports one exact binary snapshot through the canonical text transaction',
   }, signal)
 })
 
-test('returns captured binary metadata without parsing or writing when the source hash is omitted', async () => {
-  const { importDocument, ingest, fileCommand } = setup({
-    markdown: '# Imported\n'
-  })
-
-  await expect(importDocument({
-    source: 'source.pdf',
-    destination: 'notes/source.md',
-    expectedDestinationSha256: null,
-    allowIncomplete: false
-  })).resolves.toEqual({
-    status: 'source-hash-required',
-    source: 'source.pdf',
-    destination: 'notes/source.md',
-    sourceFormat: 'pdf',
-    sourceBytes: 3,
-    sourceSha256
-  })
-  expect(ingest).not.toHaveBeenCalled()
-  expect(fileCommand).not.toHaveBeenCalled()
-})
-
 test('publishes imported Markdown and package resources in one internal transaction', async () => {
   const image = Uint8Array.from([0x89, 0x50, 0x4e, 0x47])
   const { importDocument, fileCommand } = setup({
@@ -145,9 +118,7 @@ test('publishes imported Markdown and package resources in one internal transact
 
   await expect(importDocument({
     source: 'source.pdf',
-    expectedSourceSha256: sourceSha256,
     destination: 'notes/source.md',
-    expectedDestinationSha256: null,
     allowIncomplete: false
   })).resolves.toMatchObject({
     status: 'written',
@@ -174,7 +145,83 @@ test('publishes imported Markdown and package resources in one internal transact
   })
 })
 
-test('keeps source metadata preflight independent from writer and OCR runtime availability', async () => {
+test('rejects invalid ingestion resources before the publication transaction', async () => {
+  const { importDocument, fileCommand } = setup({
+    markdown: '[](tylina-import-resource://resource-1)\n',
+    resources: [{
+      id: 'resource-1',
+      reference: 'tylina-import-resource://resource-1',
+      sourcePart: 'word/embeddings/empty.bin',
+      suggestedName: 'empty.bin',
+      mimeType: 'application/octet-stream',
+      kind: 'other',
+      bytes: new Uint8Array()
+    }]
+  })
+
+  await expect(importDocument({
+    source: 'source.pdf',
+    destination: 'notes/source.md',
+    allowIncomplete: false
+  })).rejects.toThrow('empty or invalid resource')
+  expect(fileCommand).not.toHaveBeenCalled()
+})
+
+test('replaces prefix-sharing resource references without corrupting later ids', async () => {
+  const resources = Array.from({ length: 10 }, (_, index): SourceIngestionResource => {
+    const id = `resource-${index + 1}`
+    return {
+      id,
+      reference: `tylina-import-resource://${id}`,
+      sourcePart: `word/media/image-${index + 1}.png`,
+      suggestedName: `image-${index + 1}.png`,
+      mimeType: 'image/png',
+      kind: 'image',
+      bytes: Uint8Array.of(index + 1)
+    }
+  })
+  const { importDocument, fileCommand } = setup({
+    markdown: resources.map((resource) => `![](${resource.reference})`).join('\n'),
+    resources
+  })
+
+  await importDocument({
+    source: 'source.pdf',
+    destination: 'notes/source.md',
+    allowIncomplete: false
+  })
+
+  const command = (fileCommand.mock.calls as unknown[][])[0]?.[0] as {
+    args: { contents: string; resources: unknown[] }
+  }
+  expect(command.args.contents).not.toContain('tylina-import-resource:')
+  expect(command.args.contents).not.toMatch(/\.png0\)/u)
+  expect(command.args.resources).toHaveLength(10)
+})
+
+test('rejects orphaned resources instead of publishing unused files', async () => {
+  const { importDocument, fileCommand } = setup({
+    markdown: '# Imported\n',
+    resources: [{
+      id: 'resource-1',
+      reference: 'tylina-import-resource://resource-1',
+      sourcePart: 'word/media/image.png',
+      suggestedName: 'image.png',
+      mimeType: 'image/png',
+      kind: 'image',
+      bytes: Uint8Array.of(1)
+    }]
+  })
+
+  await expect(importDocument({
+    source: 'source.pdf',
+    destination: 'notes/source.md',
+    allowIncomplete: false
+  })).rejects.toThrow('unreferenced resource')
+  expect(fileCommand).not.toHaveBeenCalled()
+})
+
+test('requires a publisher before parsing a captured source', async () => {
   const sourcePath = '/workspace/source.pdf'
   const bytes = new Uint8Array([1, 2, 3])
   const importDocument = createTylinaMcpDocumentImportTool({
@@ -182,29 +229,15 @@ test('keeps source metadata preflight independent from writer and OCR runtime av
     loadSnapshot: async () => ({
       workspace: null,
       mainFileRelativePath: null,
-      mainFileSha256: null,
       sourceFileCount: 0,
       resourceFileCount: 1,
       materializedResource: { path: sourcePath, bytes }
-    }),
-    sha256: async () => sourceSha256
+    })
   })
 
   await expect(importDocument({
     source: 'source.pdf',
     destination: 'source.md',
-    expectedDestinationSha256: null,
-    allowIncomplete: false,
-    ocr: { languages: ['eng'] }
-  })).resolves.toMatchObject({
-    status: 'source-hash-required',
-    sourceSha256
-  })
-  await expect(importDocument({
-    source: 'source.pdf',
-    expectedSourceSha256: sourceSha256,
-    destination: 'source.md',
-    expectedDestinationSha256: null,
     allowIncomplete: false
   })).rejects.toThrow('cannot publish workspace files')
 })
@@ -217,9 +250,7 @@ test('does not publish an incomplete scan until the caller explicitly chooses a 
 
   await expect(importDocument({
     source: 'source.pdf',
-    expectedSourceSha256: sourceSha256,
     destination: 'source.md',
-    expectedDestinationSha256: null,
     allowIncomplete: false
   })).resolves.toMatchObject({
     status: 'ocr-required',
@@ -228,13 +259,11 @@ test('does not publish an incomplete scan until the caller explicitly chooses a 
   expect(fileCommand).not.toHaveBeenCalled()
 })
 
-test('binds OCR assets internally and rejects stale source bytes before parsing', async () => {
+test('binds OCR assets internally and verifies the ingestion worker receipt', async () => {
   const { importDocument, ingest, fileCommand } = setup({ markdown: 'Recognized\n' })
   await importDocument({
     source: 'source.pdf',
-    expectedSourceSha256: sourceSha256,
     destination: 'source.md',
-    expectedDestinationSha256: null,
     allowIncomplete: false,
     ocr: { languages: ['eng', 'chi_sim'], maxPages: 4, rasterPpi: 144 }
   })
@@ -248,13 +277,26 @@ test('binds OCR assets internally and rejects stale source bytes before parsing'
     }
   }))
 
+  ingest.mockResolvedValueOnce({
+    markdown: 'Changed\n',
+    resources: [],
+    warnings: [],
+    receipt: {
+      sourceName: 'source.pdf',
+      sourceFormat: 'pdf',
+      sourceBytes: 4,
+      pageCount: 1,
+      textCharacters: 8,
+      resourceCount: 0,
+      resourceBytes: 0,
+      requiresOcr: false
+    }
+  })
   await expect(importDocument({
     source: 'source.pdf',
-    expectedSourceSha256: 'c'.repeat(64),
-    destination: 'source.md',
-    expectedDestinationSha256: null,
+    destination: 'changed.md',
     allowIncomplete: false
-  })).rejects.toThrow('changed')
+  })).rejects.toThrow('receipt does not match')
   expect(fileCommand).toHaveBeenCalledTimes(1)
 })
 
@@ -271,7 +313,6 @@ test('does not publish an ingestion result after cancellation', async () => {
         sourceName: 'source.pdf',
         sourceFormat: 'pdf' as const,
         sourceBytes: 3,
-        sourceSha256,
         pageCount: 1,
         textCharacters: 9,
         resourceCount: 0,
@@ -283,9 +324,7 @@ test('does not publish an ingestion result after cancellation', async () => {
 
   await expect(importDocument({
     source: 'source.pdf',
-    expectedSourceSha256: sourceSha256,
     destination: 'source.md',
-    expectedDestinationSha256: null,
     allowIncomplete: false
   }, controller.signal)).rejects.toThrow('Cancelled import')
   expect(fileCommand).not.toHaveBeenCalled()
