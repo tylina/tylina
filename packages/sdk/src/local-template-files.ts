@@ -60,7 +60,7 @@ export async function materializeLocalTemplate(root: string, files: ReturnType<t
         if (previous && !sameBytes(previous.bytes, entry.bytes)) { conflicts.push(file); continue }
         if (previous) unchanged.push(file)
         // Include unchanged files in preflight: a concurrent edit must not invalidate the selected template silently.
-        changes.push({ file, bytes: entry.bytes, expectedSha256: previous?.sha256 ?? null })
+        changes.push({ file, bytes: entry.bytes, expectedVersion: previous?.version ?? null })
       }
       return { destination, conflicts, unchanged, changes }
     }

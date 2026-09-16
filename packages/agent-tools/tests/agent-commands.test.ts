@@ -2,7 +2,8 @@ import { expect, test, vi } from 'vitest'
 import { z } from 'zod'
 import { ToolRegistry } from '@tylina/agent-tools/registry'
 import { createTylinaCommandClient, createTylinaCommandRegistry } from '@tylina/agent-tools/commands'
-import { createWorkspaceFileToolRegistry } from '@tylina/agent-tools/files'
+import { createWorkspaceFileCommandHandler } from '@tylina/agent-tools/files'
+import { registerWorkspaceSaveCommand } from '@tylina/agent-tools/file-command-gateway'
 import { createTylinaToolDefinitions } from '@tylina/agent-tools/catalog'
 
 test('one command entry discovers only available schemas and preserves images, errors and cancellation', async () => {
@@ -25,19 +26,23 @@ test('one command entry discovers only available schemas and preserves images, e
 })
 
 test('precise edits validate the complete original snapshot before one canonical write', async () => {
-  const sha256 = 'a'.repeat(64)
+  const version = 'current-version'
   const writeText = vi.fn(async () => ({ applied: true }))
-  const registry = createWorkspaceFileToolRegistry({
-    read: async () => ({ file: 'main.typ', sha256, text: '标题 😀\r\nbody', bytes: new Uint8Array() }),
+  const command = createWorkspaceFileCommandHandler({
+    read: async () => ({ file: 'main.typ', version, text: '标题 😀\r\nbody', bytes: new Uint8Array() }),
     list: () => [], apply: vi.fn(), writeText
   })
-  const call = (edits: object[], expectedSha256 = sha256) => registry.call('tylina_edit_file', { file: 'main.typ', expectedSha256, edits })
-  await expect(call([{ start: 8, end: 12, text: 'changed' }], 'b'.repeat(64))).rejects.toThrow(/changed|stale/i)
+  const call = (edits: object[], expectedVersion = version) => command({
+    kind: 'file-command',
+    operation: 'edit',
+    args: { file: 'main.typ', expectedVersion, edits }
+  })
+  await expect(call([{ start: 8, end: 12, text: 'changed' }], 'stale-version')).rejects.toThrow(/changed|stale/i)
   await expect(call([{ start: 4, end: 5, text: 'x' }])).rejects.toThrow(/surrogate|Unicode/i)
   await expect(call([{ start: 0, end: 2, text: 'a' }, { start: 1, end: 3, text: 'b' }])).rejects.toThrow(/overlap/i)
   expect(writeText).not.toHaveBeenCalled()
   await call([{ start: 7, end: 11, text: 'changed' }, { start: 0, end: 2, text: 'Title' }])
-  expect(writeText).toHaveBeenCalledWith('main.typ', 'Title 😀\r\nchanged', sha256, expect.any(AbortSignal))
+  expect(writeText).toHaveBeenCalledWith('main.typ', 'Title 😀\r\nchanged', version, expect.any(AbortSignal))
 })
 
 test('Skill discovery is a command and reads no Skill bodies', async () => {
@@ -79,13 +84,16 @@ test('bundled Skill discovery survives an unavailable installed-Skill registry',
 
 test('workspace save is discoverable only with a persistence owner and does not invalidate validation', async () => {
   const files = { read: vi.fn(), list: () => [], apply: vi.fn(), writeText: vi.fn() }
-  const operations = createWorkspaceFileToolRegistry(files)
+  const operations = new ToolRegistry()
   const standalone = createTylinaCommandRegistry(operations.definitions(), operations.call.bind(operations))
   const client = createTylinaCommandClient(standalone.call.bind(standalone))
   await expect(client.query('help', { command: 'workspace.save' })).rejects.toThrow('Unavailable')
-  expect(createWorkspaceFileToolRegistry().definitions().some(({ name }) => name === 'tylina_save_workspace')).toBe(true)
   const save = vi.fn(async () => ({ saved: true }))
-  const connected = createWorkspaceFileToolRegistry({ ...files, save })
+  const connected = new ToolRegistry()
+  registerWorkspaceSaveCommand(
+    connected,
+    createWorkspaceFileCommandHandler({ ...files, save })
+  )
   const gateway = createTylinaCommandRegistry(connected.definitions(), connected.call.bind(connected))
   expect(gateway.definitions().map(({ name }) => name)).toEqual(['tylina'])
   const signal = new AbortController().signal
@@ -95,8 +103,15 @@ test('workspace save is discoverable only with a persistence owner and does not 
 })
 
 
-test('Tylina complements native harness tools instead of advertising file operations', async () => {
-  const operations = [...createTylinaToolDefinitions(), ...createWorkspaceFileToolRegistry().definitions()]
+test('Tylina complements native harness tools without registering legacy hash file tools', async () => {
+  const operations = createTylinaToolDefinitions()
+  expect(operations.map(({ name }) => name)).not.toEqual(expect.arrayContaining([
+    'tylina_list_files',
+    'tylina_read_file',
+    'tylina_write_file',
+    'tylina_edit_file',
+    'tylina_delete_files'
+  ]))
   const call = vi.fn()
   const registry = createTylinaCommandRegistry(operations, call)
   const result = await registry.call('tylina', { command: 'help' })
@@ -110,10 +125,21 @@ test('Tylina complements native harness tools instead of advertising file operat
   expect(call).not.toHaveBeenCalled()
 })
 
-test('the host-internal binary resource transport is absent from public file tools', () => {
-  const publicNames = createWorkspaceFileToolRegistry().definitions().map(({ name }) => name)
-  expect(publicNames).not.toContain('tylina_write_resource')
-  expect(publicNames).not.toContain('tylina_write_import')
-  expect(createWorkspaceFileToolRegistry(undefined, { includeResourceWrite: true })
-    .definitions().map(({ name }) => name)).toContain('tylina_write_resource')
+test('private file transactions are handlers rather than registered Agent tools', async () => {
+  const command = createWorkspaceFileCommandHandler({
+    read: vi.fn(),
+    list: () => [],
+    apply: vi.fn(async () => ({ applied: true })),
+    writeText: vi.fn(async () => ({ applied: true }))
+  })
+  await expect(command({
+    kind: 'file-command',
+    operation: 'write-resource',
+    args: {
+      file: 'asset.png',
+      contentsBase64: 'AA==',
+      expectedVersion: null,
+      resourceKind: 'image'
+    }
+  })).rejects.toThrow('unavailable')
 })

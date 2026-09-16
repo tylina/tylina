@@ -55,7 +55,7 @@ export function createAgentTemplateTools(templates: BrowserAgentTemplates, works
               const relative = joinTemplatePath(destination, file.path)
               const path = createWorkspacePathChild({ rootPath, relativePath: relative })
               const current = agentWorkspaceFileBytes(before, path)
-              const expectedSha256 = current === null ? null : await sha256(current)
+              const expectedVersion = current === null ? null : await sha256(current)
               let conflict = Boolean(before.folders?.includes(path)) ||
                 (current !== null && !sameBytes(current, file.bytes))
               let parent = createWorkspacePathParent(path)
@@ -63,7 +63,7 @@ export function createAgentTemplateTools(templates: BrowserAgentTemplates, works
                 if (before.files[parent] || before.resources[parent]) conflict = true
                 parent = createWorkspacePathParent(parent)
               }
-              files.push({ file: relative, bytes: file.bytes as Uint8Array<ArrayBuffer>, expectedSha256,
+              files.push({ file: relative, bytes: file.bytes as Uint8Array<ArrayBuffer>, expectedVersion,
                 action: conflict ? 'conflict' : current === null ? 'create' : 'unchanged' })
             }
             return { destination, files, conflicts: files.filter((file) => file.action === 'conflict').map((file) => file.file).sort() }

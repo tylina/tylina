@@ -22,7 +22,7 @@ export async function commitWorkspaceFileChanges(rootPath: string, changes: Work
       if (change.expected === undefined) throw new Error('Load the original bytes before replacing this file')
       return { file: relative(change.path), bytes: change.next ? decodeWorkspaceFileContents(change.next) : null,
         creationMode: entryModes[change.path],
-        expectedSha256: change.expected ? createHash('sha256').update(decodeWorkspaceFileContents(change.expected)).digest('hex') : null }
+        expectedVersion: change.expected ? createHash('sha256').update(decodeWorkspaceFileContents(change.expected)).digest('hex') : null }
     }), undefined, directories)
   } finally { await commands.close() }
 }

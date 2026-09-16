@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { ToolRegistry } from '../../agent-tools/src/registry'
-import { createWorkspaceFileToolRegistry, type WorkspaceFileTools } from '../../agent-tools/src/files'
+import { createWorkspaceFileCommandHandler, type WorkspaceFileTools } from '../../agent-tools/src/files'
 import { sha256 } from '../../agent-tools/src/crypto'
 import { registerBrowserFileTools } from '../src/agent/file-tools'
 
@@ -13,7 +13,7 @@ function setup(initial = 'Human 👋 text') {
     return {
       applied: true,
       saved: true,
-      files: [{ file: path, sha256: await sha256(value) }]
+      files: [{ file: path, version: await sha256(value) }]
     }
   })
   const owner: WorkspaceFileTools = {
@@ -21,22 +21,37 @@ function setup(initial = 'Human 👋 text') {
       const value = files.get(file)
       if (value === undefined) throw new Error('Missing file')
       const bytes = typeof value === 'string' ? new TextEncoder().encode(value) : value
-      return { file, text: typeof value === 'string' ? value : null, bytes, sha256: await sha256(bytes) }
+      return { file, text: typeof value === 'string' ? value : null, bytes, version: await sha256(bytes) }
     },
     list: () => Array.from(files.keys(), file => ({ file, kind: 'text' as const })),
     writeText, apply: async changes => {
       for (const change of changes) {
         const current = files.get(change.file)
-        if (!current || await sha256(current) !== change.expectedSha256) throw new Error('The file changed')
+        if (!current || await sha256(current) !== change.expectedVersion) throw new Error('The file changed')
       }
       for (const change of changes) files.delete(change.file)
       return { applied: true, saved: true }
     }
   }
-  const internal = createWorkspaceFileToolRegistry(owner), registry = new ToolRegistry()
-  registerBrowserFileTools(registry, internal.call.bind(internal))
+  const command = createWorkspaceFileCommandHandler(owner), registry = new ToolRegistry()
+  registerBrowserFileTools(registry, command)
   return { registry, files, owner, writeText }
 }
+
+test('publishes conventional file tools without internal versions or legacy names', () => {
+  const { registry } = setup()
+  const definitions = registry.definitions()
+  expect(definitions.map(({ name }) => name)).toEqual([
+    'read',
+    'edit',
+    'write',
+    'remove',
+    'list'
+  ])
+  expect(JSON.stringify(definitions)).not.toMatch(
+    /sha256|expectedVersion|tylina_(?:read|write|edit|delete|list)_/iu
+  )
+})
 
 test('browser read uses conventional one-based line windows while keeping the canonical version internal', async () => {
   const { registry, files, writeText } = setup()
@@ -188,7 +203,7 @@ test('marks an applied edit with save failure explicitly without retrying', asyn
   writeText.mockResolvedValueOnce({
     applied: true,
     saved: false,
-    files: [{ file: 'main.typ', sha256: 'unused' }]
+    files: [{ file: 'main.typ', version: 'unused' }]
   })
   const result = await registry.call('edit', {
     file_path: 'main.typ', old_string: 'text', new_string: 'change'

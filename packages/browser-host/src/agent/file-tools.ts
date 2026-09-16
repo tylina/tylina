@@ -2,8 +2,8 @@ import { z } from 'zod'
 import { ToolRegistry, type ToolInvocationContext, type ToolResult } from '@tylina/agent-tools/registry'
 import { toTylinaMcpPublicationReceipt } from '@tylina/agent-tools/file-command-gateway'
 import { MAX_WORKSPACE_TEXT_CODE_UNITS } from '@tylina/agent-tools/files'
+import type { WorkspaceFileCommandHandler } from '@tylina/editor-host/workspace-file-commands'
 
-type FileCall = (name: string, args: unknown, context?: ToolInvocationContext) => Promise<ToolResult>
 const filePath = z.string().min(1).max(8192)
 const text = z.string().max(MAX_WORKSPACE_TEXT_CODE_UNITS)
 const MAX_READ_LINES = 2_000
@@ -15,14 +15,16 @@ const annotations = (title: string, readOnlyHint: boolean) => ({ title, readOnly
   destructiveHint: !readOnlyHint, idempotentHint: readOnlyHint, openWorldHint: false })
 
 /** Browser harness file tools: familiar text operations over the editor's canonical owner. */
-export function registerBrowserFileTools(registry: ToolRegistry, call: FileCall) {
+export function registerBrowserFileTools(
+  registry: ToolRegistry,
+  command: WorkspaceFileCommandHandler
+) {
   const versions = new Map<string, { revision: string; text: boolean }>()
-  const run = async (name: string, args: unknown, context: ToolInvocationContext) => {
-    const response = await call(name, args, context)
-    if (response.isError) throw new Error(response.content.filter((block) => block.type === 'text').map((block) => block.text).join('\n'))
-    if (!response.structuredContent) throw new Error('The workspace returned no file receipt')
-    return response.structuredContent as Record<string, unknown>
-  }
+  const run = (
+    operation: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommand['operation'],
+    args: Record<string, unknown>,
+    context: ToolInvocationContext
+  ) => command({ kind: 'file-command', operation, args }, context.signal)
   registry.registerTool('read', {
     description: 'Read workspace UTF-8 text with line numbers, or inspect binary file size. offset is the one-based first line and limit is the maximum line count. Use another offset when the result says more lines remain. Concurrency versions stay inside the host.',
     inputSchema: z.object({ file_path: filePath,
@@ -30,16 +32,16 @@ export function registerBrowserFileTools(registry: ToolRegistry, call: FileCall)
       limit: z.number().int().min(1).max(MAX_READ_LINES).default(MAX_READ_LINES) }).strict(),
     annotations: annotations('Read file', true)
   }, async ({ file_path, offset, limit }, context) => {
-    const result = await run('tylina_read_file', {
+    const result = await run('read', {
       file: file_path,
       limit: MAX_WORKSPACE_TEXT_CODE_UNITS
     }, context)
-    if (typeof result.sha256 !== 'string' || typeof result.bytes !== 'number' ||
+    if (typeof result.version !== 'string' || typeof result.bytes !== 'number' ||
       !(typeof result.text === 'string' || result.text === null)) {
       throw new Error('The workspace returned invalid file metadata')
     }
     if (result.text === null) {
-      versions.set(file_path, { revision: result.sha256, text: false })
+      versions.set(file_path, { revision: result.version, text: false })
       return receipt({ path: file_path, bytes: result.bytes }, [
         `<path>${file_path}</path>`,
         '<type>binary</type>',
@@ -51,7 +53,7 @@ export function registerBrowserFileTools(registry: ToolRegistry, call: FileCall)
       throw new Error('The workspace returned an invalid text window')
     }
     const window = createLineWindow(result.text, offset, limit)
-    versions.set(file_path, { revision: result.sha256, text: true })
+    versions.set(file_path, { revision: result.version, text: true })
     return receipt({
       path: file_path,
       offset,
@@ -70,7 +72,7 @@ export function registerBrowserFileTools(registry: ToolRegistry, call: FileCall)
       'old_string and new_string must differ'),
     annotations: annotations('Edit file', false)
   }, async ({ file_path, old_string, new_string, replace_all }, context) => {
-    const read = await run('tylina_read_file', {
+    const read = await run('read', {
       file: file_path,
       limit: MAX_WORKSPACE_TEXT_CODE_UNITS
     }, context)
@@ -85,19 +87,19 @@ export function registerBrowserFileTools(registry: ToolRegistry, call: FileCall)
     }
     const selected = replace_all ? offsets : offsets.slice(0, 1)
     const result = selected.length <= 64
-      ? await run('tylina_edit_file', {
+      ? await run('edit', {
           file: file_path,
-          expectedSha256: read.sha256,
+          expectedVersion: read.version,
           edits: selected.map((start) => ({
             start,
             end: start + old_string.length,
             text: new_string
           }))
         }, context)
-      : await run('tylina_write_file', {
+      : await run('write', {
           file: file_path,
           contents: read.text.replaceAll(old_string, new_string),
-          expectedSha256: read.sha256
+          expectedVersion: read.version
         }, context)
     rememberVersion(file_path, result, true)
     const publication = toTylinaMcpPublicationReceipt(result)
@@ -113,10 +115,10 @@ export function registerBrowserFileTools(registry: ToolRegistry, call: FileCall)
     if (known && !known.text) {
       throw new Error('write accepts UTF-8 text only and cannot replace a binary file.')
     }
-    const result = await run('tylina_write_file', {
+    const result = await run('write', {
       file: file_path,
       contents: content,
-      expectedSha256: known?.revision ?? null
+      expectedVersion: known?.revision ?? null
     }, context)
     rememberVersion(file_path, result, true)
     const publication = toTylinaMcpPublicationReceipt(result)
@@ -130,8 +132,8 @@ export function registerBrowserFileTools(registry: ToolRegistry, call: FileCall)
   }, async ({ file_path }, context) => {
     const known = versions.get(file_path)
     if (!known) throw new Error('Read the file before deleting it.')
-    const result = await run('tylina_delete_files', {
-      files: [{ file: file_path, expectedSha256: known.revision }]
+    const result = await run('remove', {
+      files: [{ file: file_path, expectedVersion: known.revision }]
     }, context)
     versions.delete(file_path)
     const publication = toTylinaMcpPublicationReceipt(result)
@@ -144,7 +146,7 @@ export function registerBrowserFileTools(registry: ToolRegistry, call: FileCall)
     inputSchema: z.object({ path: z.string().max(8192).default(''), cursor: z.string().max(1024).optional(), offset: z.number().int().min(0).optional() }).strict(),
     annotations: annotations('List directory', true)
   }, async ({ path, cursor, offset }, context) => {
-    const result = await run('tylina_list_files', { directory: path, cursor, offset }, context)
+    const result = await run('list', { directory: path, cursor, offset }, context)
     return receipt(result, JSON.stringify(result, null, 2))
   })
 
@@ -157,8 +159,8 @@ export function registerBrowserFileTools(registry: ToolRegistry, call: FileCall)
     const receipt = files.find((entry): entry is Record<string, unknown> =>
       Boolean(entry) && typeof entry === 'object' &&
       (entry as Record<string, unknown>).file === file_path)
-    if (typeof receipt?.sha256 === 'string') {
-      versions.set(file_path, { revision: receipt.sha256, text: isText })
+    if (typeof receipt?.version === 'string') {
+      versions.set(file_path, { revision: receipt.version, text: isText })
     } else {
       versions.delete(file_path)
     }

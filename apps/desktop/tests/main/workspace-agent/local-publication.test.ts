@@ -18,9 +18,9 @@ test('independent Node connections cannot interleave publication and overwrite a
     started(); await paused; return write(...args)
   })
   try {
-    const a = first.writeText('main.typ', 'First', read.sha256)
+    const a = first.writeText('main.typ', 'First', read.version)
     await writing
-    const b = second.writeText('main.typ', 'Second', read.sha256).catch((error) => error)
+    const b = second.writeText('main.typ', 'Second', read.version).catch((error) => error)
     // Keep the first publication paused while a competing connection reaches the same disk transaction.
     await new Promise((resolve) => setTimeout(resolve, 100))
     expect(publish).toHaveBeenCalledTimes(1)

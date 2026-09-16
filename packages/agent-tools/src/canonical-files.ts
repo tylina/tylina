@@ -10,7 +10,6 @@ import type { WorkspaceResource } from '@tylina/document-intelligence'
 export interface CanonicalFileChange {
   path: string
   contents: string | null
-  expectedSha256: string | null
   resource?: WorkspaceResource
 }
 export interface CanonicalFileOwner {
@@ -67,7 +66,7 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
   }
   type PendingChange = {
     file: string
-    expectedSha256: string | null
+    expectedVersion: string | null
     next:
       | { kind: 'delete' }
       | { kind: 'text'; contents: string }
@@ -88,28 +87,27 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
         throw new Error(`Workspace file bytes are unavailable: ${change.file}`)
       }
       const actual = bytes === null ? null : await sha256(bytes)
-      if (actual !== change.expectedSha256) throw new Error(`The file changed after the Agent read it: ${change.file}. Read it again before editing.`)
+      if (actual !== change.expectedVersion) throw new Error(`The file changed after the Agent read it: ${change.file}. Read it again before editing.`)
       if (change.next.kind === 'delete') {
-        prepared.push({ path, contents: null, expectedSha256: actual })
-        receipts.push({ file: change.file, sha256: null })
+        prepared.push({ path, contents: null })
+        receipts.push({ file: change.file, version: null })
       } else if (change.next.kind === 'text') {
         const contents = normalizeSourceFileLineEndings(change.next.contents)
-        prepared.push({ path, contents, expectedSha256: actual })
-        receipts.push({ file: change.file, sha256: await sha256(contents),
+        prepared.push({ path, contents })
+        receipts.push({ file: change.file, version: await sha256(contents),
           ...(contents !== change.next.contents ? { lineEndingsNormalized: true } : {}) })
       } else {
         const bytes = change.next.bytes.slice()
         prepared.push({
           path,
           contents: null,
-          expectedSha256: actual,
           resource: {
             path,
             kind: change.next.resourceKind,
             contentsBase64: encodeBase64(bytes)
           }
         })
-        receipts.push({ file: change.file, sha256: await sha256(bytes) })
+        receipts.push({ file: change.file, version: await sha256(bytes) })
       }
     }
     // Hashing and host reads yield; human input may have changed any touched entry meanwhile.
@@ -136,7 +134,7 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
       if (bytes === null) throw new Error(`Workspace file is unavailable: ${file}`)
       const hash = await sha256(bytes)
       current(signal)
-      return { file, bytes, sha256: hash, text: snapshot.files[path]?.contents ?? null }
+      return { file, bytes, version: hash, text: snapshot.files[path]?.contents ?? null }
     },
     async list(directory = '', signal) {
       current(signal)
@@ -155,13 +153,13 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
       }
       return result.sort((a, b) => a.file.localeCompare(b.file))
     },
-    async writeText(file, contents, expectedSha256, signal) {
+    async writeText(file, contents, expectedVersion, signal) {
       if (contents.length > MAX_WORKSPACE_TEXT_CODE_UNITS) {
         throw new Error('Edited source exceeds the text write budget')
       }
       return applyChanges([{
         file,
-        expectedSha256,
+        expectedVersion,
         next: { kind: 'text', contents }
       }], signal)
     },
@@ -172,12 +170,12 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
       return applyChanges([
         {
           file: request.file,
-          expectedSha256: request.expectedSha256,
+          expectedVersion: request.expectedVersion,
           next: { kind: 'text', contents: request.contents }
         },
         ...request.resources.map((resource) => ({
           file: resource.file,
-          expectedSha256: null,
+          expectedVersion: null,
           next: {
             kind: 'resource' as const,
             bytes: resource.bytes,
@@ -187,9 +185,9 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
       ], signal)
     },
     async apply(changes, signal) {
-      return applyChanges(changes.map(({ file, expectedSha256, bytes, resourceKind }) => ({
+      return applyChanges(changes.map(({ file, expectedVersion, bytes, resourceKind }) => ({
         file,
-        expectedSha256,
+        expectedVersion,
         next: bytes === null
           ? { kind: 'delete' as const }
           : {

@@ -41,7 +41,7 @@ describe('template gallery tinymist command executor', () => {
     expect(service.request).toHaveBeenNthCalledWith(2, 'workspace/executeCommand', {
       command: 'tinymist.doGetTemplateEntry',
       arguments: ['@preview/foo:1.0.0']
-    })
+    }, undefined)
   })
 
   test('retries initialization after a failed initialize request', async () => {

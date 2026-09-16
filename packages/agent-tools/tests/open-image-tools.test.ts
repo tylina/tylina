@@ -148,8 +148,7 @@ describe('open image tools', () => {
     })
     const fileCommand = vi.fn(async () => ({
       applied: true,
-      saved: true,
-      sha256: 'internal-version'
+      saved: true
     }))
     const tools = createTylinaMcpOpenImageToolMethods({
       request: request as typeof fetch,
@@ -178,11 +177,11 @@ describe('open image tools', () => {
     ])
     expect(fileCommand).toHaveBeenCalledWith({
       kind: 'file-command',
-      tool: 'tylina_write_resource',
+      operation: 'write-resource',
       args: {
         file: 'assets/diagram.png',
         contentsBase64: Buffer.from(PNG).toString('base64'),
-        expectedSha256: null,
+        expectedVersion: null,
         resourceKind: 'image'
       }
     }, undefined)

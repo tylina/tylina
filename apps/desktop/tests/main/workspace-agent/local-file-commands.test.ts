@@ -22,20 +22,20 @@ test('standalone file transactions preserve untouched content, reject stale batc
     const cancelled = new AbortController(); cancelled.abort()
     await expect(files.writeText('cancelled.typ', 'bad', null, cancelled.signal)).rejects.toMatchObject({ name: 'AbortError' })
     await expect(files.apply([
-      { file: 'new.typ', expectedSha256: null, bytes: text('must not be written') },
-      { file: 'chapters/main.typ', expectedSha256: '0'.repeat(64), bytes: text('stale') }
+      { file: 'new.typ', expectedVersion: null, bytes: text('must not be written') },
+      { file: 'chapters/main.typ', expectedVersion: '0'.repeat(64), bytes: text('stale') }
     ])).rejects.toThrow('changed')
     await expect(readFile(join(root, 'new.typ'))).rejects.toMatchObject({ code: 'ENOENT' })
     const results = await Promise.allSettled([
-      files.writeText('chapters/main.typ', '= First', main.sha256),
-      files.writeText('chapters/main.typ', '= Second', main.sha256)
+      files.writeText('chapters/main.typ', '= First', main.version),
+      files.writeText('chapters/main.typ', '= Second', main.version)
     ])
     expect(results.map(({ status }) => status)).toEqual(['fulfilled', 'rejected'])
     expect(await readFile(join(root, 'chapters/main.typ'), 'utf8')).toBe('= First')
     await files.writeImport({
       file: 'notes/import.md',
       contents: '![Evidence](../assets/evidence.png)\n',
-      expectedSha256: null,
+      expectedVersion: null,
       resources: [{
         file: 'assets/evidence.png',
         bytes: Uint8Array.from([0x89, 0x50, 0x4e, 0x47]),

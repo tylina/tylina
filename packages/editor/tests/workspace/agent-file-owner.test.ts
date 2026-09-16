@@ -36,20 +36,21 @@ function setup() {
     canEditBrowsingWorkspace: () => !runtime.repository.hasActiveComposition(), setFolderPaths: vi.fn(), replaceEditorState: replace,
     applyExternalRefresh: (_before, next) => replace(next, { history: 'external' }), persist })
   const command = createEditorFileCommandHandler(owner, () => runtime.repository.hasActiveComposition())!
-  const run = (tool: Parameters<typeof command>[0]['tool'], args: Record<string, unknown>, signal?: AbortSignal) => command({ kind: 'file-command', tool, args }, signal)
+  const run = (operation: Parameters<typeof command>[0]['operation'], args: Record<string, unknown>, signal?: AbortSignal) =>
+    command({ kind: 'file-command', operation, args }, signal)
   return { owner, runtime, state, disk, readWorkspaceFile, readWorkspaceDirectoryEntries, persist, run, changeLifetime: () => { epoch++ } }
 }
 
 test('lazy Agent reads retain active file, baseline and original bytes for exact-edit Undo', async () => {
   const { run, runtime, state, disk, persist } = setup()
-  const read = await run('tylina_read_file', { file: 'chapter.typ' })
+  const read = await run('read', { file: 'chapter.typ' })
   expect(read.text).toBe('Original chapter')
   expect(state.current.activeSourceFilePath).toBe('/workspace/main.typ')
   expect(disk.current?.files['/workspace/chapter.typ'].contents).toBe('Original chapter')
-  const write = await run('tylina_edit_file', { file: 'chapter.typ', expectedSha256: read.sha256,
+  const write = await run('edit', { file: 'chapter.typ', expectedVersion: read.version,
     edits: [{ start: 0, end: 8, text: 'Edited' }] })
   expect(write).toMatchObject({ applied: true, saved: true })
-  expect(await run('tylina_save_workspace', {})).toEqual({ saved: true })
+  expect(await run('save', {})).toEqual({ saved: true })
   expect(state.current.workspace.files['/workspace/chapter.typ'].contents).toBe('Edited chapter')
   expect((await runtime.repository.undo('/workspace/main.typ')).status).toBe('applied')
   expect(runtime.repository.getSnapshot().files.get('/workspace/chapter.typ')?.text.getText()).toBe('Original chapter')
@@ -63,7 +64,7 @@ test('same-root lifecycle replacement discards read bytes before admission or ba
   readWorkspaceFile.mockImplementationOnce(async () => {
     changeLifetime(); return { bytes: new TextEncoder().encode('Late'), version: 'late' }
   })
-  await expect(run('tylina_read_file', { file: 'chapter.typ' })).rejects.toThrow('no longer open')
+  await expect(run('read', { file: 'chapter.typ' })).rejects.toThrow('no longer open')
   expect(disk.current).toBe(baseline)
   expect(state.current.workspace.files['/workspace/chapter.typ']).toBeUndefined()
 })
@@ -78,8 +79,8 @@ test('a canonical deletion does not resurrect from pending disk contents', async
 
 test('deleting main and creating another file is one mainless transaction with normal Undo', async () => {
   const { owner, runtime, persist } = setup()
-  owner.commit([{ path: '/workspace/created.typ', contents: 'Created', expectedSha256: null },
-    { path: '/workspace/main.typ', contents: null, expectedSha256: null }])
+  owner.commit([{ path: '/workspace/created.typ', contents: 'Created' },
+    { path: '/workspace/main.typ', contents: null }])
   expect(owner.snapshot().mainFilePath).toBeNull()
   expect(owner.snapshot().files['/workspace/main.typ']).toBeUndefined()
   expect(owner.snapshot().files['/workspace/created.typ'].contents).toBe('Created')
@@ -105,7 +106,7 @@ test('directory discovery advances metadata baseline without loading bytes or cr
 for (const mainless of [false, true]) {
   test(`directory discovery retains nested metadata without loading siblings (mainless=${mainless})`, async () => {
     const f = setup()
-    if (mainless) f.owner.commit([{ path: '/workspace/main.typ', contents: null, expectedSha256: null }])
+    if (mainless) f.owner.commit([{ path: '/workspace/main.typ', contents: null }])
     await f.owner.discoverDirectory!('/workspace')
     f.readWorkspaceDirectoryEntries.mockResolvedValueOnce([{ name: 'nested', kind: 'directory', version: 'disk-v2' }])
     await f.owner.discoverDirectory!('/workspace/unread-folder')
@@ -116,7 +117,7 @@ for (const mainless of [false, true]) {
 
   test(`a removed parent discards its pending child listing (mainless=${mainless})`, async () => {
     const f = setup()
-    if (mainless) f.owner.commit([{ path: '/workspace/main.typ', contents: null, expectedSha256: null }])
+    if (mainless) f.owner.commit([{ path: '/workspace/main.typ', contents: null }])
     await f.owner.discoverDirectory!('/workspace')
     f.readWorkspaceDirectoryEntries.mockImplementationOnce(async () => {
       f.owner.applyEntrySnapshot({ ...f.owner.snapshot(), folders: [] })
@@ -130,7 +131,7 @@ for (const mainless of [false, true]) {
 
   test(`pending directory discovery cannot resurrect a deleted directory (mainless=${mainless})`, async () => {
     const f = setup()
-    if (mainless) f.owner.commit([{ path: '/workspace/main.typ', contents: null, expectedSha256: null }])
+    if (mainless) f.owner.commit([{ path: '/workspace/main.typ', contents: null }])
     await f.owner.discoverDirectory!('/workspace')
     f.readWorkspaceDirectoryEntries.mockImplementationOnce(async () => {
       f.owner.applyEntrySnapshot({ ...f.owner.snapshot(), folders: [] })
@@ -146,7 +147,7 @@ for (const mainless of [false, true]) {
 test('one entry snapshot applies both a path move and referring source edits through Undo and Redo', async () => {
   const { owner, runtime, state } = setup()
   await owner.materialize('/workspace/chapter.typ')
-  owner.commit([{ path: '/workspace/main.typ', contents: '#include "chapter.typ"', expectedSha256: null }])
+  owner.commit([{ path: '/workspace/main.typ', contents: '#include "chapter.typ"' }])
   const before = owner.snapshot()
   const destination = '/workspace/renamed.typ'
   const next: PersistedWorkspaceRecord = { ...before,

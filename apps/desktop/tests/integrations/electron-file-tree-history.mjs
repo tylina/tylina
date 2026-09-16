@@ -145,7 +145,7 @@ try {
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
   await verifyFileTreeImport({ page, project, temporary: directory, history, expect })
   await verifyDirectoryHistory({ page, project, history, expect, persist: async () => {
-    assert.equal((await control({ kind: 'file-command', tool: 'tylina_save_workspace', args: {} })).data.saved, true)
+    assert.equal((await control({ kind: 'file-command', operation: 'save', args: {} })).data.saved, true)
   } })
   {
     await page.locator('[data-workspace-action="new-folder"]').click()

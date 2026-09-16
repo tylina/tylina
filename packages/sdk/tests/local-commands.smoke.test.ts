@@ -74,9 +74,9 @@ smoke('standalone SDK validates, renders and exports a real workspace edited thr
       value: [{ func: 'text', text: 'Local Agent' }]
     })
     const file = await files.read('chapters/body.typ')
-    const edit = await files.writeText('chapters/body.typ', 'Written through host file I/O.', file.sha256)
+    const edit = await files.writeText('chapters/body.typ', 'Written through host file I/O.', file.version)
     expect(edit).toMatchObject({ applied: true, saved: true })
-    await expect(files.writeText('chapters/body.typ', 'Stale edit', file.sha256))
+    await expect(files.writeText('chapters/body.typ', 'Stale edit', file.version))
       .rejects.toBeInstanceOf(WorkspaceVersionConflict)
     expect((await commands.query('document.validate')).valid).toBe(true)
     const page = await commands.execute('render.page', { page: 1, ppi: 72 })
@@ -125,14 +125,14 @@ smoke('an empty standalone workspace can create a main and recover after an owne
     await files.writeText('main.typ', '= Initial', null)
     await commands.query('document.setMain', { file: 'main.typ' })
     let file = await files.read('main.typ')
-    await files.writeText('main.typ', '#lorem(500000)', file.sha256)
+    await files.writeText('main.typ', '#lorem(500000)', file.version)
     const controller = new AbortController()
     const pending = commands.execute('render.page', { page: 1 }, { signal: controller.signal })
     const cancel = setTimeout(() => controller.abort(), 50)
     try { await expect(pending).rejects.toMatchObject({ name: 'AbortError' }) }
     finally { clearTimeout(cancel) }
     file = await files.read('main.typ')
-    await files.writeText('main.typ', '= Recovered', file.sha256)
+    await files.writeText('main.typ', '= Recovered', file.version)
     expect((await commands.query('document.validate')).valid).toBe(true)
     expect((await commands.query('workspace.info')).mainFile).toBe('main.typ')
   } finally { await commands.close(); await files.close(); await rm(root, { recursive: true, force: true }) }

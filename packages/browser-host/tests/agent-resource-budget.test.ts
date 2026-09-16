@@ -25,7 +25,7 @@ test('Agent text creation does not decode unrelated resources to check the works
   const decode = vi.spyOn(globalThis, 'atob').mockImplementation(() => { throw new Error('Unrelated resource was decoded') })
   try {
     const result = await createAgentWorkspace('/workspace', store, lifecycle).apply([
-      { file: 'new.typ', expectedSha256: null, bytes: new TextEncoder().encode('A new document.') }
+      { file: 'new.typ', expectedVersion: null, bytes: new TextEncoder().encode('A new document.') }
     ], new AbortController().signal)
     expect(result.files[0].file).toBe('new.typ')
     expect(saved.files['/workspace/new.typ'].contents).toBe('A new document.')

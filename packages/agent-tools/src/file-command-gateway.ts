@@ -1,9 +1,10 @@
-import type { WorkspaceFileCommand, WorkspaceFileCommandHandler } from '@tylina/editor-host/workspace-file-commands'
-import {
-  createWorkspaceFileToolRegistry,
-  registerWorkspaceSaveTool
-} from './files'
-import type { RegisteredTool, ToolRegistry } from './registry'
+import { z } from 'zod'
+
+import type {
+  WorkspaceFileCommandHandler
+} from '@tylina/editor-host/workspace-file-commands'
+
+import type { ToolRegistry } from './registry'
 
 export interface TylinaMcpPublicationReceipt {
   applied: true
@@ -11,7 +12,7 @@ export interface TylinaMcpPublicationReceipt {
   persistenceError?: string
 }
 
-/** Keep the internal CAS/version receipt behind the host boundary. */
+/** Keep the internal optimistic-concurrency receipt behind the host boundary. */
 export function toTylinaMcpPublicationReceipt(
   value: Record<string, unknown>
 ): TylinaMcpPublicationReceipt {
@@ -27,29 +28,30 @@ export function toTylinaMcpPublicationReceipt(
   }
 }
 
-/** Every connected host uses the editor's canonical file transaction and durability receipt. */
-export function registerWorkspaceFileCommandTools(registry: ToolRegistry, command: WorkspaceFileCommandHandler,
-  mutated: () => void = () => undefined): void {
-  for (const tool of createWorkspaceFileToolRegistry().tools()) registerFileCommand(registry, command, mutated, tool)
-}
-
-/** Native Agents own file I/O; persisting live editor state is still a Tylina capability. */
-export function registerWorkspaceSaveCommand(registry: ToolRegistry, command: WorkspaceFileCommandHandler): void {
-  registerWorkspaceSaveTool(registry, async (signal) => {
-    const data = await command({
+/** Native Agents own file I/O; persisting live editor state is a Tylina capability. */
+export function registerWorkspaceSaveCommand(
+  registry: ToolRegistry,
+  command: WorkspaceFileCommandHandler
+): void {
+  registry.registerTool('tylina_save_workspace', {
+    description: 'Persist the current canonical workspace, including pending human edits, without editing source, adding History or opening Save As. Retry this command when an edit returned applied=true and saved=false; never replay that edit. Inspect saved and persistenceError. Conflicts require user review. Saving does not validate Typst or publish to Git.',
+    inputSchema: z.object({}).strict(),
+    annotations: {
+      title: 'Save workspace',
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false
+    }
+  }, async (_args, context) => {
+    const value = await command({
       kind: 'file-command',
-      tool: 'tylina_save_workspace',
+      operation: 'save',
       args: {}
-    }, signal)
-    return data
-  })
-}
-
-function registerFileCommand(registry: ToolRegistry, command: WorkspaceFileCommandHandler,
-  mutated: () => void, tool: RegisteredTool): void {
-  registry.registerTool(tool.name, tool, async (args, context) => {
-    const data = await command({ kind: 'file-command', tool: tool.name as WorkspaceFileCommand['tool'], args }, context.signal)
-    if (data.applied === true) mutated()
-    return { structuredContent: data, content: [{ type: 'text', text: JSON.stringify(data) }] }
+    }, context.signal)
+    return {
+      structuredContent: value,
+      content: [{ type: 'text', text: JSON.stringify(value) }]
+    }
   })
 }

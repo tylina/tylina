@@ -25,7 +25,7 @@ function fixture() {
 test('a fresh Draft reaches the normal save gate before Agent creates files', async () => {
   const f = fixture()
   const agent = createAgentWorkspace(f.workspace.rootPath, f.store, f.lifecycle, async () => [])
-  await expect(agent.apply([{ file: 'new.typ', bytes: new TextEncoder().encode('New'), expectedSha256: null }],
+  await expect(agent.apply([{ file: 'new.typ', bytes: new TextEncoder().encode('New'), expectedVersion: null }],
     new AbortController().signal)).rejects.toThrow('Resolve the workspace save issue')
   expect(f.save).toHaveBeenCalledOnce()
   expect(f.transaction).not.toHaveBeenCalled()
@@ -37,7 +37,7 @@ test('workspace switching while resolving an absent file cannot save or write th
     f.lifecycle.api.updateWorkspaceState!({ ...f.workspace, rootPath: '/drafts/other' }, 0)
     return []
   })
-  await expect(agent.apply([{ file: 'new.typ', bytes: new Uint8Array([65]), expectedSha256: null }],
+  await expect(agent.apply([{ file: 'new.typ', bytes: new Uint8Array([65]), expectedVersion: null }],
     new AbortController().signal)).rejects.toThrow('no longer open')
   expect(f.save).not.toHaveBeenCalled()
   expect(f.transaction).not.toHaveBeenCalled()

@@ -16,7 +16,6 @@ liveTest('searches the live official package index and applies packaged Skill ro
         path,
         mediaType: 'application/json',
         bytes: Buffer.byteLength(content),
-        sha256: 'live-test',
         content
       }
     }

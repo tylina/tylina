@@ -10,7 +10,7 @@ import { addFiles, decodeBase64, WORKSPACE_FILE_LIMIT, WORKSPACE_SIZE_LIMIT } fr
 import { validateWorkspace } from '../workspace/model'
 import type { WorkerTransportOptions } from '@tylina/document-intelligence/protocol'
 
-export interface AgentFileChange { file: string; expectedSha256: string | null; bytes: Uint8Array<ArrayBuffer> | null }
+export interface AgentFileChange { file: string; expectedVersion: string | null; bytes: Uint8Array<ArrayBuffer> | null }
 export const agentWorkspaceFileBytes = (workspace: PersistedWorkspaceRecord, path: string): Uint8Array<ArrayBuffer> | null => {
   const file = workspace.files[path], resource = workspace.resources[path]
   if (file) return new TextEncoder().encode(file.contents)
@@ -71,7 +71,7 @@ export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceSt
     for (const [index, change] of prepared.entries()) {
       const bytes = bytesAt(before, paths[index])
       const actual = bytes === null ? null : await sha256(bytes)
-      if (actual !== change.expectedSha256) throw new Error(`The file changed after the Agent read it: ${change.file}. Read it again before editing.`)
+      if (actual !== change.expectedVersion) throw new Error(`The file changed after the Agent read it: ${change.file}. Read it again before editing.`)
     }
     const ensureCurrent = (record: PersistedWorkspaceRecord) => {
       if (record.rootPath !== rootPath || paths.some((path) => !sameEntry(before, record, path))) {
@@ -116,7 +116,7 @@ export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceSt
       ...(currentMain && paths.includes(currentMain) && !next.files[currentMain] ? { mainFilePath: null } : {}) })
     await applied
     return { files: await Promise.all(prepared.map(async (change) => ({ file: change.file,
-      sha256: change.bytes === null ? null : await sha256(change.bytes),
+      version: change.bytes === null ? null : await sha256(change.bytes),
       ...(change.lineEndingsNormalized ? { lineEndingsNormalized: true } : {}) }))) }
   }
   return { snapshot, sourceIdentity: lifecycle.sourceIdentity, apply,
@@ -128,7 +128,7 @@ export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceSt
       if (!bytes) throw new Error(`Workspace file is unavailable: ${file}`)
       const hash = await sha256(bytes)
       signal?.throwIfAborted()
-      return { file, bytes, sha256: hash, text: workspace.files[path]?.contents ?? null }
+      return { file, bytes, version: hash, text: workspace.files[path]?.contents ?? null }
     },
     async list(directory?: string, signal?: AbortSignal) {
       let workspace = snapshot()
@@ -144,10 +144,10 @@ export function createAgentWorkspace(rootPath: string, store: BrowserWorkspaceSt
         file: createWorkspacePathRelative({ rootPath, path })!, kind: folders.has(path) ? 'directory' as const : workspace.files[path] ? 'text' as const : workspace.resources[path] ? 'binary' as const : 'unloaded' as const
       })).sort((left, right) => left.file.localeCompare(right.file, 'en'))
     },
-    async writeText(file: string, contents: string, expectedSha256: string | null, signal: AbortSignal) {
+    async writeText(file: string, contents: string, expectedVersion: string | null, signal: AbortSignal) {
       const bytes = new TextEncoder().encode(contents)
       if (decodeEditableUtf8Text(bytes, file) !== contents) throw new Error('Write text requires a supported UTF-8 text file')
-      return apply([{ file, expectedSha256, bytes }], signal)
+      return apply([{ file, expectedVersion, bytes }], signal)
     }
   }
 }

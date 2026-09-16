@@ -44,7 +44,7 @@ export function createAgentExport(workspace: ReturnType<typeof createAgentWorksp
       const file = createWorkspacePathRelative({ rootPath, path })!
       const prior = agentWorkspaceFileBytes(before, path)
       if (prior && !overwrite) throw new Error(`The export file already exists: ${file}`)
-      return { file, bytes, expectedSha256: prior ? await sha256(prior) : null }
+      return { file, bytes, expectedVersion: prior ? await sha256(prior) : null }
     }))
     await workspace.apply(changes, signal)
     return { kind: 'export-document', format, paths: changes.map((change) => change.file) }

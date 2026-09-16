@@ -107,22 +107,34 @@ Lens 草稿以 draft 标记，没有 canonical 文件版本，范围只属于该
 
 浏览器 `edit` 使用 DSH 通用的 file_path、old_string、new_string 和可选 replace_all；
 默认要求原文精确且唯一匹配。
-宿主内部的 `tylina_edit_file` 使用完整 SHA-256 与范围替换，不暴露给模型。
-范围全部相对于同一原始 source，拒绝重叠、越界、拆分 UTF-16 surrogate pair 和过期版本；
+文件 owner 不注册第二套 `tylina_read_file`／`tylina_edit_file` 等 Agent 工具；
+Web Agent 只看到普通 `read`／`edit`／`write`／`remove`／`list`；
+Native Agent 使用宿主自带文件工具。
+宿主 adapter 在内部保留不透明版本并执行范围替换；
+范围全部相对于同一原始 source，拒绝重叠、越界、拆分 UTF-16 surrogate pair 和过期内容；
 验证后经既有 workspace write transaction 一次提交，保留 History、换行策略和 Visual Diff。
 浏览器文件工具读取 canonical memory；Native Agent 使用宿主文件编辑与既有外部修改接收机制。
-Electron 的原生持久化和浏览器工作区事务仍由各自宿主负责，不共用磁盘路径或建立第二份可写状态。
-浏览器 `list` 按目录获取直接子项的 metadata，`read` 才按需载入文件；首次读取保留已有 Undo。
+Electron 的原生持久化和浏览器工作区事务仍由各自宿主负责，
+不共用磁盘路径或建立第二份可写状态。
+浏览器 `list` 按目录获取直接子项的 metadata，`read` 才按需载入文件；
+首次读取保留已有 Undo。
 内部 Node 文件 provider 使用分页，最多 256 项，返回未知总数 `total: null` 和 `nextCursor`。
-后续请求保持 directory 并传 cursor，不能改用 offset；目录变化后拒绝续页，调用方重新开始发现。
-游标不持有进程或目录句柄，可跨独立 CLI 调用；Node 略过此前的名称，只读取本页元信息，不缓存完整索引。
-最后一个满页之后可能还有空结束页。内存列表继续使用 nextOffset；嵌入文件树与 DSH 的 provider 分页尚未接通。
-文件读取、hash 计算后再次核对 workspace lifetime，最终同步提交前校验文件内容与 transient editor。
-Electron 写入回执区分 `applied` 与 `saved`；保存失败保留已应用修改，不能重放命令或静默回滚。
+后续请求保持 directory 并传 cursor，不能改用 offset；
+目录变化后拒绝续页，调用方重新开始发现。
+游标不持有进程或目录句柄，可跨独立 CLI 调用；
+Node 略过此前的名称，只读取本页元信息，不缓存完整索引。
+最后一个满页之后可能还有空结束页。内存列表继续使用 nextOffset；
+嵌入文件树与 DSH 的 provider 分页尚未接通。
+文件读取和内部版本计算后再次核对 workspace lifetime，
+最终同步提交前校验文件内容与 transient editor。
+Electron 写入回执区分 `applied` 与 `saved`；
+保存失败保留已应用修改，不能重放命令或静默回滚。
 连接编辑器时，`workspace.save` 经同一控制通道调用 durability owner，保存当前 canonical 内容，
 不修改 source、不增加 History、不触发 Save As，也不编译或推送 Git。
-返回 `saved` 与可用的 `persistenceError`；保存失败后重试此命令，不能重新执行已应用的编辑。
-冲突仍需用户审阅；取消前尚未开始的保存不执行，已开始的写入正常收口，不能把取消当作回滚。
+返回 `saved` 与可用的 `persistenceError`；
+保存失败后重试此命令，不能重新执行已应用的编辑。
+冲突仍需用户审阅；取消前尚未开始的保存不执行，
+已开始的写入正常收口，不能把取消当作回滚。
 独立磁盘命令直接持久化文件，没有编辑器待保存状态，不在 help 中提供 `workspace.save`。
 当前 Electron 文件修改要求已打开 main；删除当前 main 前需显式切换另一个 main。
 无 main 工作区的修改与完整生命周期验收仍在任务清单中。

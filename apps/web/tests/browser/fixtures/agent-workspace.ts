@@ -25,16 +25,16 @@ export async function mount() {
 export const snapshot = () => browser.lifecycle.snapshot()
 export const agent = () => browser.agent.api
 const workspace = () => browser.agentWorkspace(browser.lifecycle.identity()!.rootPath)
-export async function read(file = 'main.typ') { const value = await (await workspace()).read(file); return { text: value.text, sha256: value.sha256, bytes: [...value.bytes] } }
-export async function write(contents: string, hash: string | null, file = 'main.typ') {
-  return (await workspace()).writeText(file, contents, hash, new AbortController().signal)
+export async function read(file = 'main.typ') { const value = await (await workspace()).read(file); return { text: value.text, version: value.version, bytes: [...value.bytes] } }
+export async function write(contents: string, version: string | null, file = 'main.typ') {
+  return (await workspace()).writeText(file, contents, version, new AbortController().signal)
 }
-export async function apply(changes: { file: string; expectedSha256: string | null; bytes: number[] | null }[]) {
+export async function apply(changes: { file: string; expectedVersion: string | null; bytes: number[] | null }[]) {
   return (await workspace()).apply(changes.map((change) => ({ ...change, bytes: change.bytes && new Uint8Array(change.bytes) })), new AbortController().signal)
 }
-export function beginHeldWrite(contents: string, hash: string) {
+export function beginHeldWrite(contents: string, version: string) {
   hold = true
-  outcome = write(contents, hash).then(() => ({ ok: true }), (error: Error) => ({ ok: false, error: error.message }))
+  outcome = write(contents, version).then(() => ({ ok: true }), (error: Error) => ({ ok: false, error: error.message }))
 }
 export function isHeld() { return held }
 export async function finishHeldWrite() { held = false; release?.(); return outcome }

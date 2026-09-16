@@ -39,9 +39,9 @@ export async function writeDraftContents(draft: PersistedDraftFile, baseline?: D
   }
   const changes: NodeWorkspaceFileChange[] = []
   for (const path of new Set([...before.files.keys(), ...desired.keys()])) {
-    const next = desired.get(path), expectedSha256 = before.files.get(path) ?? null
-    if ((next ? draftFileHash(next.bytes) : null) === expectedSha256) continue
-    changes.push({ file: local(path), expectedSha256, bytes: next?.bytes ?? null, creationMode: next?.mode })
+    const next = desired.get(path), expectedVersion = before.files.get(path) ?? null
+    if ((next ? draftFileHash(next.bytes) : null) === expectedVersion) continue
+    changes.push({ file: local(path), expectedVersion, bytes: next?.bytes ?? null, creationMode: next?.mode })
   }
   const folderChanges = [...new Set([...before.directories, ...directories])]
     .filter(path => before.directories.has(path) !== directories.has(path))

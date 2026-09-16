@@ -1,4 +1,3 @@
-import { sha256 } from '@tylina/agent-tools/crypto'
 import type { CanonicalFileOwner } from '@tylina/agent-tools/canonical-files'
 import {
   type BibliographyEntry,
@@ -139,8 +138,6 @@ export async function importCitation({
   }
 
   const existingSource = readBibliographySource(before, targetPath)
-  const targetExists = Boolean(before.files[targetPath])
-  const expectedSha256 = targetExists ? await sha256(existingSource) : null
   const nextSource = appendBibTeXEntry(existingSource, createBibTeXEntry(metadata, key))
   const parsed = await intelligence.inspectBibliographyFile({ workspace, source: nextSource })
   const added = parsed.entries.find((entry) => entry.key === key)
@@ -149,10 +146,10 @@ export async function importCitation({
   const projected = projectBibliographyWorkspace(workspace, before, targetPath, nextSource)
   const compilation = await findCompiledEntry(intelligence, projected, key)
   const compiled = compilation?.entry
-  // Compilation, parsing and hashing all yield. Recheck every inspected source
+  // Compilation and parsing yield. Recheck every inspected source
   // immediately before the single synchronous History transaction.
   assertImportSnapshotCurrent(owner, identity, rootPath, guard, inspected)
-  owner.commit([{ path: targetPath, contents: nextSource, expectedSha256 }])
+  owner.commit([{ path: targetPath, contents: nextSource }])
 
   let saved = false
   try { saved = await owner.persist() }

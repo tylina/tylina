@@ -5,7 +5,6 @@ import { createMemoryMcpWorkspaceSnapshot } from '@tylina/agent-tools/memory-sna
 import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
 import { createTylinaCommandRegistry } from '@tylina/agent-tools/commands'
 import { createAgentWorkspace } from './workspace'
-import { registerWorkspaceFileCommandTools } from '@tylina/agent-tools/file-command-gateway'
 import { createAgentExport } from './export'
 import { registerBrowserFileTools } from './file-tools'
 import { createAgentTemplateTools } from './templates'
@@ -41,6 +40,11 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
     if (result.kind !== 'file-command') throw new Error('The editor returned an invalid file receipt')
     return result.data
   }
+  const publishFileCommand: typeof fileCommand = async (request, requestSignal) => {
+    const data = await fileCommand(request, requestSignal)
+    if (data.applied === true) mutated()
+    return data
+  }
   const documentTools = createTylinaMcpToolService({ rootPath, mainFilePath: files.snapshot().mainFilePath,
     intelligence: options.intelligence, readSkillResource,
     loadPackageCatalog: options.packages.loadCatalog,
@@ -64,9 +68,7 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
     },
     appControl: {
       async fileCommand(request, requestSignal) {
-        const data = await fileCommand(request, requestSignal)
-        if (data.applied === true) mutated()
-        return data
+        return publishFileCommand(request, requestSignal)
       },
       async presenterControl(command, requestSignal) {
         const combined = requestSignal ? AbortSignal.any([signal, requestSignal]) : signal
@@ -122,7 +124,6 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
     }
   })
   const operations = createTylinaToolRegistry(documentTools)
-  registerWorkspaceFileCommandTools(operations, fileCommand, mutated)
   const registry = createTylinaCommandRegistry(
     operations.definitions(),
     operations.call.bind(operations),
@@ -134,6 +135,6 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
       }))
     }
   )
-  registerBrowserFileTools(registry, operations.call.bind(operations))
+  registerBrowserFileTools(registry, publishFileCommand)
   return { registry, operations, documentTools, files, dispose: () => documentTools.dispose() }
 }

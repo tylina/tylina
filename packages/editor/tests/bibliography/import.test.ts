@@ -1,5 +1,4 @@
 import type { CanonicalFileOwner } from '@tylina/agent-tools/canonical-files'
-import { sha256 } from '@tylina/agent-tools/crypto'
 import {
   createWorkspaceState,
   type BibliographyFileInspection
@@ -33,7 +32,7 @@ describe('citation import transaction', () => {
     expect(collectBibliographyPaths(fixture.record)).toEqual(['inside.bib'])
   })
 
-  test('parses all bibliography files, validates the candidate, and commits one hashed edit', async () => {
+  test('parses all bibliography files, validates the candidate, and commits one edit', async () => {
     const fixture = createFixture({
       '/workspace/main.typ': '#bibliography("references.bib")',
       '/workspace/references.bib': '@comment{existing}\r\n'
@@ -67,8 +66,7 @@ describe('citation import transaction', () => {
     expect(fixture.owner.commit).toHaveBeenCalledOnce()
     const [change] = vi.mocked(fixture.owner.commit).mock.calls[0]![0]
     expect(change).toMatchObject({
-      path: '/workspace/references.bib',
-      expectedSha256: await sha256('@comment{existing}\r\n')
+      path: '/workspace/references.bib'
     })
     expect(change.contents).toContain('@article{smith2024,\r\n')
     expect(change.contents).not.toMatch(/(?<!\r)\n/u)

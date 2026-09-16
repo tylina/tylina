@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
 import { createNodeWorkspaceFileSystem, createNodeWorkspaceFileCommands } from '@tylina/node-runtime/workspace'
-import { createWorkspaceFileToolRegistry } from '@tylina/agent-tools/files'
+import { createWorkspaceFileCommandHandler } from '@tylina/agent-tools/files'
 
 const roots: string[] = []
 async function project() {
@@ -22,14 +22,17 @@ test('lists a directory larger than the old workspace cap in bounded metadata pa
     await Promise.all(Array.from({ length: 100 }, (_, i) => writeFile(join(root, `file-${offset + i}.txt`), '')))
   }
   const owner = createNodeWorkspaceFileCommands(root)
-  const tools = createWorkspaceFileToolRegistry(owner)
+  const command = createWorkspaceFileCommandHandler(owner)
   try {
     const names = new Set<string>()
     let cursor: string | undefined
     do {
-      const result = await tools.call('tylina_list_files', { directory: '', limit: 128, ...(cursor ? { cursor } : {}) })
-      expect(result.isError).not.toBe(true)
-      const page = result.structuredContent as { files: { file: string; kind: string }[]; nextCursor: string | null; total: null }
+      const page = await command({ kind: 'file-command', operation: 'list',
+        args: { directory: '', limit: 128, ...(cursor ? { cursor } : {}) } }) as {
+        files: { file: string; kind: string }[]
+        nextCursor: string | null
+        total: null
+      }
       expect(page.files.length).toBeLessThanOrEqual(128)
       expect(page.total).toBeNull()
       for (const file of page.files) {

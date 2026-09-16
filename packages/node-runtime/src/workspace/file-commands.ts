@@ -8,7 +8,7 @@ import { commitProjectSnapshot, WorkspaceVersionConflict } from './commit'
 import { readProjectFile, workspaceSizeLimit, fileSizeLimit, type DiskSnapshot } from './snapshot'
 
 export interface NodeWorkspaceDirectoryChange { directory: string; expected: boolean; next: boolean; creationMode?: number }
-export interface NodeWorkspaceFileChange { file: string; expectedSha256: string | null; bytes: Uint8Array<ArrayBuffer> | null; creationMode?: number }
+export interface NodeWorkspaceFileChange { file: string; expectedVersion: string | null; bytes: Uint8Array<ArrayBuffer> | null; creationMode?: number }
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
 /** A disk-backed command owner. Only requested files and their parent metadata enter a transaction. */
@@ -37,7 +37,7 @@ export function createNodeWorkspaceFileCommands(root: string) {
       if (size > fileSizeLimit || bytes > workspaceSizeLimit) throw new Error('The file transaction exceeds its memory budget')
       const previous = await readProjectFile(root, file)
       signal?.throwIfAborted()
-      if ((previous?.hash ?? null) !== change.expectedSha256) throw new WorkspaceVersionConflict()
+      if ((previous?.hash ?? null) !== change.expectedVersion) throw new WorkspaceVersionConflict()
       if (previous) before.files.set(file, previous)
       if (change.bytes) {
         const contents = Buffer.from(change.bytes)
@@ -73,7 +73,7 @@ export function createNodeWorkspaceFileCommands(root: string) {
     }
     await commitProjectSnapshot(root, before, desired, signal)
     return { applied: true, saved: true, storage: 'filesystem' as const,
-      files: changes.map(({ file }) => ({ file, sha256: desired.files.get(file)?.hash ?? null })) }
+      files: changes.map(({ file }) => ({ file, version: desired.files.get(file)?.hash ?? null })) }
   })
   return {
     listPage: (directory = '', page: { cursor?: string; limit: number }, signal?: AbortSignal) => serialize(async () => {
@@ -90,17 +90,21 @@ export function createNodeWorkspaceFileCommands(root: string) {
       signal?.throwIfAborted()
       const contents = await fs.readFile(requireWorkspaceRelativePath(file), signal)
       if (!contents) throw new Error('The requested workspace file does not exist')
-      return { file, bytes: contents.bytes, sha256: hash(contents.bytes), text: decodeEditableUtf8Text(contents.bytes, file) }
+      return { file, bytes: contents.bytes, version: hash(contents.bytes), text: decodeEditableUtf8Text(contents.bytes, file) }
     }),
-    async writeText(file: string, contents: string, expectedSha256: string | null, signal?: AbortSignal) {
+    async writeText(file: string, contents: string, expectedVersion: string | null, signal?: AbortSignal) {
       const bytes = new TextEncoder().encode(contents)
-      const receipt = await apply([{ file, bytes, expectedSha256 }], signal)
-      return { ...receipt, file, sha256: hash(bytes), lineEndingNormalized: false }
+      const receipt = await apply([{
+        file,
+        bytes,
+        expectedVersion
+      }], signal)
+      return { ...receipt, file, version: hash(bytes), lineEndingNormalized: false }
     },
     async writeImport(request: {
       file: string
       contents: string
-      expectedSha256: string | null
+      expectedVersion: string | null
       resources: Array<{
         file: string
         bytes: Uint8Array<ArrayBuffer>
@@ -112,12 +116,12 @@ export function createNodeWorkspaceFileCommands(root: string) {
         {
           file: request.file,
           bytes: sourceBytes,
-          expectedSha256: request.expectedSha256
+          expectedVersion: request.expectedVersion
         },
         ...request.resources.map((resource) => ({
           file: resource.file,
           bytes: resource.bytes,
-          expectedSha256: null
+          expectedVersion: null
         }))
       ], signal)
     },

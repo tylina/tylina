@@ -46,7 +46,7 @@ const control = (request) => application.evaluate(async ({ BrowserWindow, ipcMai
     window.webContents.send('tylina:mcp-control:request', { ...request, requestId, workspaceIdentityPath: project })
   })
 }, { request, project: workspaceIdentity })
-const command = async (tool, args) => (await control({ kind: 'file-command', tool, args })).data
+const command = async (operation, args) => (await control({ kind: 'file-command', operation, args })).data
 const exists = async (file) => { try { await stat(file); return true } catch { return false } }
 const checkDraftIdentity = async page => {
   if (!draftMode) return
@@ -89,13 +89,13 @@ try {
   await expect.poll(() => readFile(notes, 'utf8')).toBe('Original notes')
   assert.equal((await control({ kind: 'get-current-main-file' })).mainFile, null)
   await verifyDirectoryHistory({ page, project, expect,
-    persist: async () => { assert.equal((await command('tylina_save_workspace', {})).saved, true) },
+    persist: async () => { assert.equal((await command('save', {})).saved, true) },
     history: async redo => {
     await source.click({ position: { x: 100, y: 12 } })
     await page.keyboard.press(redo ? 'ControlOrMeta+Shift+Z' : 'ControlOrMeta+Z')
   } })
   assert.equal((await control({ kind: 'get-current-main-file' })).mainFile, null)
-  await command('tylina_save_workspace', {})
+  await command('save', {})
   await checkDraftIdentity(page)
   await application.close()
   application = await launch(); page = await application.firstWindow()
@@ -105,18 +105,18 @@ try {
   assert.equal((await stat(join(project, 'chapters/collection'))).mode & 0o777, 0o770)
   assert.equal(await readFile(join(project, 'chapters/collection/nested/notes.txt'), 'utf8'), 'Exact notes\r\n中文')
   assert.equal((await control({ kind: 'get-current-main-file' })).mainFile, null)
-  const read = await command('tylina_read_file', { file: 'notes.txt' })
+  const read = await command('read', { file: 'notes.txt' })
   assert.equal(read.text, 'Original notes')
-  assert.equal((await command('tylina_edit_file', { file: 'notes.txt', expectedSha256: read.sha256,
+  assert.equal((await command('edit', { file: 'notes.txt', expectedVersion: read.version,
     edits: [{ start: 0, end: 8, text: 'Edited' }] })).saved, true)
   assert.equal(await readFile(notes, 'utf8'), 'Edited notes')
-  await command('tylina_write_file', { file: 'main.typ', contents: 'A real document.', expectedSha256: null })
+  await command('write', { file: 'main.typ', contents: 'A real document.', expectedVersion: null })
   assert.equal((await control({ kind: 'get-current-main-file' })).mainFile, null)
   await page.screenshot({ path: join(directory, 'before-main.png') })
   await control({ kind: 'set-main-file', mainFileRelativePath: 'main.typ' })
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 30_000 })
-  const mainRead = await command('tylina_read_file', { file: 'main.typ' })
-  await command('tylina_delete_files', { files: [{ file: 'main.typ', expectedSha256: mainRead.sha256 }] })
+  const mainRead = await command('read', { file: 'main.typ' })
+  await command('remove', { files: [{ file: 'main.typ', expectedVersion: mainRead.version }] })
   assert.equal((await control({ kind: 'get-current-main-file' })).mainFile, null)
   await expect.poll(() => exists(main)).toBe(false)
   await page.locator('body').click({ position: { x: 300, y: 240 } })
@@ -128,7 +128,7 @@ try {
   await page.keyboard.press('ControlOrMeta+Shift+Z')
   await expect.poll(() => exists(main), { timeout: 15_000 }).toBe(false)
   assert.equal((await control({ kind: 'get-current-main-file' })).mainFile, null)
-  assert.equal((await command('tylina_save_workspace', {})).saved, true)
+  assert.equal((await command('save', {})).saved, true)
   assert.deepEqual(errors, [])
   await page.screenshot({ path: join(directory, 'after-redo.png') })
   await application.close()
@@ -136,7 +136,7 @@ try {
   page.on('pageerror', (error) => errors.push(error.message))
   await expect(page.getByTestId('tylina-root')).toBeVisible({ timeout: 30_000 })
   await expect.poll(async () => { try { return (await control({ kind: 'get-current-main-file' })).mainFile } catch (error) { return error.message } }, { timeout: 20_000 }).toBe(null)
-  assert.equal((await command('tylina_read_file', { file: 'notes.txt' })).text, 'Edited notes')
+  assert.equal((await command('read', { file: 'notes.txt' })).text, 'Edited notes')
   assert.equal(await exists(main), false)
   await checkDraftIdentity(page)
   assert.deepEqual(errors, [])

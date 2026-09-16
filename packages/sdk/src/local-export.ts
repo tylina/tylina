@@ -315,7 +315,7 @@ async function publishExport({
     changes.push({
       file: entry.file,
       bytes: entry.bytes,
-      expectedSha256: previous?.sha256 ?? null
+      expectedVersion: previous?.version ?? null
     })
   }
   await files.apply(changes, signal)

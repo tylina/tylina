@@ -258,11 +258,11 @@ export function createTylinaMcpOpenImageToolMethods({
       signal?.throwIfAborted()
       const write = await fileCommand({
         kind: 'file-command',
-        tool: 'tylina_write_resource',
+        operation: 'write-resource',
         args: {
           file: input.destination,
           contentsBase64: encodeBase64(bytes),
-          expectedSha256: null,
+          expectedVersion: null,
           resourceKind: 'image'
         }
       }, signal)

@@ -181,21 +181,21 @@ export function createTylinaMcpDocumentImportTool({
     const write = await fileCommand(prepared.resources.length > 0
       ? {
           kind: 'file-command',
-          tool: 'tylina_write_import',
+          operation: 'write-import',
           args: {
             file: request.destination,
             contents: prepared.markdown,
-            expectedSha256: null,
+            expectedVersion: null,
             resources: prepared.resources
           }
         }
       : {
           kind: 'file-command',
-          tool: 'tylina_write_file',
+          operation: 'write',
           args: {
             file: request.destination,
             contents: prepared.markdown,
-            expectedSha256: null
+            expectedVersion: null
           }
         }, signal)
     return {

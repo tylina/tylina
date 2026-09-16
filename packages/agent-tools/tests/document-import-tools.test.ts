@@ -42,8 +42,7 @@ function setup(result: {
   const fileCommand = vi.fn(async () => ({
     applied: true,
     saved: true,
-    file: 'notes/source.md',
-    sha256: 'b'.repeat(64)
+    file: 'notes/source.md'
   }))
   const importDocument = createTylinaMcpDocumentImportTool({
     rootPath: '/workspace',
@@ -92,11 +91,11 @@ test('imports one exact binary snapshot through the canonical text transaction',
   }))
   expect(fileCommand).toHaveBeenCalledWith({
     kind: 'file-command',
-    tool: 'tylina_write_file',
+    operation: 'write',
     args: {
       file: 'notes/source.md',
       contents: '# Imported\n',
-      expectedSha256: null
+      expectedVersion: null
     }
   }, signal)
 })
@@ -129,13 +128,13 @@ test('publishes imported Markdown and package resources in one internal transact
   const command = (fileCommand.mock.calls as unknown[][])[0]?.[0]
   expect(command).toMatchObject({
     kind: 'file-command',
-    tool: 'tylina_write_import',
+    operation: 'write-import',
     args: {
       file: 'notes/source.md',
       contents: expect.stringMatching(
         /^!\[Evidence\]\(\.\.\/assets\/evidence-[0-9a-f-]+\.png\)\n$/u
       ),
-      expectedSha256: null,
+      expectedVersion: null,
       resources: [expect.objectContaining({
         file: expect.stringMatching(/^assets\/evidence-[0-9a-f-]+\.png$/u),
         contentsBase64: 'iVBORw==',

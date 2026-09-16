@@ -759,16 +759,21 @@ ACP stdio 与本机 MCP 进程由 Electron 或 Node 宿主提供，不能在 Web
 图像只在连接明确支持时以 user image blocks 发送；文本连接必须明确告知模型未看到图像。
 Pi 与 AI SDK 统一沿用连接的图像能力声明；禁用图像时保留历史图像，
 但仅向当前模型发送明确的不可见说明；API 明确声明不支持图像时也不能发送。
-Tool loop 由宿主验证最终文档，最多允许两次验证续轮，不把缺少编译回执的结果标记为完成。
+Tool loop 由宿主验证最终文档，最多允许两次验证续轮，
+不把缺少编译回执的结果标记为完成。
 Browser Agent 的文件适配器通过 lifecycle 同步读取当前 canonical snapshot，
-不依赖 React effect 中滞后的观察通知。底层写入以读取时的 SHA-256 校验目标文件，
-该 CAS 版本保留在宿主内，普通 Agent `read/edit/write` 不接收或回传它；
+不依赖 React effect 中滞后的观察通知。
+底层写入以读取时的 exact-content version 校验目标文件；
+该版本只为跨异步／IPC 边界的乐观并发服务，
+不要求保留或传递完整旧文件，且始终留在宿主内。
+普通 Agent `read/edit/write` 不接收或回传它；
 先保存用户编辑，再在 IndexedDB transaction 中重新检查当前与持久化 bytes 和输入门控。
 可编辑文本在写入事务前使用共用的整文件换行规则；二进制资源保留原 bytes。
-内部回执的 SHA-256 对应实际接收与保存的 bytes；发生换行归一化时记录 normalization。
-即使归一化后与当前内容相同，也必须先通过原有 SHA-256 和并发修改检查。
+内部回执的 version 对应实际接收与保存的 bytes；发生换行归一化时记录 normalization。
+即使归一化后与当前内容相同，也必须先通过原版本和并发修改检查。
 外部写入不提前推进编辑器保存基准；它经过已有 watcher、reconcile、History 与冲突边界，
-并等待编辑器接收目标 bytes 后才返回成功。已持久化但尚未接收的修改明确报告需要复核，不能自动重放。
+并等待编辑器接收目标 bytes 后才返回成功。
+已持久化但尚未接收的修改明确报告需要复核，不能自动重放。
 Browser Agent 通过既有 typed session API 使用同一 Dock、附件、Skill Picker 和 History。
 Settings 保存连接 metadata，并从用户指定 API 的真实 `/models` 响应选择模型；
 密钥只写入独立的 tab 或 browser storage，不能返回给表单或进入会话、workspace、Git 与 URL。
@@ -1047,7 +1052,7 @@ Citation import 先顺序 materialize 已知 `.bib`，再通过 source-only side
 追加后的候选必须再次通过 parser；若目标已被 main 使用，
 还要由真实编译确认新 key 可引用。
 所有异步工作完成后重新核对 workspace identity、可编辑状态、
-文献文件集合和每份已检查正文，最后通过 canonical owner 提交一次 expected-hash edit。
+文献文件集合和每份已检查正文，最后通过 canonical owner 提交一次 source edit。
 编译成功但未找到目标 key 时才返回 bibliography 声明建议；
 编译失败时不宣称文献未激活，也不允许插入。
 Renderer 不猜 main 中的 bibliography call。

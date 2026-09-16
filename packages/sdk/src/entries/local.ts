@@ -7,7 +7,7 @@ import { createNodeWorkspaceFileCommands, loadTylinaMcpWorkspaceSnapshot, native
 import type { LspProcessOptions } from '@tylina/node-runtime/lsp-transport'
 import { createTylinaMcpToolService } from '@tylina/agent-tools/tools'
 import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
-import { createWorkspaceFileToolRegistry } from '@tylina/agent-tools/files'
+import { createWorkspaceFileCommandHandler } from '@tylina/agent-tools/files'
 import { createTylinaCommandClient, createTylinaCommandRegistry, TYLINA_COMMANDS } from '@tylina/agent-tools/commands'
 import { createTylinaMcpSkillResourceReader, loadTylinaMcpCoreSkillInstructions } from '@tylina/agent-tools/node/skills'
 import { createTylinaMcpSessionInstructions } from '@tylina/agent-tools/instructions'
@@ -53,22 +53,10 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
   const transport = createRestartingSidecarTransport(runtime.sidecar)
   const intelligence = createTinymistClient(transport)
   const files = createNodeWorkspaceFileCommands(root)
-  const fileOperations = createWorkspaceFileToolRegistry(files, {
+  const fileCommand = createWorkspaceFileCommandHandler(files, {
     includeResourceWrite: true,
     includeDocumentImport: true
   })
-  const fileCommand = async (
-    request: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommand,
-    requestSignal?: AbortSignal
-  ) => {
-    const result = await fileOperations.call(request.tool, request.args, {
-      signal: requestSignal
-    })
-    if (result.isError || !result.structuredContent) {
-      throw new Error('The workspace file command returned no receipt')
-    }
-    return result.structuredContent as Record<string, unknown>
-  }
   const loadSnapshot = (request: TylinaMcpSnapshotRequest) =>
     loadTylinaMcpWorkspaceSnapshot(request)
   const inspectPackage = createLocalPackageInspector(root, runtime.lsp)

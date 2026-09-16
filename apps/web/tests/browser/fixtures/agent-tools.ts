@@ -107,7 +107,7 @@ export async function verifyAgentDocumentImport() {
     ),
     appControl: {
       async fileCommand(request) {
-        if (request.tool !== 'tylina_write_file') {
+        if (request.operation !== 'write') {
           throw new Error('Unexpected file command')
         }
         const file = request.args.file
@@ -167,7 +167,7 @@ export async function verifyAgentOpenImageImport() {
     loadSnapshot: (request) => createMemoryMcpWorkspaceSnapshot(workspace, request),
     appControl: {
       async fileCommand(request) {
-        if (request.tool !== 'tylina_write_resource') {
+        if (request.operation !== 'write-resource') {
           throw new Error('Unexpected image file command')
         }
         const file = request.args.file
