@@ -34,7 +34,7 @@ test('both upstream major/minor versions must match, independently of their patc
   } finally { rmSync(fixture, { recursive: true, force: true }) }
 })
 
-test('current synchronized alpha cannot pass the formal-release guard or a different tag', () => {
+test('current synchronized release rejects a different tag and obeys the formal-release guard', () => {
   const script = join(root, 'scripts/verify-release-version.mjs')
   const tag = execFileSync(process.execPath, [script, '--print-tag'], { encoding: 'utf8' }).trim()
   assert.match(tag, /^v\d+\.\d+\.\d+(?:-alpha\.\d+)?$/)

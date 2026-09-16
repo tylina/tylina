@@ -21,11 +21,15 @@ repository pointer so clean CI checkouts can reproduce the build.
 
 ## Version preparation
 
-Use `pnpm release:version 0.15.0-alpha.1` and `pnpm verify:version`. Root `package.json` is the
-version source for all core packages and generated npm artifacts; initialized DSH manifests are synchronized too.
-Major/minor follow Typst/Tinymist; patch counts formal cross-platform releases. Local updates advance
-`alpha.N` for the next stable version and use npm's `alpha` channel. After `0.15.2`, develop
-`0.15.3-alpha.1`, then `alpha.2`, until the full CI matrix verifies `0.15.3`.
+The first formal release on the Typst/Tinymist 0.15 train is `0.15.0`. Prepare it with
+`pnpm release:version 0.15.0`, then run `pnpm verify:version v0.15.0 --stable`. Root `package.json`
+is the single version source. The command synchronizes Desktop, Web/WASM, SDK/CLI, Native, DSH,
+the VS Code integration, package-manager metadata, and generated npm artifacts.
+
+Major/minor follow Typst/Tinymist. Each stable patch denotes a formal release that passed the complete
+cross-platform matrix. After a stable release, ordinary development targets the next patch with
+an `-alpha.1` suffix, then increments `alpha.N` until that patch is ready. Thus development after
+`0.15.0` begins at `0.15.1-alpha.1`. Stable packages use npm's `latest` channel; prereleases use `alpha`.
 DSH dependency pins and website download manifests keep identifying actual published artifacts;
 update them after the corresponding packages and downloads exist.
 

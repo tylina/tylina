@@ -10,6 +10,15 @@ for (const path of coreManifestPaths(root)) {
   const manifest = JSON.parse(readFileSync(join(root, path), 'utf8'))
   if (manifest.version !== release.version) throw new Error(`Version mismatch: ${path}=${manifest.version}, expected ${release.version}`)
 }
+const vscodeLockPath = 'integrations/tinymist-tylina/package-lock.json'
+if (existsSync(join(root, vscodeLockPath))) {
+  const lock = JSON.parse(readFileSync(join(root, vscodeLockPath), 'utf8'))
+  for (const [field, version] of [['version', lock.version], ['packages[""].version', lock.packages?.['']?.version]]) {
+    if (version !== release.version) {
+      throw new Error(`Version mismatch: ${vscodeLockPath} ${field}=${version}, expected ${release.version}`)
+    }
+  }
+}
 for (const [path, pattern] of [
   ['crates/tylina-tinymist/Cargo.toml', /^version\s*=\s*"([^"]+)"/mu],
   ['Cargo.lock', /^name = "tylina-tinymist"\nversion = "([^"]+)"/mu]

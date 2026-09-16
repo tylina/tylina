@@ -1,6 +1,6 @@
 [package]
 name = "tylina-tinymist"
-version = "0.15.0-alpha.2"
+version = "0.15.0"
 edition = "2024"
 
 [lib]

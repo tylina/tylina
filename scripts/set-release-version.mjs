@@ -18,6 +18,16 @@ const writes = paths.map((path) => {
   if (value.publishConfig) value.publishConfig.tag = release.channel
   return [path, JSON.stringify(value, null, 2) + '\n']
 })
+const vscodeLockPath = 'integrations/tinymist-tylina/package-lock.json'
+if (existsSync(join(root, vscodeLockPath))) {
+  const lock = JSON.parse(readFileSync(join(root, vscodeLockPath), 'utf8'))
+  if (typeof lock.version !== 'string' || typeof lock.packages?.['']?.version !== 'string') {
+    throw new Error(`Missing extension version in ${vscodeLockPath}`)
+  }
+  lock.version = release.version
+  lock.packages[''].version = release.version
+  writes.push([vscodeLockPath, JSON.stringify(lock, null, 2) + '\n'])
+}
 for (const [path, pattern] of [
   ['crates/tylina-tinymist/Cargo.toml', /(^version\s*=\s*")[^"]+("$)/mu],
   ['Cargo.lock', /(^name = "tylina-tinymist"\nversion = ")[^"]+("$)/mu]
