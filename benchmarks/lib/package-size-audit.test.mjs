@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  PACKAGE_SIZE_LIMITS,
   createArtifactPrefix,
   createArtifactPrefixes,
   findUnexpectedAsarEntries,
@@ -35,10 +36,12 @@ test('package audit accepts electron-builder Linux x64 architecture aliases', ()
   ])
 })
 
-test('package audit keeps a narrow unpacked budget outside Windows', () => {
-  assert.equal(resolvePackageSizeLimit('appAsarUnpacked', 'win32'), 12 * 1024 * 1024)
-  assert.equal(resolvePackageSizeLimit('appAsarUnpacked', 'darwin'), 8 * 1024 * 1024)
-  assert.equal(resolvePackageSizeLimit('appAsarUnpacked', 'linux'), 8 * 1024 * 1024)
+test('package audit budgets the intentional offline OCR and native payloads separately', () => {
+  assert.equal(PACKAGE_SIZE_LIMITS.ocr, 42 * 1024 * 1024)
+  assert.equal(PACKAGE_SIZE_LIMITS.nativeModules, 44 * 1024 * 1024)
+  assert.equal(resolvePackageSizeLimit('appAsarUnpacked', 'win32'), 92 * 1024 * 1024)
+  assert.equal(resolvePackageSizeLimit('appAsarUnpacked', 'darwin'), 92 * 1024 * 1024)
+  assert.equal(resolvePackageSizeLimit('resources', 'linux'), 280 * 1024 * 1024)
 })
 
 test('package audit rejects a Codex runtime anywhere in resources', () => {
@@ -74,6 +77,8 @@ test('package audit report exposes component and artifact sizes', () => {
     sizes: {
       appAsar: 10 * 1024 * 1024,
       appAsarUnpacked: 20 * 1024 * 1024,
+      ocr: 12 * 1024 * 1024,
+      nativeModules: 8 * 1024 * 1024,
       runtime: 30 * 1024 * 1024,
       skills: 4 * 1024 * 1024,
       agents: 1 * 1024 * 1024,
@@ -85,6 +90,8 @@ test('package audit report exposes component and artifact sizes', () => {
   })
 
   assert.match(report, /appAsar\s+10\.0 MiB/u)
+  assert.match(report, /ocr\s+12\.0 MiB/u)
+  assert.match(report, /nativeModules\s+8\.0 MiB/u)
   assert.match(report, /agents\s+1\.0 MiB/u)
   assert.match(report, /Tylina\.dmg\s+40\.0 MiB/u)
   assert.match(report, /Package size budgets passed\./u)

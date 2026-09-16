@@ -18,11 +18,13 @@ const INSTALLER_EXTENSIONS = new Set([
 
 export const PACKAGE_SIZE_LIMITS = Object.freeze({
   appAsar: 80 * MEBIBYTE,
-  appAsarUnpacked: 8 * MEBIBYTE,
+  appAsarUnpacked: 92 * MEBIBYTE,
+  ocr: 42 * MEBIBYTE,
+  nativeModules: 44 * MEBIBYTE,
   runtime: 128 * MEBIBYTE,
   skills: 20 * MEBIBYTE,
   agents: 4 * MEBIBYTE,
-  resources: 240 * MEBIBYTE,
+  resources: 280 * MEBIBYTE,
   installer: 240 * MEBIBYTE
 })
 
@@ -93,9 +95,20 @@ export async function auditDesktopPackage({
     arch
   })
   const artifacts = await collectInstallerArtifacts(releasePath, artifactPrefixes)
+  const appAsarUnpackedPath = `${appAsarPath}.unpacked`
   const sizes = {
     appAsar: await fileSize(appAsarPath),
-    appAsarUnpacked: await directorySize(`${appAsarPath}.unpacked`),
+    appAsarUnpacked: await directorySize(appAsarUnpackedPath),
+    ocr: await directorySize(join(
+      appAsarUnpackedPath,
+      'out',
+      'renderer',
+      'ocr'
+    )),
+    nativeModules: await directorySize(join(
+      appAsarUnpackedPath,
+      'node_modules'
+    )),
     runtime: await directorySize(join(resourcesPath, 'runtime')),
     skills: await directorySize(join(resourcesPath, 'skills')),
     agents: await directorySize(join(resourcesPath, 'agents')),
@@ -179,12 +192,9 @@ export function createArtifactPrefix({ version, platform, arch }) {
 
 export function resolvePackageSizeLimit(
   name,
-  platform,
+  _platform,
   limits = PACKAGE_SIZE_LIMITS
 ) {
-  if (name === 'appAsarUnpacked' && platform === 'win32') {
-    return Math.max(limits[name], 12 * MEBIBYTE)
-  }
   return limits[name]
 }
 

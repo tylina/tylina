@@ -61,8 +61,9 @@ require prepared WASM assets and are not prerequisites for producing a desktop i
 The release workflow bundles Electron directly, then prepares and stages the native runtime once.
 DSH and generated npm packages follow the same release version as the core.
 
-Each native matrix job audits package size and runs packaged terminal and real-window MCP smoke tests against
-its bundled runtime before uploading installers. The MCP check verifies external Agent authorization,
+Each native matrix job audits the installer, runtime, Skills, offline OCR and native-module payloads separately,
+then runs packaged terminal and real-window MCP smoke tests against its bundled runtime before uploading installers.
+The MCP check verifies external Agent authorization,
 compilation, rendered images, editing, saving, revocation and Undo; Linux uses Xvfb.
 The complete Agent interaction suite (`node benchmarks/electron/packaged-agent-smoke.mjs`) runs locally
 before release. Platform-specific PTY, MCP/sidecar, runtime-path, installer and signature failures still
