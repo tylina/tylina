@@ -254,9 +254,8 @@ SVG/PNG residual layer，不能从 SVG 文本恢复语义。
   可用于发现项目、package、文档站与搜索词，包括 AI／LLM 相关参考；
   自动排名只能作为线索，不能证明版本兼容、维护状态、许可证、安全性或产品适配。
 - [modern-nju-thesis](https://github.com/nju-lug/modern-nju-thesis)
-  可参考复杂学位论文如何分离 public façade、独立前置页、跨页 layout、无渲染 helper、
-  authored content 与 assets；Tylina 只采用可泛化边界，不能复制南大规则、个人资料或
-  不必要的目录复杂度，也不能把社区模板当作院校认可证明。
+  作为学位论文 Skill 按需打开的社区参考链接；只有当前模板选型或复刻问题确实相关时才检查，
+  不能把其中的院校规则、项目结构或实现选择当作用户项目的默认要求。
 - [tempos-typst-slides-skill](https://github.com/OrangeX4/tempos-slides/tree/main/skills/tempos-typst-slides-skill)
   可参考 heading-driven slides、theme preservation、speaker notes 和逐页视觉复核；
   其中跨文件的 package 版本必须重新对照 Universe，不能直接复制。

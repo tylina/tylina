@@ -399,8 +399,6 @@ Touying、speaker notes、动画或页数假设。它们共享 Typst core 的 wo
 用户提供 PDF、DOCX 或已有工程时，原文件是复刻依据，导入文本只是可检索的 evidence layer；
 Agent 必须对照原页确认结构、公式、表格、脚注和阅读顺序，并保留图片、图表、Office 公式、
 字段与嵌入对象缺失的警告，不能把抽取结果或视觉坐标冒充语义模板。
-复杂模板可以把 public façade、独立前置页、跨页布局、无渲染 helper、authored content
-与 assets 分层；只有真实复杂度需要时才拆分，不能机械复制参考项目的目录或院校规则。
 
 论文、定理／证明、报告、笔记、作业、试卷和语义表格另有 Tylina 自有的离线
 scenario workspace；
