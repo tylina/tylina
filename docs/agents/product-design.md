@@ -1037,6 +1037,8 @@ PPTX Visual 把真实 Tinymist PNG 页面铺满同尺寸 slide，并保留 provi
 把安全独立图片与 source-backed 实色矩形转成 PowerPoint object。
 同一文本框中的 runs 必须由真实 paragraph Tag 与仍保留的 compiler line frame 共同证明；
 其横向范围和 left/center/right alignment 来自该 line measure。
+普通文本、样式 runs 与 simple inline math 可以留在同一 compiler-owned line；
+公式保留字体与 baseline，而不是在正文中形成独立文本框和人为间隙。
 同页、同样式且没有 indent、显式 linebreak 或显式 inline layout 的普通自动换行段落，
 在 Tag ownership 与 line measure 一致时合成一个 native reflow 文本框；
 justify 直接取真实 `ParElem` 设置，不能从偶然保留的末行 alignment 反推；
@@ -1044,11 +1046,17 @@ wrap 和一致的 compiled line spacing 交给 PowerPoint 原生段落能力。
 Editable 因此优先保证整段选择和改写，允许字体度量与重新断行产生合理视觉差异；
 需要像素保真时选择 Visual。
 显式分行不参与 reflow；同段的连续 compiler line 只有在 line index、横向范围、alignment
-和 baseline spacing 全部一致时，才放进一个禁止 wrap 的文本框，并用 native soft break 保留作者分行。
-真实 `RawElem`／`RawLine` Tag 可以把一个 block raw 的高亮 runs 与作者空行保留在同一固定文本框；
+和 baseline spacing 全部一致时，才放进一个禁止 wrap 的文本框，
+并用 native soft break 保留作者分行。
+这个固定文本框可以包含 mixed style 与 simple inline math；
+真实 `h`、box、move 等显式布局会让相关段落接受逐行 flow 校验；
+无法由普通文本框保留间隙的 line 保持独立，不受影响的 line 仍可合并。
+间隙只能拒绝一次已有 compiler ownership 的合并，不能反向证明段落或公式归属。
+真实 `RawElem`／`RawLine` Tag 可以把一个 block raw 的高亮 runs 与作者空行
+保留在同一固定文本框；
 真实 `EquationElem` Tag 可以组合已经单独证明安全的 simple math runs，并保留 baseline offset。
 这两条路径都不能从等宽字体、字符、SVG 或相邻位置恢复 ownership。
-Table cell、显式 inline spacing、跨页、mixed style、bidi control 与复杂 inline content，
+Table cell、显式 inline spacing、跨页、bidi control 与复杂 inline content，
 以及任何不满足上述条件的物理行，保持独立 compiler line 或 isolated object；
 不能拆成逐词文本框，也不能抹掉作者分行。
 RTL run 写入 compiler-provided base direction，但当前不进入只证明了 LTR 顺序的多 run 合并。
@@ -1064,8 +1072,10 @@ plain blur、未锚定 marker 和其它 effect composition 保留为 residual SV
 面板在导出前分别显示可编辑文本、形状、链接与文本／形状 fallback 数量及具体警告，
 不能把未转换内容宣称为可编辑。
 Editable 文本 run 把编译器选择的 font family、bold 与 italic 写入 DrawingML，
-并为 East Asian text 显式写入同一 typeface；当前不嵌入字体，也不提供会改变布局却不重新编译的替换下拉框。
-接收端缺少字体时仍由 PowerPoint 或 LibreOffice 替换，需要原稿字体时应随项目分发并在接收端安装。
+并为 East Asian text 显式写入同一 typeface；当前不嵌入字体，
+也不提供会改变布局却不重新编译的替换下拉框。
+接收端缺少字体时仍由 PowerPoint 或 LibreOffice 替换；
+需要原稿字体时应随项目分发并在接收端安装。
 两种 PPTX 都在独立 Worker 中组装，单文件直接交给宿主写入或下载，
 不把 Base64 PPTX 放回 renderer 状态。
 

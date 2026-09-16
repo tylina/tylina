@@ -8,6 +8,7 @@ import {
   type PresentationTextElement
 } from '@tylina/document-intelligence'
 import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
+import { DOMParser } from '@xmldom/xmldom'
 import { strFromU8, unzipSync, type Unzipped } from 'fflate'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 
@@ -23,7 +24,7 @@ const upstreamFixtures = [
   ['code', 'integrations/typ2pptx/tests/typ_sources/code_block_test.typ'],
   ['inline-math', 'integrations/typ2pptx/tests/typ_sources/inline_math_test.typ'],
   ['math', 'integrations/typ2pptx/tests/typ_sources/math_test.typ'],
-  ['images', 'integrations/typ2pptx/tests/typ_sources/image_test.typ'],
+  ['upstream-images', 'integrations/typ2pptx/tests/typ_sources/image_test.typ'],
   ['shapes', 'integrations/typ2pptx/tests/typ_sources/shapes_test.typ'],
   ['alignment', 'integrations/typ2pptx/tests/typ_sources/alignment_test.typ']
 ] as const
@@ -65,10 +66,12 @@ describe.sequential('real compiler to portable editable PPTX acceptance', () => 
           .toBeLessThan(editableText(result.model).length)
       }
       if (fixtureName === 'inline-math') {
-        expect(editableText(result.model).some((element) =>
-          element.fontFamily === 'Cambria Math')).toBe(true)
-        expect(editableText(result.model).some((element) =>
-          element.textBox?.paragraphId.startsWith('equation-'))).toBe(true)
+        const mathRuns = editableText(result.model)
+          .filter((element) => element.fontFamily === 'Cambria Math')
+
+        expect(mathRuns.length).toBeGreaterThan(0)
+        expect(mathRuns.every((element) =>
+          element.textBox?.paragraphId.startsWith('paragraph-'))).toBe(true)
         expect(result.slideXml).toContain('Cambria Math')
       }
       if (fixtureName === 'math') {
@@ -76,7 +79,7 @@ describe.sequential('real compiler to portable editable PPTX acceptance', () => 
         expect(result.artifact.nativeVectorShapeCount).toBeGreaterThan(0)
         expect(result.slideXml).toContain('Typst math')
       }
-      if (fixtureName === 'images') {
+      if (fixtureName === 'upstream-images') {
         expect(result.model.pages.flatMap((page) => page.elements)
           .filter((element) => element.kind === 'image').length).toBeGreaterThan(0)
         expect(result.slideXml).toContain('Editable Typst image')
@@ -95,11 +98,49 @@ describe.sequential('real compiler to portable editable PPTX acceptance', () => 
     120_000
   )
 
+  test('exports a coherent image showcase without intermediate reveal pages', async () => {
+    const result = await compileFixture(
+      'images',
+      'tests/fixtures/presentation/images-showcase.typ'
+    )
+
+    assertValidDeck(result.model, result.files)
+    expect(result.model.pages).toHaveLength(1)
+    expect(result.model.pages[0]!.elements
+      .filter((element) => element.kind === 'image')).toHaveLength(2)
+    expect(result.slideXml).toContain('Raster and vector images')
+    expect(result.slideXml).toContain('PNG')
+    expect(result.slideXml).toContain('SVG')
+    expect(result.slideXml.match(/Editable Typst image/gu)).toHaveLength(2)
+  }, 120_000)
+
   test('exports the complex Touying corpus through the same browser-portable writer', async () => {
     const result = await compileFixture(
       'touying-complex',
       'tests/fixtures/performance/touying-complex.typ'
     )
+    const proofPage = result.model.pages.find((page) => editableText(page)
+      .some((element) => element.text.includes('Suppose to the contrary')))
+    expect(proofPage).toBeDefined()
+    const proofText = editableText(proofPage!)
+    const proofStart = proofText.find((element) => element.text === 'Proof')!.paintOrder
+    const proofEnd = proofText.find((element) => element.text === ', a ')!.paintOrder
+    const proofRuns = proofText.filter((element) =>
+      element.paintOrder >= proofStart && element.paintOrder <= proofEnd)
+    const proofParagraphs = new Set(proofRuns
+      .map((element) => element.textBox?.paragraphId)
+      .filter((value): value is string => Boolean(value)))
+
+    expect(proofRuns.length).toBeGreaterThan(10)
+    expect(proofRuns.every((element) => element.textBox !== null)).toBe(true)
+    expect(proofParagraphs.size).toBe(1)
+    expect([...proofParagraphs][0]).toMatch(/^paragraph-/u)
+    const proofObject = textObjectContents(slideXml(
+      result.files,
+      proofPage!.pageIndex + 1
+    )).find((text) => text.includes('Suppose to the contrary'))
+    expect(proofObject).toContain('of all primes. Set ')
+    expect(proofObject).toContain(', a ')
 
     assertValidDeck(result.model, result.files)
     expect(result.model.pages.length).toBeGreaterThan(10)
@@ -249,6 +290,14 @@ function slideXml(files: Unzipped, number: number): string {
 
 function slideNumber(path: string): number {
   return Number(path.match(/slide(\d+)\.xml$/u)?.[1] ?? 0)
+}
+
+function textObjectContents(xml: string): string[] {
+  const document = new DOMParser().parseFromString(xml, 'application/xml')
+  return Array.from(document.getElementsByTagName('p:sp')).map((shape) =>
+    Array.from(shape.getElementsByTagName('a:t'))
+      .map((text) => text.textContent ?? '')
+      .join(''))
 }
 
 async function writeAcceptancePptx(name: string, bytes: Uint8Array): Promise<void> {

@@ -352,7 +352,8 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       editable text/math/image/shape、mixed page size、ordered SVG/PNG residual layer 与 Experimental 警告；
       focused Arial/CJK paragraph/table fixture 已通过真实 PowerPoint PDF 对照，
       仍需扩大到 Touying、复杂 CJK、复杂公式、代码、图片与字体替换；
-      native paragraph reflow 已由真实 `ParElem` Tag、line measure、自动断词和显式 linebreak 回归约束，
+      native paragraph reflow 已由真实 `ParElem` Tag、line measure、自动断词
+      和显式 linebreak 回归约束，
       可证明的连续 fixed line 已合并为一个带 soft break 的禁止 wrap 文本框，
       不等宽缩进行保持独立的结构回归已覆盖；
       Web 已验证横向文档快捷下载 Editable PPTX、竖向文档隐藏入口、默认 Editable 模式，
@@ -360,6 +361,9 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       真实 PowerPoint 已验收断行、fixed line、行距、justify 和 CJK 可见结果，
       code block、simple equation、hanging indent 与 RTL 已有真实 compiler regression；
       block raw 在一个可复制对象内保留高亮和空行，RTL 只在 isolated object 写入 base direction；
+      Touying proof 的正文、样式与 simple inline math 已合成连续 fixed text box，
+      并在真实 PowerPoint 验证视觉间距、soft break、上下标和无 repair 打开；
+      图片验收另有无渐进空白页的单页 PNG/SVG showcase，上游 reveal fixture 仍独立保留；
       完整 Touying fixture 已在真实 PowerPoint 中无 repair 打开并导出 31 页 PDF，
       仍需人工验收整段改写、复杂 bidi，以及更广的 arrow/effect parity；
       并把同一 fixture 与上游 typ2pptx 输出做视觉和 object-count 对照；

@@ -267,6 +267,66 @@ Text before `inline code` and text after it stay in one copyable line.
 }
 
 #[test]
+fn keeps_simple_inline_math_inside_its_compiler_paragraph() {
+    let model = presentation_model(
+        r#"
+#set page(width: 240pt, height: 160pt, margin: 12pt)
+#set text(font: "Libertinus Serif", size: 12pt)
+Suppose to the contrary that $p_1, p_2, dots, p_n$ is a finite enumeration of all primes.
+Set $P = p_1 p_2 dots p_n$. Since $P + 1$ is not in our list, it cannot be prime.
+"#,
+    );
+    let text = text_elements(&model, 0);
+
+    assert!(text.len() > 10, "{model}");
+    assert!(
+        text.iter().all(|element| !element["textBox"].is_null()),
+        "ordinary text and simple inline math must keep the compiler-owned line: {model}"
+    );
+    let paragraph_ids = text
+        .iter()
+        .filter_map(|element| element["textBox"]["paragraphId"].as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(paragraph_ids.len(), 1, "{model}");
+    assert!(
+        paragraph_ids
+            .iter()
+            .all(|paragraph| paragraph.starts_with("paragraph-")),
+        "inline equations must prefer the surrounding paragraph over equation-only boxes: {model}"
+    );
+    assert!(
+        text.iter()
+            .any(|element| element["fontFamily"] == "Cambria Math"),
+        "the shared paragraph must preserve editable math runs: {model}"
+    );
+    assert!(
+        text.iter()
+            .filter_map(|element| element["textBox"]["lineIndex"].as_u64())
+            .collect::<std::collections::BTreeSet<_>>()
+            .len()
+            > 1,
+        "the paragraph fixture must exercise multiple compiler-owned lines: {model}"
+    );
+}
+
+#[test]
+fn keeps_even_tiny_explicit_spacing_out_of_plain_text_boxes() {
+    let model = presentation_model(
+        r#"
+#set page(width: 240pt, height: 135pt, margin: 12pt)
+Left#h(0.1pt)Right
+"#,
+    );
+    let text = text_elements(&model, 0);
+
+    assert_eq!(text.len(), 2, "{model}");
+    assert!(
+        text.iter().all(|element| element["textBox"].is_null()),
+        "an explicit Typst layout node must win even when its visual gap is below a tolerance: {model}"
+    );
+}
+
+#[test]
 fn preserves_compiler_owned_raw_alignment_in_the_shared_text_container() {
     let model = presentation_model(
         r#"

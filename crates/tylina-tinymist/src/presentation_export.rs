@@ -18,11 +18,11 @@ use typst_svg::SvgOptions;
 
 use self::{
     images::{editable_image_element, editable_image_group_element, frame_contains_only_images},
-    math::{analyze_math_equations, EquationKey},
+    math::{EquationKey, analyze_math_equations},
     paragraph::merge_native_paragraph,
     text::{
-        editable_paragraph_line, editable_text_element, finalize_semantic_text_container,
-        TextLayoutTracker,
+        TextLayoutTracker, editable_paragraph_line, editable_text_element,
+        finalize_semantic_text_container,
     },
 };
 use crate::{CompiledMappingSnapshot, SourceMappingError};
@@ -253,7 +253,7 @@ impl CompiledMappingSnapshot {
                 },
                 document.pages().len(),
                 page,
-                &|text| math_equations.is_editable(self.artifact.world(), text),
+                &|text| math_equations.editable_key(self.artifact.world(), text),
                 &|text| math_equations.complex_key(self.artifact.world(), text),
                 &mut extraction,
                 &mut element_count,
@@ -397,7 +397,7 @@ fn filter_frame_for_presentation(
     resolve_internal_page: &impl Fn(&Destination) -> Option<usize>,
     page_count: usize,
     page_template: &Page,
-    editable_math: &impl Fn(&TextItem) -> bool,
+    editable_math: &impl Fn(&TextItem) -> Option<EquationKey>,
     complex_math: &impl Fn(&TextItem) -> Option<EquationKey>,
     extraction: &mut PageExtraction,
     element_count: &mut usize,
@@ -509,14 +509,14 @@ fn filter_frame_for_presentation(
                 }
             }
             FrameItem::Text(text) => {
-                let editable_math_run = editable_math(text);
+                let editable_math_key = editable_math(text);
                 match editable_text_element(
                     text,
                     *position,
                     transform,
                     clipped,
                     extraction.page_size,
-                    editable_math_run,
+                    editable_math_key.is_some(),
                 ) {
                     Ok(mut element) if *element_count < MAX_PRESENTATION_ELEMENTS => {
                         if let PresentationEditableElement::Text {
@@ -531,7 +531,7 @@ fn filter_frame_for_presentation(
                                 *rtl,
                                 *x,
                                 *width,
-                                editable_math_run,
+                                editable_math_key.is_some(),
                             );
                         }
                         if let PresentationEditableElement::Text { font_family, .. } = &element {

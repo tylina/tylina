@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
 use typst::{
-    layout::{Frame, FrameItem},
-    syntax::{ast, FileId, LinkedNode, SyntaxKind},
-    text::{FontFlags, TextItem},
     World,
+    layout::{Frame, FrameItem},
+    syntax::{FileId, LinkedNode, SyntaxKind, ast},
+    text::{FontFlags, TextItem},
 };
 
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
@@ -19,10 +19,12 @@ pub(super) struct MathEquationAnalysis {
 }
 
 impl MathEquationAnalysis {
-    pub(super) fn is_editable(&self, world: &dyn World, text: &TextItem) -> bool {
-        math_equation_key(world, text)
-            .and_then(|key| self.equations.get(&key))
+    pub(super) fn editable_key(&self, world: &dyn World, text: &TextItem) -> Option<EquationKey> {
+        let key = math_equation_key(world, text)?;
+        self.equations
+            .get(&key)
             .is_some_and(|complex| !complex)
+            .then_some(key)
     }
 
     pub(super) fn complex_key(&self, world: &dyn World, text: &TextItem) -> Option<EquationKey> {

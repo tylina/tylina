@@ -1286,17 +1286,25 @@ simple inline math 还必须由真实 Typst AST/span 证明没有 fraction、roo
 math call、align point 或 display layout，才能成为带 exact baseline 的 Cambria Math run。
 同一真实 `EquationElem` Tag 内且均通过上述检查的 runs 可以共享一个禁止 reflow 的文本框，
 由各 run 的 compiler baseline 保留上下标；不能通过字体、字符或相邻位置猜测公式归属。
+当真实 paragraph line frame 仍存在时，simple inline math 优先属于周围段落，
+而不是另建 equation 文本框。
 复杂公式留在 frame，并由 compiler-provided equation bounds 把 SVG glyph curves 组成单个 DrawingML group。
 普通文本的合并还必须同时有真实 `ParElem` start/end Tag，
 及 final frame 中至少一个仍保留的同层 soft line frame。
 Rust 从 line frame 读取完整可用横向范围和 alignment；
 Tag 边界负责证明段落中被 final frame 扁平化的自动断词行仍属于同一段落。
 段落 location 在物理分页间保持同一 identity；
-普通 left、center、right line 的 runs 共享一个 compiler-owned text box，
+普通文本、样式 runs 与 simple inline math 在同一 left、center、right line 内
+共享 compiler-owned text box，
 尚不能安全合并的每个 line 仍是独立 PowerPoint object。
+`ParElem.body` 中真实的 `h`、box、move 等显式布局会启用逐行 flow 校验，
+只拒绝普通文本框无法表达其间隙的 line，而不使整个段落失去合并能力。
+该校验不能证明 ownership；公式内部间距只由同一真实 `EquationElem` identity 放行。
 Block raw 只有在真实 `RawElem` 与 `RawLine` Tag 给出 block ownership、line number 和 alignment 时，
-才把语法高亮 runs 放进一个可复制的固定文本框；空行由缺失的真实 line index 变成 soft break。
-Inline raw 继续属于周围真实段落，不能另建 code block，也不能从等宽字体或背景恢复 raw 结构。
+才把语法高亮 runs 放进一个可复制的固定文本框；
+空行由缺失的真实 line index 变成 soft break。
+Inline raw 继续属于周围真实段落，不能另建 code block，
+也不能从等宽字体或背景恢复 raw 结构。
 
 同页段落只有在无 indent、显式 linebreak、`h`、box 或其它显式 inline layout，
 全部 paint layer 都是同样式 text，且已保留 line frame 的 measure、顺序和 alignment 一致时，
@@ -1312,8 +1320,10 @@ Visual 模式继续承担严格视觉保真。
 且 compiler baseline 给出一致正行距时，才合进一个禁止 wrap 的固定文本框；
 后续行使用 native soft break，raw line index 的间隔保留作者空行，
 exact line spacing 仍由相邻真实行的 baseline 与 index 间隔共同提供。
+固定文本框可保留多种字体、样式与 simple inline math baseline，
+从而让一段正文在 PowerPoint 中保持连续选择和复制。
 这个合并不能用 baseline 证明 ownership，也不能跨越 paint layer。
-跨页、indent、mixed style、bidi control、复杂 inline content 与任一不兼容的 line
+跨页、indent、bidi control、复杂 inline content、显式 inline layout 与任一不兼容的 line
 保留独立 compiler line 或 isolated object；不能为了减少对象数抹掉作者的分行。
 RTL run 从 compiler language direction 与首个 strong bidi character 得到 base direction，
 写入独立 PowerPoint 文本对象；当前不进入只证明了 LTR 顺序的 paragraph/raw/equation merge。
