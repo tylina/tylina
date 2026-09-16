@@ -1,4 +1,4 @@
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use tylina_tinymist::{CompilerEnvironment, CompilerRuntime};
 
 fn environment() -> CompilerEnvironment {
@@ -156,4 +156,264 @@ into a separate PowerPoint object.
         }),
         "an indented line must not become per-word fragments: {model}"
     );
+}
+
+#[test]
+fn keeps_hanging_indents_as_independent_compiler_positioned_lines() {
+    let model = presentation_model(
+        r#"
+#set page(width: 240pt, height: 135pt, margin: 12pt)
+#set text(font: "Libertinus Serif", size: 11pt)
+#set par(hanging-indent: 18pt, justify: true)
+A hanging paragraph keeps its first physical line at the outer edge while every following line
+retains the compiler-positioned inset instead of being reflowed by PowerPoint.
+"#,
+    );
+    let text = text_elements(&model, 0);
+
+    assert!(text.len() >= 2, "{model}");
+    assert!(
+        text.iter().all(|element| element["textBox"].is_null()),
+        "an indented paragraph must keep its compiler-positioned physical runs: {model}"
+    );
+    let first_x = text[0]["x"].as_f64().unwrap();
+    let following_x = text[1]["x"].as_f64().unwrap();
+    assert!(first_x < following_x, "{model}");
+    assert!(
+        text.iter().all(|element| {
+            element["text"]
+                .as_str()
+                .is_some_and(|line| line.split_whitespace().count() > 1)
+        }),
+        "a hanging line must not become per-word fragments: {model}"
+    );
+}
+
+#[test]
+fn keeps_a_highlighted_raw_block_in_one_copyable_text_container() {
+    let model = presentation_model(
+        r#"
+#set page(width: 360pt, height: 200pt, margin: 20pt)
+#set text(font: "Libertinus Serif", size: 12pt)
+#show raw: set text(font: "DejaVu Sans Mono")
+```typ
+#let greeting = "hello"
+greeting + ", world"
+// Keep this comment with the code.
+```
+"#,
+    );
+    let code = text_elements(&model, 0)
+        .into_iter()
+        .filter(|element| element["fontFamily"] == "DejaVu Sans Mono")
+        .collect::<Vec<_>>();
+
+    assert!(!code.is_empty(), "{model}");
+    assert!(
+        code.iter().all(|element| !element["textBox"].is_null()),
+        "each syntax-highlighted run must retain its compiler-owned raw line: {model}"
+    );
+    let container_ids = code
+        .iter()
+        .filter_map(|element| element["textBox"]["paragraphId"].as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(
+        container_ids.len(),
+        1,
+        "one raw block must become one copyable PowerPoint text container: {model}"
+    );
+    let mut lines = std::collections::BTreeMap::<u64, String>::new();
+    for element in code {
+        let line = element["textBox"]["lineIndex"].as_u64().unwrap();
+        lines
+            .entry(line)
+            .or_default()
+            .push_str(element["text"].as_str().unwrap());
+    }
+    assert_eq!(
+        lines.into_values().collect::<Vec<_>>(),
+        vec![
+            "#let greeting = \"hello\"",
+            "greeting + \", world\"",
+            "// Keep this comment with the code.",
+        ],
+        "copy order and author whitespace must come from Typst's raw lines: {model}"
+    );
+}
+
+#[test]
+fn keeps_inline_raw_inside_its_compiler_paragraph_instead_of_a_block_container() {
+    let model = presentation_model(
+        r#"
+#set page(width: 360pt, height: 200pt, margin: 20pt)
+#set text(font: "Libertinus Serif", size: 12pt)
+Text before `inline code` and text after it stay in one copyable line.
+"#,
+    );
+    let text = text_elements(&model, 0);
+
+    assert!(text.len() >= 3, "{model}");
+    let container_ids = text
+        .iter()
+        .filter_map(|element| element["textBox"]["paragraphId"].as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(container_ids.len(), 1, "{model}");
+    assert!(
+        container_ids
+            .iter()
+            .all(|container| container.starts_with("paragraph-")),
+        "inline raw belongs to the surrounding Typst paragraph: {model}"
+    );
+}
+
+#[test]
+fn preserves_compiler_owned_raw_alignment_in_the_shared_text_container() {
+    let model = presentation_model(
+        r#"
+#set page(width: 360pt, height: 200pt, margin: 20pt)
+#set raw(align: center)
+```typ
+short
+a much longer raw line
+```
+"#,
+    );
+    let code = text_elements(&model, 0);
+
+    assert!(!code.is_empty(), "{model}");
+    assert!(
+        code.iter()
+            .all(|element| element["textBox"]["alignment"] == "center"),
+        "raw alignment must come from RawElem rather than rendered token positions: {model}"
+    );
+    assert_eq!(
+        code.iter()
+            .filter_map(|element| element["textBox"]["paragraphId"].as_str())
+            .collect::<std::collections::BTreeSet<_>>()
+            .len(),
+        1,
+        "{model}"
+    );
+}
+
+#[test]
+fn keeps_raw_line_numbers_across_author_owned_blank_lines() {
+    let model = presentation_model(
+        r#"
+#set page(width: 360pt, height: 200pt, margin: 20pt)
+```typ
+#let x = 1
+
+x + 1
+```
+"#,
+    );
+    let code = text_elements(&model, 0);
+    let line_indexes = code
+        .iter()
+        .filter_map(|element| element["textBox"]["lineIndex"].as_u64())
+        .collect::<std::collections::BTreeSet<_>>();
+
+    assert_eq!(
+        line_indexes,
+        [0_u64, 2]
+            .into_iter()
+            .collect::<std::collections::BTreeSet<_>>(),
+        "{model}"
+    );
+    assert_eq!(
+        code.iter()
+            .filter_map(|element| element["textBox"]["paragraphId"].as_str())
+            .collect::<std::collections::BTreeSet<_>>()
+            .len(),
+        1,
+        "a blank source line must not split the raw block container: {model}"
+    );
+}
+
+#[test]
+fn uses_the_visible_raw_content_bounds_inside_a_custom_block_wrapper() {
+    let model = presentation_model(
+        r#"
+#set page(width: 360pt, height: 200pt, margin: 20pt)
+#show raw.where(block: true): it => block(fill: luma(230), inset: 8pt, it)
+```typ
+short
+a much longer raw line
+```
+"#,
+    );
+    let code = text_elements(&model, 0);
+
+    assert!(!code.is_empty(), "{model}");
+    let left = code
+        .iter()
+        .map(|element| element["x"].as_f64().unwrap())
+        .fold(f64::INFINITY, f64::min);
+    let right = code
+        .iter()
+        .map(|element| element["x"].as_f64().unwrap() + element["width"].as_f64().unwrap())
+        .fold(f64::NEG_INFINITY, f64::max);
+    assert!(
+        code.iter().all(|element| {
+            let text_box = &element["textBox"];
+            (text_box["x"].as_f64().unwrap() - left).abs() < 0.05
+                && (text_box["width"].as_f64().unwrap() - (right - left)).abs() < 0.05
+        }),
+        "a decorative wrapper must not become the editable code bounds: {model}"
+    );
+}
+
+#[test]
+fn groups_a_simple_equation_by_its_compiler_tag_when_no_paragraph_box_survives() {
+    let model = presentation_model(
+        r#"
+#set page(width: 360pt, height: 200pt, margin: 20pt)
+#table(columns: 1, inset: 8pt, [$pi r^2$])
+"#,
+    );
+    let math = text_elements(&model, 0)
+        .into_iter()
+        .filter(|element| element["fontFamily"] == "Cambria Math")
+        .collect::<Vec<_>>();
+
+    assert!(math.len() >= 3, "{model}");
+    assert!(
+        math.iter().all(|element| !element["textBox"].is_null()),
+        "simple math runs should keep their compiler-owned equation: {model}"
+    );
+    let container_ids = math
+        .iter()
+        .filter_map(|element| element["textBox"]["paragraphId"].as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(container_ids.len(), 1, "{model}");
+    assert!(
+        container_ids
+            .iter()
+            .all(|container| container.starts_with("equation-")),
+        "{model}"
+    );
+}
+
+#[test]
+fn marks_rtl_runs_and_keeps_them_out_of_ltr_paragraph_reflow() {
+    let model = presentation_model(
+        r#"
+#set page(width: 240pt, height: 135pt, margin: 12pt)
+#set text(font: "DejaVu Sans Mono", size: 11pt, dir: rtl, lang: "ar")
+مرحبا بالعالم هذا سطر عربي طويل يلتف مع الحفاظ على اتجاه الكتابة الصحيح في العرض التقديمي.
+"#,
+    );
+    let text = text_elements(&model, 0);
+
+    assert!(!text.is_empty(), "{model}");
+    assert!(
+        text.iter().all(|element| element["rtl"] == true),
+        "each compiler-isolated RTL run must carry its writing direction: {model}"
+    );
+    assert!(
+        text.iter().all(|element| element["textBox"].is_null()),
+        "RTL runs must not enter the LTR native paragraph merge: {model}"
+    );
+    assert_eq!(model["fallbackTextCount"], json!(0), "{model}");
 }

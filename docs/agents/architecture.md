@@ -1284,6 +1284,8 @@ Editable adapter 不从 SVG 文本、DOM、source 函数名或视觉顺序恢复
 Rust 只移出可以从真实 frame 证明为水平、正比例、未裁剪、无描边和实色的普通 text run；
 simple inline math 还必须由真实 Typst AST/span 证明没有 fraction、root、
 math call、align point 或 display layout，才能成为带 exact baseline 的 Cambria Math run。
+同一真实 `EquationElem` Tag 内且均通过上述检查的 runs 可以共享一个禁止 reflow 的文本框，
+由各 run 的 compiler baseline 保留上下标；不能通过字体、字符或相邻位置猜测公式归属。
 复杂公式留在 frame，并由 compiler-provided equation bounds 把 SVG glyph curves 组成单个 DrawingML group。
 普通文本的合并还必须同时有真实 `ParElem` start/end Tag，
 及 final frame 中至少一个仍保留的同层 soft line frame。
@@ -1292,6 +1294,9 @@ Tag 边界负责证明段落中被 final frame 扁平化的自动断词行仍属
 段落 location 在物理分页间保持同一 identity；
 普通 left、center、right line 的 runs 共享一个 compiler-owned text box，
 尚不能安全合并的每个 line 仍是独立 PowerPoint object。
+Block raw 只有在真实 `RawElem` 与 `RawLine` Tag 给出 block ownership、line number 和 alignment 时，
+才把语法高亮 runs 放进一个可复制的固定文本框；空行由缺失的真实 line index 变成 soft break。
+Inline raw 继续属于周围真实段落，不能另建 code block，也不能从等宽字体或背景恢复 raw 结构。
 
 同页段落只有在无 indent、显式 linebreak、`h`、box 或其它显式 inline layout，
 全部 paint layer 都是同样式 text，且已保留 line frame 的 measure、顺序和 alignment 一致时，
@@ -1303,12 +1308,15 @@ Editable 模式允许 PowerPoint 对这个文本框重新断行，并直接使�
 它优先保证段落级选择、改写和重新排版，不能宣称与 Typst 像素等价。
 Visual 模式继续承担严格视觉保真。
 显式 linebreak 禁止 native reflow，但不要求每个物理行成为独立对象。
-同一 `paragraphId` 的连续 line 只有在 line index 连续、横向范围相同、alignment 兼容，
+同一 `paragraphId` 的连续 line 只有在 line index 严格递增、横向范围相同、alignment 兼容，
 且 compiler baseline 给出一致正行距时，才合进一个禁止 wrap 的固定文本框；
-后续行使用 native soft break，exact line spacing 仍由 compiler baseline 提供。
+后续行使用 native soft break，raw line index 的间隔保留作者空行，
+exact line spacing 仍由相邻真实行的 baseline 与 index 间隔共同提供。
 这个合并不能用 baseline 证明 ownership，也不能跨越 paint layer。
-跨页、indent、mixed style、RTL/bidi control、复杂 inline content 与任一不兼容的 line
+跨页、indent、mixed style、bidi control、复杂 inline content 与任一不兼容的 line
 保留独立 compiler line 或 isolated object；不能为了减少对象数抹掉作者的分行。
+RTL run 从 compiler language direction 与首个 strong bidi character 得到 base direction，
+写入独立 PowerPoint 文本对象；当前不进入只证明了 LTR 顺序的 paragraph/raw/equation merge。
 portable core 不得按 SVG、baseline、间距或 table 几何恢复段落，
 也不得通过逐词 fragment 或空白尾行伪造 justified layout。
 独立、未裁剪和未变换的 PNG/JPEG/GIF 保留原始 bytes；其它安全独立图片由 Rust frame renderer
@@ -1330,9 +1338,12 @@ archive pass 把 PptxGenJS 按 run 重复生成的 paragraph properties 归一�
 并为 East Asian text 显式写入同一 family；PPTX 当前不嵌入字体 bytes。
 宿主不能在导出末端替换 font family，因为这会绕过 Typst 的字体度量和已编译 line geometry；
 字体替换必须由未来的 compiler-backed 重新布局与明确的嵌入许可共同完成。
-无法证明等价的 clip、filter、paint 或 element
+无法证明等价的 clip、filter、marker、paint 或 element
 按原 SVG 绘制顺序保留为具名 residual layer。Web Worker 用 Rust/WASM `resvg` 从每个 residual SVG
 生成旧版 Office 的透明 PNG；Node/DSH 使用 Rust-backed canvas。
+当前只有单一、无自定义 filter region 的 `feDropShadow`，以及具有明确 viewBox、endpoint anchor、
+自动方向和 `context-stroke` 的三角 line marker 可以转成 native effect/arrow；
+普通 blur、未锚定 marker 和其它 filter composition 必须保留 residual，不能近似冒充 glow 或 arrow。
 Frame 中的 URL link 转成受控外链 overlay；Position 或可由 introspector 解析的 Location
 转成以物理页为目标的 PowerPoint slide link。
 包含链接的 line 被提取或其它 text 保留为 residual vector 时，
@@ -1342,6 +1353,8 @@ Frame 中的 URL link 转成受控外链 overlay；Position 或可由 introspect
 Writer 先建立 PNG picture，再通过 XML namespace API 添加 Office SVG blip；
 SVG→PNG 不能依赖 Worker 中不可靠的 `createImageBitmap(SVG)`。
 元素、页数、paint layer、背景、raster pixel 与最终 ZIP 都有独立预算。
+由 raw line index 间隔生成的空 soft-break run 与可见 run 共用全局 text-run 预算，
+不能用稀疏 line index 绕过 element budget 扩大内存。
 生成的单文件 bytes 直接转移给 browser/native host，
 不经 Base64 IPC，也不进入 canonical source 或 history。
 preview settings 变化会取消专属 Tinymist request 与 presentation Worker；

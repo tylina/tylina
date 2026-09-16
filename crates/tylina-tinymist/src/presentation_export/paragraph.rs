@@ -135,6 +135,7 @@ fn native_paragraph_element(
         color: color.to_owned(),
         bold,
         italic,
+        rtl: false,
         text_box: Some(text_box),
     })
 }

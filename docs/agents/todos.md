@@ -358,9 +358,10 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       Web 已验证横向文档快捷下载 Editable PPTX、竖向文档隐藏入口、默认 Editable 模式，
       以及 CJK editable run 在 OOXML 中保留 compiler-selected typeface；
       真实 PowerPoint 已验收断行、fixed line、行距、justify 和 CJK 可见结果，
-      仍需人工验收整段改写，
-      first-line indent 已有真实 compiler regression，仍需补 hanging indent/RTL；
-      补齐 arrow/effect parity，
+      code block、simple equation、hanging indent 与 RTL 已有真实 compiler regression；
+      block raw 在一个可复制对象内保留高亮和空行，RTL 只在 isolated object 写入 base direction；
+      完整 Touying fixture 已在真实 PowerPoint 中无 repair 打开并导出 31 页 PDF，
+      仍需人工验收整段改写、复杂 bidi，以及更广的 arrow/effect parity；
       并把同一 fixture 与上游 typ2pptx 输出做视觉和 object-count 对照；
       浏览器 OOXML structure 回归不能替代真实客户端。
 - [ ] 完成跨 Web／Electron／SDK 的 exact-version package inspection 与只读 source navigation；

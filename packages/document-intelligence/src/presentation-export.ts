@@ -12,6 +12,8 @@ export interface PresentationTextElement {
   color: string
   bold: boolean
   italic: boolean
+  /** Compiler-provided base writing direction for this isolated or owned run. */
+  rtl: boolean
   /** Compiler-owned line/paragraph metadata, or null when this run must stay isolated. */
   textBox: PresentationTextBox | null
 }

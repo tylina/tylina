@@ -1045,9 +1045,13 @@ Editable 因此优先保证整段选择和改写，允许字体度量与重新�
 需要像素保真时选择 Visual。
 显式分行不参与 reflow；同段的连续 compiler line 只有在 line index、横向范围、alignment
 和 baseline spacing 全部一致时，才放进一个禁止 wrap 的文本框，并用 native soft break 保留作者分行。
-Table cell、显式 inline spacing、跨页、mixed style、RTL/bidi 与复杂 inline content，
+真实 `RawElem`／`RawLine` Tag 可以把一个 block raw 的高亮 runs 与作者空行保留在同一固定文本框；
+真实 `EquationElem` Tag 可以组合已经单独证明安全的 simple math runs，并保留 baseline offset。
+这两条路径都不能从等宽字体、字符、SVG 或相邻位置恢复 ownership。
+Table cell、显式 inline spacing、跨页、mixed style、bidi control 与复杂 inline content，
 以及任何不满足上述条件的物理行，保持独立 compiler line 或 isolated object；
 不能拆成逐词文本框，也不能抹掉作者分行。
+RTL run 写入 compiler-provided base direction，但当前不进入只证明了 LTR 顺序的多 run 合并。
 所有路径都不能回落到 SVG 坐标、baseline 或间距猜测段落。
 URL 与可解析的页内跳转作为透明可点击区域；
 即使相关 text 保留为视觉 fallback，可证明且未裁剪的链接热区仍保留。
@@ -1055,6 +1059,8 @@ Complex math 作为 grouped glyph curves；
 portable core 把支持的 SVG geometry/paint 转成 DrawingML；
 编译器把其它内容按 frame paint order 分段，与可编辑对象交错排列，
 段内继续保留原 SVG paint order，并提供不重复原生 shape 的 PNG 兼容 fallback。
+Native filter/marker 只覆盖可证明的 direct drop shadow 与 endpoint-anchored `context-stroke` triangle；
+plain blur、未锚定 marker 和其它 effect composition 保留为 residual SVG/PNG。
 面板在导出前分别显示可编辑文本、形状、链接与文本／形状 fallback 数量及具体警告，
 不能把未转换内容宣称为可编辑。
 Editable 文本 run 把编译器选择的 font family、bold 与 italic 写入 DrawingML，

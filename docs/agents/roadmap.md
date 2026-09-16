@@ -37,12 +37,17 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
   共同提供可证明的 line ownership、完整横向范围和 alignment；
   同页、同样式、没有显式分行或 inline layout 的普通段落使用 native PowerPoint reflow/justify，
   可证明属于同段且 line box 一致的显式物理分行在一个固定文本框内使用 soft break，
+  block raw 由真实 `RawElem`／`RawLine` Tag 合成保留高亮和空行的可复制文本框，
+  simple equation runs 由真实 `EquationElem` Tag 合成并保留 compiler baseline；
+  RTL run 写入 base direction，但不进入尚未证明 bidi 顺序的多 run merge；
   其它内容保留独立 compiler line、isolated object 或 residual vector；
   不生成逐词 fragment，也不使用 SVG、baseline／间距规则合并 table cell；
   typ2pptx portable core 在 Web/Electron/Node 共用 DrawingML、OOXML 与 SVG paint-order conversion，
   editable run 保留 compiler-selected font family、bold 与 italic，并显式写入 East Asian typeface，
   但不伪装支持字体嵌入或绕过编译器的导出末端字体替换；
   compiled frame 的提取对象和 residual SVG segment 也保留交错绘制顺序；
+  direct drop shadow 与严格锚定的 `context-stroke` triangle marker 可以原生化，
+  plain blur、未锚定 marker 和其它 effect composition 保留 residual；
   其余内容保留有独立兼容 PNG 的 residual SVG layer，两者均保留 provider-backed speaker notes；
 - Import Content 已在 Worker 中接入 PDF text layer、显式本机扫描页 OCR
   与 DOCX/PPTX/XLSX semantic extraction；

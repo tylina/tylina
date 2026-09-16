@@ -264,6 +264,7 @@ describe('export execution', () => {
           color: '#000000',
           bold: false,
           italic: false,
+          rtl: false,
           textBox: null
         }],
         fallbackTextCount: 0,

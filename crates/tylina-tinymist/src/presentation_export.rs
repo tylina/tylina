@@ -20,7 +20,10 @@ use self::{
     images::{editable_image_element, editable_image_group_element, frame_contains_only_images},
     math::{analyze_math_equations, EquationKey},
     paragraph::merge_native_paragraph,
-    text::{editable_paragraph_line, editable_text_element, ParagraphTracker},
+    text::{
+        editable_paragraph_line, editable_text_element, finalize_semantic_text_container,
+        TextLayoutTracker,
+    },
 };
 use crate::{CompiledMappingSnapshot, SourceMappingError};
 
@@ -118,6 +121,7 @@ pub enum PresentationEditableElement {
         color: String,
         bold: bool,
         italic: bool,
+        rtl: bool,
         text_box: Option<PresentationTextBox>,
     },
     Rectangle {
@@ -217,14 +221,14 @@ impl CompiledMappingSnapshot {
         let mut fallback_shape_count = 0;
         let mut element_count = 0;
         let mut total_background_bytes = 0;
-        let mut paragraph_tracker = ParagraphTracker::default();
+        let mut text_layout_tracker = TextLayoutTracker::default();
         let options = SvgOptions {
             render_bleed: false,
             pretty: false,
         };
 
         for (page_index, page) in document.pages().iter().enumerate() {
-            paragraph_tracker.start_page();
+            text_layout_tracker.start_page();
             let math_equations = analyze_math_equations(&page.frame, self.artifact.world());
             let mut extraction = PageExtraction {
                 links: vec![],
@@ -253,9 +257,11 @@ impl CompiledMappingSnapshot {
                 &|text| math_equations.complex_key(self.artifact.world(), text),
                 &mut extraction,
                 &mut element_count,
-                &mut paragraph_tracker,
+                &mut text_layout_tracker,
                 0,
             );
+            text_layout_tracker
+                .finalize_active_text_containers(&mut paint_layers, extraction.page_size);
             if !matches!(paint_layers.first(), Some(ExtractedPaintLayer::Fallback(_))) {
                 paint_layers.insert(
                     0,
@@ -395,24 +401,27 @@ fn filter_frame_for_presentation(
     complex_math: &impl Fn(&TextItem) -> Option<EquationKey>,
     extraction: &mut PageExtraction,
     element_count: &mut usize,
-    paragraph_tracker: &mut ParagraphTracker,
+    text_layout_tracker: &mut TextLayoutTracker,
     depth: usize,
 ) -> Vec<ExtractedPaintLayer> {
     let mut layers = vec![];
     for (position, item) in frame.items() {
         match item {
             FrameItem::Group(group) => {
-                let paragraph_line = paragraph_tracker.claim_line(depth).and_then(|identity| {
-                    editable_paragraph_line(
-                        group,
-                        *position,
-                        transform,
-                        clipped,
-                        extraction.page_size,
-                        editable_math,
-                        identity,
-                    )
-                });
+                let paragraph_line =
+                    text_layout_tracker
+                        .claim_paragraph_line(depth)
+                        .and_then(|identity| {
+                            editable_paragraph_line(
+                                group,
+                                *position,
+                                transform,
+                                clipped,
+                                extraction.page_size,
+                                editable_math,
+                                identity,
+                            )
+                        });
                 if let Some(elements) = paragraph_line {
                     let child_transform = transform
                         .pre_concat(Transform::translate(position.x, position.y))
@@ -478,7 +487,7 @@ fn filter_frame_for_presentation(
                     complex_math,
                     extraction,
                     element_count,
-                    paragraph_tracker,
+                    text_layout_tracker,
                     depth + 1,
                 );
                 for child_layer in child_layers {
@@ -500,15 +509,31 @@ fn filter_frame_for_presentation(
                 }
             }
             FrameItem::Text(text) => {
+                let editable_math_run = editable_math(text);
                 match editable_text_element(
                     text,
                     *position,
                     transform,
                     clipped,
                     extraction.page_size,
-                    editable_math(text),
+                    editable_math_run,
                 ) {
-                    Ok(element) if *element_count < MAX_PRESENTATION_ELEMENTS => {
+                    Ok(mut element) if *element_count < MAX_PRESENTATION_ELEMENTS => {
+                        if let PresentationEditableElement::Text {
+                            x,
+                            width,
+                            rtl,
+                            text_box,
+                            ..
+                        } = &mut element
+                        {
+                            *text_box = text_layout_tracker.semantic_text_box(
+                                *rtl,
+                                *x,
+                                *width,
+                                editable_math_run,
+                            );
+                        }
                         if let PresentationEditableElement::Text { font_family, .. } = &element {
                             extraction.fonts.insert(font_family.clone());
                         }
@@ -605,8 +630,16 @@ fn filter_frame_for_presentation(
             }
             FrameItem::Link(..) => {}
             FrameItem::Tag(tag) => {
-                if let Some(paragraph) = paragraph_tracker.observe_tag(tag, depth, layers.len()) {
+                let completed = text_layout_tracker.observe_tag(tag, depth, layers.len());
+                if let Some(paragraph) = completed.paragraph {
                     merge_native_paragraph(&mut layers, paragraph, element_count);
+                }
+                if let Some(container_id) = completed.text_container_id {
+                    finalize_semantic_text_container(
+                        &mut layers,
+                        &container_id,
+                        extraction.page_size,
+                    );
                 }
             }
             _ => push_fallback_item(&mut layers, frame, *position, item.clone()),

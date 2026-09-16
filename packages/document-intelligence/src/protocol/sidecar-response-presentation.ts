@@ -223,6 +223,7 @@ function isPresentationElement(value: unknown): value is PresentationEditableEle
     /^#[0-9a-f]{6}$/iu.test(value.color) &&
     typeof value.bold === 'boolean' &&
     typeof value.italic === 'boolean' &&
+    typeof value.rtl === 'boolean' &&
     (value.textBox === null || isPresentationTextBox(value.textBox))
 }
 

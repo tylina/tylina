@@ -90,6 +90,7 @@ describe('portable PPTX export', () => {
           color: '#123456',
           bold: true,
           italic: false,
+          rtl: false,
           textBox: null
         }, {
           kind: 'link',
@@ -135,6 +136,7 @@ describe('portable PPTX export', () => {
 
     expect(slide).toContain('Editable evidence')
     expect(slide).toContain('123456')
+    expect(slide).toContain('<a:ext cx="5376672"')
     expect(slide).toContain('Editable Typst rectangle')
     expect(slide).toContain('ABCDEF')
     expect(slide).toContain('<a:custGeom>')

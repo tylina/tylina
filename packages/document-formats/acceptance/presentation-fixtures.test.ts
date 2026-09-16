@@ -1,0 +1,259 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+
+import { createEditablePptx } from '@typ2pptx/core'
+import {
+  createWorkspaceState,
+  type PresentationExportModel,
+  type PresentationTextElement
+} from '@tylina/document-intelligence'
+import { createTinymistSidecarClient } from '@tylina/document-intelligence/node'
+import { strFromU8, unzipSync, type Unzipped } from 'fflate'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+
+const repoRootPath = resolve(import.meta.dirname, '../../..')
+const sidecarCommand = process.env.TYLINA_TINYMIST_SIDECAR ?? resolve(
+  repoRootPath,
+  `target/debug/tylina-tinymist${process.platform === 'win32' ? '.exe' : ''}`
+)
+const transparentPng =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='
+
+const upstreamFixtures = [
+  ['code', 'integrations/typ2pptx/tests/typ_sources/code_block_test.typ'],
+  ['inline-math', 'integrations/typ2pptx/tests/typ_sources/inline_math_test.typ'],
+  ['math', 'integrations/typ2pptx/tests/typ_sources/math_test.typ'],
+  ['images', 'integrations/typ2pptx/tests/typ_sources/image_test.typ'],
+  ['shapes', 'integrations/typ2pptx/tests/typ_sources/shapes_test.typ'],
+  ['alignment', 'integrations/typ2pptx/tests/typ_sources/alignment_test.typ']
+] as const
+
+let client: ReturnType<typeof createTinymistSidecarClient>
+
+beforeAll(() => {
+  client = createTinymistSidecarClient({
+    command: sidecarCommand,
+    args: ['--serve'],
+    cwd: repoRootPath
+  })
+})
+
+afterAll(() => client.dispose())
+
+describe.sequential('real compiler to portable editable PPTX acceptance', () => {
+  test.each(upstreamFixtures)(
+    'keeps the upstream typ2pptx %s fixture structurally editable',
+    async (fixtureName, relativePath) => {
+      const result = await compileFixture(fixtureName, relativePath)
+      assertValidDeck(result.model, result.files)
+      const text = editableText(result.model).map((element) => element.text).join('')
+
+      if (fixtureName === 'code') {
+        const rawRuns = editableText(result.model)
+          .filter((element) => element.textBox?.paragraphId.startsWith('raw-'))
+        const rawContainers = new Set(rawRuns.map((element) => element.textBox!.paragraphId))
+
+        expect(text).toContain('hello')
+        expect(text).toContain('println')
+        expect(rawContainers.size).toBe(3)
+        expect(rawRuns.every((element) => element.textBox !== null)).toBe(true)
+        expect(result.slideXml).toContain('hello')
+        expect(result.slideXml).toContain('println')
+        expect(result.slideXml).toContain('<a:br/>')
+        expect(slideXml(result.files, 3)).toContain('<a:br/><a:br/>')
+        expect(result.slideXml.match(/Editable Typst text/gu)?.length ?? 0)
+          .toBeLessThan(editableText(result.model).length)
+      }
+      if (fixtureName === 'inline-math') {
+        expect(editableText(result.model).some((element) =>
+          element.fontFamily === 'Cambria Math')).toBe(true)
+        expect(editableText(result.model).some((element) =>
+          element.textBox?.paragraphId.startsWith('equation-'))).toBe(true)
+        expect(result.slideXml).toContain('Cambria Math')
+      }
+      if (fixtureName === 'math') {
+        expect(vectorGroupCount(result.model)).toBeGreaterThan(0)
+        expect(result.artifact.nativeVectorShapeCount).toBeGreaterThan(0)
+        expect(result.slideXml).toContain('Typst math')
+      }
+      if (fixtureName === 'images') {
+        expect(result.model.pages.flatMap((page) => page.elements)
+          .filter((element) => element.kind === 'image').length).toBeGreaterThan(0)
+        expect(result.slideXml).toContain('Editable Typst image')
+        expect(Object.keys(result.files).some((name) => name.startsWith('ppt/media/'))).toBe(true)
+      }
+      if (fixtureName === 'shapes') {
+        expect(result.artifact.nativeVectorShapeCount).toBeGreaterThan(0)
+        expect(result.slideXml).toContain('<a:gradFill')
+      }
+      if (fixtureName === 'alignment') {
+        expect(result.slideXml).toContain('algn="ctr"')
+        expect(result.slideXml).toContain('algn="r"')
+        expect(result.slideXml).toContain('algn="just"')
+      }
+    },
+    120_000
+  )
+
+  test('exports the complex Touying corpus through the same browser-portable writer', async () => {
+    const result = await compileFixture(
+      'touying-complex',
+      'tests/fixtures/performance/touying-complex.typ'
+    )
+
+    assertValidDeck(result.model, result.files)
+    expect(result.model.pages.length).toBeGreaterThan(10)
+    expect(result.model.editableTextCount).toBeGreaterThan(20)
+    expect(result.artifact.nativeVectorShapeCount).toBeGreaterThan(0)
+    expect(result.slideXml).toContain('Prime numbers')
+    expect(result.slideXml).toContain('Typst math')
+  }, 180_000)
+
+  test('preserves compiler-owned RTL and hanging-indent decisions in OOXML', async () => {
+    const result = await compileFixture(
+      'rtl-hanging',
+      'tests/fixtures/presentation/editable-acceptance.typ'
+    )
+    assertValidDeck(result.model, result.files)
+
+    const rtlRuns = editableText(result.model.pages[0]!)
+      .filter((element) => element.rtl)
+    expect(rtlRuns.length).toBeGreaterThan(0)
+    expect(rtlRuns.every((element) => element.textBox === null)).toBe(true)
+    expect(slideXml(result.files, 1)).toContain('<a:pPr rtl="1"')
+
+    const hangingLines = editableText(result.model.pages[1]!)
+      .filter((element) => element.text.includes('hanging') || element.text.includes('compiler'))
+    expect(hangingLines.length).toBeGreaterThanOrEqual(2)
+    expect(hangingLines.every((element) => element.textBox === null)).toBe(true)
+    expect(new Set(hangingLines.map((element) => Math.round(element.x))).size)
+      .toBeGreaterThan(1)
+    expect(slideXml(result.files, 2).match(/Editable Typst text/gu)?.length)
+      .toBeGreaterThanOrEqual(2)
+  }, 120_000)
+
+  test('writes proven SVG effects and arrow ends without claiming plain blur', async () => {
+    let rasterizations = 0
+    const model: PresentationExportModel = {
+      pages: [{
+        pageIndex: 0,
+        width: 320,
+        height: 180,
+        fallbackLayers: [{
+          kind: 'fallback',
+          paintOrder: 0,
+          svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180">
+            <defs>
+              <filter id="shadow"><feDropShadow dx="3" dy="4" stdDeviation="2"
+                flood-color="#334455" flood-opacity="0.6"/></filter>
+              <filter id="glow"><feGaussianBlur stdDeviation="3"/></filter>
+              <marker id="arrow" markerWidth="3" markerHeight="3" viewBox="0 0 10 10"
+                refX="10" refY="5" orient="auto">
+                <path d="M 0 0 L 10 5 L 0 10 Z" fill="context-stroke"/>
+              </marker>
+            </defs>
+            <rect x="20" y="20" width="80" height="40" fill="#abcdef"
+              filter="url(#shadow)"/>
+            <circle cx="160" cy="40" r="20" fill="#fedcba" filter="url(#glow)"/>
+            <line x1="40" y1="120" x2="260" y2="120" stroke="#123456"
+              stroke-width="2" marker-end="url(#arrow)"/>
+          </svg>`
+        }],
+        elements: [],
+        fallbackTextCount: 0,
+        fallbackShapeCount: 3
+      }],
+      fonts: [],
+      editableTextCount: 0,
+      editableShapeCount: 0,
+      fallbackTextCount: 0,
+      fallbackShapeCount: 3,
+      warnings: []
+    }
+    const artifact = await createEditablePptx({
+      title: 'Native effects',
+      model,
+      residualSvgRasterizer: async () => {
+        rasterizations += 1
+        return transparentPng
+      }
+    })
+    await writeAcceptancePptx('native-effects', artifact.bytes)
+    const files = unzipSync(artifact.bytes)
+    const xml = slideXml(files, 1)
+
+    expect(artifact.nativeVectorShapeCount).toBe(2)
+    expect(artifact.fallbackShapeCount).toBe(3)
+    expect(rasterizations).toBe(1)
+    expect(xml).toContain('<a:outerShdw')
+    expect(xml).not.toContain('<a:glow')
+    expect(xml).toContain('<a:tailEnd type="triangle"')
+    expect(Object.entries(files).some(([name, bytes]) =>
+      name.endsWith('.svg') && strFromU8(bytes).includes('filter="url(#glow)"'))).toBe(true)
+  })
+})
+
+async function compileFixture(fixtureName: string, relativePath: string) {
+  const source = await readFile(resolve(repoRootPath, relativePath), 'utf8')
+  const rootPath = `/presentation-acceptance/${fixtureName}`
+  const mainFilePath = `${rootPath}/main.typ`
+  const workspace = createWorkspaceState({
+    rootPath,
+    mainFilePath,
+    files: { [mainFilePath]: source }
+  })
+  const model = await client.compilePresentationModel({ workspace })
+  const artifact = await createEditablePptx({
+    title: fixtureName,
+    model,
+    residualSvgRasterizer: async () => transparentPng
+  })
+  await writeAcceptancePptx(fixtureName, artifact.bytes)
+  const files = unzipSync(artifact.bytes)
+  return { model, artifact, files, slideXml: allSlideXml(files) }
+}
+
+function assertValidDeck(model: PresentationExportModel, files: Unzipped): void {
+  const slides = Object.keys(files).filter((name) => /^ppt\/slides\/slide\d+\.xml$/u.test(name))
+  expect(slides).toHaveLength(model.pages.length)
+  expect(strFromU8(files['[Content_Types].xml']!)).toContain(
+    'application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml'
+  )
+  expect(strFromU8(files['ppt/presentation.xml']!)).toContain('<p:presentation')
+  for (const name of slides) expect(strFromU8(files[name]!)).toContain('<p:sld')
+}
+
+function editableText(
+  model: PresentationExportModel | PresentationExportModel['pages'][number]
+): PresentationTextElement[] {
+  const pages = 'pages' in model ? model.pages : [model]
+  return pages.flatMap((page) => page.elements)
+    .filter((element): element is PresentationTextElement => element.kind === 'text')
+}
+
+function vectorGroupCount(model: PresentationExportModel): number {
+  return model.pages.reduce((count, page) => count + (page.vectorGroups?.length ?? 0), 0)
+}
+
+function allSlideXml(files: Unzipped): string {
+  return Object.keys(files)
+    .filter((name) => /^ppt\/slides\/slide\d+\.xml$/u.test(name))
+    .sort((left, right) => slideNumber(left) - slideNumber(right))
+    .map((name) => strFromU8(files[name]!))
+    .join('\n')
+}
+
+function slideXml(files: Unzipped, number: number): string {
+  return strFromU8(files[`ppt/slides/slide${number}.xml`]!)
+}
+
+function slideNumber(path: string): number {
+  return Number(path.match(/slide(\d+)\.xml$/u)?.[1] ?? 0)
+}
+
+async function writeAcceptancePptx(name: string, bytes: Uint8Array): Promise<void> {
+  const outputDirectory = process.env.TYLINA_PPTX_ACCEPTANCE_OUTPUT ??
+    resolve(repoRootPath, 'artifacts/pptx-qa')
+  await mkdir(outputDirectory, { recursive: true })
+  await writeFile(resolve(outputDirectory, `${name}.pptx`), bytes)
+}

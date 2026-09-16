@@ -89,6 +89,7 @@ test('the shared client validates and returns the real presentation frame model'
           kind: 'text', paintOrder: 0, x: 72, y: 54, width: 300, height: 30,
           text: 'Slide', fontFamily: 'Arial', fontSize: 20, baseline: 76,
           color: '#000000', bold: false, italic: false,
+          rtl: false,
           textBox: {
             id: 'paragraph-a-line-0', paragraphId: 'paragraph-a', lineIndex: 0,
             x: 60, width: 600, alignment: 'center', reflow: false
@@ -155,6 +156,7 @@ test('presentation model validation matches frame tolerance and rejects unbounde
       color: '#000000',
       bold: false,
       italic: false,
+      rtl: false,
       textBox: null
     }],
     fallbackTextCount: 0,

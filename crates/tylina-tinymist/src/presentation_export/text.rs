@@ -4,26 +4,29 @@ use typst::{
     foundations::Content,
     introspection::{Location, Tag},
     layout::{
-        AlignElem, BlockElem, BoxElem, Frame, FrameItem, GroupItem, HElem, HideElem, MoveElem,
-        PadElem, PlaceElem, Point, RepeatElem, RotateElem, ScaleElem, Size, SkewElem, Transform,
-        VElem,
+        AlignElem, BlockElem, BoxElem, Dir, Frame, FrameItem, GroupItem, HAlignment, HElem,
+        HideElem, MoveElem, PadElem, PlaceElem, Point, RepeatElem, RotateElem, ScaleElem, Size,
+        SkewElem, Transform, VElem,
     },
+    math::EquationElem,
     model::ParElem,
-    text::{FontFlags, FontStretch, FontStyle, LinebreakElem, TextItem},
+    text::{FontFlags, FontStretch, FontStyle, LinebreakElem, RawElem, RawLine, TextItem},
     visualize::Paint,
 };
-use unicode_bidi::{bidi_class, BidiClass};
+use unicode_bidi::{BidiClass, bidi_class};
 
 use super::{
-    uniform_positive_transform, valid_page_bounds, FallbackReason, PresentationEditableElement,
-    PresentationTextAlignment, PresentationTextBox,
+    ExtractedPaintLayer, FallbackReason, PresentationEditableElement, PresentationTextAlignment,
+    PresentationTextBox, uniform_positive_transform, valid_page_bounds,
 };
 
 const ALIGNMENT_TOLERANCE_POINTS: f64 = 0.02;
 
 #[derive(Default)]
-pub(super) struct ParagraphTracker {
-    active: Vec<ActiveParagraph>,
+pub(super) struct TextLayoutTracker {
+    paragraphs: Vec<ActiveParagraph>,
+    raw_blocks: Vec<ActiveRawBlock>,
+    equations: Vec<ActiveEquation>,
 }
 
 struct ActiveParagraph {
@@ -36,6 +39,23 @@ struct ActiveParagraph {
     text: String,
     layer_start: Option<usize>,
     has_non_reflow_layout: bool,
+}
+
+struct ActiveRawBlock {
+    location: Location,
+    container_id: String,
+    alignment: PresentationTextAlignment,
+    current_line: Option<ActiveRawLine>,
+}
+
+struct ActiveRawLine {
+    location: Location,
+    line_index: usize,
+}
+
+struct ActiveEquation {
+    location: Location,
+    container_id: String,
 }
 
 pub(super) struct ParagraphLineIdentity {
@@ -55,14 +75,34 @@ pub(super) struct CompletedParagraph {
     pub(super) has_non_reflow_layout: bool,
 }
 
-impl ParagraphTracker {
+pub(super) struct CompletedTextLayout {
+    pub(super) paragraph: Option<CompletedParagraph>,
+    pub(super) text_container_id: Option<String>,
+}
+
+impl TextLayoutTracker {
     pub(super) fn start_page(&mut self) {
-        for active in &mut self.active {
+        for active in &mut self.paragraphs {
             active.layer_start = None;
+        }
+        for active in &mut self.raw_blocks {
+            active.current_line = None;
         }
     }
 
     pub(super) fn observe_tag(
+        &mut self,
+        tag: &Tag,
+        depth: usize,
+        layer_count: usize,
+    ) -> CompletedTextLayout {
+        CompletedTextLayout {
+            paragraph: self.observe_paragraph_tag(tag, depth, layer_count),
+            text_container_id: self.observe_semantic_text_tag(tag),
+        }
+    }
+
+    fn observe_paragraph_tag(
         &mut self,
         tag: &Tag,
         depth: usize,
@@ -84,8 +124,8 @@ impl ParagraphTracker {
                     .as_ref()
                     .copied()
                     .unwrap_or_default();
-                self.active.retain(|active| active.location != location);
-                self.active.push(ActiveParagraph {
+                self.paragraphs.retain(|active| active.location != location);
+                self.paragraphs.push(ActiveParagraph {
                     location,
                     owner_depth: depth,
                     paragraph_id: format!("paragraph-{:032x}", location.hash()),
@@ -106,10 +146,10 @@ impl ParagraphTracker {
             }
             Tag::End(location, ..) => {
                 let index = self
-                    .active
+                    .paragraphs
                     .iter()
                     .rposition(|active| active.location == *location)?;
-                let active = &self.active[index];
+                let active = &self.paragraphs[index];
                 let completed = (active.owner_depth == depth)
                     .then(|| {
                         active.layer_start.map(|layer_start| CompletedParagraph {
@@ -122,15 +162,15 @@ impl ParagraphTracker {
                         })
                     })
                     .flatten();
-                self.active.truncate(index);
+                self.paragraphs.truncate(index);
                 completed
             }
         }
     }
 
-    pub(super) fn claim_line(&mut self, depth: usize) -> Option<ParagraphLineIdentity> {
+    pub(super) fn claim_paragraph_line(&mut self, depth: usize) -> Option<ParagraphLineIdentity> {
         let active = self
-            .active
+            .paragraphs
             .last_mut()
             .filter(|active| active.owner_depth == depth)?;
         let line_index = active.next_line_index;
@@ -142,6 +182,199 @@ impl ParagraphTracker {
             justify: active.justify,
             indented: active.indented,
         })
+    }
+
+    pub(super) fn semantic_text_box(
+        &self,
+        rtl: bool,
+        run_x: f64,
+        run_width: f64,
+        editable_math: bool,
+    ) -> Option<PresentationTextBox> {
+        if rtl {
+            return None;
+        }
+        if let Some(active) = self.raw_blocks.last() {
+            if let Some(line) = active.current_line.as_ref() {
+                return Some(PresentationTextBox {
+                    id: format!("{}-line-{}", active.container_id, line.line_index),
+                    paragraph_id: active.container_id.clone(),
+                    line_index: line.line_index,
+                    x: run_x,
+                    width: run_width,
+                    alignment: active.alignment,
+                    reflow: false,
+                    line_spacing: None,
+                });
+            }
+        }
+        let equation = editable_math.then(|| self.equations.last()).flatten()?;
+        Some(PresentationTextBox {
+            id: format!("{}-line-0", equation.container_id),
+            paragraph_id: equation.container_id.clone(),
+            line_index: 0,
+            x: run_x,
+            width: run_width,
+            alignment: PresentationTextAlignment::Left,
+            reflow: false,
+            line_spacing: None,
+        })
+    }
+
+    pub(super) fn finalize_active_text_containers(
+        &self,
+        layers: &mut [ExtractedPaintLayer],
+        page_size: Size,
+    ) {
+        for active in &self.raw_blocks {
+            finalize_semantic_text_container(layers, &active.container_id, page_size);
+        }
+        for active in &self.equations {
+            finalize_semantic_text_container(layers, &active.container_id, page_size);
+        }
+    }
+
+    fn observe_semantic_text_tag(&mut self, tag: &Tag) -> Option<String> {
+        match tag {
+            Tag::Start(content, _) => {
+                if let Some(raw) = content.to_packed::<RawElem>() {
+                    if !raw.block.as_option().as_ref().copied().unwrap_or(false) {
+                        return None;
+                    }
+                    let location = tag.location();
+                    self.raw_blocks.retain(|active| active.location != location);
+                    self.raw_blocks.push(ActiveRawBlock {
+                        location,
+                        container_id: format!("raw-{:032x}", location.hash()),
+                        alignment: raw_text_alignment(
+                            raw.align.as_option().as_ref().copied().unwrap_or_default(),
+                        ),
+                        current_line: None,
+                    });
+                    return None;
+                }
+                if let Some(equation) = content.to_packed::<EquationElem>() {
+                    if equation
+                        .block
+                        .as_option()
+                        .as_ref()
+                        .copied()
+                        .unwrap_or(false)
+                    {
+                        return None;
+                    }
+                    let location = tag.location();
+                    self.equations.retain(|active| active.location != location);
+                    self.equations.push(ActiveEquation {
+                        location,
+                        container_id: format!("equation-{:032x}", location.hash()),
+                    });
+                    return None;
+                }
+                let Some(line) = content.to_packed::<RawLine>() else {
+                    return None;
+                };
+                let Some(active) = self.raw_blocks.last_mut() else {
+                    return None;
+                };
+                let Ok(number) = usize::try_from(line.number) else {
+                    active.current_line = None;
+                    return None;
+                };
+                let Ok(count) = usize::try_from(line.count) else {
+                    active.current_line = None;
+                    return None;
+                };
+                let Some(line_index) = number.checked_sub(1).filter(|index| *index < count) else {
+                    active.current_line = None;
+                    return None;
+                };
+                active.current_line = Some(ActiveRawLine {
+                    location: tag.location(),
+                    line_index,
+                });
+                None
+            }
+            Tag::End(location, ..) => {
+                if let Some(active) = self.raw_blocks.last_mut() {
+                    if active
+                        .current_line
+                        .as_ref()
+                        .is_some_and(|line| line.location == *location)
+                    {
+                        active.current_line = None;
+                    }
+                }
+                if let Some(index) = self
+                    .raw_blocks
+                    .iter()
+                    .rposition(|active| active.location == *location)
+                {
+                    let container_id = self.raw_blocks[index].container_id.clone();
+                    self.raw_blocks.truncate(index);
+                    return Some(container_id);
+                }
+                if let Some(index) = self
+                    .equations
+                    .iter()
+                    .rposition(|active| active.location == *location)
+                {
+                    let container_id = self.equations[index].container_id.clone();
+                    self.equations.truncate(index);
+                    return Some(container_id);
+                }
+                None
+            }
+        }
+    }
+}
+
+pub(super) fn finalize_semantic_text_container(
+    layers: &mut [ExtractedPaintLayer],
+    container_id: &str,
+    page_size: Size,
+) {
+    let mut left = f64::INFINITY;
+    let mut right = f64::NEG_INFINITY;
+    for layer in layers.iter() {
+        let ExtractedPaintLayer::Editable(PresentationEditableElement::Text {
+            x,
+            width,
+            text_box: Some(text_box),
+            ..
+        }) = layer
+        else {
+            continue;
+        };
+        if text_box.paragraph_id == container_id {
+            left = left.min(*x);
+            right = right.max(*x + *width);
+        }
+    }
+    let width = right - left;
+    if !valid_horizontal_bounds(left, width, page_size) {
+        return;
+    }
+    for layer in layers {
+        let ExtractedPaintLayer::Editable(PresentationEditableElement::Text {
+            text_box: Some(text_box),
+            ..
+        }) = layer
+        else {
+            continue;
+        };
+        if text_box.paragraph_id == container_id {
+            text_box.x = left.max(0.0);
+            text_box.width = width;
+        }
+    }
+}
+
+fn raw_text_alignment(alignment: HAlignment) -> PresentationTextAlignment {
+    match alignment {
+        HAlignment::Start | HAlignment::Left => PresentationTextAlignment::Left,
+        HAlignment::Center => PresentationTextAlignment::Center,
+        HAlignment::Right | HAlignment::End => PresentationTextAlignment::Right,
     }
 }
 
@@ -206,6 +439,9 @@ pub(super) fn editable_paragraph_line(
         &mut elements,
     )?;
     if elements.is_empty() || !runs_have_contiguous_horizontal_flow(&elements) {
+        return None;
+    }
+    if elements.iter().any(text_is_rtl_element) {
         return None;
     }
 
@@ -281,6 +517,25 @@ pub(super) fn has_rtl_or_bidi_controls(text: &str) -> bool {
                 | BidiClass::PDF
         )
     })
+}
+
+fn text_is_rtl(text: &TextItem) -> bool {
+    first_strong_is_rtl(&text.text).unwrap_or(text.lang.dir() == Dir::RTL)
+}
+
+fn first_strong_is_rtl(text: &str) -> Option<bool> {
+    text.chars()
+        .find_map(|character| match bidi_class(character) {
+            BidiClass::R | BidiClass::AL | BidiClass::RLE | BidiClass::RLO | BidiClass::RLI => {
+                Some(true)
+            }
+            BidiClass::L | BidiClass::LRE | BidiClass::LRO | BidiClass::LRI => Some(false),
+            _ => None,
+        })
+}
+
+fn text_is_rtl_element(element: &PresentationEditableElement) -> bool {
+    matches!(element, PresentationEditableElement::Text { rtl: true, .. })
 }
 
 fn collect_editable_line_text(
@@ -459,13 +714,17 @@ pub(super) fn editable_text_element(
         color,
         bold: variant.weight.to_number() >= 600,
         italic: matches!(variant.style, FontStyle::Italic | FontStyle::Oblique),
+        rtl: text_is_rtl(text),
         text_box: None,
     })
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{classify_alignment, has_rtl_or_bidi_controls, PresentationTextAlignment};
+    use super::{
+        PresentationTextAlignment, classify_alignment, first_strong_is_rtl,
+        has_rtl_or_bidi_controls,
+    };
 
     #[test]
     fn alignment_requires_an_unambiguous_compiler_line_placement() {
@@ -495,5 +754,12 @@ mod tests {
         assert!(has_rtl_or_bidi_controls("שלום עולם"));
         assert!(has_rtl_or_bidi_controls("abc\u{202e}def"));
         assert!(!has_rtl_or_bidi_controls("Résumé Ελληνικά русский 123"));
+    }
+
+    #[test]
+    fn rtl_direction_uses_the_first_strong_character_not_arabic_digits() {
+        assert_eq!(first_strong_is_rtl("۱۲۳ مرحبا"), Some(true));
+        assert_eq!(first_strong_is_rtl("۱۲۳ Evidence"), Some(false));
+        assert_eq!(first_strong_is_rtl("۱۲۳"), None);
     }
 }
