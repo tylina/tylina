@@ -13,6 +13,7 @@ export type {
   PresentationExportModel,
   PresentationFallbackLayer,
   PresentationLinkElement,
+  PresentationPageBackground,
   PresentationImageElement,
   PresentationPageModel,
   PresentationRectangleElement,

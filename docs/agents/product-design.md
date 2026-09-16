@@ -1064,6 +1064,10 @@ RTL run 写入 compiler-provided base direction，但当前不进入只证明了
 URL 与可解析的页内跳转作为透明可点击区域；
 即使相关 text 保留为视觉 fallback，可证明且未裁剪的链接热区仍保留。
 Complex math 作为 grouped glyph curves；
+组内使用公式真实编译边界提供视觉不可见点击面，
+使曲线空白处也能首次点击选中整组公式；
+页面填充必须成为不可选中的 PowerPoint slide background，
+不能作为整页普通 shape 挡住公式或正文。
 portable core 把支持的 SVG geometry/paint 转成 DrawingML；
 编译器把其它内容按 frame paint order 分段，与可编辑对象交错排列，
 段内继续保留原 SVG paint order，并提供不重复原生 shape 的 PNG 兼容 fallback。

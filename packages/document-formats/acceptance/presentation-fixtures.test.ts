@@ -78,6 +78,7 @@ describe.sequential('real compiler to portable editable PPTX acceptance', () => 
         expect(vectorGroupCount(result.model)).toBeGreaterThan(0)
         expect(result.artifact.nativeVectorShapeCount).toBeGreaterThan(0)
         expect(result.slideXml).toContain('Typst math')
+        expect(result.slideXml).toContain('Typst math hit area')
       }
       if (fixtureName === 'upstream-images') {
         expect(result.model.pages.flatMap((page) => page.elements)
@@ -139,8 +140,13 @@ describe.sequential('real compiler to portable editable PPTX acceptance', () => 
       result.files,
       proofPage!.pageIndex + 1
     )).find((text) => text.includes('Suppose to the contrary'))
+    const proofSlideXml = slideXml(result.files, proofPage!.pageIndex + 1)
     expect(proofObject).toContain('of all primes. Set ')
     expect(proofObject).toContain(', a ')
+    expect(proofPage!.background).toEqual({ kind: 'solid', color: '#ffffff' })
+    expect(proofSlideXml).toContain('<p:bg><p:bgPr><a:solidFill>')
+    expect(hasPageSizedSelectableShape(proofSlideXml, proofPage!.width, proofPage!.height))
+      .toBe(false)
 
     assertValidDeck(result.model, result.files)
     expect(result.model.pages.length).toBeGreaterThan(10)
@@ -298,6 +304,21 @@ function textObjectContents(xml: string): string[] {
     Array.from(shape.getElementsByTagName('a:t'))
       .map((text) => text.textContent ?? '')
       .join(''))
+}
+
+function hasPageSizedSelectableShape(xml: string, width: number, height: number): boolean {
+  const document = new DOMParser().parseFromString(xml, 'application/xml')
+  const pageWidth = Math.round(width * 12_700)
+  const pageHeight = Math.round(height * 12_700)
+  return Array.from(document.getElementsByTagName('p:sp')).some((shape) => {
+    const transform = shape.getElementsByTagName('a:xfrm').item(0)
+    const offset = transform?.getElementsByTagName('a:off').item(0)
+    const extent = transform?.getElementsByTagName('a:ext').item(0)
+    return offset?.getAttribute('x') === '0' &&
+      offset.getAttribute('y') === '0' &&
+      Number(extent?.getAttribute('cx')) === pageWidth &&
+      Number(extent?.getAttribute('cy')) === pageHeight
+  })
 }
 
 async function writeAcceptancePptx(name: string, bytes: Uint8Array): Promise<void> {

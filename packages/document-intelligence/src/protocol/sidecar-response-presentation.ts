@@ -2,6 +2,7 @@ import type {
   PresentationEditableElement,
   PresentationExportModel,
   PresentationFallbackLayer,
+  PresentationPageBackground,
   PresentationPageModel,
   PresentationTextBox,
   PresentationVectorGroup
@@ -47,7 +48,10 @@ export function expectPresentationExportModel(response: unknown): PresentationEx
   }
   let totalBackgroundBytes = 0
   for (const page of model.pages) {
-    const pageBackgroundBytes = page.fallbackLayers.reduce((bytes, layer) =>
+    const compilerBackgroundBytes = page.background?.kind === 'svg'
+      ? boundedUtf8ByteLength(page.background.svg, MAX_PAGE_BACKGROUND_BYTES)
+      : 0
+    const pageBackgroundBytes = compilerBackgroundBytes + page.fallbackLayers.reduce((bytes, layer) =>
       bytes + boundedUtf8ByteLength(layer.svg, MAX_PAGE_BACKGROUND_BYTES), 0
     ) + page.elements.reduce((bytes, element) =>
       bytes + (element.kind === 'image' ? element.dataBase64.length : 0), 0)
@@ -97,6 +101,8 @@ function isPresentationPage(value: unknown): value is PresentationPageModel {
     isNonNegativeInteger(value.pageIndex) &&
     isPositiveFinite(value.width) &&
     isPositiveFinite(value.height) &&
+    (value.background === undefined || value.background === null ||
+      isPresentationPageBackground(value.background)) &&
     Array.isArray(value.fallbackLayers) &&
     value.fallbackLayers.length <= MAX_PRESENTATION_FALLBACK_LAYERS &&
     value.fallbackLayers.every(isPresentationFallbackLayer) &&
@@ -107,6 +113,16 @@ function isPresentationPage(value: unknown): value is PresentationPageModel {
     )) &&
     isNonNegativeInteger(value.fallbackTextCount) &&
     isNonNegativeInteger(value.fallbackShapeCount)
+}
+
+function isPresentationPageBackground(value: unknown): value is PresentationPageBackground {
+  if (!isRecord(value)) return false
+  if (value.kind === 'solid') {
+    return typeof value.color === 'string' && /^#[0-9a-f]{6}$/iu.test(value.color)
+  }
+  return value.kind === 'svg' &&
+    typeof value.svg === 'string' &&
+    value.svg.trimStart().startsWith('<svg')
 }
 
 function hasValidPaintOrder(page: PresentationPageModel): boolean {

@@ -364,6 +364,8 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       Touying proof 的正文、样式与 simple inline math 已合成连续 fixed text box，
       并在真实 PowerPoint 验证视觉间距、soft break、上下标和无 repair 打开；
       图片验收另有无渐进空白页的单页 PNG/SVG showcase，上游 reveal fixture 仍独立保留；
+      Touying 的 compiler page fill 已成为不可选中的 slide background，
+      complex math group 的字形间空白已在真实 PowerPoint 中验证可首次点击选中整组；
       完整 Touying fixture 已在真实 PowerPoint 中无 repair 打开并导出 31 页 PDF，
       仍需人工验收整段改写、复杂 bidi，以及更广的 arrow/effect parity；
       并把同一 fixture 与上游 typ2pptx 输出做视觉和 object-count 对照；

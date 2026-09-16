@@ -84,6 +84,7 @@ test('the shared client validates and returns the real presentation frame model'
         pageIndex: 0,
         width: 720,
         height: 405,
+        background: { kind: 'solid', color: '#ffffff' },
         fallbackLayers: [],
         elements: [{
           kind: 'text', paintOrder: 0, x: 72, y: 54, width: 300, height: 30,
@@ -127,6 +128,7 @@ test('the shared client validates and returns the real presentation frame model'
   })
   expect(model.pages[0]).toMatchObject({
     pageIndex: 0,
+    background: { kind: 'solid', color: '#ffffff' },
     vectorGroups: [{ id: 'formula-1', kind: 'math' }]
   })
   expect(model.pages[0]?.elements[0]).toMatchObject({
@@ -173,6 +175,18 @@ test('presentation model validation matches frame tolerance and rejects unbounde
       warnings: []
     }
   })).not.toThrow()
+
+  expect(() => expectPresentationExportModel({
+    presentationExportModel: {
+      pages: [{ ...page, background: { kind: 'solid', color: 'white' } }],
+      fonts: ['Arial'],
+      editableTextCount: 1,
+      editableShapeCount: 0,
+      fallbackTextCount: 0,
+      fallbackShapeCount: 0,
+      warnings: []
+    }
+  })).toThrow('invalid presentation export model')
 
   expect(() => expectPresentationExportModel({
     presentationExportModel: {

@@ -1288,7 +1288,11 @@ math call、align point 或 display layout，才能成为带 exact baseline 的 
 由各 run 的 compiler baseline 保留上下标；不能通过字体、字符或相邻位置猜测公式归属。
 当真实 paragraph line frame 仍存在时，simple inline math 优先属于周围段落，
 而不是另建 equation 文本框。
-复杂公式留在 frame，并由 compiler-provided equation bounds 把 SVG glyph curves 组成单个 DrawingML group。
+复杂公式留在 frame，
+并由 compiler-provided equation bounds 把 SVG glyph curves 组成单个 DrawingML group。
+group 内先写入同一 compiler bounds、使用 0.1% opacity 的视觉不可见 hit area，
+再写 glyph curves；因此公式曲线之间的空白也能选中整个公式。
+hit area 不能脱离真实公式边界或成为顶层对象。
 普通文本的合并还必须同时有真实 `ParElem` start/end Tag，
 及 final frame 中至少一个仍保留的同层 soft line frame。
 Rust 从 line frame 读取完整可用横向范围和 alignment；
@@ -1336,6 +1340,9 @@ portable core 不得按 SVG、baseline、间距或 table 几何恢复段落，
 其余 frame 按可编辑对象边界分成 exact SVG segment，每个 segment 和提取对象都带有
 compiler-owned 的连续 paint order。
 这使编辑文本、图片、矩形与复杂背景可以保留原始遮挡关系。
+`Page.fill_or_white()` 是独立的 compiler-owned page paint，不进入上述 paint layer：
+完全不透明的实色写成 OOXML slide background；其它 page paint 由同一 Web-compatible rasterizer
+写成 background picture。两者都不能成为 `spTree` 中可选中、可拖动的整页 shape。
 `integrations/typ2pptx` 的 portable core 消费 compiler-owned text box metadata，
 对 compiler-positioned text 使用固定 box、零 margin、禁止 autofit，
 并按真实 baseline 补偿 PowerPoint 的 text-body 顶部度量；

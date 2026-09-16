@@ -1,3 +1,4 @@
+mod background;
 mod images;
 mod math;
 mod paragraph;
@@ -16,7 +17,9 @@ use typst::{
 use typst_layout::Page;
 use typst_svg::SvgOptions;
 
+pub use self::background::PresentationPageBackground;
 use self::{
+    background::extract_page_background,
     images::{editable_image_element, editable_image_group_element, frame_contains_only_images},
     math::{EquationKey, analyze_math_equations},
     paragraph::merge_native_paragraph,
@@ -52,6 +55,7 @@ pub struct PresentationPageModel {
     pub page_index: usize,
     pub width: f64,
     pub height: f64,
+    pub background: Option<PresentationPageBackground>,
     pub fallback_layers: Vec<PresentationFallbackLayer>,
     pub elements: Vec<PresentationEditableElement>,
     pub vector_groups: Vec<PresentationVectorGroup>,
@@ -229,6 +233,7 @@ impl CompiledMappingSnapshot {
 
         for (page_index, page) in document.pages().iter().enumerate() {
             text_layout_tracker.start_page();
+            let background = extract_page_background(page, &options);
             let math_equations = analyze_math_equations(&page.frame, self.artifact.world());
             let mut extraction = PageExtraction {
                 links: vec![],
@@ -262,12 +267,6 @@ impl CompiledMappingSnapshot {
             );
             text_layout_tracker
                 .finalize_active_text_containers(&mut paint_layers, extraction.page_size);
-            if !matches!(paint_layers.first(), Some(ExtractedPaintLayer::Fallback(_))) {
-                paint_layers.insert(
-                    0,
-                    ExtractedPaintLayer::Fallback(empty_frame_like(&page.frame)),
-                );
-            }
             let fallback_layer_count = paint_layers
                 .iter()
                 .filter(|layer| matches!(layer, ExtractedPaintLayer::Fallback(_)))
@@ -281,16 +280,16 @@ impl CompiledMappingSnapshot {
 
             let mut fallback_layers = Vec::with_capacity(fallback_layer_count);
             let mut elements = Vec::new();
-            let mut page_background_bytes = 0;
+            let mut page_background_bytes = background
+                .as_ref()
+                .map_or(0, PresentationPageBackground::encoded_len);
             for (paint_order, layer) in paint_layers.into_iter().enumerate() {
                 match layer {
                     ExtractedPaintLayer::Fallback(frame) => {
                         let mut background_page = page.clone();
                         background_page.frame = frame;
-                        if paint_order > 0 {
-                            background_page.fill = Smart::Custom(None);
-                            background_page.bleed = Default::default();
-                        }
+                        background_page.fill = Smart::Custom(None);
+                        background_page.bleed = Default::default();
                         let svg = typst_svg::svg(&background_page, &options);
                         page_background_bytes += svg.len();
                         fallback_layers.push(PresentationFallbackLayer {
@@ -366,6 +365,7 @@ impl CompiledMappingSnapshot {
                 page_index,
                 width: page.frame.width().to_pt(),
                 height: page.frame.height().to_pt(),
+                background,
                 fallback_layers,
                 elements,
                 vector_groups,
