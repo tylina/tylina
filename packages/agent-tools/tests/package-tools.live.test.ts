@@ -39,6 +39,22 @@ liveTest('searches the live official package index and applies packaged Skill ro
   expect(music.packages[0]?.skillPaths).not.toContain('typst-charts/SKILL.md')
   expect(music.packages[0]?.skillPaths).not.toContain('typst-diagrams/SKILL.md')
 
+  const barcode = await tools.listPackages({
+    query: 'QR code',
+    offset: 0,
+    limit: 12
+  })
+  if (!barcode.available) throw new Error(barcode.error)
+  const tiaoma = barcode.packages.find((entry) => entry.name === 'tiaoma')
+  expect(tiaoma).toMatchObject({
+    universeUrl: 'https://typst.app/universe/package/tiaoma',
+    repository: 'https://github.com/Enter-tainer/zint-wasi',
+    recipePath: '_shared/packages/tiaoma/README.md'
+  })
+  expect(tiaoma?.skillPaths).toContain('typst-office/SKILL.md')
+  expect(tiaoma?.skillPaths).toContain('typst-poster/SKILL.md')
+  expect(tiaoma?.skillPaths).toContain('typst-social-cover/SKILL.md')
+
   const education = await tools.listPackages({
     query: 'exam',
     discipline: 'education',

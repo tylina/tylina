@@ -310,16 +310,19 @@ function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
   server.registerTool(TYLINA_MCP_TOOLS.listPackages, {
     description:
       'Search the current official Typst Universe package index, including packages that are ' +
-      'not templates. Results contain pinned imports, compatibility metadata, provenance, and ' +
-      'paths to the most relevant bundled Tylina Skills or package recipe. Use `skill.read` on ' +
-      'only the selected paths; package metadata is discovery evidence, not permission to edit.',
+      'not templates. Results contain the exact version, Universe URL, repository/homepage when ' +
+      'published by the index, compatibility metadata, and paths to the most relevant bundled ' +
+      'Tylina Skills or package recipe. Use `skill.read` on only the selected paths; package ' +
+      'metadata is discovery evidence, not permission to edit.',
     inputSchema: z.object({
       query: z.string()
         .trim()
         .min(1)
         .max(MAX_MCP_PACKAGE_QUERY_LENGTH)
         .optional()
-        .describe('Case-insensitive package name and metadata search.'),
+        .describe(
+          'Case-insensitive official metadata search; use a package name or concise English capability terms.'
+        ),
       category: z.string()
         .trim()
         .min(1)

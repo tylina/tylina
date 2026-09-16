@@ -29,6 +29,8 @@ test('searches package metadata and returns focused Skill routes', async () => {
   const loadPackageCatalog = vi.fn(async () => [
     entry('scoryst', {
       description: 'Music engraving from ABC and MusicXML',
+      homepage: 'https://example.test/scoryst',
+      repository: 'https://github.com/example/scoryst',
       categories: ['visualization'],
       disciplines: ['music']
     }),
@@ -70,6 +72,9 @@ test('searches package metadata and returns focused Skill routes', async () => {
     matchedCount: 1,
     packages: [{
       name: 'scoryst',
+      homepage: 'https://example.test/scoryst',
+      repository: 'https://github.com/example/scoryst',
+      universeUrl: 'https://typst.app/universe/package/scoryst',
       skillPaths: [
         'typst-authoring/SKILL.md',
         'typst-music/SKILL.md'

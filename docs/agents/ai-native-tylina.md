@@ -319,6 +319,31 @@ Web 使用独立 IndexedDB，Electron 使用原子 registry 与 revision-named Z
 
 Skills 内容遵守以下边界：
 
+- Skill 默认是按需知识、资源与能力索引，不是替通用 Agent 编写固定执行脚本。
+  假设模型已经能理解目标、规划、写作、比较候选和迭代；
+  Skill 只补充 Tylina／Typst 特有能力、模型无法可靠猜出的领域事实、精确资源路径、
+  已验证 package API、真实风险与验收边界。
+  普通的“读取、列清单、先做样例、扩展、复核”不能在每个领域重复成强制流水线。
+- Skill 的目标是高决策价值，不是尽量短。
+  常用而稳定的 Typst 模式、领域技术细节、包选择标准、可运行示例和常见失败边界可以留在领域入口；
+  大段条件化说明进入按需 reference，精确版本绑定的 API 与兼容性进入 package recipe。
+  上游 README 是证据来源而不是内容上限；Tylina recipe 可以为 Agent 重组并补充更精确的签名、
+  参数边界、组合方式和验证方法，但新增技术结论必须来自对应版本源码、文档或真实编译，不能凭记忆扩写。
+- 有界 workflow 或检查清单可以保留，用来串起陌生工具、按需资源和高风险验证，
+  或为首次使用提供可靠默认路径；除非步骤保护下述具体不变量，否则 Agent 可以按当前工程、
+  用户要求和已有证据跳过、合并或采用更合适的方法。
+  Skill 应提高任务下限而不限制 Agent 的正确能力上限。
+- `must`、`never`、固定顺序和停止条件必须对应可说明的具体不变量，
+  例如授权范围、canonical workspace、数据或引用真实性、不可逆操作、精确格式协议、
+  当前 package 版本和真实 validation；不能只因为一种做法通常较好就写成绝对规则。
+  用户显式选择的工作流可以提供阶段和检查点，但仍只约束该模式，不能扩张任务权限。
+- 真实性约束禁止把猜测、占位符或新分析冒充用户事实、来源证据或合规结论，
+  但不能禁止用户明确要求的假设分析、计算推导、创意内容、示例数据或空白模板；
+  后者应按任务需要标记其性质、不确定性与待替换字段。
+- 单个模板、package、失败样例或个人偏好只作为按需 evidence 或 recipe，
+  不能在顶层领域 Skill 中变成普遍流程或 one-off workaround。
+  新增或审阅 Skill 时，应能回答“它提供了哪些 Agent 原本不知道的信息”；
+  无法回答的段落应删除、改成非强制建议，或下沉到只有相关任务才读取的 reference。
 - 一个可复用的 Typst 核心 Skill 提供 canonical source、workspace mutation、语法模式、
   content/str 边界、package discovery、真实 validation 与页面复核；
   Slides、论文、学位论文、文献调研、科学、语言学、办公、教育、音乐、长篇、定理证明、
@@ -338,6 +363,11 @@ Skills 内容遵守以下边界：
   不能把静态名单冒充当前 Universe，也不能把所有 package 文档预加载进 session instructions。
   未知 package 先按 exact spec 读取 README、manifest、entrypoint、文件表和必要的单个 source；
   只有这些证据不足时才跟随 repository 或文档地址，并优先匹配同一 release、tag 或 revision。
+  领域 Skill 提供能力词、学科 route 和必要 recipe，使用户需求能到达 `package.list`；
+  工具从当前官方 index 动态返回 exact spec、Universe URL、repository／homepage、
+  `skillPaths` 与可选 `recipePath`，领域 Skill 不能为每个包重复维护这些通用链接。
+  官方元数据没有用户所用语言时，Agent 可以用简短英文技术词再次搜索，
+  不能为每种语言另造静态 package 别名目录。
   官方 Typst 文档是语言与标准库行为的上游依据；Best of Typst 只提供搜索词与项目线索，
   其排名不能证明 API、版本、维护状态、许可证、安全性或适配性。
 - 始终加载的 `typst-authoring` core 不超过 10 KiB；
