@@ -24,6 +24,7 @@ export const TYLINA_COMMANDS: Readonly<Record<string, string>> = {
   'template.inspect': 'tylina_inspect_template',
   'template.create': 'tylina_materialize_template',
   'package.list': 'tylina_list_packages',
+  'package.inspect': 'tylina_inspect_package',
   'image.search': 'tylina_search_images',
   'image.import': 'tylina_import_image',
   'skill.read': 'tylina_read_skill_resource'

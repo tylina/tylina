@@ -3,6 +3,11 @@ import {
   TYPST_PREVIEW_PACKAGE_INDEX_URL
 } from '@tylina/templates/package-index'
 import type { TypstPackageCatalogEntry } from '@tylina/templates/package-catalog'
+import type {
+  PackageInspectionRequest,
+  PackageInspectionResult,
+  PackageInspectionSuccess
+} from '@tylina/templates/package-inspection'
 import type { ReadTylinaMcpSkillResource } from './skills'
 
 export const DEFAULT_MCP_PACKAGE_LIMIT = 12
@@ -30,6 +35,22 @@ export interface TylinaMcpPackageSummary extends TypstPackageCatalogEntry {
   recipePath?: string
 }
 
+export interface TylinaMcpPackageInspection extends Omit<
+  PackageInspectionSuccess,
+  'package'
+> {
+  package: TylinaMcpPackageSummary
+}
+
+export type TylinaMcpPackageInspectionResult =
+  | TylinaMcpPackageInspection
+  | Exclude<PackageInspectionResult, PackageInspectionSuccess>
+
+export type InspectPackage = (
+  request: PackageInspectionRequest,
+  signal?: AbortSignal
+) => Promise<PackageInspectionResult>
+
 export type TylinaMcpPackageListResult = {
   available: true
   source: 'typst-universe'
@@ -52,14 +73,20 @@ export interface TylinaMcpPackageToolMethods {
     request: TylinaMcpPackageListRequest,
     signal?: AbortSignal
   ): Promise<TylinaMcpPackageListResult>
+  inspectPackage(
+    request: PackageInspectionRequest,
+    signal?: AbortSignal
+  ): Promise<TylinaMcpPackageInspectionResult>
 }
 
 export function createTylinaMcpPackageToolMethods({
   loadPackageCatalog = (signal) => loadTypstPreviewPackageCatalog(fetch, signal),
-  readSkillResource
+  readSkillResource,
+  inspectPackage
 }: {
   loadPackageCatalog?: LoadPackageCatalog
   readSkillResource?: ReadTylinaMcpSkillResource
+  inspectPackage?: InspectPackage
 }): TylinaMcpPackageToolMethods {
   let catalogCache: { entries: TypstPackageCatalogEntry[]; expiresAt: number } | null = null
   let skillMapCache: PackageSkillMap | null | undefined
@@ -126,6 +153,43 @@ export function createTylinaMcpPackageToolMethods({
           available: false,
           source: 'typst-universe',
           sourceUrl: TYPST_PREVIEW_PACKAGE_INDEX_URL,
+          error: (error instanceof Error ? error.message : String(error)).slice(0, 2_048)
+        }
+      }
+    },
+
+    async inspectPackage(request, signal) {
+      if (!inspectPackage) {
+        return {
+          available: false,
+          spec: request.spec,
+          error: 'Tylina package inspection is unavailable'
+        }
+      }
+      try {
+        signal?.throwIfAborted()
+        const [result, skillMap] = await Promise.all([
+          inspectPackage(request, signal),
+          loadSkillMap()
+        ])
+        signal?.throwIfAborted()
+        if (!result.available) return result
+        if (result.package.spec !== request.spec) {
+          throw new Error('Package inspector returned a different package version')
+        }
+        return {
+          ...result,
+          package: {
+            ...result.package,
+            universeUrl: packageUniverseUrl(result.package),
+            ...packageSkillHints(result.package, skillMap)
+          }
+        }
+      } catch (error) {
+        signal?.throwIfAborted()
+        return {
+          available: false,
+          spec: request.spec,
           error: (error instanceof Error ? error.message : String(error)).slice(0, 2_048)
         }
       }

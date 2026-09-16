@@ -367,6 +367,8 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       复用真实 package resolver，限制读取路径、文件数与字节数，不能用 repository HEAD、
       template-only command 或私有 cache 协议冒充所选版本；
       不允许 Document 或 lens 编辑 workspace 外文件。
+      共享 `package.inspect`、Web Rust/WASM archive 校验、Electron/SDK Tinymist exact resolver、
+      有界文本／清单和真实 SDK smoke 已完成；仍需 packaged Electron 与 Windows/Linux 验收。
 
 ## P2: Typst 写作结构
 

@@ -58,6 +58,10 @@ mod world;
 pub use compiler_environment::CompilerEnvironment;
 pub use compiler_fonts::{FontAssetMetadata, inspect_font};
 pub use compiler_runtime::CompilerRuntime;
+pub use package_archive::{
+    PackageArchiveInspection, PackageArchiveInspectionFiles, PackageArchiveInspectionSelection,
+    PackageArchiveInspectionText, prepare_package_inspection,
+};
 pub use template_archive::{TemplateArchive, TemplateArchiveFile, prepare_template_archive};
 
 pub use content_import::{

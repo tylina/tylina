@@ -7,6 +7,7 @@
     "./compiler": "./generated/tylina_tinymist.js",
     "./compiler.wasm": "./generated/tylina_tinymist_bg.wasm",
     "./assets": "./src/asset-cache.ts",
+    "./packages": "./src/package-source.ts",
     "./templates": "./src/template-package.ts",
     ".": "./src/index.ts"
   },
@@ -21,6 +22,7 @@
   },
   "dependencies": {
     "@tylina/editor-host": "workspace:*",
-    "@tylina/document-intelligence": "workspace:*"
+    "@tylina/document-intelligence": "workspace:*",
+    "@tylina/templates": "workspace:*"
   }
 }

@@ -204,6 +204,11 @@ describe('Tylina MCP server', () => {
         returnedCount: 1,
         packages: []
       })),
+      inspectPackage: vi.fn(async ({ spec }) => ({
+        available: false as const,
+        spec,
+        error: 'Package source is unavailable in this service fixture'
+      })),
       searchImages: vi.fn(async () => ({
         available: true as const,
         source: 'openverse' as const,

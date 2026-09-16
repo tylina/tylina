@@ -663,6 +663,9 @@ Tylina MCP 的第一阶段提供：
 - 从官方 Typst Universe preview index 搜索包括非模板在内的最新 package metadata；
   结果带 exact spec、compiler compatibility、license、provenance，
   并通过 packaged `_shared/packages/skill-map.json` 指向相关领域 Skill 与可选 pinned recipe。
+- 对 `package.list` 返回的 exact spec 按需读取 README、manifest、entrypoint、
+  有界文件清单或一个明确的 package-relative UTF-8 source；
+  结果不暴露 package cache path，也不把外部源码变成 Document 编辑目标。
 - 通过 Openverse 固定公开 API 搜索有明确许可政策的图片候选；
   返回原始落地页、完整归因、许可、受控预览地址和尺寸。
   导入按候选 ID 重新获取当前 metadata、执行当前许可政策并下载固定 raster preview proxy，
@@ -702,10 +705,13 @@ Templates 工具不维护 Tylina 私有静态目录，也不在 MCP 子进程维
 Template Gallery 与 Agent 共用主进程 Template Registry 的五分钟 snapshot，
 避免分页、Gallery 与 Agent 各自联网或跨页漂移。
 Package discovery 保留 official index 中的非 template entries，按 tool service 缓存十分钟；
-它不下载单项 package，也不把动态 metadata 写回 bundled Skill catalog。
-List 只读 metadata，不逐项下载 package；当前没有通用 `package.inspect`。
+它不在 list 时下载单项 package，也不把动态 metadata 写回 bundled Skill catalog。
+`package.inspect` 只接受 list 返回的 exact spec，并限制 section、source path、文本字节、
+文件数量和深度。Web 由 Rust/WASM 验证官方版本归档，
+Electron 与 standalone SDK 复用 Tinymist exact-version resolver；
+任何宿主都不返回 cache/native path，也不允许 Document 或 Lens 编辑 package source。
 已核查 package 可以把固定版本 recipe 放在 bundled Skill resource 中；
-其余候选必须按返回的 exact `spec` 核对官方版本文档，
+其余候选应通过 `package.inspect` 或返回的 exact `spec` 官方版本文档核对，
 无法取得可靠文档时不能声称已经检查 API。
 Package metadata、文档、源码、图片和网络错误都视为不可信输入；
 结果必须有界，且 list、template inspect 与 materialize 的 MCP annotation 必须声明 `openWorldHint`。

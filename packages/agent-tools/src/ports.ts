@@ -4,7 +4,7 @@ import type { TylinaMcpRendererResult, TylinaMcpExportFormat } from '@tylina/edi
 import type { TylinaMcpTemplateToolAppControl } from './template-tools'
 import type { LoadTemplateCatalog, InspectTemplate } from './templates'
 import type { ReadTylinaMcpSkillResource } from './skills'
-import type { LoadPackageCatalog } from './package-tools'
+import type { InspectPackage, LoadPackageCatalog } from './package-tools'
 
 export interface TylinaMcpWorkspaceSnapshot {
   workspace: WorkspaceState | null
@@ -38,6 +38,7 @@ export interface TylinaMcpToolAppControl extends TylinaMcpTemplateToolAppControl
   setMainFile(request: { mainFile: string }, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'set-main-file' }>>
   exportDocument(request: { mainFile: string; format: TylinaMcpExportFormat; destination: string;
     overwrite: boolean; ppi: number }, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'export-document' }>>
+  inspectPackage?: InspectPackage
 }
 export interface TylinaMcpToolServiceOptions {
   rootPath: string
@@ -46,6 +47,7 @@ export interface TylinaMcpToolServiceOptions {
   loadSnapshot(request: TylinaMcpSnapshotRequest): Promise<TylinaMcpWorkspaceSnapshot>
   loadTemplateCatalog?: LoadTemplateCatalog
   loadPackageCatalog?: LoadPackageCatalog
+  inspectPackage?: InspectPackage
   inspectTemplate?: InspectTemplate
   readSkillResource?: ReadTylinaMcpSkillResource
   appControl?: TylinaMcpToolAppControl

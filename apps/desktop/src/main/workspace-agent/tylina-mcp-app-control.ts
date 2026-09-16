@@ -47,6 +47,13 @@ import {
   type TylinaMcpManagedSkillControlRequest,
   type TylinaMcpManagedSkillControlResult
 } from './tylina-mcp-managed-skills'
+import {
+  normalizeTylinaMcpPackageControlRequest,
+  normalizeTylinaMcpPackageControlResult,
+  type TylinaMcpPackageControlRequest,
+  type TylinaMcpPackageControlResult
+} from './tylina-mcp-package-control'
+import type { InspectPackage } from '@tylina/agent-tools/package-tools'
 
 const CONTROL_PATH = '/v1/control'
 const MAX_CONTROL_BODY_BYTES = 3 * 1024 * 1024
@@ -81,11 +88,13 @@ export type TylinaMcpAppControlRequest =
       ppi: number
     }
   | TylinaMcpManagedSkillControlRequest
+  | TylinaMcpPackageControlRequest
   | TylinaMcpTemplateControlRequest
 
 type TylinaMcpAppControlResult =
   | TylinaMcpRendererResult
   | TylinaMcpManagedSkillControlResult
+  | TylinaMcpPackageControlResult
   | TylinaMcpTemplateControlResult
 
 export interface TylinaMcpAppControlSession {
@@ -138,6 +147,7 @@ export interface TylinaMcpAppControlClient {
   materializeTemplate(
     request: TylinaMcpTemplateMaterializeRequest
   ): Promise<TylinaMcpTemplateMaterializationResult>
+  inspectPackage: InspectPackage
 }
 
 export interface TylinaMcpTemplateControl {
@@ -148,6 +158,10 @@ export interface TylinaMcpTemplateControl {
     request: TylinaMcpTemplateInspectRequest
   ): Promise<TylinaMcpTemplateInspectionResult>
   materializeTemplate: MaterializeTemplate
+}
+
+export interface TylinaMcpPackageControl {
+  inspectPackage: InspectPackage
 }
 
 interface ControlSessionRecord {
@@ -161,11 +175,13 @@ interface ControlSessionRecord {
 export function createTylinaMcpAppControlServer({
   rendererControl,
   templates,
+  packages,
   managedSkills,
   now = () => Date.now()
 }: {
   rendererControl: TylinaMcpRendererControl
   templates?: TylinaMcpTemplateControl
+  packages?: TylinaMcpPackageControl
   managedSkills?: ManagedSkillService
   now?: () => number
 }): TylinaMcpAppControlServer {
@@ -279,6 +295,7 @@ export function createTylinaMcpAppControlServer({
         const result = controlRequest.kind === 'get-workspace-snapshot' || controlRequest.kind === 'file-command' || controlRequest.kind === 'presenter-control' || controlRequest.kind === 'get-view-state' || controlRequest.kind === 'set-view' || controlRequest.kind === 'get-editor-context' || controlRequest.kind === 'get-current-main-file' ||
           controlRequest.kind === 'list-managed-skills' ||
           controlRequest.kind === 'read-managed-skill-resource' ||
+          controlRequest.kind === 'inspect-package' ||
           controlRequest.kind === 'list-templates' ||
           controlRequest.kind === 'inspect-template'
           ? await executeControlRequest(session, controlRequest, controller.signal)
@@ -337,6 +354,17 @@ export function createTylinaMcpAppControlServer({
       return {
         kind: 'read-managed-skill-resource',
         result: await reader({ path: request.path })
+      }
+    }
+    if (request.kind === 'inspect-package') {
+      if (!packages) throw new Error('Tylina package inspection is unavailable')
+      return {
+        kind: 'inspect-package',
+        result: await packages.inspectPackage({
+          spec: request.spec,
+          include: request.include,
+          ...(request.path === undefined ? {} : { path: request.path })
+        }, signal)
       }
     }
     if (request.kind === 'list-templates') {
@@ -599,6 +627,13 @@ export function createTylinaMcpAppControlClient({
       }
       return result.result
     },
+    async inspectPackage(request, signal) {
+      const result = await execute({ kind: 'inspect-package', ...request }, signal)
+      if (result.kind !== 'inspect-package') {
+        throw new Error('Tylina MCP control returned the wrong result kind')
+      }
+      return result.result
+    },
     async listTemplates(request) {
       const result = await execute({ kind: 'list-templates', ...request })
       if (result.kind !== 'list-templates') {
@@ -643,6 +678,8 @@ function normalizeControlRequest(value: unknown): TylinaMcpAppControlRequest | n
   }
   const managedSkillRequest = normalizeManagedSkillControlRequest(candidate)
   if (managedSkillRequest) return managedSkillRequest
+  const packageRequest = normalizeTylinaMcpPackageControlRequest(candidate)
+  if (packageRequest) return packageRequest
   const templateRequest = normalizeTylinaMcpTemplateControlRequest(candidate)
   if (templateRequest) return templateRequest
   const mainFile = candidate.mainFile
@@ -818,6 +855,8 @@ function readBearerToken(request: IncomingMessage): string | null {
 function requireControlResult(value: unknown): TylinaMcpAppControlResult {
   const managedSkillResult = normalizeManagedSkillControlResult(value)
   if (managedSkillResult) return managedSkillResult
+  const packageResult = normalizeTylinaMcpPackageControlResult(value)
+  if (packageResult) return packageResult
   const templateResult = normalizeTylinaMcpTemplateControlResult(value)
   if (templateResult) return templateResult
   const response = normalizeTylinaMcpRendererResponse({

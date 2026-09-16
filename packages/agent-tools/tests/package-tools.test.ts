@@ -146,3 +146,75 @@ test('reports package index failures without fabricating an empty catalog', asyn
     error: 'Network unavailable'
   })
 })
+
+test('inspects one exact package and applies the same focused Skill route', async () => {
+  const packageEntry = entry('scoryst', {
+    entrypoint: 'src/lib.typ',
+    disciplines: ['music']
+  })
+  const inspectPackage = vi.fn(async () => ({
+    available: true as const,
+    package: packageEntry,
+    source: {
+      path: 'src/lib.typ',
+      mediaType: 'text/x-typst' as const,
+      bytes: 17,
+      content: '#let score = 1\n',
+      truncated: false
+    }
+  }))
+  const tools = createTylinaMcpPackageToolMethods({
+    loadPackageCatalog: async () => [packageEntry],
+    inspectPackage,
+    readSkillResource: async () => ({
+      available: true as const,
+      path: '_shared/packages/skill-map.json',
+      mediaType: 'application/json' as const,
+      bytes: 1,
+      content: JSON.stringify({
+        default_paths: ['typst-authoring/SKILL.md'],
+        category_routes: {},
+        discipline_routes: { music: ['typst-music/SKILL.md'] },
+        package_routes: {
+          scoryst: {
+            skill_paths: ['typst-music/SKILL.md'],
+            recipe_path: '_shared/packages/scoryst/README.md'
+          }
+        }
+      })
+    })
+  })
+
+  await expect(tools.inspectPackage({
+    spec: packageEntry.spec,
+    include: ['source'],
+    path: 'src/lib.typ'
+  })).resolves.toMatchObject({
+    available: true,
+    package: {
+      spec: packageEntry.spec,
+      skillPaths: ['typst-authoring/SKILL.md', 'typst-music/SKILL.md'],
+      recipePath: '_shared/packages/scoryst/README.md'
+    },
+    source: { path: 'src/lib.typ' }
+  })
+  expect(inspectPackage).toHaveBeenCalledWith({
+    spec: packageEntry.spec,
+    include: ['source'],
+    path: 'src/lib.typ'
+  }, undefined)
+})
+
+test('does not advertise package inspection without a real resolver', async () => {
+  const tools = createTylinaMcpPackageToolMethods({
+    loadPackageCatalog: async () => [entry('example')]
+  })
+  await expect(tools.inspectPackage({
+    spec: '@preview/example:1.0.0',
+    include: ['files']
+  })).resolves.toEqual({
+    available: false,
+    spec: '@preview/example:1.0.0',
+    error: 'Tylina package inspection is unavailable'
+  })
+})

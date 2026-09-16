@@ -7,6 +7,7 @@ import type { createBrowserLifecycle } from '../lifecycle'
 import { createEvent } from '../events'
 import type { BrowserAgentTemplates } from './templates'
 import type { ManagedSkillService } from '@tylina/agent-tools/managed-skills'
+import type { createBrowserAgentPackages } from './packages'
 
 export interface BrowserAgentOptions {
   resolveFiles?: import('@tylina/document-intelligence/protocol').WorkerTransportOptions['resolveFiles']
@@ -18,6 +19,7 @@ export interface BrowserAgentOptions {
   readSkillResource: ReadTylinaMcpSkillResource
   managedSkills: ManagedSkillService
   templates: BrowserAgentTemplates
+  packages: ReturnType<typeof createBrowserAgentPackages>
   pdfOcrRuntimeAssets: import('@tylina/document-formats/ingestion').PdfOcrRuntimeAssets
   showSettings(): void
   workspaceLabel(rootPath: string): string

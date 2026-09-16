@@ -5,21 +5,31 @@ import { downloadAssets } from './asset-downloads'
 import type { EngineProgress } from '@tylina/document-intelligence/protocol'
 
 type FontAsset = { id: string; bytes: number; sha256: string; faces: unknown[] }
+type CompilerAssetManifest = {
+  schemaVersion: number
+  wasmBytes: number
+  wasmSha256: string
+  fontAssets: FontAsset[]
+}
 type MissingPackage = { spec: string; namespace: string; name: string; version: string }
 export type WorkspaceFont = { path: string; contentsBase64: string }
 export type AssetChanges = { fonts: boolean; packages: boolean }
 
 /** Each worker owns its compiler state; verified asset bytes share Cache Storage. */
 export async function loadCompilerAssets() {
+  const manifest = await initializeCompilerModule()
+  return new CompilerAssets(manifest.fontAssets)
+}
+
+/** Initialize the Rust/WASM module without constructing a compiler or loading fonts. */
+export async function initializeCompilerModule(): Promise<CompilerAssetManifest> {
   const response = await fetch(manifestUrl, { credentials: 'same-origin', signal: AbortSignal.timeout(60_000) })
   if (!response.ok) throw new Error('Could not load the compiler asset manifest')
-  const manifest = await response.json() as {
-    schemaVersion: number; wasmBytes: number; wasmSha256: string; fontAssets: FontAsset[]
-  }
+  const manifest = await response.json() as CompilerAssetManifest
   if (manifest.schemaVersion !== 1) throw new Error('Unsupported compiler asset manifest')
   const bytes = await loadAsset({ url: wasmUrl, maxBytes: manifest.wasmBytes, sha256: manifest.wasmSha256 })
   await init({ module_or_path: bytes })
-  return new CompilerAssets(manifest.fontAssets)
+  return manifest
 }
 
 export class CompilerAssets {

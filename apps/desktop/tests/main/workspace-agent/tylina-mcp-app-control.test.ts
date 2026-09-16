@@ -55,8 +55,37 @@ describe('Tylina MCP app control', () => {
       unchangedFiles: [],
       avoidedConflicts: []
     }))
+    const inspectPackage = vi.fn(async ({ spec }: { spec: string }) => ({
+      available: true as const,
+      package: {
+        spec,
+        namespace: 'preview',
+        name: 'example',
+        version: '1.0.0',
+        entrypoint: 'lib.typ',
+        authors: [],
+        license: 'MIT',
+        description: '',
+        homepage: null,
+        repository: null,
+        keywords: [],
+        categories: [],
+        disciplines: [],
+        compiler: '0.15.0',
+        updatedAt: null,
+        template: null
+      },
+      source: {
+        path: 'lib.typ',
+        mediaType: 'text/x-typst' as const,
+        bytes: 4,
+        content: 'body',
+        truncated: false
+      }
+    }))
     const server = createTylinaMcpAppControlServer({
       rendererControl: { request, dispose: vi.fn() },
+      packages: { inspectPackage },
       templates: {
         listTemplates: vi.fn(async () => ({
           available: true as const,
@@ -119,6 +148,15 @@ describe('Tylina MCP app control', () => {
         spec: '@preview/example:1.0.0',
         error: 'fixture'
       })
+      await expect(client.inspectPackage({
+        spec: '@preview/example:1.0.0',
+        include: ['source'],
+        path: 'lib.typ'
+      })).resolves.toMatchObject({
+        available: true,
+        package: { spec: '@preview/example:1.0.0' },
+        source: { path: 'lib.typ', content: 'body' }
+      })
       await expect(client.materializeTemplate({
         spec: 'tylina:slides/rich/amber-glass@4.0'
       })).resolves.toMatchObject({
@@ -142,6 +180,11 @@ describe('Tylina MCP app control', () => {
         spec: 'tylina:slides/rich/amber-glass@4.0',
         workspaceRootPath: canonicalRootPath
       })
+      expect(inspectPackage).toHaveBeenCalledWith({
+        spec: '@preview/example:1.0.0',
+        include: ['source'],
+        path: 'lib.typ'
+      }, expect.any(AbortSignal))
     } finally {
       await server.dispose()
     }
@@ -177,6 +220,11 @@ describe('Tylina MCP app control', () => {
       await expect(client.materializeTemplate({
         spec: 'tylina:slides/rich/amber-glass@4.0',
         destination: '../themes'
+      })).rejects.toThrow('Invalid control request')
+      await expect(client.inspectPackage({
+        spec: '@preview/example:1.0.0',
+        include: ['source'],
+        path: '../outside.typ'
       })).rejects.toThrow('Invalid control request')
       await expect(client.exportDocument({
         mainFile: 'main.typ',

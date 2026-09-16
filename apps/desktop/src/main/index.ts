@@ -32,6 +32,8 @@ import {
   createTinymistTemplatePackageInitializer,
   createTinymistTemplatePackageResolver
 } from '@tylina/templates/node/package-scaffold'
+import { createTinymistPackageInspector } from '@tylina/templates/node/package-source'
+import { loadTypstPreviewPackageCatalog } from '@tylina/templates/node/package-index'
 import {
   createBundledSlideThemeCatalogLoader,
   createBundledSlideThemeInitializer,
@@ -282,6 +284,10 @@ const templateRegistry = createTemplateRegistry({
   loadBundledCatalog: loadBundledTemplateCatalog,
   resolveTemplate: resolveTemplatePackage
 })
+const inspectPackage = createTinymistPackageInspector({
+  executeTinymistCommand: executeTemplateTinymistCommand,
+  loadCatalog: (signal) => loadTypstPreviewPackageCatalog(fetch, signal)
+})
 const templateWorkspaceMaterializer = createTemplateWorkspaceMaterializer({
   loadCatalog: templateRegistry.loadCatalog,
   resolveTemplate: resolveTemplatePackage
@@ -299,6 +305,7 @@ const tylinaMcpRendererControl = createTylinaMcpRendererControl({
 const tylinaMcpAppControlServer = createTylinaMcpAppControlServer({
   rendererControl: tylinaMcpRendererControl,
   managedSkills,
+  packages: { inspectPackage },
   templates: {
     listTemplates: (request) => listTylinaMcpTemplates({
       loadCatalog: templateRegistry.loadCatalog,

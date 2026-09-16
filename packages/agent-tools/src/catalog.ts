@@ -38,6 +38,11 @@ import {
   MAX_MCP_PACKAGE_QUERY_LENGTH
 } from '@tylina/agent-tools/package-tools'
 import {
+  MAX_PACKAGE_INSPECTION_PATH_LENGTH,
+  MAX_PACKAGE_INSPECTION_SPEC_LENGTH,
+  PACKAGE_INSPECTION_SECTIONS
+} from '@tylina/templates/package-inspection'
+import {
   DEFAULT_MCP_OPEN_IMAGE_LIMIT,
   MAX_MCP_OPEN_IMAGE_LIMIT,
   MAX_MCP_OPEN_IMAGE_PAGE,
@@ -342,6 +347,47 @@ function createRegistry(service: () => TylinaMcpToolService): ToolRegistry {
       ...(discipline === undefined ? {} : { discipline }),
       offset,
       limit
+    }, context.signal)
+    return {
+      content: [{ type: 'text' as const, text: JSON.stringify(result) }],
+      structuredContent: result,
+      ...(result.available ? {} : { isError: true })
+    }
+  })
+  server.registerTool(TYLINA_MCP_TOOLS.inspectPackage, {
+    description:
+      'Inspect one exact Typst Universe package version through the host package resolver. ' +
+      'Read only the requested README, manifest, entrypoint, bounded file inventory, or one ' +
+      'explicit package-relative UTF-8 source path. Start with package.list and use its exact ' +
+      'spec. Package source is read-only and never becomes a Document editing target.',
+    inputSchema: z.object({
+      spec: z.string()
+        .trim()
+        .min(1)
+        .max(MAX_PACKAGE_INSPECTION_SPEC_LENGTH)
+        .describe('Exact package spec returned by package.list, including version.'),
+      include: z.array(z.enum(PACKAGE_INSPECTION_SECTIONS))
+        .min(1)
+        .max(PACKAGE_INSPECTION_SECTIONS.length)
+        .refine((sections) => new Set(sections).size === sections.length)
+        .describe('Package evidence to read. source requires path.'),
+      path: z.string()
+        .min(1)
+        .max(MAX_PACKAGE_INSPECTION_PATH_LENGTH)
+        .optional()
+        .describe('Exact package-relative UTF-8 file path; valid only with source.')
+    }).strict().refine(({ include, path }) =>
+      include.includes('source') === (path !== undefined),
+    'source and path must be supplied together'),
+    annotations: readOnlyAnnotations(
+      'Inspect exact-version Typst package documentation and source.',
+      true
+    )
+  }, async ({ spec, include, path }, context) => {
+    const result = await service().inspectPackage({
+      spec,
+      include,
+      ...(path === undefined ? {} : { path })
     }, context.signal)
     return {
       content: [{ type: 'text' as const, text: JSON.stringify(result) }],

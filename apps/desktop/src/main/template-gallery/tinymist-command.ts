@@ -3,7 +3,11 @@ import { pathToFileURL } from 'node:url'
 import type { SourceEditorLanguageService } from '@tylina/node-runtime/language-service'
 import { createTinymistClientConfiguration } from '@tylina/editor-host/tinymist-client-config'
 
-export type ExecuteTinymistCommand = (command: string, args: unknown[]) => Promise<unknown>
+export type ExecuteTinymistCommand = (
+  command: string,
+  args: unknown[],
+  signal?: AbortSignal
+) => Promise<unknown>
 
 export function createTemplateTinymistCommandExecutor({
   service,
@@ -49,11 +53,12 @@ export function createTemplateTinymistCommandExecutor({
     await initializePromise
   }
 
-  return async (command, args) => {
+  return async (command, args, signal) => {
     await ensureInitialized()
+    signal?.throwIfAborted()
     return service.request('workspace/executeCommand', {
       command,
       arguments: args
-    })
+    }, signal)
   }
 }

@@ -44,6 +44,7 @@ import {
   createBrowserManagedSkillStorage,
   createMemoryManagedSkillStorage
 } from './agent/managed-skill-storage'
+import { createBrowserAgentPackages } from './agent/packages'
 
 export interface BrowserHostOptions {
   resolveFiles?: WorkerTransportOptions['resolveFiles']
@@ -118,9 +119,10 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   })
   const exports = createBrowserExports(surface)
   const templates = createBrowserTemplates({ store, surface, lifecycle, canCreateWorkspace: options.workspaceNavigation !== false })
+  const packages = createBrowserAgentPackages(fileLifetime.signal)
   const help = options.helpAssets ? createBrowserHelp({ store, lifecycle, assets: options.helpAssets,
     canNavigate: options.workspaceNavigation !== false }) : undefined
-  const agent = createBrowserAgent({ storageName, store, lifecycle, templates, resolveFiles, intelligence: sourceCommands,
+  const agent = createBrowserAgent({ storageName, store, lifecycle, templates, packages, resolveFiles, intelligence: sourceCommands,
     resolveDirectory: options.resolveDirectory,
     pdfOcrRuntimeAssets: createBundledPdfOcrRuntimeAssets(new URL('.', document.baseURI)),
     readSkillResource: skills.read, managedSkills,

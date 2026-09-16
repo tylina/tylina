@@ -48,7 +48,7 @@ export const DEFAULT_MCP_SEMANTIC_TARGET_KINDS = [
 ] as const satisfies readonly DocumentNodeKind[]
 export function createTylinaMcpToolService({
   rootPath, mainFilePath, intelligence, loadTemplateCatalog, loadPackageCatalog,
-  inspectTemplate, readSkillResource,
+  inspectTemplate, inspectPackage, readSkillResource,
   appControl, loadSnapshot: loadWorkspaceSnapshot,
   pdfOcrRuntimeAssets, sourceDocumentIngestion, openImageRequest, dispose
 }: TylinaMcpToolServiceOptions): TylinaMcpToolService {
@@ -64,7 +64,8 @@ export function createTylinaMcpToolService({
   })
   const packageTools = createTylinaMcpPackageToolMethods({
     loadPackageCatalog,
-    readSkillResource: loadSkillResource
+    readSkillResource: loadSkillResource,
+    inspectPackage: appControl?.inspectPackage ?? inspectPackage
   })
   const loadSnapshot = async (request: TylinaMcpSnapshotRequest) => {
     request.signal?.throwIfAborted()

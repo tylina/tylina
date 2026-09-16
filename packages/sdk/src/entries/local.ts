@@ -16,6 +16,7 @@ import type { TylinaMcpSnapshotRequest } from '@tylina/agent-tools/ports'
 import type { TylinaCommandConnection, TylinaCommandEndpoint } from './commands'
 import { createLocalExport } from '../local-export'
 import { createLocalTemplates } from '../local-templates'
+import { createLocalPackageInspector } from '../local-packages'
 import { createNodePdfOcrRuntimeAssets } from '@tylina/document-formats/node-ocr'
 
 export interface LocalTylinaOptions {
@@ -70,6 +71,7 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
   }
   const loadSnapshot = (request: TylinaMcpSnapshotRequest) =>
     loadTylinaMcpWorkspaceSnapshot(request)
+  const inspectPackage = createLocalPackageInspector(root, runtime.lsp)
   const service = createTylinaMcpToolService({ rootPath: root, mainFilePath: main, intelligence,
     loadSnapshot,
     ...(assets
@@ -80,6 +82,7 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
       : undefined,
     appControl: {
       fileCommand,
+      inspectPackage,
       ...(options.templates === false ? {} : createLocalTemplates(root, runtime.lsp, skillsRoot,
         options.templatePreviewsRoot ?? (assets ? join(assets, 'web/template-previews') : undefined), files)),
       async getCurrentMainFile() { return { kind: 'get-current-main-file', mainFile: main ? relativeMain() : null } },
@@ -102,7 +105,7 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
   const operations = createTylinaToolRegistry(service)
   const available = ['workspace.info', 'document.setMain', 'document.export', 'document.validate', 'document.eval', 'document.outline',
     'document.import', 'document.targets', 'render.summary', 'render.page', 'render.overview', ...(skillsRoot ? ['skill.read'] : []),
-    'package.list', 'image.search', 'image.import',
+    'package.list', 'package.inspect', 'image.search', 'image.import',
     ...(options.templates === false ? [] : ['template.list', 'template.inspect', 'template.create'])]
   const names = new Set(available.map((command) => TYLINA_COMMANDS[command]))
   const definitions = operations.definitions().filter(({ name }) => names.has(name))

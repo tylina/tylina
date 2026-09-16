@@ -224,6 +224,10 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
   结果返回 exact spec、entrypoint、compiler compatibility、license、provenance、template 标记，
   以及 `_shared/packages/skill-map.json` 给出的相关 Skill paths 和可选 pinned recipe path。
   Agent 只按选择结果渐进读取对应 Skill 或 recipe；metadata 不是修改 source 或添加依赖的授权。
+- `tylina_inspect_package`：只接受 `package.list` 返回的 exact spec，按需读取该版本的
+  README、`typst.toml`、entrypoint、有界文件清单，或一个明确的 package-relative UTF-8 source。
+  文本最多返回 64 KiB，文件清单最多 256 项、16 层，并报告原始字节数和截断状态。
+  Package source 只读，不成为 Document、Lens 或 workspace 文件，也不返回 cache path。
 - `tylina_search_images`：使用 exact query 搜索 Openverse 固定公开 API，
   只允许 `public-domain` 或 `adaptable` 明确许可政策，并可选 square、tall 或 wide 比例。
   结果仅保留受控 raster candidate，返回原始作品页、归因、许可、尺寸与 Openverse preview URL；
@@ -286,9 +290,13 @@ Template list 与 Gallery 共用主进程中的一个五分钟 catalog snapshot�
 Package list 使用相同官方 index URL，但保留非 template entries，
 并在当前 tool service 内缓存十分钟；
 请求取消会中止尚未完成的默认网络读取，失败明确返回 unavailable，不能伪装为空 catalog。
-当前没有通用 `package.inspect`；`package.list` 的 metadata 只能用于发现，
-Agent 必须读取返回的固定版本 recipe，或通过所选 exact `spec` 的官方文档核对 API，
-不能把 list 结果描述为已经检查过 package source。
+`package.list` 只读取 metadata，不逐项下载 package；`package.inspect` 才解析一个所选 exact spec。
+Web 从固定官方 preview archive URL 下载且拒绝 redirect，
+由 Rust/WASM 校验 manifest identity、entrypoint、归档路径和大小预算；
+只把所请求文本的有界前缀与有界文件清单复制到 JavaScript。
+Electron 与 standalone SDK 先让 Tinymist 解析同一 exact spec，再从其精确版本 cache root 只读导航；
+cache root、native path、symlink 和特殊文件不进入回执。
+Agent 可以用 inspection 核对 API，但仍不能把 list metadata 写成已经检查过源码。
 Openverse search 与 import 分别独立计入上游 anonymous rate limit，不自动重试或绕过限流。
 Web 直接使用 CORS-enabled public API；Electron 使用 Chromium network stack，SDK/DSH 使用宿主 fetch。
 所有宿主使用相同固定 origin、无凭据、无 redirect、有界 response 与取消契约。
@@ -316,8 +324,8 @@ Agent 在没有当前回执时结束，main 最多发起两次同一任务内的
 相同 workspace 状态下重复调用只会跳过 byte-identical 文件，因此 annotation 声明幂等；
 若用户在两次调用之间修改文件，后一次调用仍以冲突隔离或失败保护新状态。
 
-模板 package metadata、README、源码、文件名和网络错误均是不可信输入。
-主进程必须按 catalog 中的可信 `spec` 重新解析 package，拒绝 caller-controlled host path、
+模板和普通 package 的 metadata、README、源码、文件名及网络错误均是不可信输入。
+宿主必须按 catalog 中的 exact `spec` 重新解析 package，拒绝 caller-controlled host path、
 符号链接、特殊文件和越界路径。单项文本、图片与文件清单都有固定预算；
 远程缩略图只接受官方 `packages.typst.org/preview/thumbnails/` HTTPS asset。
 Repository 与 thumbnail URL 只作 provenance 或 fallback，不能用 repository HEAD

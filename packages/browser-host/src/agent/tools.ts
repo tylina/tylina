@@ -43,6 +43,8 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
   }
   const documentTools = createTylinaMcpToolService({ rootPath, mainFilePath: files.snapshot().mainFilePath,
     intelligence: options.intelligence, readSkillResource,
+    loadPackageCatalog: options.packages.loadCatalog,
+    inspectPackage: options.packages.inspectPackage,
     pdfOcrRuntimeAssets: options.pdfOcrRuntimeAssets,
     sourceDocumentIngestion: ingestSourceDocumentOffMainThread,
     async loadSnapshot(request) {

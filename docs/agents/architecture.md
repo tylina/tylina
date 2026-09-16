@@ -649,7 +649,8 @@ Main 只把已验证的 session cwd、workspace-relative main file
 不能猜测 `main.typ` 或其它候选。
 内置 MCP 提供 workspace info、真实 Tinymist validation、有界结构化 diagnostics、
 provider-backed main-file outline、source-file semantic targets、
-官方 Typst Universe templates 列表、rendered page summary、
+官方 Typst Universe templates 与 packages 列表、exact-version package inspection、
+rendered page summary、
 有界 PNG overview、按 PPI 获取单页 PNG，
 把 inspect 后的精确模板冲突安全地物化到 active session workspace，
 Native Agent 使用已有文件与进程工具；Skill 通过 `skill.list` 和 `skill.read` 按需提供，
@@ -664,6 +665,11 @@ Templates 列表与 Template Gallery 共用官方 preview package index loader�
 MCP 单次最多返回 50 项有界 metadata，并在进程内缓存五分钟 catalog snapshot。
 该工具不读取或修改 workspace，远端不可用必须显式返回，
 不能维护与官方 index 漂移的私有静态目录。
+Package list 保留非 template entries，并在 tool service 内缓存十分钟。
+Package inspection 固定到 list 返回的 exact spec；Web Worker 通过 Rust/WASM 校验官方 archive，
+只跨边界传递所请求文本的 64 KiB 前缀及最多 256 个、16 层的 portable path。
+Electron 与 standalone SDK 先让 Tinymist 解析同一版本，再只读其 exact cache root；
+取消传入下载、LSP 和目录读取，cache/native path 不进入结果。
 Page summary 只从同一 compiled snapshot 序列化页号与 point 尺寸；
 不能为了摘要生成 SVG，也不能把 SVG bytes 传过 sidecar IPC 后再丢弃。
 Diagnostics 直接使用 Typst/Tinymist severity、message、hints 和 `DiagSpan`；
@@ -886,6 +892,8 @@ destination 必须位于该 session workspace，已有输出只有显式 overwri
 `themes/<name>/` 或 `templates/<name>/`；显式 destination 冲突则在写入前失败。
 Package cache 和 packaged resources 的 host path 不跨模板结果暴露，
 Agent 只获得 workspace-relative destination、entrypoint 与有界文件结果。
+普通 package inspection 同样不暴露 host path；它返回 package-relative path 和有界 UTF-8 text，
+不物化、不修改 cache，也不能成为 workspace、Document 或 Lens 的可写目标。
 
 Agent 不取得 packaged resource 的 host path，也不由 Tylina 安装 Python 或脚本 runtime。
 保留的 SeaSlides 资料只提供设计与 authoring 参考；跨宿主能力由 TypeScript、Rust/WASM、

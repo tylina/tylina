@@ -3,6 +3,18 @@ use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
+pub fn prepare_package_inspection(
+    spec: &str,
+    bytes: Vec<u8>,
+    selection: JsValue,
+) -> Result<JsValue, JsValue> {
+    let selection = serde_wasm_bindgen::from_value(selection)?;
+    let package = crate::prepare_package_inspection(spec, bytes, selection)
+        .map_err(|err| JsValue::from_str(&err.to_string()))?;
+    serde_wasm_bindgen::to_value(&package).map_err(Into::into)
+}
+
+#[wasm_bindgen]
 pub fn prepare_template_archive(spec: &str, bytes: Vec<u8>) -> Result<JsValue, JsValue> {
     let template = crate::prepare_template_archive(spec, bytes)
         .map_err(|err| JsValue::from_str(&err.to_string()))?;

@@ -13,4 +13,8 @@ export interface ResolvedTemplatePackage {
 
 export type ResolveTemplatePackage = (template: TemplateCatalogPackage) => Promise<ResolvedTemplatePackage>
 
-export type ExecuteTinymistCommand = (command: string, args: unknown[]) => Promise<unknown>
+export type ExecuteTinymistCommand = (
+  command: string,
+  args: unknown[],
+  signal?: AbortSignal
+) => Promise<unknown>

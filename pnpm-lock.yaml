@@ -764,6 +764,9 @@ importers:
       '@tylina/editor-host':
         specifier: workspace:*
         version: link:../editor-host
+      '@tylina/templates':
+        specifier: workspace:*
+        version: link:../templates
     devDependencies:
       '@playwright/test':
         specifier: 1.63.0

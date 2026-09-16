@@ -22,6 +22,8 @@ test('standalone SDK imports a binary PDF through the shared command and file tr
     }
   })
   try {
+    const help = await commands.query<{ commands: { command: string }[] }>('help')
+    expect(help.commands.map(({ command }) => command)).toContain('package.inspect')
     const result = await commands.query('document.import', {
       source: 'source.pdf',
       destination: 'source.md'
