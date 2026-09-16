@@ -118,6 +118,33 @@ test('real WASM compiles, maps a caret, updates incremental frames, and recovers
   assert.match(recovered.pages[0].svg, /<svg/u)
 })
 
+test('real WASM exposes the current editable presentation model contract', (t) => {
+  const compiler = createCompiler(t)
+  const source = [
+    '#set page(width: 160mm, height: 90mm, fill: rgb("#f4f1e8"))',
+    '#set text(font: "Libertinus Serif")',
+    '= Editable slide',
+    '',
+    'Compiler-owned text and $x^2$.'
+  ].join('\n')
+  const { presentationExportModel: model } = query(compiler, source, {
+    kind: 'compilePresentationModel'
+  })
+
+  assert.equal(model.pages.length, 1)
+  assert.deepEqual(model.pages[0].background, {
+    kind: 'solid',
+    color: '#f4f1e8'
+  })
+  assert.ok(Array.isArray(model.pages[0].fallbackLayers))
+  assert.ok(Array.isArray(model.pages[0].vectorGroups))
+  assert.ok(model.pages[0].elements.some((element) =>
+    element.kind === 'text' &&
+    typeof element.rtl === 'boolean' &&
+    (element.textBox === null || typeof element.textBox.reflow === 'boolean')
+  ))
+})
+
 test('real WASM reads included source, data bytes, and image resources', (t) => {
   const compiler = createCompiler(t)
   const source = '#include "chapter.typ"\n#read("data.txt")\n#image("mark.svg")'

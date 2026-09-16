@@ -26,8 +26,8 @@ workspaces, file/folder imports and ZIP downloads; remaining Web capabilities ar
 in [the Web development guide](web-development.md).
 
 ```bash
-pnpm prepare:web-runtime # Requires wasm-pack and the wasm32-unknown-unknown Rust target
-pnpm dev:web             # Standalone Web application
+pnpm prepare:web-runtime # Rebuild only the generated Web runtime
+pnpm dev:web             # Rebuild the current runtime, then start the standalone Web application
 pnpm build:web           # Static output in apps/web/dist
 pnpm test:web:browser    # Real browser writing and workspace checks
 ```

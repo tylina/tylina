@@ -15,10 +15,14 @@ git submodule update --init --recursive
 pnpm install --frozen-lockfile
 rustup target add wasm32-unknown-unknown
 cargo install wasm-pack --version 0.15.0 --locked
-node scripts/prepare-web-runtime.mjs
-node --test packages/wasm-runtime/tests/compiler.test.mjs
 pnpm --filter @tylina/web dev
 ```
+
+The Web development command rebuilds the current Rust/WASM runtime before Vite starts,
+so the compiler response contract cannot silently lag behind the TypeScript client.
+Run `pnpm prepare:web-runtime` directly when only the generated runtime is needed.
+After preparing the runtime, run
+`node --test packages/wasm-runtime/tests/compiler.test.mjs` for the direct WASM contract smoke.
 
 Build the static application with `pnpm --filter @tylina/web build` and serve `apps/web/dist/`
 over HTTPS (localhost is also supported). `pnpm --filter @tylina/web preview` serves a local
