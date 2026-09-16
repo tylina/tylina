@@ -178,6 +178,17 @@ export function useDocumentScrollReveal({
       ? [baseRevealKey, previewLayoutKey].join('\u001f')
       : baseRevealKey
     activeRevealKeyRef.current = revealKey
+    const userHandledPendingFeedback =
+      externalEditTransitionRevealKey === null &&
+      !sourceLensDraft &&
+      !hasActiveFindMatch &&
+      feedbackRevealKey !== null &&
+      feedbackRevealKey !== undefined &&
+      handledRevealKeyRef.current === feedbackRevealKey
+    if (userHandledPendingFeedback) {
+      handledRevealKeyRef.current = revealKey
+      return
+    }
     if (handledRevealKeyRef.current === revealKey) return
     handledRevealKeyRef.current = revealKey
 
