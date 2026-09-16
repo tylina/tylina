@@ -1,14 +1,13 @@
 import {
-  createEditablePptx as createPortableEditablePptx,
-  createVisualPptx as createPortableVisualPptx
-} from '@typ2pptx/core'
-import type { PresentationExportModel } from '@tylina/document-intelligence'
+  createEditablePptx as createNodeEditablePptx,
+  createEditablePptxWithRasterizer
+} from './core'
 
-import type { VisualPresentationPage } from './png-page'
-
-export type { VisualPresentationPage } from './png-page'
+export { createVisualPptx } from './core'
 
 export type {
+  EditablePresentationRequest,
+  PresentationArtifact,
   PresentationEditableElement,
   PresentationExportModel,
   PresentationFallbackLayer,
@@ -20,48 +19,23 @@ export type {
   PresentationSlideLinkElement,
   PresentationTextElement,
   PresentationTextBox,
-  PresentationVectorGroup
-} from '@tylina/document-intelligence'
+  PresentationVectorGroup,
+  VisualPresentationPage,
+  VisualPresentationRequest
+} from './core'
 
-export interface PresentationArtifact {
-  bytes: Uint8Array<ArrayBuffer>
-  pageCount: number
-  editableTextCount: number
-  editableShapeCount: number
-  editableLinkCount: number
-  fallbackTextCount: number
-  fallbackShapeCount: number
-  nativeVectorShapeCount: number
-  warnings: string[]
-}
-
-export interface VisualPresentationRequest {
-  title: string
-  pages: VisualPresentationPage[]
-  notesByPageIndex?: ReadonlyMap<number, string>
-}
-
-export interface EditablePresentationRequest {
-  title: string
-  model: PresentationExportModel
-  notesByPageIndex?: ReadonlyMap<number, string>
-}
-
-/** Keep Tylina's compiler model at this boundary; the portable writer owns OOXML. */
-export function createVisualPptx(
-  request: VisualPresentationRequest
-): Promise<PresentationArtifact> {
-  return createPortableVisualPptx(request)
-}
+import type {
+  EditablePresentationRequest,
+  PresentationArtifact
+} from './core'
 
 /** Keep Tylina's compiler model at this boundary; the portable writer owns OOXML. */
 export function createEditablePptx(
   request: EditablePresentationRequest
 ): Promise<PresentationArtifact> {
-  return createPortableEditablePptx({
-    ...request,
-    ...(isBrowserRuntime() ? { residualSvgRasterizer: rasterizeResidualSvgInBrowser } : {})
-  })
+  return isBrowserRuntime()
+    ? createEditablePptxWithRasterizer(request, rasterizeResidualSvgInBrowser)
+    : createNodeEditablePptx(request)
 }
 
 async function rasterizeResidualSvgInBrowser(request: {
