@@ -22,6 +22,12 @@ export function createDocumentIntelligencePreloadApi(
         request
       )
     },
+    evaluateExpression(request) {
+      return ipcRenderer.invoke(
+        DOCUMENT_INTELLIGENCE_CHANNELS.evaluateExpression,
+        request
+      )
+    },
     bibliographyEntries(request) {
       return ipcRenderer.invoke(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries, request)
     },

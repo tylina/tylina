@@ -8,6 +8,7 @@ import { createEvent } from './events'
 const mimeTypes: Record<ExportFormatId, string> = {
   pdf: 'application/pdf', svg: 'image/svg+xml', png: 'image/png', html: 'text/html',
   markdown: 'text/markdown', tex: 'application/x-tex', text: 'text/plain', query: 'application/json',
+  eval: 'application/json',
   'pptx-visual': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   'pptx-editable': 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
 }
@@ -42,7 +43,9 @@ export function createExportDownloads(request: WriteExportResultRequest) {
     addBytes(`${base}.${extension}`, request.dataBytes)
   } else add(`${base}.${extension}`, request.response.data)
   return { files, archiveName: `${base}-${extension}.zip`,
-    mimeType: request.format === 'query' && extension === 'yaml' ? 'application/yaml' : mimeTypes[request.format] }
+    mimeType: (request.format === 'query' || request.format === 'eval') && extension === 'yaml'
+      ? 'application/yaml'
+      : mimeTypes[request.format] }
 }
 
 export function createBrowserExports(surface: BrowserWorkspaceSurface) {

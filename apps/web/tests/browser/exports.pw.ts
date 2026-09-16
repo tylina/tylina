@@ -61,18 +61,27 @@ test('real PDF and multi-page SVG/PNG downloads preserve filenames, focus, sourc
   expect(await savedMain(page)).toBe(source)
 })
 
-test('the export tool previews and downloads actual text, query, HTML, Markdown and TeX results', async ({ page }) => {
+test('the export tool previews and downloads actual text, query, Eval, HTML, Markdown and TeX results', async ({ page }) => {
   const source = '= Export example\n\nReal exported content.'
   await openSource(page, source)
   await webMenuAction(page, 'File', 'Export Tool…')
   const dialog = page.getByRole('dialog', { name: 'Export', exact: true })
-  for (const [format, extension] of [['text', 'txt'], ['query', 'json'], ['html', 'html'], ['markdown', 'md'], ['tex', 'tex']]) {
+  for (const [format, extension] of [
+    ['text', 'txt'],
+    ['query', 'json'],
+    ['eval', 'json'],
+    ['html', 'html'],
+    ['markdown', 'md'],
+    ['tex', 'tex']
+  ]) {
     await dialog.locator(`[data-export-format="${format}"]`).click()
     await expect(dialog.locator('.exportPreviewLoading')).toHaveCount(0)
     const result = await download(page, () => dialog.getByRole('button', { name: 'Download', exact: true }).click())
     expect(result.name).toBe(`Chapter 1.1.${extension}`)
     expect(result.bytes.toString()).toContain('Export example')
-    if (format === 'query') expect(JSON.parse(result.bytes.toString())).toHaveLength(1)
+    if (format === 'query' || format === 'eval') {
+      expect(JSON.parse(result.bytes.toString())).toHaveLength(1)
+    }
     if (format === 'html') expect(result.bytes.toString()).toContain('<html')
   }
   expect(await savedMain(page)).toBe(source)

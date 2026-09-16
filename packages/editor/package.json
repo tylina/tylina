@@ -44,7 +44,8 @@
     "vscode-oniguruma": "1.7.0",
     "vscode-textmate": "9.2.0",
     "vscode-uri": "3.1.0",
-    "@tylina/agent-tools": "workspace:*"
+    "@tylina/agent-tools": "workspace:*",
+    "yaml": "2.9.0"
   },
   "devDependencies": {
     "@types/node": "^26.1.0",

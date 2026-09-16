@@ -350,7 +350,8 @@
 
 .exportField input[type='text'],
 .exportField input[type='number'],
-.exportField select {
+.exportField select,
+.exportField textarea {
   width: 100%;
   min-width: 0;
   height: 34px;
@@ -365,8 +366,18 @@
   letter-spacing: 0;
 }
 
+.exportField textarea {
+  height: auto;
+  min-height: 92px;
+  padding-block: 8px;
+  resize: vertical;
+  font-family: var(--tylina-mono-font, ui-monospace, monospace);
+  line-height: 1.45;
+}
+
 .exportField input:focus,
-.exportField select:focus {
+.exportField select:focus,
+.exportField textarea:focus {
   border-color: var(--tylina-border-focus);
   box-shadow: 0 0 0 2px rgba(77, 130, 193, 0.13);
 }
@@ -391,7 +402,8 @@
 }
 
 .exportField.hasError input,
-.exportField.hasError select {
+.exportField.hasError select,
+.exportField.hasError textarea {
   border-color: #c98181;
 }
 
@@ -453,7 +465,7 @@
   font-size: calc(13px * var(--tylina-ui-scale, 1));
 }
 
-.exportPresentationNotice {
+.exportNotice {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
@@ -468,7 +480,7 @@
   line-height: 1.5;
 }
 
-.exportPresentationNotice svg {
+.exportNotice svg {
   margin-top: 1px;
   color: var(--tylina-accent);
 }
@@ -492,6 +504,31 @@
 .exportPresentationSummary ul {
   margin: 7px 0 0;
   padding-left: 17px;
+}
+
+.exportTextWarnings {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 7px;
+  margin-bottom: 10px;
+  padding: 8px 9px;
+  border: 1px solid var(--tylina-border);
+  border-radius: 5px;
+  color: var(--tylina-text-muted);
+  background: var(--tylina-surface-raised);
+  font-size: calc(10px * var(--tylina-ui-scale, 1));
+  line-height: 1.4;
+}
+
+.exportTextWarnings svg {
+  margin-top: 1px;
+  color: var(--tylina-warning, #a16b16);
+}
+
+.exportTextWarnings ul {
+  margin: 0;
+  padding-left: 15px;
 }
 
 .exportToolFooter {

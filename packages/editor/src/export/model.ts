@@ -21,6 +21,10 @@ export interface ExportSettings {
   queryStrict: boolean
   queryPretty: boolean
   queryOne: boolean
+  evalExpression: string
+  evalFormat: 'json' | 'yaml'
+  evalOutputExtension: string
+  evalPretty: boolean
 }
 
 export interface ExportFormatDefinition {
@@ -62,10 +66,16 @@ export const EXPORT_FORMATS: ExportFormatDefinition[] = [
   { id: 'markdown', label: 'Markdown', description: 'Converted document content and assets', extension: 'md' },
   { id: 'tex', label: 'TeX', description: 'LaTeX source through a Typst processor', extension: 'tex' },
   { id: 'text', label: 'Text', description: 'Plain text document content', extension: 'txt' },
-  { id: 'query', label: 'Query', description: 'Structured data selected from the document', extension: 'json' }
+  { id: 'query', label: 'Query', description: 'Structured data selected from the document', extension: 'json' },
+  {
+    id: 'eval',
+    label: 'Eval',
+    description: 'Evaluate Typst code against the compiled document',
+    extension: 'json'
+  }
 ]
 
-const COMMANDS: Record<ExportFormatId, string> = {
+const COMMANDS: Record<Exclude<ExportFormatId, 'eval'>, string> = {
   pdf: 'tinymist.exportPdf',
   png: 'tinymist.exportPng',
   svg: 'tinymist.exportSvg',
@@ -99,13 +109,20 @@ export function createDefaultExportSettings(format: ExportFormatId = 'pdf'): Exp
     queryField: '',
     queryStrict: false,
     queryPretty: true,
-    queryOne: false
+    queryOne: false,
+    evalExpression: 'query(heading)',
+    evalFormat: 'json',
+    evalOutputExtension: 'json',
+    evalPretty: true
   }
 }
 
 export function createTinymistExportCommand(
   settings: ExportSettings
 ): TinymistExportCommand {
+  if (settings.format === 'eval') {
+    throw new Error('Eval uses the compiled document evaluator, not a Tinymist export command')
+  }
   return {
     command: COMMANDS[settings.format],
     options: createFormatOptions(settings)
@@ -115,6 +132,9 @@ export function createTinymistExportCommand(
 export function createTinymistPreviewCommand(
   settings: ExportSettings
 ): TinymistPreviewCommand {
+  if (settings.format === 'eval') {
+    throw new Error('Eval preview uses the compiled document evaluator')
+  }
   if (
     settings.format === 'pdf' ||
     settings.format === 'pptx-visual' ||
@@ -154,6 +174,9 @@ export function getExportExtension(settings: ExportSettings): string {
   if (settings.format === 'query') {
     return normalizeExtension(settings.queryOutputExtension || settings.queryFormat)
   }
+  if (settings.format === 'eval') {
+    return normalizeExtension(settings.evalOutputExtension || settings.evalFormat)
+  }
   return getExportFormatDefinition(settings.format).extension
 }
 
@@ -189,6 +212,15 @@ export function validateExportSettings(settings: ExportSettings): ExportValidati
     normalizeExtension(settings.queryOutputExtension).length === 0
   ) {
     errors.queryOutputExtension = 'A file extension is required.'
+  }
+  if (settings.format === 'eval' && settings.evalExpression.trim().length === 0) {
+    errors.evalExpression = 'A Typst expression is required.'
+  }
+  if (
+    settings.format === 'eval' &&
+    normalizeExtension(settings.evalOutputExtension).length === 0
+  ) {
+    errors.evalOutputExtension = 'A file extension is required.'
   }
   return errors
 }
@@ -242,6 +274,8 @@ function createFormatOptions(settings: ExportSettings): Record<string, unknown> 
         pretty: settings.queryPretty,
         one: settings.queryOne || undefined
       })
+    case 'eval':
+      return {}
     case 'html':
     case 'text':
       return {}

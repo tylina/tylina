@@ -87,6 +87,11 @@
   color: var(--tylina-text-muted);
 }
 
+.workspaceAgentActivityThought:not([open]) {
+  contain: size layout;
+  height: 30px;
+}
+
 .workspaceAgentActivityThought > summary {
   display: grid;
   min-width: 0;

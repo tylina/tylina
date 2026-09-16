@@ -1,5 +1,5 @@
 import { expect, test, vi } from 'vitest'
-import { createBrowserExports } from '../src/export'
+import { createBrowserExports, createExportDownloads } from '../src/export'
 import type { BrowserWorkspaceSurface } from '../src/workspace/surface'
 
 function createSurface(): BrowserWorkspaceSurface {
@@ -31,4 +31,20 @@ test('quick PPTX availability and action cross the browser host boundary', () =>
   disposeQuickPptx()
   disposeChange()
   exports.dispose()
+})
+
+test('downloads Eval YAML with its selected extension and media type', () => {
+  const result = createExportDownloads({
+    workspaceRootPath: '/project',
+    mainFilePath: '/project/main.typ',
+    format: 'eval',
+    extension: 'yaml',
+    response: { path: null, data: null },
+    dataBytes: new TextEncoder().encode('answer: 42\n'),
+    destination: null,
+    reveal: false
+  })
+
+  expect(result.mimeType).toBe('application/yaml')
+  expect(new TextDecoder().decode(result.files['main.yaml'])).toBe('answer: 42\n')
 })

@@ -204,6 +204,52 @@ describe('ExportToolModal', () => {
     expect(container.querySelector('.exportTextPreview')?.textContent).toBe(html)
   })
 
+  test('offers document-aware Typst Eval separately from legacy Query', async () => {
+    const onPreview = vi.fn(async () => ({
+      kind: 'text' as const,
+      text: '[\n  "Introduction"\n]',
+      warnings: []
+    }))
+    const container = document.createElement('div')
+    document.body.append(container)
+
+    await act(async () => {
+      const root = createRoot(container)
+      mountedRoots.push(() => {
+        root.unmount()
+        container.remove()
+      })
+      root.render(
+        <ExportToolModal
+          isOpen
+          onClose={vi.fn()}
+          onChooseDestination={vi.fn(async () => null)}
+          onExport={vi.fn(async () => ({ paths: [] }))}
+          onPreview={onPreview}
+        />
+      )
+    })
+
+    expect(container.querySelector('[data-export-format="query"]')).not.toBeNull()
+    await act(async () => {
+      click(container, '[data-export-format="eval"]')
+    })
+
+    expect(text(container)).toContain('Typst expression')
+    expect(container.querySelector<HTMLInputElement>('[data-export-eval-expression]')?.value)
+      .toBe('query(heading)')
+    await act(async () => {
+      await vi.waitFor(() => expect(onPreview).toHaveBeenCalledWith(
+        expect.objectContaining({
+          format: 'eval',
+          evalExpression: 'query(heading)',
+          evalFormat: 'json'
+        }),
+        expect.anything()
+      ))
+    })
+  })
+
   test('states the PPTX editability boundary and reports vector fallbacks', async () => {
     const onPreview = vi.fn(async (settings: { format: string }) => ({
       kind: 'pages' as const,

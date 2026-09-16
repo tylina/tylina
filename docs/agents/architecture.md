@@ -161,7 +161,7 @@ Undo/Redo 只恢复该历史项涉及的权限路径；后来收到的权限变�
 - `workspace-terminal`: PTY 字节流显示、面板布局与会话切换 UI，不拥有 shell 进程；
 - `workspace-agent`: ACP 会话投影、流式消息、计划、工具状态与权限 UI，不拥有 Agent 进程；
 - `templates`: gallery state、filtering 与 UI；
-- `export`: Tinymist command/options、当前 workspace 同步、Export Tool 与状态提示；
+- `export`: Tinymist command/options、编译文档 Eval、当前 workspace 同步、Export Tool 与状态提示；
 - `compile` / `async`: request identity、single-flight 与 latest-result 调度。
 
 ### Workspace 地址与打开
@@ -1264,6 +1264,17 @@ Tinymist 当前分页响应使用 Rust 字段 `total_pages`，边界层规范化
 浏览器在发布下载前校验整份结果，拒绝缺失 bytes、重复文件名和超限输出；
 ZIP 压缩属于独立 Worker，销毁宿主会终止尚未完成的压缩。
 
+Eval 不经过 `tinymist.export*`。它对当前成功编译 snapshot 执行有界 Typst code-mode 表达式，
+使用该文档的 introspector 对齐 `typst eval --in`，并通过共享 document-intelligence provider
+向 Web 和 Electron 返回 JSON value 与 warnings。
+Export adapter 只负责 JSON／YAML 序列化、preview、取消和交付；
+不重新解析 Typst，不伪造 source binding，也不把旧 Query selector 实现冒充 Eval。
+
+Typst Bundle 是另一个实验性 compile target，其结果是由 `document()` 与 `asset()` 声明的相对路径文件集。
+当前 Tinymist memory export 拒绝该多文件结果，Typst Web 也不提供 Bundle target；
+在 provider 能够以共享限额编译该 target、验证每个相对路径并返回完整文件集之前，
+renderer 和 host 不得用 workspace ZIP 或单文件导出冒充 Bundle。
+
 PPTX 是独立的 presentation adapter，仍从同一个 canonical workspace snapshot 出发：
 
 ```text
@@ -1377,8 +1388,10 @@ SVG→PNG 不能依赖 Worker 中不可靠的 `createImageBitmap(SVG)`。
 preview settings 变化会取消专属 Tinymist request 与 presentation Worker；
 共享且仍被其它 caller 使用的 compile promise 不能被单一 consumer 误取消。
 
-文本导出结果保留 Tinymist 返回的 exact UTF-8 source。HTML preview 只进入无脚本、无同源权限并限制资源来源的 sandbox iframe；
+文本导出结果保留 provider 返回的 exact UTF-8 source。HTML preview 只进入无脚本、无同源权限并限制资源来源的 sandbox iframe；
 Markdown preview 由固定版本 CommonMark parser 生成同样受限的 HTML document。TeX 没有受控 engine 时不生成伪 preview。
+结构化 Query 与 Eval 均使用转义后的 `<pre>` preview；Eval warning 在 preview 外单独呈现，
+不混入 JSON／YAML 下载数据。
 以上 view 都不修改导出 source，也不获得文件系统或 Electron bridge。
 
 WASM 的 `web,export` 构建在独立 Worker 中复用相同导出计算，

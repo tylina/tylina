@@ -389,6 +389,14 @@ function ExportPreviewPane({
       <div
         className={`exportPreviewContent${renderedTextDocument && activeTextView === 'preview' ? ' hasRenderedDocument' : ''}`}
       >
+        {preview?.kind === 'text' && preview.warnings?.length ? (
+          <div className="exportTextWarnings" role="status">
+            <IconAlertCircle size={16} stroke={1.7} />
+            <ul>{preview.warnings.map((warning, index) => (
+              <li key={`${index}:${warning}`}>{warning}</li>
+            ))}</ul>
+          </div>
+        ) : null}
         {preview?.kind === 'pages' ? (
           <>
             {preview.presentation ? (
@@ -611,7 +619,7 @@ function ExportFormatOptions({
               />
             </Field>
           ) : null}
-          <PresentationNotice text={t(settings.format === 'pptx-visual'
+          <ExportNotice text={t(settings.format === 'pptx-visual'
             ? 'export.pptxVisualNotice'
             : 'export.pptxEditableNotice')} />
         </>
@@ -692,15 +700,56 @@ function ExportFormatOptions({
           />
         </>
       )
+    case 'eval':
+      return (
+        <>
+          <Field label={t('export.evalExpression')} error={errors.evalExpression}>
+            <textarea
+              data-export-eval-expression
+              rows={5}
+              spellCheck={false}
+              value={settings.evalExpression}
+              onChange={(event) => onChange({ evalExpression: event.currentTarget.value })}
+            />
+          </Field>
+          <Field label={t('export.output')}>
+            <select
+              value={settings.evalFormat}
+              onChange={(event) => {
+                const format = event.currentTarget.value as 'json' | 'yaml'
+                onChange({ evalFormat: format, evalOutputExtension: format })
+              }}
+            >
+              <option value="json">JSON</option>
+              <option value="yaml">YAML</option>
+            </select>
+          </Field>
+          <Field label={t('export.extension')} error={errors.evalOutputExtension}>
+            <input
+              type="text"
+              value={settings.evalOutputExtension}
+              onChange={(event) => onChange({ evalOutputExtension: event.currentTarget.value })}
+            />
+          </Field>
+          {settings.evalFormat === 'json' ? (
+            <Toggle
+              label={t('export.pretty')}
+              checked={settings.evalPretty}
+              onChange={(checked) => onChange({ evalPretty: checked })}
+            />
+          ) : null}
+          <ExportNotice text={t('export.evalNotice')} />
+        </>
+      )
     case 'html':
     case 'text':
       return <div className="exportNoOptions">{t('export.noOptions')}</div>
   }
 }
 
-function PresentationNotice({ text }: { text: string }): JSX.Element {
+function ExportNotice({ text }: { text: string }): JSX.Element {
   return (
-    <div className="exportPresentationNotice" role="note">
+    <div className="exportNotice" role="note">
       <IconAlertCircle size={17} stroke={1.7} />
       <span>{text}</span>
     </div>
@@ -814,6 +863,7 @@ function ExportFormatIcon({ format }: { format: ExportRailFormatId }): JSX.Eleme
     case 'tex': return <IconFileCode {...props} />
     case 'text': return <IconFileTypeTxt {...props} />
     case 'query': return <IconBraces {...props} />
+    case 'eval': return <IconBraces {...props} />
   }
 }
 
@@ -840,6 +890,12 @@ function localizeExportValidationErrors(
     ...(errors.querySelector ? { querySelector: t('export.errorSelector') } : {}),
     ...(errors.queryOutputExtension
       ? { queryOutputExtension: t('export.errorExtension') }
+      : {}),
+    ...(errors.evalExpression
+      ? { evalExpression: t('export.errorEvalExpression') }
+      : {}),
+    ...(errors.evalOutputExtension
+      ? { evalOutputExtension: t('export.errorExtension') }
       : {})
   }
 }

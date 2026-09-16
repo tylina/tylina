@@ -47,6 +47,7 @@ import {
   type CompileToIncrementalSvgFrameRequest,
   type CompilePresentationModelRequest,
   type CompileToSvgPagesRequest,
+  type EvaluateExpressionRequest,
   type DocumentLinkTargetForHitRequest,
   type DocumentTargetForHitRequest,
   type DocumentNodesRequest,
@@ -581,6 +582,11 @@ export function registerDocumentIntelligenceIpc(
     const message = request as CompilePresentationModelRequest
     return requests.run(event, message.requestId, (signal) =>
       service.compilePresentationModel(message, signal))
+  })
+  handle(DOCUMENT_INTELLIGENCE_CHANNELS.evaluateExpression, (event, request) => {
+    const message = request as EvaluateExpressionRequest
+    return requests.run(event, message.requestId, (signal) =>
+      service.evaluateExpression(message, signal))
   })
   handle(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries, (_event, request) =>
     service.bibliographyEntries(request as BibliographyEntriesRequest)

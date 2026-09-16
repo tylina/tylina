@@ -144,6 +144,69 @@ describe('export execution', () => {
     expect(api.writeResult).not.toHaveBeenCalled()
   })
 
+  test('previews and exports typst eval against the current compiled document', async () => {
+    const workspace = createWorkspaceState({
+      rootPath: '/project',
+      mainFilePath: '/project/main.typ',
+      files: { '/project/main.typ': '= One\n\n== Two' }
+    })
+    const session = { exportDocument: vi.fn() } as unknown as SourceEditorLanguageServiceSession
+    const evaluateExpression = vi.fn(async () => ({
+      value: [{ level: 1, body: 'One' }, { level: 2, body: 'Two' }],
+      warnings: ['A bounded compiler warning']
+    }))
+    const api = { ...createExportApi(), delivery: 'download' as const }
+    const settings = {
+      ...createDefaultExportSettings('eval'),
+      evalExpression: 'query(heading).map(it => (level: it.level, body: it.body))',
+      assetsPath: 'stale-markdown-assets'
+    }
+
+    const preview = await executeExportPreview({
+      api,
+      session,
+      workspace,
+      settings,
+      documentIntelligence: {
+        compilePresentationModel: vi.fn(),
+        evaluateExpression
+      }
+    })
+
+    expect(preview).toEqual({
+      kind: 'text',
+      text: '[\n  {\n    "level": 1,\n    "body": "One"\n  },\n  {\n    "level": 2,\n    "body": "Two"\n  }\n]',
+      warnings: ['A bounded compiler warning']
+    })
+    if (preview.kind !== 'text') throw new Error('Expected an Eval text preview')
+    expect(evaluateExpression).toHaveBeenCalledWith(
+      { workspace, expression: settings.evalExpression },
+      undefined
+    )
+    expect(session.exportDocument).not.toHaveBeenCalled()
+
+    await executeExport({
+      api,
+      session,
+      workspace,
+      settings,
+      destination: null,
+      reveal: false,
+      documentIntelligence: {
+        compilePresentationModel: vi.fn(),
+        evaluateExpression
+      }
+    })
+
+    const written = vi.mocked(api.writeResult).mock.calls[0]![0]
+    expect(written).toMatchObject({
+      format: 'eval',
+      extension: 'json',
+      response: { path: null, data: null }
+    })
+    expect(new TextDecoder().decode(written.dataBytes)).toBe(preview.text)
+  })
+
   test('warns before editable PPTX export when a selected page omits an internal link target', async () => {
     const workspace = createWorkspaceState({
       rootPath: '/project',

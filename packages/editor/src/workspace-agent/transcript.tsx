@@ -604,19 +604,20 @@ function AgentActivityThought({
   streaming: boolean
 }): JSX.Element {
   const { t } = useI18n()
-  const disclosure = useStableAgentDisclosure(streaming)
+  const [open, setOpen] = useState(false)
   return (
     <details
       className="workspaceAgentActivityThought"
-      open={disclosure.open}
-      onToggle={disclosure.onToggle}
+      data-status={streaming ? 'running' : 'completed'}
+      open={open}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
     >
       <summary>
         <span className="workspaceAgentActivityRowIcon" aria-hidden="true">
           <IconBrain size={14} stroke={1.7} />
         </span>
         <span className="workspaceAgentActivityThoughtSummary">
-          {createAgentThoughtSummary(item.text, t('agent.thinking'))}
+          {createAgentThoughtSummary(item.text, t('agent.thinking'), streaming)}
         </span>
         <IconChevronDown
           className="workspaceAgentDisclosure"
@@ -625,7 +626,9 @@ function AgentActivityThought({
           aria-hidden="true"
         />
       </summary>
-      <p className="workspaceAgentActivityThoughtBody">{item.text}</p>
+      {open ? (
+        <p className="workspaceAgentActivityThoughtBody">{item.text}</p>
+      ) : null}
     </details>
   )
 }
@@ -653,8 +656,20 @@ function useStableAgentDisclosure(forcedOpen: boolean): {
   }
 }
 
-function createAgentThoughtSummary(text: string, fallback: string): string {
-  return text.trim().replace(/\s+/g, ' ') || fallback
+function createAgentThoughtSummary(
+  text: string,
+  fallback: string,
+  streaming = false
+): string {
+  const visible = text.trim()
+  if (!visible) return fallback
+  const newline = streaming ? visible.lastIndexOf('\n') : visible.indexOf('\n')
+  const line = newline < 0
+    ? visible
+    : streaming
+      ? visible.slice(newline + 1)
+      : visible.slice(0, newline)
+  return line.trim().replace(/\s+/g, ' ') || fallback
 }
 
 export function createWorkspaceAgentTranscriptBlocks(

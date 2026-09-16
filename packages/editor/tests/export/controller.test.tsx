@@ -10,7 +10,7 @@ import type {
 import type { ExportApi } from '@tylina/editor-host/export'
 import type { SourceEditorLanguageServiceSession } from '../../src/source-editor/language-service/session'
 import {
-  createCachedPresentationCompiler,
+  createExportDocumentIntelligence,
   isQuickPptxEligible,
   useExportController
 } from '../../src/export/use-export-controller'
@@ -22,6 +22,8 @@ const page = (width: number, height: number): RenderedPageMetadata => ({
   pageSize: { width, height },
   pageOffset: { x: 0, y: 0 }
 })
+
+const evaluateNull = async () => ({ value: null })
 
 test('quick PPTX eligibility requires real, consistently landscape compiler pages', () => {
   expect(isQuickPptxEligible([])).toBe(false)
@@ -50,7 +52,10 @@ test('publishes compiler-owned quick PPTX availability to the host', async () =>
       files: { '/workspace/main.typ': '= Slides' }
     }),
     canExport: true,
-    documentIntelligence: { compilePresentationModel: vi.fn() },
+    documentIntelligence: {
+      compilePresentationModel: vi.fn(),
+      evaluateExpression: evaluateNull
+    },
     renderedPages: [page(720, 405)]
   }
   function Harness() { useExportController(options); return null }
@@ -109,7 +114,10 @@ test('editable presentation previews and exports share one model per source revi
     fallbackTextCount: 0, fallbackShapeCount: 0, warnings: []
   }
   const compilePresentationModel = vi.fn(async () => model)
-  const compiler = createCachedPresentationCompiler({ compilePresentationModel })
+  const compiler = createExportDocumentIntelligence({
+    compilePresentationModel,
+    evaluateExpression: evaluateNull
+  })
 
   const [left, right] = await Promise.all([
     compiler.compilePresentationModel({ workspace: first }),
@@ -131,7 +139,11 @@ test('cancelled editable previews stop the compiler request and leave no rejecte
   })
   const compilePresentationModel = vi.fn(() => new Promise<never>(() => undefined))
   const cancelRequest = vi.fn(async () => undefined)
-  const compiler = createCachedPresentationCompiler({ compilePresentationModel, cancelRequest })
+  const compiler = createExportDocumentIntelligence({
+    compilePresentationModel,
+    evaluateExpression: evaluateNull,
+    cancelRequest
+  })
   const controller = new AbortController()
   const pending = compiler.compilePresentationModel({ workspace }, controller.signal)
 
@@ -145,6 +157,36 @@ test('cancelled editable previews stop the compiler request and leave no rejecte
   }))
 })
 
+test('cancelled Eval previews stop their dedicated compiler request', async () => {
+  const workspace = createWorkspaceState({
+    rootPath: '/workspace',
+    mainFilePath: '/workspace/main.typ',
+    files: { '/workspace/main.typ': '= Document' }
+  })
+  const evaluateExpression = vi.fn(() => new Promise<never>(() => undefined))
+  const cancelRequest = vi.fn(async () => undefined)
+  const intelligence = createExportDocumentIntelligence({
+    compilePresentationModel: vi.fn(),
+    evaluateExpression,
+    cancelRequest
+  })
+  const controller = new AbortController()
+  const pending = intelligence.evaluateExpression?.({
+    workspace,
+    expression: 'query(heading)'
+  }, controller.signal)
+
+  controller.abort(new DOMException('Expression changed', 'AbortError'))
+
+  await expect(pending).rejects.toMatchObject({ name: 'AbortError' })
+  expect(cancelRequest).toHaveBeenCalledWith(expect.stringMatching(/^export-eval-/u))
+  expect(evaluateExpression).toHaveBeenCalledWith(expect.objectContaining({
+    workspace,
+    expression: 'query(heading)',
+    requestId: expect.stringMatching(/^export-eval-/u)
+  }))
+})
+
 test('one cancelled observer does not stop a presentation model still used by export', async () => {
   const workspace = createWorkspaceState({
     rootPath: '/workspace',
@@ -154,7 +196,11 @@ test('one cancelled observer does not stop a presentation model still used by ex
   const deferred = createDeferred<PresentationExportModel>()
   const compilePresentationModel = vi.fn(() => deferred.promise)
   const cancelRequest = vi.fn(async () => undefined)
-  const compiler = createCachedPresentationCompiler({ compilePresentationModel, cancelRequest })
+  const compiler = createExportDocumentIntelligence({
+    compilePresentationModel,
+    evaluateExpression: evaluateNull,
+    cancelRequest
+  })
   const previewController = new AbortController()
   const preview = compiler.compilePresentationModel({ workspace }, previewController.signal)
   const exported = compiler.compilePresentationModel({ workspace })

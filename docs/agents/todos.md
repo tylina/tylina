@@ -271,6 +271,9 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       保留当前 source 供 ZIP 恢复，不覆盖工作副本，覆盖资源、History 和模板流程。
 - [ ] 完成自包含导出的关联资源与转换产物收集；用真实 HTML/Markdown/TeX 输出核对资源保真。
       其余导出、语言工具与恢复流程沿下文 Source、Split 与 Tinymist 工具任务验收。
+- [ ] 为 Typst Bundle 建立 Web／Electron 共用的多文件 provider 契约：
+      编译真实 bundle target，验证有界相对路径文件集，并分别交付 Web ZIP 与 native 目录。
+      Tinymist 内存导出与 Typst Web 尚不支持该 target，完成前不显示伪 Bundle 入口。
 - [ ] 验收浏览器 profiling 的真实 provider 与 UI 闭环；菜单入口存在不代表功能对齐。
 - [ ] 对照 Electron 验收 Web 菜单与上下文操作：模板浏览、内置 Slides、插入模板、History、
       Presenter 和 Help；保持紧凑工具栏、caret、selection、键盘访问与焦点恢复。
@@ -347,7 +350,9 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       packaged macOS 的英文单页扫描、外部 MCP、固定离线 Node worker/WASM/model，
       以及独立 npm SDK tarball 的相同导入链路已经通过；Windows、Linux、CJK 与压力边界仍需验证。
 - [ ] 用 CJK、math、table、code、image、font、package 与多页 fixture
-      验收 PDF/PNG/SVG/HTML/Markdown/TeX/Text/Query 输出质量、错误提示和命名覆盖。
+      验收 PDF/PNG/SVG/HTML/Markdown/TeX/Text/Query/Eval 输出质量、错误提示和命名覆盖。
+      Eval 已复用真实 compiled-document provider，并覆盖 JSON／YAML、warning、preview、download 与取消；
+      仍需用真实 Web 和 packaged Electron 对照固定版本 `typst eval --in` 验收语义与大结果限额。
       同时用 PowerPoint 与 LibreOffice 验收 Visual/Editable PPTX 的 notes、字体替换、链接、
       editable text/math/image/shape、mixed page size、ordered SVG/PNG residual layer 与 Experimental 警告；
       focused Arial/CJK paragraph/table fixture 已通过真实 PowerPoint PDF 对照，

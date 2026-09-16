@@ -23,7 +23,8 @@ const DOCUMENT_STYLE = `
 `
 
 export function canRenderExportTextPreview(format: ExportFormatId): boolean {
-  return format === 'html' || format === 'markdown' || format === 'text' || format === 'query'
+  return format === 'html' || format === 'markdown' || format === 'text' ||
+    format === 'query' || format === 'eval'
 }
 
 export function createRenderedExportTextDocument({
@@ -41,6 +42,7 @@ export function createRenderedExportTextDocument({
     case 'text':
       return createDocument(`<article>${escapeHtml(source)}</article>`, DOCUMENT_STYLE)
     case 'query':
+    case 'eval':
       return createDocument(`<pre>${escapeHtml(source)}</pre>`, DOCUMENT_STYLE)
     case 'tex':
     case 'pdf':

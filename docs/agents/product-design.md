@@ -1000,7 +1000,7 @@ Template Gallery 是新建真实 Typst 项目的入口，不复刻 Typst Univers
 
 - `Export as PDF` 直接导出当前 main，在 source 所在实体目录生成同名 PDF，并让 Finder 或系统文件浏览器定位该文件；
 - Web 对全部真实编译页均为横向的文档提供 `Export as PPTX`，直接下载 Editable PPTX；
-- `Export Tool…` 打开独立 modal，提供 PDF、PNG、SVG、HTML、Markdown、TeX、Text、Query 与 PPTX；
+- `Export Tool…` 打开独立 modal，提供 PDF、PNG、SVG、HTML、Markdown、TeX、Text、Query、Eval 与 PPTX；
   PPTX 在参数面板内选择“视觉保真”或“可编辑（实验性）”，
   格式侧栏不重复显示两个入口。
 
@@ -1020,7 +1020,7 @@ Draft 在产品状态中保留 `/drafts/<id>` 身份，但导出前由 main 映�
 
 Export Tool 使用格式侧栏、参数表单、真实 preview 和固定底部操作区，
 不复制 Tinymist 的卡片布局。PDF preview 通过 Tinymist PNG export 生成，PNG/SVG 显示真实页面；
-HTML、Markdown、Text 与 Query 提供 Preview/Source 切换，
+HTML、Markdown、Text、Query 与 Eval 提供 Preview/Source 切换，
 HTML 在无脚本 sandbox 中显示 Tinymist 生成的页面，Markdown 使用 CommonMark 渲染，
 Source 始终保留 Tinymist 返回的 exact UTF-8 text。
 TeX 在没有受控 TeX engine 时只显示源码，不用原 Typst 页面冒充导出结果。
@@ -1028,6 +1028,10 @@ preview 不写盘，参数变化会取消仍在进行的专属 provider 请求�
 同格式刷新时保留上一版结果，避免闪白。
 PNG/SVG 支持页范围、分页文件名与合并；
 PDF 支持版本、conformance、timestamp 与 tags；转换格式和 Query 使用 Tinymist 原生参数。
+Eval 是与 Query 分开的表达式求值入口：它在当前成功编译文档的 introspector 上执行 Typst code-mode 表达式，
+语义对齐 `typst eval --in`，但不把 main source 的局部绑定注入表达式 scope。
+面板提供 JSON／YAML、JSON pretty print 和扩展名；preview 与下载使用同一有界 provider 结果，
+真实 Typst warning 必须可见，切换格式或关闭面板会取消专属请求。
 多页结果选择目录，单文件结果选择文件；默认写到 source 同目录。
 
 PPTX 在格式侧栏只显示一个入口，首次选择默认使用 Editable，参数面板仍可切换 Visual。
@@ -1083,7 +1087,12 @@ Editable 文本 run 把编译器选择的 font family、bold 与 italic 写入 D
 两种 PPTX 都在独立 Worker 中组装，单文件直接交给宿主写入或下载，
 不把 Base64 PPTX 放回 renderer 状态。
 
-Tinymist 当前不能把 Bundle 导出到内存，因此 Tylina 不伪造 Bundle 支持。
+Typst 0.15 Bundle 是实验性的多文件编译 target，由文档显式发布 `document()` 与 `asset()` 输出；
+它不是当前 workspace ZIP 或自包含项目导出的别名。
+Tinymist 当前不能把 Bundle 多文件结果导出到内存，Typst Web 也不提供该 target，
+因此 Tylina 不伪造 Bundle 支持。
+未来只能在共享 provider 可编译 bundle target、返回有界且经验证的相对路径文件集，
+并定义 Web ZIP 与 native 目录交付后才显示入口。
 PDFPC 与 HTML Slides 继续按 `product-decisions.md` 的独立质量路线评估。
 
 ## 演示者模式
@@ -1233,6 +1242,9 @@ usage 更新属于当前 session 状态，不进入 transcript，也不能让窄
 普通思考、读取、搜索、执行与验证工具投影为低权重过程组。
 当前仍在执行的末尾过程默认展开，回合稳定后自动收起；
 历史过程保持收起，但用户可以按需重新展开。
+过程内的单条思考即使正在流式更新也默认收起；
+收起时只显示一行稳定摘要，运行时取最新非空行，完成后取首个非空行。
+只有用户显式点击才展开完整思考；后续 delta 不能重置该选择。
 展开后仍可检查每项真实事件、状态、位置与审阅入口，不能在投影时丢失审计信息。
 edit、delete 和 move 始终作为独立的高影响事件显示，不能埋进过程组；
 视觉上保持克制，但必须让用户看见文件正在或已经发生变化。

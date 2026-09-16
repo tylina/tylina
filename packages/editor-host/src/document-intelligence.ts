@@ -3,6 +3,7 @@ import type {
   BibliographyFileInspection,
   ContentPastePlan,
   DocumentContext,
+  DocumentEvaluation,
   DocumentFunctionArgumentMutation,
   DocumentHitTarget,
   DocumentNodeHierarchyDirection,
@@ -73,6 +74,7 @@ export const DOCUMENT_INTELLIGENCE_CHANNELS = {
   compileToSvgPages: 'tylina:document-intelligence:compile-to-svg-pages',
   compilePresentationModel:
     'tylina:document-intelligence:compile-presentation-model',
+  evaluateExpression: 'tylina:document-intelligence:evaluate-expression',
   bibliographyEntries: 'tylina:document-intelligence:bibliography-entries',
   inspectBibliographyFile: 'tylina:document-intelligence:inspect-bibliography-file',
   documentNodes: 'tylina:document-intelligence:document-nodes',
@@ -173,6 +175,12 @@ export interface CompileToSvgPagesRequest {
 export interface CompilePresentationModelRequest {
   requestId?: string
   workspace: WorkspaceState
+}
+
+export interface EvaluateExpressionRequest {
+  requestId?: string
+  workspace: WorkspaceState
+  expression: string
 }
 
 export interface ValidateWorkspaceRequest {
@@ -452,6 +460,7 @@ export interface TylinaApi {
     compilePresentationModel(
       request: CompilePresentationModelRequest
     ): Promise<PresentationExportModel>
+    evaluateExpression(request: EvaluateExpressionRequest): Promise<DocumentEvaluation>
     bibliographyEntries(request: BibliographyEntriesRequest): Promise<BibliographyEntry[]>
     inspectBibliographyFile(
       request: InspectBibliographyFileRequest

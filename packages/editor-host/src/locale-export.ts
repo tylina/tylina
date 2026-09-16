@@ -43,6 +43,9 @@ export const EXPORT_EN = {
   'export.assetsPath': 'Assets path',
   'export.optionalAssetsPath': 'Optional relative directory',
   'export.selector': 'Selector',
+  'export.evalExpression': 'Typst expression',
+  'export.evalNotice':
+    'Evaluates code in the context of the current compiled document, matching typst eval --in. Source bindings are not injected.',
   'export.field': 'Field',
   'export.allFields': 'All fields',
   'export.output': 'Output',
@@ -60,6 +63,7 @@ export const EXPORT_EN = {
   'export.errorPpi': 'PPI must be a positive number.',
   'export.errorTimestamp': 'Use a non-negative Unix timestamp.',
   'export.errorSelector': 'A query selector is required.',
+  'export.errorEvalExpression': 'A Typst expression is required.',
   'export.errorExtension': 'A file extension is required.'
 } as const
 
@@ -107,6 +111,9 @@ export const EXPORT_ZH: Record<keyof typeof EXPORT_EN, string> = {
   'export.assetsPath': '资源路径',
   'export.optionalAssetsPath': '可选的相对目录',
   'export.selector': '选择器',
+  'export.evalExpression': 'Typst 表达式',
+  'export.evalNotice':
+    '在当前已编译文档的上下文中求值，与 typst eval --in 一致；不会自动注入源码中的绑定。',
   'export.field': '字段',
   'export.allFields': '所有字段',
   'export.output': '输出',
@@ -124,5 +131,6 @@ export const EXPORT_ZH: Record<keyof typeof EXPORT_EN, string> = {
   'export.errorPpi': 'PPI 必须为正数。',
   'export.errorTimestamp': '请输入非负 Unix 时间戳。',
   'export.errorSelector': '必须填写查询选择器。',
+  'export.errorEvalExpression': '必须填写 Typst 表达式。',
   'export.errorExtension': '必须填写文件扩展名。'
 }

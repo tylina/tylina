@@ -17,6 +17,7 @@ export type ExportFormatId =
   | 'tex'
   | 'text'
   | 'query'
+  | 'eval'
   | 'pptx-visual'
   | 'pptx-editable'
 

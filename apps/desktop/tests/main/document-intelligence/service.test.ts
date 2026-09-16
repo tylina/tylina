@@ -186,6 +186,17 @@ describe('desktop document intelligence service', () => {
     expect(service.compilePresentationModel).toHaveBeenCalledWith({ workspace }, undefined)
 
     await expect(
+      handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.evaluateExpression)?.(
+        {},
+        { workspace, expression: 'query(heading).len()' }
+      )
+    ).resolves.toEqual({ value: 2 })
+    expect(service.evaluateExpression).toHaveBeenCalledWith({
+      workspace,
+      expression: 'query(heading).len()'
+    }, undefined)
+
+    await expect(
       handlers.get(DOCUMENT_INTELLIGENCE_CHANNELS.bibliographyEntries)?.({}, { workspace })
     ).resolves.toEqual([{
       key: 'knuth1984',

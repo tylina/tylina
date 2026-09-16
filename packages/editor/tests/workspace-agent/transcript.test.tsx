@@ -111,7 +111,7 @@ describe('AgentTranscriptItem', () => {
     )).toHaveLength(1)
   })
 
-  test('renders the active streaming thought as literal text', () => {
+  test('keeps the active streaming thought collapsed behind a stable one-line summary', () => {
     const container = renderElement(
       <AgentTranscript
         status="running"
@@ -126,13 +126,46 @@ describe('AgentTranscriptItem', () => {
     const activity = container.querySelector('.workspaceAgentActivity')
     expect(activity?.getAttribute('data-status')).toBe('running')
     expect(activity).toHaveProperty('open', true)
-    const thoughtBodies = Array.from(activity?.querySelectorAll(
-      '.workspaceAgentActivityThoughtBody'
+    const thoughts = Array.from(activity?.querySelectorAll<HTMLDetailsElement>(
+      '.workspaceAgentActivityThought'
     ) ?? [])
-    expect(thoughtBodies.at(-1)?.textContent)
-      .toBe('**Partial reasoning**')
+    expect(thoughts.at(-1)?.open).toBe(false)
+    expect(thoughts.at(-1)?.querySelector(
+      '.workspaceAgentActivityThoughtSummary'
+    )?.textContent).toBe('**Partial reasoning**')
+    expect(thoughts.at(-1)?.querySelector('.workspaceAgentActivityThoughtBody'))
+      .toBeNull()
     expect(activity?.querySelector('.workspaceAgentActivityBody strong'))
       .toBeNull()
+  })
+
+  test('preserves an explicitly expanded thought while more reasoning streams', () => {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const renderThought = (text: string): void => {
+      root.render(
+        <AgentTranscript
+          status="running"
+          items={[thought('thought-1', text)]}
+          onRespondPermission={vi.fn()}
+        />
+      )
+    }
+
+    act(() => renderThought('Inspecting the document'))
+    const disclosure = container.querySelector<HTMLDetailsElement>(
+      '.workspaceAgentActivityThought'
+    )
+    act(() => disclosure?.querySelector('summary')?.click())
+    expect(disclosure?.open).toBe(true)
+
+    act(() => renderThought('Inspecting the document\nChecking references'))
+    expect(container.querySelector('.workspaceAgentActivityThought')).toBe(disclosure)
+    expect(disclosure?.open).toBe(true)
+    expect(disclosure?.querySelector('.workspaceAgentActivityThoughtBody')?.textContent)
+      .toBe('Inspecting the document\nChecking references')
   })
 
   test('keeps completed thoughts compact until their row is expanded', () => {
@@ -183,6 +216,13 @@ describe('AgentTranscriptItem', () => {
     const activity = container.querySelector<HTMLDetailsElement>(
       '.workspaceAgentActivity'
     )
+    const thoughtDisclosure = container.querySelector<HTMLDetailsElement>(
+      '.workspaceAgentActivityThought'
+    )
+    act(() => {
+      activity?.querySelector<HTMLElement>(':scope > summary')?.click()
+      thoughtDisclosure?.querySelector('summary')?.click()
+    })
     const thoughtBody = container.querySelector(
       '.workspaceAgentActivityThoughtBody'
     )

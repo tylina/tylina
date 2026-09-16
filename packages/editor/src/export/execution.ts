@@ -1,4 +1,5 @@
 import type {
+  DocumentEvaluation,
   PresentationExportModel,
   WorkspaceState
 } from '@tylina/document-intelligence'
@@ -19,6 +20,7 @@ import {
 import { createWorkspaceProviderInput } from '../editor/state'
 import { loadPresenterNotes } from '../presenter/notes'
 import type { SourceEditorLanguageServiceSession } from '../source-editor/language-service/session'
+import { serializeDocumentEvaluation } from './evaluation'
 import {
   createTinymistExportCommand,
   createTinymistPreviewCommand,
@@ -44,7 +46,7 @@ export type ExportPreview =
         warnings: string[]
       }
     }
-  | { kind: 'text'; text: string }
+  | { kind: 'text'; text: string; warnings?: string[] }
 
 export async function executeExport({
   api,
@@ -63,7 +65,7 @@ export async function executeExport({
   destination: ExportDestination | null
   reveal: boolean
   signal?: AbortSignal
-  documentIntelligence?: PresentationModelCompiler
+  documentIntelligence?: ExportDocumentIntelligence
 }): Promise<WriteExportResultResponse> {
   signal?.throwIfAborted()
   validateExportDelivery(api, settings)
@@ -77,6 +79,18 @@ export async function executeExport({
     return executePresentationExport({
       api,
       session,
+      workspace,
+      settings,
+      destination,
+      reveal,
+      signal,
+      documentIntelligence
+    })
+  }
+
+  if (settings.format === 'eval') {
+    return executeEvaluationExport({
+      api,
       workspace,
       settings,
       destination,
@@ -146,7 +160,7 @@ export async function executeExportPreview({
   session: SourceEditorLanguageServiceSession
   workspace: WorkspaceState
   settings: ExportSettings
-  documentIntelligence?: PresentationModelCompiler
+  documentIntelligence?: ExportDocumentIntelligence
   signal?: AbortSignal
 }): Promise<ExportPreview> {
   signal?.throwIfAborted()
@@ -166,6 +180,20 @@ export async function executeExportPreview({
       documentIntelligence,
       signal
     })
+  }
+
+  if (settings.format === 'eval') {
+    const evaluation = await requireExpressionEvaluator(documentIntelligence)
+      .evaluateExpression({
+        workspace,
+        expression: settings.evalExpression.trim()
+      }, signal)
+    signal?.throwIfAborted()
+    return {
+      kind: 'text',
+      text: await serializeDocumentEvaluation(evaluation, settings),
+      warnings: evaluation.warnings ?? []
+    }
   }
 
   const request = createTinymistPreviewCommand(settings)
@@ -212,8 +240,57 @@ export interface PresentationModelCompiler {
   }, signal?: AbortSignal): Promise<PresentationExportModel>
 }
 
+export interface ExpressionEvaluator {
+  evaluateExpression(request: {
+    workspace: WorkspaceState
+    expression: string
+  }, signal?: AbortSignal): Promise<DocumentEvaluation>
+}
+
+export interface ExportDocumentIntelligence extends PresentationModelCompiler {
+  evaluateExpression?: ExpressionEvaluator['evaluateExpression']
+}
+
 function isPresentationExport(settings: ExportSettings): boolean {
   return settings.format === 'pptx-visual' || settings.format === 'pptx-editable'
+}
+
+async function executeEvaluationExport({
+  api,
+  workspace,
+  settings,
+  destination,
+  reveal,
+  signal,
+  documentIntelligence
+}: {
+  api: ExportApi
+  workspace: WorkspaceState
+  settings: ExportSettings
+  destination: ExportDestination | null
+  reveal: boolean
+  signal?: AbortSignal
+  documentIntelligence?: ExportDocumentIntelligence
+}): Promise<WriteExportResultResponse> {
+  const evaluation = await requireExpressionEvaluator(documentIntelligence)
+    .evaluateExpression({
+      workspace,
+      expression: settings.evalExpression.trim()
+    }, signal)
+  signal?.throwIfAborted()
+  const text = await serializeDocumentEvaluation(evaluation, settings)
+  signal?.throwIfAborted()
+  return api.writeResult({
+    workspaceRootPath: workspace.rootPath,
+    mainFilePath: workspace.mainFilePath,
+    format: settings.format,
+    extension: getExportExtension(settings),
+    response: { path: null, data: null },
+    dataBytes: new TextEncoder().encode(text),
+    destination,
+    pageNumberTemplate: undefined,
+    reveal
+  })
 }
 
 async function executePresentationExport({
@@ -480,6 +557,18 @@ function requirePresentationCompiler(
   return compiler
 }
 
+function requireExpressionEvaluator(
+  intelligence: ExportDocumentIntelligence | undefined
+): ExpressionEvaluator {
+  if (!intelligence?.evaluateExpression) {
+    throw new Error('Typst Eval requires the compiled document evaluator')
+  }
+  return {
+    evaluateExpression: (request, signal) =>
+      intelligence.evaluateExpression!(request, signal)
+  }
+}
+
 function exportPreviewPages(
   response: TinymistExportResponse,
   mimeType: string
@@ -494,7 +583,11 @@ function exportPreviewPages(
 }
 
 function validateExportDelivery(api: ExportApi, settings: ExportSettings) {
-  if (api.delivery === 'download' && settings.assetsPath.trim()) {
+  if (
+    api.delivery === 'download' &&
+    (settings.format === 'markdown' || settings.format === 'tex') &&
+    settings.assetsPath.trim()
+  ) {
     throw new Error('External asset directories are not available for browser downloads.')
   }
 }

@@ -67,6 +67,23 @@ describe('export model', () => {
         querySelector: '   '
       })
     ).toEqual({ querySelector: 'A query selector is required.' })
+
+    expect(
+      validateExportSettings({
+        ...createDefaultExportSettings('eval'),
+        evalExpression: '   '
+      })
+    ).toEqual({ evalExpression: 'A Typst expression is required.' })
+  })
+
+  test('defaults Eval to a document-aware expression and JSON output', () => {
+    expect(createDefaultExportSettings('eval')).toMatchObject({
+      format: 'eval',
+      evalExpression: 'query(heading)',
+      evalFormat: 'json',
+      evalOutputExtension: 'json',
+      evalPretty: true
+    })
   })
 
   test('uses real PNG export for a PDF visual preview', () => {

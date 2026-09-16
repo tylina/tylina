@@ -16,6 +16,7 @@ import {
   executeExport,
   executeExportPreview,
   type ExportPreview,
+  type ExportDocumentIntelligence,
   type PresentationModelCompiler
 } from './execution'
 import { createDefaultExportSettings, type ExportSettings } from './model'
@@ -38,7 +39,7 @@ export function useExportController({
   session: SourceEditorLanguageServiceSession | null
   getWorkspace(): WorkspaceState
   canExport: boolean
-  documentIntelligence?: PresentationModelProvider
+  documentIntelligence?: ExportDocumentIntelligenceProvider
   renderedPages?: readonly RenderedPageMetadata[]
 }): {
   isExportToolOpen: boolean
@@ -59,13 +60,13 @@ export function useExportController({
   const canExportRef = useRef(canExport)
   const quickPptxAvailableRef = useRef(false)
   const noticeTimerRef = useRef<number | null>(null)
-  const presentationCompiler = useMemo(
+  const exportIntelligence = useMemo(
     () => documentIntelligence
-      ? createCachedPresentationCompiler(documentIntelligence)
+      ? createExportDocumentIntelligence(documentIntelligence)
       : undefined,
     [documentIntelligence]
   )
-  const quickPptxAvailable = Boolean(presentationCompiler) &&
+  const quickPptxAvailable = Boolean(exportIntelligence) &&
     canExport && isQuickPptxEligible(renderedPages)
   getWorkspaceRef.current = getWorkspace
   canExportRef.current = canExport
@@ -91,7 +92,7 @@ export function useExportController({
       void runQuickPdf({ api, session, workspace: getWorkspaceRef.current(), showNotice })
     })
     const disposeQuickPptx = api.onQuickPptx?.(() => {
-      if (!quickPptxAvailableRef.current || !session || !presentationCompiler) {
+      if (!quickPptxAvailableRef.current || !session || !exportIntelligence) {
         showNotice({ kind: 'error', message: 'Open a landscape Typst document before exporting PPTX' })
         return
       }
@@ -99,7 +100,7 @@ export function useExportController({
         api,
         session,
         workspace: getWorkspaceRef.current(),
-        documentIntelligence: presentationCompiler,
+        documentIntelligence: exportIntelligence,
         showNotice
       })
     }) ?? (() => undefined)
@@ -115,7 +116,7 @@ export function useExportController({
       disposeQuickPptx()
       disposeShowTool()
     }
-  }, [api, presentationCompiler, session])
+  }, [api, exportIntelligence, session])
 
   useEffect(
     () => () => {
@@ -147,7 +148,7 @@ export function useExportController({
         session: ready.session,
         workspace: getWorkspaceRef.current(),
         settings,
-        documentIntelligence: presentationCompiler,
+        documentIntelligence: exportIntelligence,
         signal
       })
     },
@@ -160,7 +161,7 @@ export function useExportController({
         settings,
         destination,
         reveal,
-        documentIntelligence: presentationCompiler,
+        documentIntelligence: exportIntelligence,
         signal
       })
     }
@@ -190,9 +191,9 @@ export function isQuickPptxEligible(pages: readonly RenderedPageMetadata[]): boo
   )
 }
 
-export function createCachedPresentationCompiler(
-  provider: PresentationModelProvider
-): PresentationModelCompiler {
+export function createExportDocumentIntelligence(
+  provider: ExportDocumentIntelligenceProvider
+): ExportDocumentIntelligence {
   interface CacheEntry {
     key: string
     requestId: string
@@ -202,7 +203,7 @@ export function createCachedPresentationCompiler(
   }
   let cached: CacheEntry | null = null
   let requestSerial = 0
-  return {
+  const intelligence: ExportDocumentIntelligence = {
     compilePresentationModel(request, signal) {
       signal?.throwIfAborted()
       const key = presentationModelCacheKey(request.workspace)
@@ -225,16 +226,57 @@ export function createCachedPresentationCompiler(
         if (cached === entry) cached = null
         void provider.cancelRequest?.(entry!.requestId).catch(() => undefined)
       })
+    },
+    evaluateExpression(request, signal) {
+      signal?.throwIfAborted()
+      const requestId = `export-eval-${Date.now().toString(36)}-${++requestSerial}`
+      const promise = provider.evaluateExpression({ ...request, requestId })
+      return observeProviderPromise(promise, signal, () => {
+        void provider.cancelRequest?.(requestId).catch(() => undefined)
+      })
     }
   }
+  return intelligence
 }
 
-export interface PresentationModelProvider {
+export interface ExportDocumentIntelligenceProvider {
   compilePresentationModel(request: {
     workspace: WorkspaceState
     requestId?: string
   }): ReturnType<PresentationModelCompiler['compilePresentationModel']>
+  evaluateExpression(request: {
+    workspace: WorkspaceState
+    expression: string
+    requestId?: string
+  }): ReturnType<NonNullable<ExportDocumentIntelligence['evaluateExpression']>>
   cancelRequest?(requestId: string): Promise<void>
+}
+
+function observeProviderPromise<T>(
+  promise: Promise<T>,
+  signal: AbortSignal | undefined,
+  onAbort: () => void
+): Promise<T> {
+  signal?.throwIfAborted()
+  return new Promise<T>((resolve, reject) => {
+    let finished = false
+    const finish = (error: unknown, value?: T) => {
+      if (finished) return
+      finished = true
+      signal?.removeEventListener('abort', abort)
+      if (error) reject(error)
+      else resolve(value as T)
+    }
+    const abort = () => {
+      finish(signal?.reason ?? new DOMException('Export preview cancelled', 'AbortError'))
+      onAbort()
+    }
+    signal?.addEventListener('abort', abort, { once: true })
+    void promise.then(
+      (value) => finish(null, value),
+      (error) => finish(error)
+    )
+  })
 }
 
 function observePresentationPromise<T>(
