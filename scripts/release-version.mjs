@@ -32,4 +32,25 @@ export function assertUpstreamTrain(root, release) {
   }
 }
 
+const releaseTextVersionPatterns = new Map([
+  ['crates/tylina-tinymist/Cargo.toml', /(^version\s*=\s*")([^"]+)("(?=\r?$))/mu],
+  ['Cargo.lock', /(^name = "tylina-tinymist"\r?\nversion = ")([^"]+)(")/mu]
+])
+
+export const releaseTextVersionPaths = [...releaseTextVersionPatterns.keys()]
+
+export function readReleaseTextVersion(path, text) {
+  const pattern = releaseTextVersionPatterns.get(path)
+  if (!pattern) throw new Error(`Unknown release version file: ${path}`)
+  return text.match(pattern)?.[2]
+}
+
+export function setReleaseTextVersion(path, text, version) {
+  const pattern = releaseTextVersionPatterns.get(path)
+  if (!pattern || readReleaseTextVersion(path, text) === undefined) {
+    throw new Error(`Missing Tylina version in ${path}`)
+  }
+  return text.replace(pattern, (_, prefix, _current, suffix) => prefix + version + suffix)
+}
+
 export const dshManifestPaths = ['package.json', 'plugin/package.json', 'bundle-wasm/package.json', 'bundle-native/package.json']

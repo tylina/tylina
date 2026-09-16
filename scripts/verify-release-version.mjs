@@ -1,7 +1,8 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parseReleaseVersion, assertUpstreamTrain, coreManifestPaths, dshManifestPaths } from './release-version.mjs'
+import { parseReleaseVersion, assertUpstreamTrain, coreManifestPaths, dshManifestPaths,
+  releaseTextVersionPaths, readReleaseTextVersion } from './release-version.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const release = parseReleaseVersion(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version)
@@ -19,11 +20,8 @@ if (existsSync(join(root, vscodeLockPath))) {
     }
   }
 }
-for (const [path, pattern] of [
-  ['crates/tylina-tinymist/Cargo.toml', /^version\s*=\s*"([^"]+)"/mu],
-  ['Cargo.lock', /^name = "tylina-tinymist"\nversion = "([^"]+)"/mu]
-]) {
-  const version = readFileSync(join(root, path), 'utf8').match(pattern)?.[1]
+for (const path of releaseTextVersionPaths) {
+  const version = readReleaseTextVersion(path, readFileSync(join(root, path), 'utf8'))
   if (version !== release.version) throw new Error(`Version mismatch: ${path}=${version}, expected ${release.version}`)
 }
 // Independent integrations need not be initialized to build the core.

@@ -7,6 +7,9 @@ out/
 target/
 local/
 build/
+!scripts/build/
+!scripts/build/*.mjs
+!scripts/build/*.d.mts
 coverage/
 .vite/
 .turbo/
