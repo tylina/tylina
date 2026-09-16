@@ -24,6 +24,12 @@ const PROMPT_STARTERS: PromptStarter[] = [{
 }, {
   id: 'quick-slides',
   skillId: 'quick-slides'
+}, {
+  id: 'write-cv',
+  skillId: 'write-cv'
+}, {
+  id: 'create-poster',
+  skillId: 'create-poster'
 }]
 
 export function WorkspaceAgentWelcome({
@@ -43,7 +49,6 @@ export function WorkspaceAgentWelcome({
         <IconSparkles size={22} stroke={1.5} />
       </span>
       <strong>{t('agent.emptyTitle')}</strong>
-      <p>{t('agent.emptyDescription')}</p>
       <div
         className="workspaceAgentPromptStarters"
         aria-label={t('agent.promptStarters')}

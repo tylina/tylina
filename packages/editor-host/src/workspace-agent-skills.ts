@@ -9,6 +9,7 @@ export const WORKSPACE_AGENT_SKILL_IDS = [
   'typst-authoring',
   'write-report',
   'write-academic-paper',
+  'write-thesis',
   'research-literature',
   'audit-citations',
   'write-scientific-document',
@@ -43,6 +44,7 @@ export const WORKSPACE_AGENT_SKILL_IDS = [
 export const WORKSPACE_AGENT_SKILL_RESOURCE_IDS = [
   'typst-authoring',
   'typst-academic',
+  'typst-thesis',
   'typst-research',
   'typst-science',
   'typst-linguistics',

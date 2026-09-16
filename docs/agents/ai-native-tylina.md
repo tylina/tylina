@@ -258,10 +258,11 @@ Skills 可以从以下入口使用：
 - 文档级 AI 操作。
 - Settings 中的 Skills 管理。
 
-空会话的 Agent 首页固定显示「总结内容」「改进写作」「快速创建幻灯片」；
+空会话的 Agent 首页固定显示「总结内容」「改进写作」「快速创建幻灯片」「编写简历」
+和「创建海报」；
 空文档、正文、caret、selection 和静默附加的上下文都不能替换这组入口，避免页面闪动。
 「更多 Skills」打开与 composer 底部按钮相同的完整 Skill Picker，不维护第二份列表。
-它与三个任务入口使用同级中性样式，默认不能呈现为已选中；
+它与任务入口使用同级中性样式，默认不能呈现为已选中；
 只有 hover 或键盘 focus 才显示交互反馈。
 
 运行 Skill 前应显示它将处理的对象和主要目标。
@@ -320,7 +321,7 @@ Skills 内容遵守以下边界：
 
 - 一个可复用的 Typst 核心 Skill 提供 canonical source、workspace mutation、语法模式、
   content/str 边界、package discovery、真实 validation 与页面复核；
-  Slides、论文、文献调研、科学、语言学、办公、教育、音乐、长篇、定理证明、
+  Slides、论文、学位论文、文献调研、科学、语言学、办公、教育、音乐、长篇、定理证明、
   表格、图表、diagram 和伪代码等
   领域 Skill 组合核心能力，
   报告与作业使用核心 mode 和按需 reference，不能复制互相漂移的基础说明；
@@ -335,6 +336,10 @@ Skills 内容遵守以下边界：
   未知包才组合通用分类与学科 route；
   `_shared/packages/index.json` 只维护少量固定版本、真实编译的 recipe，
   不能把静态名单冒充当前 Universe，也不能把所有 package 文档预加载进 session instructions。
+  未知 package 先按 exact spec 读取 README、manifest、entrypoint、文件表和必要的单个 source；
+  只有这些证据不足时才跟随 repository 或文档地址，并优先匹配同一 release、tag 或 revision。
+  官方 Typst 文档是语言与标准库行为的上游依据；Best of Typst 只提供搜索词与项目线索，
+  其排名不能证明 API、版本、维护状态、许可证、安全性或适配性。
 - 始终加载的 `typst-authoring` core 不超过 10 KiB；
   只保留常用不变量、最小正确示例与动态资源路由。
   试卷选型、模板物化和其它低频流程放进按需 reference，不能回填到 core。
@@ -385,6 +390,17 @@ Touying、speaker notes、动画或页数假设。它们共享 Typst core 的 wo
 按需读取 SeaSlides 的 scenario reference，并从 `_shared/scenarios` 的固定上游 revision
 选择、检查和物化真实模板。Agent 只有在模板文件进入当前 workspace、正确 entrypoint
 被选中并完成真实验证后，才能声称已经应用模板。
+
+学位论文是独立领域 Skill，不等同于 venue paper 或一般长文档。
+它组合 Academic 与 Long-form 能力，但以院校、学位、院系、语言和提交批次的现行规定为契约；
+社区模板只是候选实现，不能证明院校认可或提交合规。
+模板选型必须检查前置页、编号切换、盲审／草稿／装订／电子版变体、字体、许可证和已知问题，
+并对标题页、章节起始、目录与清单、参考文献、附录、奇偶页和末页做真实输出复核。
+用户提供 PDF、DOCX 或已有工程时，原文件是复刻依据，导入文本只是可检索的 evidence layer；
+Agent 必须对照原页确认结构、公式、表格、脚注和阅读顺序，并保留图片、图表、Office 公式、
+字段与嵌入对象缺失的警告，不能把抽取结果或视觉坐标冒充语义模板。
+复杂模板可以把 public façade、独立前置页、跨页布局、无渲染 helper、authored content
+与 assets 分层；只有真实复杂度需要时才拆分，不能机械复制参考项目的目录或院校规则。
 
 论文、定理／证明、报告、笔记、作业、试卷和语义表格另有 Tylina 自有的离线
 scenario workspace；
@@ -507,7 +523,7 @@ API 用量显示最近已报告请求及会话累计，缺少报告时明确说�
 
 ### 示例与能力提示
 
-Agent 空状态使用前述三个固定任务入口和「更多 Skills」，
+Agent 空状态使用前述固定任务入口和「更多 Skills」，
 不能按空文档、正文、caret 或 selection 替换卡片。
 上下文相关推荐只能进入完整 Skill Picker 或会话内建议，
 不能让首页在用户编辑时重新排版。

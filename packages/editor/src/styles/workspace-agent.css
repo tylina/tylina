@@ -85,19 +85,11 @@
   font-weight: 640;
 }
 
-.workspaceAgentWelcome p {
-  max-width: 430px;
-  margin: 0;
-  color: var(--tylina-text-muted);
-  font-size: calc(11px * var(--tylina-ui-scale, 1));
-  line-height: 1.55;
-}
-
 .workspaceAgentPromptStarters {
   display: grid;
   width: min(100%, 300px);
   gap: 5px;
-  margin-top: 16px;
+  margin-top: 10px;
 }
 
 .workspaceAgentPromptStarters > button {

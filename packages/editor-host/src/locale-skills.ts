@@ -66,6 +66,11 @@ export const SKILLS_EN = {
     'Develop evidence-aligned claims, structure, citations, and presentation.',
   'agent.skill.write-academic-paper.prompt':
     'Create or improve an academic paper for this contribution and audience: ',
+  'agent.skill.write-thesis.title': 'Write a thesis',
+  'agent.skill.write-thesis.description':
+    'Build institution-compliant front matter, chapters, references, and submission variants.',
+  'agent.skill.write-thesis.prompt':
+    'Create or improve a thesis for these degree, institution, and submission requirements: ',
   'agent.skill.research-literature.title': 'Research literature',
   'agent.skill.research-literature.description':
     'Build a traceable evidence set and audit every citation and claim.',
@@ -111,7 +116,7 @@ export const SKILLS_EN = {
     'Create clear coursework with explicit objectives, requirements, and structure.',
   'agent.skill.write-assignment.prompt':
     'Create or improve an assignment for these learners and objectives: ',
-  'agent.skill.create-exam.title': 'Create an exam or worksheet',
+  'agent.skill.create-exam.title': 'Create an exam',
   'agent.skill.create-exam.description':
     'Design a usable assessment for a specific learner, locale, and print workflow.',
   'agent.skill.create-exam.prompt':
@@ -146,7 +151,7 @@ export const SKILLS_EN = {
     'Plan, theme, author, and visually review a polished Typst presentation.',
   'agent.skill.complex-slides.prompt':
     'Use the complex workflow to create a polished Typst presentation from: ',
-  'agent.skill.write-cv.title': 'Write a CV or resume',
+  'agent.skill.write-cv.title': 'Write a resume',
   'agent.skill.write-cv.description':
     'Create a truthful, editable resume or academic CV from verified source material.',
   'agent.skill.write-cv.prompt':
@@ -308,6 +313,9 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.write-academic-paper.description':
     '围绕证据组织论点、结构、引用与读者呈现。',
   'agent.skill.write-academic-paper.prompt': '为以下贡献与读者撰写或改进学术论文：',
+  'agent.skill.write-thesis.title': '撰写学位论文',
+  'agent.skill.write-thesis.description': '按院校要求组织前置页、章节、引用与送审或提交版本。',
+  'agent.skill.write-thesis.prompt': '根据以下学位、院校与提交要求创建或改进学位论文：',
   'agent.skill.research-literature.title': '开展文献调研',
   'agent.skill.research-literature.description': '建立可追溯的证据集，并审查每条引用和论断。',
   'agent.skill.research-literature.prompt': '围绕这个问题调研，并把每条论断连接到已核查的证据：',
@@ -348,7 +356,7 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.write-assignment.description':
     '围绕明确的学习目标、要求与结构设计课程作业。',
   'agent.skill.write-assignment.prompt': '为以下学习者与目标撰写或改进课程作业：',
-  'agent.skill.create-exam.title': '创建试卷或练习单',
+  'agent.skill.create-exam.title': '编写试卷',
   'agent.skill.create-exam.description': '针对具体学习者、地区规范和打印流程设计可用的测评材料。',
   'agent.skill.create-exam.prompt': '根据以下学习者和要求创建一份试卷或练习单：',
   'agent.skill.review-exam.title': '审阅试卷或练习单',
@@ -369,7 +377,7 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.complex-slides.title': '复杂创建幻灯片',
   'agent.skill.complex-slides.description': '完成策划、选题、创作与逐页视觉检查的完整流程。',
   'agent.skill.complex-slides.prompt': '用复杂流程把以下材料制作成完整且精致的 Typst 演示文稿：',
-  'agent.skill.write-cv.title': '撰写简历或学术履历',
+  'agent.skill.write-cv.title': '编写简历',
   'agent.skill.write-cv.description': '根据已核实的材料创建真实、可编辑的简历或学术履历。',
   'agent.skill.write-cv.prompt': '为以下目标创建或改进一份经过验证的 Typst 简历或学术履历：',
   'agent.skill.create-poster.title': '创建海报',

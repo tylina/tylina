@@ -162,8 +162,6 @@ const en = {
   'agent.statusAuthRequired': 'Sign-in required',
   'agent.statusError': 'Needs attention',
   'agent.emptyTitle': 'Work with an agent',
-  'agent.emptyDescription':
-    'Ask an Agent to inspect or change this document. File edits remain visible in Tylina history.',
   'agent.promptPlaceholder': 'Ask the Agent to work in this document…',
   'agent.selectionPromptPlaceholder': 'Tell the Agent what to do with this selection…',
   'agent.currentDocumentContext': 'Current document',

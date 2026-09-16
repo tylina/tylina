@@ -47,6 +47,13 @@ describe('workspace Agent built-in Skills', () => {
       target: 'blank'
     })
     expect(normalizeWorkspaceAgentSkillInvocation({
+      id: 'write-thesis',
+      target: 'blank'
+    })).toEqual({
+      id: 'write-thesis',
+      target: 'blank'
+    })
+    expect(normalizeWorkspaceAgentSkillInvocation({
       id: 'write-assignment',
       target: 'document'
     })).toEqual({
@@ -152,6 +159,12 @@ describe('workspace Agent built-in Skills', () => {
       'typst-authoring',
       'typst-academic'
     ])
+    expect(getWorkspaceAgentSkillResourceIds('write-thesis')).toEqual([
+      'typst-authoring',
+      'typst-longform',
+      'typst-academic',
+      'typst-thesis'
+    ])
     expect(getWorkspaceAgentSkillResourceIds('research-literature')).toEqual([
       'typst-authoring',
       'typst-academic',
@@ -203,6 +216,11 @@ describe('workspace Agent built-in Skills', () => {
     })
     expect(getWorkspaceAgentSkillEntrypoint('write-cv')).toMatchObject({
       skill: 'typst-cv',
+      mode: 'write',
+      intent: 'create-or-edit'
+    })
+    expect(getWorkspaceAgentSkillEntrypoint('write-thesis')).toMatchObject({
+      skill: 'typst-thesis',
       mode: 'write',
       intent: 'create-or-edit'
     })

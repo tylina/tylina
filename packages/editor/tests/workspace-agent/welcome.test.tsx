@@ -18,17 +18,22 @@ afterEach(() => {
 })
 
 describe('workspace Agent prompt starters', () => {
-  test('keeps the three primary tasks fixed on the Agent home page', () => {
+  test('keeps the primary tasks fixed on the Agent home page', () => {
     const { container, onUsePrompt } = renderWelcome()
 
     expect(starterIds(container)).toEqual([
       'summarize-content',
       'improve-writing',
-      'quick-slides'
+      'quick-slides',
+      'write-cv',
+      'create-poster'
     ])
     expect(container.textContent).toContain('Summarize content')
     expect(container.textContent).toContain('Improve writing')
     expect(container.textContent).toContain('Create slides quickly')
+    expect(container.textContent).toContain('Write a resume')
+    expect(container.textContent).toContain('Create a poster')
+    expect(container.querySelector('.workspaceAgentWelcome > p')).toBeNull()
 
     act(() => container.querySelector<HTMLButtonElement>(
       '[data-agent-prompt-starter="improve-writing"]'

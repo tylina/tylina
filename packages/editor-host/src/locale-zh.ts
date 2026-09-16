@@ -121,7 +121,6 @@ export const zh: Record<TranslationKey, string> = {
   'agent.draftWhileDisconnected': '可以继续起草，重新连接后再发送…',
   'agent.statusAuthRequired': '需要登录', 'agent.statusError': '需要处理',
   'agent.emptyTitle': '与 Agent 协作',
-  'agent.emptyDescription': '让 Agent 检查或修改当前文档；文件修改仍会记录在 Tylina 历史中。',
   'agent.promptPlaceholder': '让 Agent 处理当前文档…',
   'agent.selectionPromptPlaceholder': '告诉 Agent 如何处理这个选区…',
   'agent.currentDocumentContext': '当前文档',
