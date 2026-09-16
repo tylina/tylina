@@ -17,11 +17,14 @@ await mkdir(project)
 await writeFile(join(project, 'main.typ'), 'Human and Agent write together.')
 await writeFile(join(project, 'source.pdf'), createTextPdf('External MCP imported this evidence.'))
 if (process.env.TYLINA_PACKAGED_EXECUTABLE) {
-  const { createCanvas } = require('@napi-rs/canvas')
-  const canvas = createCanvas(1_400, 420), context = canvas.getContext('2d')
-  context.fillStyle = '#fff'; context.fillRect(0, 0, canvas.width, canvas.height)
-  context.fillStyle = '#111'; context.font = 'bold 76px sans-serif'
-  context.fillText('TYLINA OCR PACKAGE TEST', 70, 245)
+  const { createCanvas, loadImage } = require('@napi-rs/canvas')
+  const fixture = await loadImage(join(
+    root,
+    'integrations/tylina-skill/resources/template-previews/scenarios/longform/report.png'
+  ))
+  const canvas = createCanvas(fixture.width * 3, fixture.height * 3)
+  const context = canvas.getContext('2d')
+  context.drawImage(fixture, 0, 0, canvas.width, canvas.height)
   await writeFile(join(project, 'scan.pdf'), createJpegPdf(canvas.toBuffer('image/jpeg'), canvas.width, canvas.height))
 }
 const env = { ...process.env, TYLINA_USER_DATA_DIR: join(directory, 'app-data'),
@@ -89,8 +92,9 @@ try {
       destination: 'scan.md',
       ocr: { languages: ['eng'], maxPages: 1, rasterPpi: 144 }
     })
-    assert.equal(recognized.status, 'written')
-    assert.match((await readFile(join(project, 'scan.md'), 'utf8')).replaceAll(/\s+/gu, ' '), /TYLINA OCR PACKAGE TEST/i)
+    assert.equal(recognized.status, 'written', JSON.stringify(recognized))
+    assert.equal(recognized.receipt.ocr?.provider, 'tesseract.js', JSON.stringify(recognized))
+    assert.match((await readFile(join(project, 'scan.md'), 'utf8')).replaceAll(/\s+/gu, ' '), /Report title/i)
   }
   assert.equal((await call('document.validate')).valid, true)
   const rendered = await client.callTool({ name: 'tylina', arguments: {
