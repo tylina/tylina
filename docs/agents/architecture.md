@@ -634,6 +634,7 @@ Settings 通过独立、有界的 management IPC 读取和编辑这些显式配�
 新建、加载和恢复 ACP session 时使用同一份不可变 MCP server snapshot。
 Snapshot 始终包含 Tylina 自带的本地 stdio MCP；
 它由独立的 packaged Node entry 运行，不与 Electron main 的协议输出或生命周期混用。
+该 entry 在 `ELECTRON_RUN_AS_NODE` 下运行，只能使用 Node API，不能导入 Electron module。
 用户配置的本地 stdio MCP 由 main 原子保存到全局 `v1/mcp-servers.json`；
 配置只包含稳定 id、名称、可执行文件或命令、参数向量和启用状态，
 不保存 shell 字符串、环境变量或凭据。

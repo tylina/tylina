@@ -34,4 +34,14 @@ describe('desktop main entry build contract', () => {
       'tylina-mcp.js': { type: 'chunk', code: 'export {}' }
     })).toThrow(/tylina-mcp\.js.*TYLINA_MCP_WORKSPACE_ROOT/u)
   })
+
+  it('rejects Electron imports from the standalone MCP entrypoint', () => {
+    expect(() => assertDesktopMainEntrypoints({
+      'index.js': { type: 'chunk', code: VALID_MAIN_CODE },
+      'tylina-mcp.js': {
+        type: 'chunk',
+        code: `${VALID_MCP_CODE}\nimport { net } from "electron"`
+      }
+    })).toThrow(/ELECTRON_RUN_AS_NODE.*Electron module/u)
+  })
 })

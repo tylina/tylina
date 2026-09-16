@@ -65,8 +65,12 @@ try {
   transport.stderr.on('data', chunk => { mcpStderr += chunk.toString() })
   await client.connect(transport)
   assert.deepEqual((await client.listTools()).tools.map(({ name }) => name), ['tylina'])
+  const callTool = (command, args = {}) => client.callTool({
+    name: 'tylina',
+    arguments: { command, args }
+  })
   const call = async (command, args = {}) => {
-    const result = await client.callTool({ name: 'tylina', arguments: { command, args } })
+    const result = await callTool(command, args)
     if (result.isError) {
       throw new Error(result.content.filter(item => item.type === 'text').map(item => item.text).join('\n'))
     }
@@ -105,7 +109,7 @@ try {
   await bridge.focus()
   await page.keyboard.press('ControlOrMeta+Z')
   await expect.poll(() => readFile(join(project, 'main.typ'), 'utf8')).toBe('Human and Agent write together.')
-  await verifyEditAnimation({ frame: page, expect, call,
+  await verifyEditAnimation({ frame: page, expect, call: callTool,
     writeSource: (text) => writeFile(join(project, 'main.typ'), text),
     screenshot: (view) => page.screenshot({ path: join(directory, `animation-${view}.png`) })
   })

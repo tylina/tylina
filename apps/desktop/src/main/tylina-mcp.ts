@@ -1,5 +1,4 @@
 import { isAbsolute } from 'node:path'
-import { net } from 'electron'
 import { createNodePdfOcrRuntimeAssets } from '@tylina/document-formats/node-ocr'
 
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
@@ -109,10 +108,7 @@ function createToolServiceFromEnvironment(
       ? { pdfOcrRuntimeAssets: createNodePdfOcrRuntimeAssets(ocrAssetsRootPath) }
       : {}),
     readSkillResource,
-    openImageRequest: (input, init) => net.fetch(
-      input instanceof URL ? input.href : input,
-      { ...init, bypassCustomProtocolHandlers: true }
-    ),
+    openImageRequest: (input, init) => fetch(input, init),
     appControl: control,
     intelligence: createDocumentIntelligenceService(
       configuredSidecar ?? createDefaultSidecarProcessOptions(rootPath as string)

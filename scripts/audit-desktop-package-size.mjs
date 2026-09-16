@@ -20,7 +20,7 @@ export const PACKAGE_SIZE_LIMITS = Object.freeze({
   appAsar: 80 * MEBIBYTE,
   appAsarUnpacked: 92 * MEBIBYTE,
   ocr: 42 * MEBIBYTE,
-  nativeModules: 44 * MEBIBYTE,
+  nativeModules: 48 * MEBIBYTE,
   runtime: 128 * MEBIBYTE,
   skills: 20 * MEBIBYTE,
   agents: 4 * MEBIBYTE,

@@ -18,6 +18,13 @@ const REQUIRED_ENTRY_MARKERS = {
   ]
 } as const
 
+const FORBIDDEN_MCP_RUNTIME_IMPORTS = [
+  'from "electron"',
+  "from 'electron'",
+  'require("electron")',
+  "require('electron')"
+] as const
+
 function requireChunkCode(
   bundle: DesktopMainBundle,
   fileName: keyof typeof REQUIRED_ENTRY_MARKERS
@@ -47,6 +54,16 @@ export function assertDesktopMainEntrypoints(bundle: DesktopMainBundle): void {
           `Desktop main build entrypoint ${fileName} is missing required marker ${marker}`
         )
       }
+    }
+  }
+
+  const mcpCode = requireChunkCode(bundle, 'tylina-mcp.js')
+  for (const marker of FORBIDDEN_MCP_RUNTIME_IMPORTS) {
+    if (mcpCode.includes(marker)) {
+      throw new Error(
+        'Desktop main build entrypoint tylina-mcp.js must run under ' +
+        'ELECTRON_RUN_AS_NODE without importing the Electron module'
+      )
     }
   }
 }
