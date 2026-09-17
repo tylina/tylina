@@ -1288,9 +1288,11 @@ Editable: real compiled Typst frame -> Rust safe-text/rectangle/external-or-page
           -> ordered native DrawingML and SVG/PNG residual layers -> OOXML PPTX
 ```
 
-Web 的快捷 PPTX 可用性只由 Editor 从最近一次成功编译的 `RenderedPageMetadata` 发布给 Browser Host。
+Web 与 Electron 的快捷 PPTX 可用性只由 Editor
+从最近一次成功编译的 `RenderedPageMetadata` 发布给宿主。
 仅当存在页面、每页 `width > height`、当前 main 可导出且 presentation compiler 可用时显示；
-Toolbar 不读取 source、SVG 或 DOM 尺寸。快捷操作仍在触发时读取同步 canonical workspace，
+Web Toolbar 和原生文件菜单不读取 source、SVG 或 DOM 尺寸。
+快捷操作仍在触发时读取同步 canonical workspace，
 并调用与 Export Tool 相同的 Editable adapter；缓存页面尺寸只控制入口，不作为导出内容。
 
 Editable adapter 不从 SVG 文本、DOM、source 函数名或视觉顺序恢复文档结构。

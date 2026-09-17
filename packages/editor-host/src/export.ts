@@ -5,6 +5,8 @@ export const EXPORT_CHANNELS = {
   chooseDestination: 'tylina:export:choose-destination',
   writeResult: 'tylina:export:write-result',
   quickPdf: 'tylina:export:quick-pdf',
+  quickPptx: 'tylina:export:quick-pptx',
+  updateQuickPptxAvailable: 'tylina:export:update-quick-pptx-available',
   showTool: 'tylina:export:show-tool'
 } as const
 
@@ -79,7 +81,7 @@ export interface ExportApi {
   ): Promise<ExportDestination | null>
   writeResult(request: WriteExportResultRequest): Promise<WriteExportResultResponse>
   onQuickPdf(handler: () => void): () => void
-  /** Web-only shortcut. Native hosts can omit it and keep the full Export Tool. */
+  /** Hosts with a direct landscape-presentation action expose the shared editable export. */
   onQuickPptx?(handler: () => void): () => void
   /** Publishes eligibility derived from the editor's last successful rendered pages. */
   setQuickPptxAvailable?(available: boolean): void

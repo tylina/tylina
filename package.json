@@ -16,6 +16,8 @@
     "test:document-stress": "pnpm --filter @tylina/editor test:document-stress",
     "pretest:presentation-acceptance": "cargo build --locked -p tylina-tinymist",
     "test:presentation-acceptance": "pnpm --filter @tylina/document-formats test:presentation-acceptance",
+    "pretest:template-presentation-acceptance": "cargo build --locked --release -p tylina-tinymist",
+    "test:template-presentation-acceptance": "pnpm --filter @tylina/document-formats test:template-presentation-acceptance",
     "test:benchmarks": "node --test benchmarks/lib/*.test.mjs benchmarks/electron/*.test.mjs",
     "prebench": "cargo build --locked --release -p tylina-tinymist",
     "bench": "node benchmarks/run.mjs",

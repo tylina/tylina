@@ -373,6 +373,7 @@ let applicationMenuDisplayState: ApplicationMenuDisplayState = {
 let applicationMenuFileState: ApplicationMenuFileState = {
   ...DEFAULT_APPLICATION_MENU_FILE_STATE
 }
+let quickPptxAvailable = false
 const applicationWindowLifecycle = new ApplicationWindowLifecycle({
   app,
   ipcMain,
@@ -471,6 +472,11 @@ ipcMain.on(APPLICATION_MENU_CHANNELS.updateFileState, (_event, value: unknown) =
   const state = normalizeApplicationMenuFileState(value)
   if (!state || JSON.stringify(state) === JSON.stringify(applicationMenuFileState)) return
   applicationMenuFileState = state
+  void refreshApplicationMenu()
+})
+ipcMain.on(EXPORT_CHANNELS.updateQuickPptxAvailable, (_event, value: unknown) => {
+  if (typeof value !== 'boolean' || value === quickPptxAvailable) return
+  quickPptxAvailable = value
   void refreshApplicationMenu()
 })
 const templateGalleryService = createTemplateGalleryService({
@@ -619,7 +625,10 @@ function createWindow(): void {
   applicationUpdateRuntime.attachWindow(window)
   applicationWindowLifecycle.attachWindow(window)
   window.once('closed', () => {
-    if (editorWindow === window) editorWindow = null
+    if (editorWindow !== window) return
+    editorWindow = null
+    quickPptxAvailable = false
+    void refreshApplicationMenu()
   })
 }
 
@@ -669,6 +678,7 @@ async function refreshApplicationMenu(): Promise<void> {
         localePreference,
         displayState: applicationMenuDisplayState,
         fileState: applicationMenuFileState,
+        quickPptxAvailable,
         onSetWhitespaceHintDisplay: setWhitespaceHintDisplay,
         onSetDocumentBlockControlMode: setDocumentBlockControlMode,
         onSetDocumentEnterBehavior: setDocumentEnterBehavior,
@@ -707,6 +717,7 @@ async function refreshApplicationMenu(): Promise<void> {
         onOpenStatistics: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showStatistics),
         onOpenProfiling: () => showRendererAction(EDITOR_TOOLS_CHANNELS.showProfiling),
         onQuickExportPdf: () => showExportAction(EXPORT_CHANNELS.quickPdf),
+        onQuickExportPptx: () => showExportAction(EXPORT_CHANNELS.quickPptx),
         onOpenExportTool: () => showExportAction(EXPORT_CHANNELS.showTool),
         onOpenImportTool: () => showRendererAction(CONTENT_IMPORT_CHANNELS.showTool),
         onNewDraft: () => showRendererAction(APPLICATION_MENU_CHANNELS.newDraft),

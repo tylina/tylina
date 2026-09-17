@@ -20,7 +20,8 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run tests",
-    "test:presentation-acceptance": "vitest run acceptance/presentation-fixtures.test.ts"
+    "test:presentation-acceptance": "vitest run acceptance/presentation-fixtures.test.ts",
+    "test:template-presentation-acceptance": "vitest run acceptance/bundled-template-exports.test.ts"
   },
   "dependencies": {
     "@tesseract.js-data/chi_sim": "1.0.0",

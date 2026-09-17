@@ -19,6 +19,11 @@ try {
   const page = await app.firstWindow()
   await expect(page.locator('.typst-doc').first()).toBeVisible({ timeout: 60_000 })
   await page.evaluate(() => window.tylina.editorSettings.updateLocale('en'))
+  await expect.poll(() => app.evaluate(({ Menu }) => {
+    const visit = (menu) => menu.items.some((item) =>
+      item.label === 'Export as PPTX' || Boolean(item.submenu && visit(item.submenu)))
+    return visit(Menu.getApplicationMenu())
+  })).toBe(true)
   await app.evaluate(({ Menu }) => {
     const visit = (menu) => {
       for (const item of menu.items) {
@@ -42,7 +47,7 @@ try {
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
   expect(await readFile(main, 'utf8')).toBe(source)
-  console.log('PASS: native Export menu, real preview, separate page files, focus and unchanged source')
+  console.log('PASS: native quick PPTX and Export Tool, real preview, separate files and unchanged source')
 } finally {
   await app?.close()
   await rm(temporary, { recursive: true, force: true })

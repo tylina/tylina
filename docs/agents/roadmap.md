@@ -29,7 +29,8 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
 - Draft、recent、workspace file tree、main/active file、Template Gallery 与第一版持久化已经存在；
 - 快速 PDF 与 Tinymist-backed Export Tool 已接入，Draft 使用真实持久化路径导出；
 - Export Tool 已用单一 PPTX 入口提供 Visual 与 Experimental Editable 两种模式；
-  选择 PPTX 时默认 Editable；Web 在全部真实编译页均为横向时提供直接 Editable PPTX 下载，
+  选择 PPTX 时默认 Editable；Web 下载菜单和 Electron 原生文件菜单
+  在全部真实编译页均为横向时提供直接 Editable PPTX 导出，
   入口由 last-successful page metadata 控制，竖向、空白和混合方向文档不显示；
   前者使用真实 PNG page，后者从 compiled frame 保守提取普通文本、simple inline math、
   独立图片、source-backed 实色矩形、URL 与可解析的页内 link；

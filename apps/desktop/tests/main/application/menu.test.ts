@@ -39,6 +39,7 @@ describe('application menu', () => {
     const onPasteClipboardImage = vi.fn()
     const onInsertLocalImage = vi.fn()
     const onQuickExportPdf = vi.fn()
+    const onQuickExportPptx = vi.fn()
     const onOpenExportTool = vi.fn()
     const onOpenImportTool = vi.fn()
     const onOpenSymbolPalette = vi.fn()
@@ -116,6 +117,7 @@ describe('application menu', () => {
         terminalVisible: false
       },
       fileState: { canSave: true, canShowHistory: true, recentEntries: [] },
+      quickPptxAvailable: true,
       onSetWhitespaceHintDisplay,
       onSetDocumentBlockControlMode,
       onSetDocumentEnterBehavior,
@@ -153,6 +155,7 @@ describe('application menu', () => {
       onSetTerminalVisible,
       onOpenPresenter,
       onQuickExportPdf,
+      onQuickExportPptx,
       onOpenExportTool,
       onOpenImportTool,
       onNewDraft,
@@ -215,9 +218,17 @@ describe('application menu', () => {
     const exportItems = expectSubmenuItems(
       fileItems.find((item) => item.label === 'Export')
     )
+    expect(exportItems.map((item) => item.label ?? item.type)).toEqual([
+      'Export as PDF',
+      'Export as PPTX',
+      'separator',
+      'Export Tool…'
+    ])
     exportItems[0].click?.({} as never, undefined as never, {} as never)
-    exportItems[2].click?.({} as never, undefined as never, {} as never)
+    exportItems[1].click?.({} as never, undefined as never, {} as never)
+    exportItems[3].click?.({} as never, undefined as never, {} as never)
     expect(onQuickExportPdf).toHaveBeenCalledOnce()
+    expect(onQuickExportPptx).toHaveBeenCalledOnce()
     expect(onOpenExportTool).toHaveBeenCalledOnce()
 
     const templateItems = expectSubmenuItems(menu.find((item) => item.label === 'Te&mplates'))

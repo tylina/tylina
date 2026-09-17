@@ -374,6 +374,8 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       完整 Touying fixture 已在真实 PowerPoint 中无 repair 打开并导出 31 页 PDF，
       仍需人工验收整段改写、复杂 bidi，以及更广的 arrow/effect parity；
       并把同一 fixture 与上游 typ2pptx 输出做视觉和 object-count 对照；
+      210 个 catalog-driven 内置模板已通过 release sidecar、PPTX 生成
+      及 OOXML/relationship 完整性批量验收；
       浏览器 OOXML structure 回归不能替代真实客户端。
 - [ ] 完成跨 Web／Electron／SDK 的 exact-version package inspection 与只读 source navigation；
       复用真实 package resolver，限制读取路径、文件数与字节数，不能用 repository HEAD、

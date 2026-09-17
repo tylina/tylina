@@ -75,17 +75,29 @@ export function expectPresentationExportModel(response: unknown): PresentationEx
     count + page.fallbackShapeCount, 0)
   if (
     pageIndexes.size !== model.pages.length ||
-    !model.pages.every((page, index) => page.pageIndex === index) ||
-    !model.pages.every((page) => page.elements.every((element) =>
-      element.x >= 0 &&
-      element.y >= 0 &&
-      element.x + element.width <= page.width + FRAME_BOUNDS_TOLERANCE &&
-      element.y + element.height <= page.height + FRAME_BOUNDS_TOLERANCE &&
-      (element.kind !== 'slideLink' || pageIndexes.has(element.pageIndex))
-    )) ||
-    !model.pages.every(hasValidPaintOrder) ||
-    !model.pages.every(hasValidCompilerTextBoxes) ||
-    !model.pages.every(hasValidVectorGroups) ||
+    !model.pages.every((page, index) => page.pageIndex === index)
+  ) {
+    throw new Error('Tinymist sidecar returned inconsistent presentation page indexes')
+  }
+  if (!model.pages.every((page) => page.elements.every((element) =>
+    element.x >= 0 &&
+    element.y >= 0 &&
+    element.x + element.width <= page.width + FRAME_BOUNDS_TOLERANCE &&
+    element.y + element.height <= page.height + FRAME_BOUNDS_TOLERANCE &&
+    (element.kind !== 'slideLink' || pageIndexes.has(element.pageIndex))
+  ))) {
+    throw new Error('Tinymist sidecar returned invalid presentation element bounds or links')
+  }
+  if (!model.pages.every(hasValidPaintOrder)) {
+    throw new Error('Tinymist sidecar returned inconsistent presentation paint order')
+  }
+  if (!model.pages.every(hasValidCompilerTextBoxes)) {
+    throw new Error('Tinymist sidecar returned non-contiguous presentation text boxes')
+  }
+  if (!model.pages.every(hasValidVectorGroups)) {
+    throw new Error('Tinymist sidecar returned invalid presentation vector groups')
+  }
+  if (
     editableTextCount !== model.editableTextCount ||
     editableShapeCount !== model.editableShapeCount ||
     fallbackTextCount !== model.fallbackTextCount ||

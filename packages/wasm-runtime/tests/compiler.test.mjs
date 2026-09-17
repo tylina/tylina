@@ -145,6 +145,27 @@ test('real WASM exposes the current editable presentation model contract', (t) =
   ))
 })
 
+test('real WASM keeps a complex equation in one vector object', async (t) => {
+  const compiler = createCompiler(t)
+  for (const file of ['NewCM10-Regular.otf', 'NewCMMath-Regular.otf']) {
+    compiler.add_font(await readFile(new URL(`./fonts/${file}`, manifestUrl)))
+  }
+  const source = [
+    '#set page(width: 240pt, height: 135pt, margin: 12pt)',
+    'Complexity: $O(log n)$ time.'
+  ].join('\n')
+  const { presentationExportModel: model } = query(compiler, source, {
+    kind: 'compilePresentationModel'
+  })
+  const page = model.pages[0]
+  const equationText = page.elements.filter((element) =>
+    element.kind === 'text' && element.textBox?.paragraphId.startsWith('equation-'))
+
+  assert.equal(equationText.length, 0)
+  assert.equal(page.vectorGroups.length, 1)
+  assert.ok(page.fallbackLayers.length > 0)
+})
+
 test('real WASM reads included source, data bytes, and image resources', (t) => {
   const compiler = createCompiler(t)
   const source = '#include "chapter.typ"\n#read("data.txt")\n#image("mark.svg")'

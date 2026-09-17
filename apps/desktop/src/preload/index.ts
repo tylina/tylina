@@ -572,6 +572,14 @@ const api: TylinaApi = {
       ipcRenderer.on(EXPORT_CHANNELS.quickPdf, listener)
       return () => ipcRenderer.removeListener(EXPORT_CHANNELS.quickPdf, listener)
     },
+    onQuickPptx(handler) {
+      const listener = (): void => handler()
+      ipcRenderer.on(EXPORT_CHANNELS.quickPptx, listener)
+      return () => ipcRenderer.removeListener(EXPORT_CHANNELS.quickPptx, listener)
+    },
+    setQuickPptxAvailable(available) {
+      ipcRenderer.send(EXPORT_CHANNELS.updateQuickPptxAvailable, available)
+    },
     onShowTool(handler) {
       const listener = (): void => handler()
       ipcRenderer.on(EXPORT_CHANNELS.showTool, listener)

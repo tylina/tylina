@@ -219,7 +219,7 @@ test('presentation model validation matches frame tolerance and rejects unbounde
       fallbackShapeCount: 0,
       warnings: []
     }
-  })).toThrow('inconsistent')
+  })).toThrow('invalid presentation element bounds or links')
 
   expect(() => expectPresentationExportModel({
     presentationExportModel: {
@@ -236,7 +236,7 @@ test('presentation model validation matches frame tolerance and rejects unbounde
       fallbackShapeCount: 0,
       warnings: []
     }
-  })).toThrow('inconsistent')
+  })).toThrow('invalid presentation vector groups')
 
   expect(() => expectPresentationExportModel({
     presentationExportModel: {
@@ -254,7 +254,7 @@ test('presentation model validation matches frame tolerance and rejects unbounde
       fallbackShapeCount: 0,
       warnings: []
     }
-  })).toThrow('inconsistent')
+  })).toThrow('inconsistent presentation paint order')
 
   const sharedTextBox = {
     id: 'paragraph-a-line-0', paragraphId: 'paragraph-a', lineIndex: 0,
@@ -264,12 +264,13 @@ test('presentation model validation matches frame tolerance and rejects unbounde
     presentationExportModel: {
       pages: [{
         ...page,
+        fallbackLayers: [{
+          kind: 'fallback', paintOrder: 1,
+          svg: '<svg xmlns="http://www.w3.org/2000/svg"/>'
+        }],
         elements: [{
           ...page.elements[0], x: 10, width: 20, paintOrder: 0, baseline: 18,
           textBox: sharedTextBox
-        }, {
-          kind: 'rectangle', x: 40, y: 10, width: 20, height: 20,
-          paintOrder: 1, fillColor: '#abcdef'
         }, {
           ...page.elements[0], x: 70, width: 20, paintOrder: 2, baseline: 18,
           textBox: sharedTextBox
@@ -277,12 +278,12 @@ test('presentation model validation matches frame tolerance and rejects unbounde
       }],
       fonts: ['Arial'],
       editableTextCount: 2,
-      editableShapeCount: 1,
+      editableShapeCount: 0,
       fallbackTextCount: 0,
       fallbackShapeCount: 0,
       warnings: []
     }
-  })).toThrow('inconsistent')
+  })).toThrow('non-contiguous presentation text boxes')
 
   expect(() => expectPresentationExportModel({
     presentationExportModel: {
@@ -318,7 +319,19 @@ test('presentation model validation matches frame tolerance and rejects unbounde
       fallbackShapeCount: 0,
       warnings: []
     }
-  })).toThrow('inconsistent')
+  })).toThrow('non-contiguous presentation text boxes')
+
+  expect(() => expectPresentationExportModel({
+    presentationExportModel: {
+      pages: [page],
+      fonts: ['Arial'],
+      editableTextCount: 2,
+      editableShapeCount: 0,
+      fallbackTextCount: 0,
+      fallbackShapeCount: 0,
+      warnings: []
+    }
+  })).toThrow('inconsistent presentation export counts')
 })
 
 test('browser protocol cannot accept disk-only diagnostics without a native ownership policy', () => {

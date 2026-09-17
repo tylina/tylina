@@ -53,6 +53,7 @@ export function createApplicationMenuTemplate({
   localePreference,
   displayState,
   fileState,
+  quickPptxAvailable,
   onSetWhitespaceHintDisplay,
   onSetDocumentBlockControlMode,
   onSetDocumentEnterBehavior,
@@ -82,6 +83,7 @@ export function createApplicationMenuTemplate({
   onOpenStatistics,
   onOpenProfiling,
   onQuickExportPdf,
+  onQuickExportPptx,
   onOpenExportTool,
   onOpenImportTool,
   onNewDraft,
@@ -132,6 +134,7 @@ export function createApplicationMenuTemplate({
   localePreference: LocalePreference
   displayState: ApplicationMenuDisplayState
   fileState: ApplicationMenuFileState
+  quickPptxAvailable: boolean
   onSetWhitespaceHintDisplay: (display: WhitespaceHintDisplay) => void
   onSetDocumentBlockControlMode: (mode: DocumentBlockControlMode) => void
   onSetDocumentEnterBehavior: (behavior: DocumentEnterBehavior) => void
@@ -161,6 +164,7 @@ export function createApplicationMenuTemplate({
   onOpenStatistics: () => void
   onOpenProfiling: () => void
   onQuickExportPdf: () => void
+  onQuickExportPptx: () => void
   onOpenExportTool: () => void
   onOpenImportTool: () => void
   onNewDraft: () => void
@@ -324,6 +328,10 @@ export function createApplicationMenuTemplate({
               accelerator: 'CmdOrCtrl+Shift+E',
               click: onQuickExportPdf
             },
+            ...(quickPptxAvailable ? [{
+              label: translate(locale, 'menu.exportPptx'),
+              click: onQuickExportPptx
+            }] : []),
             { type: 'separator' },
             {
               label: translate(locale, 'menu.exportTool'),
