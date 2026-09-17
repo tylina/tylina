@@ -1303,9 +1303,16 @@ math call、align point 或 display layout，才能成为带 exact baseline 的 
 而不是另建 equation 文本框。
 复杂公式留在 frame，
 并由 compiler-provided equation bounds 把 SVG glyph curves 组成单个 DrawingML group。
+复杂度按每个已渲染 `EquationElem` Tag 判定；其中任一 run 缺少可证明的源码公式归属，
+或包含 shape、image 与复杂数学语法时，整个 Tag 都保留为同一矢量对象，不能混入可编辑字符。
+源码 equation range 只参与安全分类，不能充当对象实例 ID；同一公式内容渲染多次时，
+每个 Tag instance 必须生成独立边界，不能合成跨区域的命中框。
 group 内先写入同一 compiler bounds、使用 0.1% opacity 的视觉不可见 hit area，
 再写 glyph curves；因此公式曲线之间的空白也能选中整个公式。
 hit area 不能脱离真实公式边界或成为顶层对象。
+带 OpenType MATH table 的字体在 `EquationElem` 外仍是普通文本，保留 compiler-selected family。
+没有 `ParElem` line owner 的相邻字体 fallback runs，只有共享同一嵌套 `Markup` 源码 owner
+且属于同一渲染实例时，才可进入一个固定文本框；单 run、表格单元和重复渲染保持独立。
 普通文本的合并还必须同时有真实 `ParElem` start/end Tag，
 及 final frame 中至少一个仍保留的同层 soft line frame。
 Rust 从 line frame 读取完整可用横向范围和 alignment；

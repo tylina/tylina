@@ -1,8 +1,10 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use typst::{
     World,
+    introspection::{Location, Tag},
     layout::{Frame, FrameItem},
+    math::EquationElem,
     syntax::{FileId, LinkedNode, SyntaxKind, ast},
     text::{FontFlags, TextItem},
 };
@@ -16,6 +18,7 @@ pub(super) struct EquationKey {
 
 pub(super) struct MathEquationAnalysis {
     equations: HashMap<EquationKey, bool>,
+    complex_locations: HashSet<Location>,
 }
 
 impl MathEquationAnalysis {
@@ -35,23 +38,74 @@ impl MathEquationAnalysis {
             .unwrap_or(false)
             .then_some(key)
     }
+
+    pub(super) fn location_is_complex(&self, location: Location) -> bool {
+        self.complex_locations.contains(&location)
+    }
 }
 
 pub(super) fn analyze_math_equations(frame: &Frame, world: &dyn World) -> MathEquationAnalysis {
-    fn visit(frame: &Frame, world: &dyn World, equations: &mut HashMap<EquationKey, bool>) {
+    fn mark_active_complex(active: &[Location], complex_locations: &mut HashSet<Location>) {
+        complex_locations.extend(active.iter().copied());
+    }
+
+    fn visit(
+        frame: &Frame,
+        world: &dyn World,
+        equations: &mut HashMap<EquationKey, bool>,
+        active: &mut Vec<Location>,
+        complex_locations: &mut HashSet<Location>,
+    ) {
         for (_, item) in frame.items() {
             match item {
-                FrameItem::Group(group) => visit(&group.frame, world, equations),
-                FrameItem::Text(text)
-                    if text.font.font().info().flags.contains(FontFlags::MATH) =>
-                {
-                    let Some((key, syntax_is_complex)) = math_equation_info(world, text) else {
+                FrameItem::Tag(Tag::Start(content, _)) => {
+                    let Some(equation) = content.to_packed::<EquationElem>() else {
+                        continue;
+                    };
+                    let location = content
+                        .location()
+                        .expect("frame equation start tags must be located");
+                    active.push(location);
+                    if equation
+                        .block
+                        .as_option()
+                        .as_ref()
+                        .copied()
+                        .unwrap_or(false)
+                    {
+                        complex_locations.insert(location);
+                    }
+                }
+                FrameItem::Tag(Tag::End(location, ..)) => {
+                    if let Some(index) = active.iter().rposition(|candidate| candidate == location)
+                    {
+                        active.truncate(index);
+                    }
+                }
+                FrameItem::Group(group) => {
+                    visit(&group.frame, world, equations, active, complex_locations)
+                }
+                FrameItem::Text(text) => {
+                    let is_math_font = text.font.font().info().flags.contains(FontFlags::MATH);
+                    let info = (is_math_font || !active.is_empty())
+                        .then(|| math_equation_info(world, text))
+                        .flatten();
+                    let Some((key, syntax_is_complex)) = info else {
+                        if !active.is_empty() {
+                            mark_active_complex(active, complex_locations);
+                        }
                         continue;
                     };
                     equations
                         .entry(key)
                         .and_modify(|current| *current |= syntax_is_complex)
                         .or_insert(syntax_is_complex);
+                    if syntax_is_complex {
+                        mark_active_complex(active, complex_locations);
+                    }
+                }
+                FrameItem::Shape(..) | FrameItem::Image(..) if !active.is_empty() => {
+                    mark_active_complex(active, complex_locations);
                 }
                 _ => {}
             }
@@ -59,8 +113,19 @@ pub(super) fn analyze_math_equations(frame: &Frame, world: &dyn World) -> MathEq
     }
 
     let mut equations = HashMap::new();
-    visit(frame, world, &mut equations);
-    MathEquationAnalysis { equations }
+    let mut active = vec![];
+    let mut complex_locations = HashSet::new();
+    visit(
+        frame,
+        world,
+        &mut equations,
+        &mut active,
+        &mut complex_locations,
+    );
+    MathEquationAnalysis {
+        equations,
+        complex_locations,
+    }
 }
 
 fn math_equation_key(world: &dyn World, text: &TextItem) -> Option<EquationKey> {

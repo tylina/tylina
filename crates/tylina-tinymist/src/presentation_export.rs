@@ -1,14 +1,17 @@
 mod background;
 mod images;
 mod math;
+mod math_group;
 mod paragraph;
 mod text;
+mod text_container;
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 use typst::{
     foundations::Smart,
+    introspection::Location,
     layout::{Frame, FrameItem, Point, Size, Transform},
     model::Destination,
     text::TextItem,
@@ -22,11 +25,10 @@ use self::{
     background::extract_page_background,
     images::{editable_image_element, editable_image_group_element, frame_contains_only_images},
     math::{EquationKey, analyze_math_equations},
+    math_group::{EditableBounds, MathGroupKey, record_math_group, transformed_text_bounds},
     paragraph::merge_native_paragraph,
-    text::{
-        TextLayoutTracker, editable_paragraph_line, editable_text_element,
-        finalize_semantic_text_container,
-    },
+    text::{TextLayoutTracker, editable_paragraph_line, editable_text_element},
+    text_container::{SourceTextKey, source_text_key},
 };
 use crate::{CompiledMappingSnapshot, SourceMappingError};
 
@@ -193,7 +195,7 @@ struct PageExtraction {
     fallback_text_count: usize,
     fallback_shape_count: usize,
     fallback_reasons: BTreeMap<FallbackReason, usize>,
-    math_groups: Vec<(EquationKey, EditableBounds)>,
+    math_groups: Vec<(MathGroupKey, EditableBounds)>,
     page_size: Size,
 }
 
@@ -260,13 +262,15 @@ impl CompiledMappingSnapshot {
                 page,
                 &|text| math_equations.editable_key(self.artifact.world(), text),
                 &|text| math_equations.complex_key(self.artifact.world(), text),
+                &|location| math_equations.location_is_complex(location),
+                &|text| source_text_key(self.artifact.world(), text),
                 &mut extraction,
                 &mut element_count,
                 &mut text_layout_tracker,
                 0,
             );
             text_layout_tracker
-                .finalize_active_text_containers(&mut paint_layers, extraction.page_size);
+                .finalize_page_text_containers(&mut paint_layers, extraction.page_size);
             let fallback_layer_count = paint_layers
                 .iter()
                 .filter(|layer| matches!(layer, ExtractedPaintLayer::Fallback(_)))
@@ -399,6 +403,8 @@ fn filter_frame_for_presentation(
     page_template: &Page,
     editable_math: &impl Fn(&TextItem) -> Option<EquationKey>,
     complex_math: &impl Fn(&TextItem) -> Option<EquationKey>,
+    equation_is_complex: &impl Fn(Location) -> bool,
+    source_text: &impl Fn(&TextItem) -> Option<SourceTextKey>,
     extraction: &mut PageExtraction,
     element_count: &mut usize,
     text_layout_tracker: &mut TextLayoutTracker,
@@ -408,6 +414,7 @@ fn filter_frame_for_presentation(
     for (position, item) in frame.items() {
         match item {
             FrameItem::Group(group) => {
+                text_layout_tracker.break_source_text_run();
                 let paragraph_line =
                     text_layout_tracker
                         .claim_paragraph_line(depth)
@@ -419,6 +426,7 @@ fn filter_frame_for_presentation(
                                 clipped,
                                 extraction.page_size,
                                 editable_math,
+                                equation_is_complex,
                                 identity,
                             )
                         });
@@ -452,7 +460,10 @@ fn filter_frame_for_presentation(
                     }
                     continue;
                 }
-                if group.clip.is_some() && frame_contains_only_images(&group.frame) {
+                if text_layout_tracker.active_complex_equation_id().is_none()
+                    && group.clip.is_some()
+                    && frame_contains_only_images(&group.frame)
+                {
                     match editable_image_group_element(
                         group,
                         *position,
@@ -485,6 +496,8 @@ fn filter_frame_for_presentation(
                     page_template,
                     editable_math,
                     complex_math,
+                    equation_is_complex,
+                    source_text,
                     extraction,
                     element_count,
                     text_layout_tracker,
@@ -509,6 +522,24 @@ fn filter_frame_for_presentation(
                 }
             }
             FrameItem::Text(text) => {
+                if let Some(container_id) = text_layout_tracker
+                    .active_complex_equation_id()
+                    .map(str::to_owned)
+                {
+                    text_layout_tracker.break_source_text_run();
+                    if let Some(bounds) =
+                        transformed_text_bounds(text, *position, transform, extraction.page_size)
+                    {
+                        record_math_group(
+                            &mut extraction.math_groups,
+                            MathGroupKey::Container(container_id),
+                            bounds,
+                        );
+                    }
+                    record_text_fallback(extraction, FallbackReason::MathFont);
+                    push_fallback_item(&mut layers, frame, *position, item.clone());
+                    continue;
+                }
                 let editable_math_key = editable_math(text);
                 match editable_text_element(
                     text,
@@ -517,6 +548,7 @@ fn filter_frame_for_presentation(
                     clipped,
                     extraction.page_size,
                     editable_math_key.is_some(),
+                    text_layout_tracker.inside_equation(),
                 ) {
                     Ok(mut element) if *element_count < MAX_PRESENTATION_ELEMENTS => {
                         if let PresentationEditableElement::Text {
@@ -532,6 +564,8 @@ fn filter_frame_for_presentation(
                                 *x,
                                 *width,
                                 editable_math_key.is_some(),
+                                source_text(text),
+                                depth,
                             );
                         }
                         if let PresentationEditableElement::Text { font_family, .. } = &element {
@@ -541,10 +575,12 @@ fn filter_frame_for_presentation(
                         *element_count += 1;
                     }
                     Ok(_) => {
+                        text_layout_tracker.break_source_text_run();
                         record_text_fallback(extraction, FallbackReason::ElementBudget);
                         push_fallback_item(&mut layers, frame, *position, item.clone());
                     }
                     Err(reason) => {
+                        text_layout_tracker.break_source_text_run();
                         let math_group = if reason == FallbackReason::MathFont {
                             complex_math(text).zip(transformed_text_bounds(
                                 text,
@@ -556,7 +592,11 @@ fn filter_frame_for_presentation(
                             None
                         };
                         if let Some((key, bounds)) = math_group {
-                            record_math_group(extraction, key, bounds);
+                            record_math_group(
+                                &mut extraction.math_groups,
+                                MathGroupKey::Source(key),
+                                bounds,
+                            );
                         }
                         record_text_fallback(extraction, reason);
                         push_fallback_item(&mut layers, frame, *position, item.clone());
@@ -564,6 +604,12 @@ fn filter_frame_for_presentation(
                 }
             }
             FrameItem::Shape(shape, span) if span.id().is_some() => {
+                text_layout_tracker.break_source_text_run();
+                if text_layout_tracker.active_complex_equation_id().is_some() {
+                    record_shape_fallback(extraction, FallbackReason::ShapeUnsupportedGeometry);
+                    push_fallback_item(&mut layers, frame, *position, item.clone());
+                    continue;
+                }
                 match editable_rectangle_element(
                     shape,
                     *position,
@@ -586,6 +632,12 @@ fn filter_frame_for_presentation(
                 }
             }
             FrameItem::Image(image, size, span) => {
+                text_layout_tracker.break_source_text_run();
+                if text_layout_tracker.active_complex_equation_id().is_some() {
+                    record_shape_fallback(extraction, FallbackReason::ImageRender);
+                    push_fallback_item(&mut layers, frame, *position, item.clone());
+                    continue;
+                }
                 match editable_image_element(
                     image,
                     *size,
@@ -615,6 +667,7 @@ fn filter_frame_for_presentation(
                     && axis_aligned_positive(transform)
                     && *element_count < MAX_PRESENTATION_ELEMENTS =>
             {
+                text_layout_tracker.break_source_text_run();
                 if let Some(element) = editable_link_element(
                     destination,
                     *size,
@@ -628,21 +681,18 @@ fn filter_frame_for_presentation(
                     *element_count += 1;
                 }
             }
-            FrameItem::Link(..) => {}
+            FrameItem::Link(..) => text_layout_tracker.break_source_text_run(),
             FrameItem::Tag(tag) => {
-                let completed = text_layout_tracker.observe_tag(tag, depth, layers.len());
+                let completed =
+                    text_layout_tracker.observe_tag(tag, depth, layers.len(), equation_is_complex);
                 if let Some(paragraph) = completed.paragraph {
                     merge_native_paragraph(&mut layers, paragraph, element_count);
                 }
-                if let Some(container_id) = completed.text_container_id {
-                    finalize_semantic_text_container(
-                        &mut layers,
-                        &container_id,
-                        extraction.page_size,
-                    );
-                }
             }
-            _ => push_fallback_item(&mut layers, frame, *position, item.clone()),
+            _ => {
+                text_layout_tracker.break_source_text_run();
+                push_fallback_item(&mut layers, frame, *position, item.clone());
+            }
         }
     }
     layers
@@ -789,82 +839,6 @@ fn set_element_paint_order(element: &mut PresentationEditableElement, paint_orde
         | PresentationEditableElement::SlideLink { .. } => {
             unreachable!("links are not presentation paint layers")
         }
-    }
-}
-
-#[derive(Clone, Copy)]
-struct EditableBounds {
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-}
-
-fn transformed_text_bounds(
-    text: &TextItem,
-    position: Point,
-    transform: Transform,
-    page_size: Size,
-) -> Option<EditableBounds> {
-    let metrics = text.font.metrics();
-    let left = position.x;
-    let right = position.x + text.width();
-    let top = position.y - metrics.ascender.at(text.size);
-    let bottom = position.y - metrics.descender.at(text.size);
-    let corners = [
-        Point::new(left, top),
-        Point::new(right, top),
-        Point::new(right, bottom),
-        Point::new(left, bottom),
-    ];
-    let transformed = corners.map(|point| point.transform_inf(transform));
-    let padding = 0.5;
-    let x = (transformed
-        .iter()
-        .map(|point| point.x.to_pt())
-        .fold(f64::INFINITY, f64::min)
-        - padding)
-        .max(0.0);
-    let y = (transformed
-        .iter()
-        .map(|point| point.y.to_pt())
-        .fold(f64::INFINITY, f64::min)
-        - padding)
-        .max(0.0);
-    let right = (transformed
-        .iter()
-        .map(|point| point.x.to_pt())
-        .fold(f64::NEG_INFINITY, f64::max)
-        + padding)
-        .min(page_size.x.to_pt());
-    let bottom = (transformed
-        .iter()
-        .map(|point| point.y.to_pt())
-        .fold(f64::NEG_INFINITY, f64::max)
-        + padding)
-        .min(page_size.y.to_pt());
-    (right > x && bottom > y).then_some(EditableBounds {
-        x,
-        y,
-        width: right - x,
-        height: bottom - y,
-    })
-}
-
-fn record_math_group(extraction: &mut PageExtraction, key: EquationKey, bounds: EditableBounds) {
-    if let Some((_, current)) = extraction
-        .math_groups
-        .iter_mut()
-        .find(|(current, _)| *current == key)
-    {
-        let right = (current.x + current.width).max(bounds.x + bounds.width);
-        let bottom = (current.y + current.height).max(bounds.y + bounds.height);
-        current.x = current.x.min(bounds.x);
-        current.y = current.y.min(bounds.y);
-        current.width = right - current.x;
-        current.height = bottom - current.y;
-    } else {
-        extraction.math_groups.push((key, bounds));
     }
 }
 

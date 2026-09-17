@@ -1,4 +1,7 @@
-use std::ops::ControlFlow;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    ops::ControlFlow,
+};
 
 use typst::{
     foundations::Content,
@@ -17,7 +20,10 @@ use unicode_bidi::{BidiClass, bidi_class};
 
 use super::{
     ExtractedPaintLayer, FallbackReason, PresentationEditableElement, PresentationTextAlignment,
-    PresentationTextBox, math::EquationKey, uniform_positive_transform, valid_page_bounds,
+    PresentationTextBox,
+    math::EquationKey,
+    text_container::{SourceTextKey, finalize_semantic_text_container},
+    uniform_positive_transform, valid_page_bounds,
 };
 
 const ALIGNMENT_TOLERANCE_POINTS: f64 = 0.02;
@@ -28,6 +34,8 @@ pub(super) struct TextLayoutTracker {
     paragraphs: Vec<ActiveParagraph>,
     raw_blocks: Vec<ActiveRawBlock>,
     equations: Vec<ActiveEquation>,
+    source_text_run: Option<ActiveSourceTextRun>,
+    next_container_instance: usize,
 }
 
 struct ActiveParagraph {
@@ -58,6 +66,13 @@ struct ActiveRawLine {
 struct ActiveEquation {
     location: Location,
     container_id: String,
+    complex: bool,
+}
+
+struct ActiveSourceTextRun {
+    key: SourceTextKey,
+    depth: usize,
+    container_id: String,
 }
 
 pub(super) struct ParagraphLineIdentity {
@@ -85,11 +100,11 @@ pub(super) struct CompletedParagraph {
 
 pub(super) struct CompletedTextLayout {
     pub(super) paragraph: Option<CompletedParagraph>,
-    pub(super) text_container_id: Option<String>,
 }
 
 impl TextLayoutTracker {
     pub(super) fn start_page(&mut self) {
+        self.source_text_run = None;
         for active in &mut self.paragraphs {
             active.layer_start = None;
         }
@@ -103,11 +118,31 @@ impl TextLayoutTracker {
         tag: &Tag,
         depth: usize,
         layer_count: usize,
+        equation_is_complex: &impl Fn(Location) -> bool,
     ) -> CompletedTextLayout {
-        CompletedTextLayout {
-            paragraph: self.observe_paragraph_tag(tag, depth, layer_count),
-            text_container_id: self.observe_semantic_text_tag(tag),
-        }
+        self.source_text_run = None;
+        let paragraph = self.observe_paragraph_tag(tag, depth, layer_count);
+        self.observe_semantic_text_tag(tag, equation_is_complex);
+        CompletedTextLayout { paragraph }
+    }
+
+    fn next_container_id(&mut self, kind: &str, location: Location) -> String {
+        let instance = self.next_container_instance();
+        format!("{kind}-{:032x}-instance-{instance}", location.hash())
+    }
+
+    fn next_source_container_id(&mut self) -> String {
+        let instance = self.next_container_instance();
+        format!("source-text-instance-{instance}")
+    }
+
+    fn next_container_instance(&mut self) -> usize {
+        let instance = self.next_container_instance;
+        self.next_container_instance = self
+            .next_container_instance
+            .checked_add(1)
+            .expect("presentation text container count exceeds addressable memory");
+        instance
     }
 
     fn observe_paragraph_tag(
@@ -133,11 +168,12 @@ impl TextLayoutTracker {
                     .copied()
                     .unwrap_or_default();
                 let layout_constraints = paragraph_layout_constraints(&paragraph.body);
+                let paragraph_id = self.next_container_id("paragraph", location);
                 self.paragraphs.retain(|active| active.location != location);
                 self.paragraphs.push(ActiveParagraph {
                     location,
                     owner_depth: depth,
-                    paragraph_id: format!("paragraph-{:032x}", location.hash()),
+                    paragraph_id,
                     next_line_index: 0,
                     justify: paragraph
                         .justify
@@ -196,17 +232,21 @@ impl TextLayoutTracker {
     }
 
     pub(super) fn semantic_text_box(
-        &self,
+        &mut self,
         rtl: bool,
         run_x: f64,
         run_width: f64,
         editable_math: bool,
+        source_key: Option<SourceTextKey>,
+        depth: usize,
     ) -> Option<PresentationTextBox> {
         if rtl {
+            self.source_text_run = None;
             return None;
         }
         if let Some(active) = self.raw_blocks.last() {
             if let Some(line) = active.current_line.as_ref() {
+                self.source_text_run = None;
                 return Some(PresentationTextBox {
                     id: format!("{}-line-{}", active.container_id, line.line_index),
                     paragraph_id: active.container_id.clone(),
@@ -219,10 +259,49 @@ impl TextLayoutTracker {
                 });
             }
         }
-        let equation = editable_math.then(|| self.equations.last()).flatten()?;
+        if let Some(equation) = editable_math
+            .then(|| self.equations.last())
+            .flatten()
+            .filter(|equation| !equation.complex)
+        {
+            self.source_text_run = None;
+            return Some(PresentationTextBox {
+                id: format!("{}-line-0", equation.container_id),
+                paragraph_id: equation.container_id.clone(),
+                line_index: 0,
+                x: run_x,
+                width: run_width,
+                alignment: PresentationTextAlignment::Left,
+                reflow: false,
+                line_spacing: None,
+            });
+        }
+        if !self.paragraphs.is_empty() {
+            self.source_text_run = None;
+            return None;
+        }
+        let Some(source_key) = source_key else {
+            self.source_text_run = None;
+            return None;
+        };
+        let container_id = if let Some(active) = self
+            .source_text_run
+            .as_ref()
+            .filter(|active| active.key == source_key && active.depth == depth)
+        {
+            active.container_id.clone()
+        } else {
+            let container_id = self.next_source_container_id();
+            self.source_text_run = Some(ActiveSourceTextRun {
+                key: source_key,
+                depth,
+                container_id: container_id.clone(),
+            });
+            container_id
+        };
         Some(PresentationTextBox {
-            id: format!("{}-line-0", equation.container_id),
-            paragraph_id: equation.container_id.clone(),
+            id: format!("{container_id}-line-0"),
+            paragraph_id: container_id,
             line_index: 0,
             x: run_x,
             width: run_width,
@@ -232,79 +311,132 @@ impl TextLayoutTracker {
         })
     }
 
-    pub(super) fn finalize_active_text_containers(
+    pub(super) fn break_source_text_run(&mut self) {
+        self.source_text_run = None;
+    }
+
+    pub(super) fn inside_equation(&self) -> bool {
+        !self.equations.is_empty()
+    }
+
+    pub(super) fn active_complex_equation_id(&self) -> Option<&str> {
+        self.equations
+            .last()
+            .filter(|equation| equation.complex)
+            .map(|equation| equation.container_id.as_str())
+    }
+
+    pub(super) fn finalize_page_text_containers(
         &self,
         layers: &mut [ExtractedPaintLayer],
         page_size: Size,
     ) {
-        for active in &self.raw_blocks {
-            finalize_semantic_text_container(layers, &active.container_id, page_size);
+        let mut container_counts = BTreeMap::new();
+        for layer in layers.iter() {
+            let ExtractedPaintLayer::Editable(PresentationEditableElement::Text {
+                text_box: Some(text_box),
+                ..
+            }) = layer
+            else {
+                continue;
+            };
+            *container_counts
+                .entry(text_box.paragraph_id.clone())
+                .or_insert(0_usize) += 1;
         }
-        for active in &self.equations {
-            finalize_semantic_text_container(layers, &active.container_id, page_size);
+
+        for layer in layers.iter_mut() {
+            let ExtractedPaintLayer::Editable(PresentationEditableElement::Text {
+                text_box, ..
+            }) = layer
+            else {
+                continue;
+            };
+            if text_box.as_ref().is_some_and(|text_box| {
+                text_box.paragraph_id.starts_with("source-text-")
+                    && container_counts[&text_box.paragraph_id] < 2
+            }) {
+                *text_box = None;
+            }
+        }
+
+        let container_ids = container_counts
+            .into_iter()
+            .filter_map(|(container_id, count)| {
+                (container_id.starts_with("raw-")
+                    || container_id.starts_with("equation-")
+                    || (container_id.starts_with("source-text-") && count >= 2))
+                    .then_some(container_id)
+            })
+            .collect::<BTreeSet<_>>();
+        for container_id in container_ids {
+            finalize_semantic_text_container(layers, &container_id, page_size);
         }
     }
 
-    fn observe_semantic_text_tag(&mut self, tag: &Tag) -> Option<String> {
+    fn observe_semantic_text_tag(
+        &mut self,
+        tag: &Tag,
+        equation_is_complex: &impl Fn(Location) -> bool,
+    ) {
         match tag {
             Tag::Start(content, _) => {
                 if let Some(raw) = content.to_packed::<RawElem>() {
                     if !raw.block.as_option().as_ref().copied().unwrap_or(false) {
-                        return None;
+                        return;
                     }
                     let location = tag.location();
+                    let container_id = self.next_container_id("raw", location);
                     self.raw_blocks.retain(|active| active.location != location);
                     self.raw_blocks.push(ActiveRawBlock {
                         location,
-                        container_id: format!("raw-{:032x}", location.hash()),
+                        container_id,
                         alignment: raw_text_alignment(
                             raw.align.as_option().as_ref().copied().unwrap_or_default(),
                         ),
                         current_line: None,
                     });
-                    return None;
+                    return;
                 }
                 if let Some(equation) = content.to_packed::<EquationElem>() {
-                    if equation
-                        .block
-                        .as_option()
-                        .as_ref()
-                        .copied()
-                        .unwrap_or(false)
-                    {
-                        return None;
-                    }
                     let location = tag.location();
+                    let container_id = self.next_container_id("equation", location);
                     self.equations.retain(|active| active.location != location);
                     self.equations.push(ActiveEquation {
                         location,
-                        container_id: format!("equation-{:032x}", location.hash()),
+                        container_id,
+                        complex: equation
+                            .block
+                            .as_option()
+                            .as_ref()
+                            .copied()
+                            .unwrap_or(false)
+                            || equation_is_complex(location),
                     });
-                    return None;
+                    return;
                 }
                 let Some(line) = content.to_packed::<RawLine>() else {
-                    return None;
+                    return;
                 };
                 let Some(active) = self.raw_blocks.last_mut() else {
-                    return None;
+                    return;
                 };
                 let Ok(number) = usize::try_from(line.number) else {
                     active.current_line = None;
-                    return None;
+                    return;
                 };
                 let Ok(count) = usize::try_from(line.count) else {
                     active.current_line = None;
-                    return None;
+                    return;
                 };
                 let Some(line_index) = number.checked_sub(1).filter(|index| *index < count) else {
                     active.current_line = None;
-                    return None;
+                    return;
                 };
                 active.current_line = Some(ActiveRawLine {
                     location: tag.location(),
                     line_index,
                 });
-                None
             }
             Tag::End(location, ..) => {
                 if let Some(active) = self.raw_blocks.last_mut() {
@@ -321,62 +453,17 @@ impl TextLayoutTracker {
                     .iter()
                     .rposition(|active| active.location == *location)
                 {
-                    let container_id = self.raw_blocks[index].container_id.clone();
                     self.raw_blocks.truncate(index);
-                    return Some(container_id);
+                    return;
                 }
                 if let Some(index) = self
                     .equations
                     .iter()
                     .rposition(|active| active.location == *location)
                 {
-                    let container_id = self.equations[index].container_id.clone();
                     self.equations.truncate(index);
-                    return Some(container_id);
                 }
-                None
             }
-        }
-    }
-}
-
-pub(super) fn finalize_semantic_text_container(
-    layers: &mut [ExtractedPaintLayer],
-    container_id: &str,
-    page_size: Size,
-) {
-    let mut left = f64::INFINITY;
-    let mut right = f64::NEG_INFINITY;
-    for layer in layers.iter() {
-        let ExtractedPaintLayer::Editable(PresentationEditableElement::Text {
-            x,
-            width,
-            text_box: Some(text_box),
-            ..
-        }) = layer
-        else {
-            continue;
-        };
-        if text_box.paragraph_id == container_id {
-            left = left.min(*x);
-            right = right.max(*x + *width);
-        }
-    }
-    let width = right - left;
-    if !valid_horizontal_bounds(left, width, page_size) {
-        return;
-    }
-    for layer in layers {
-        let ExtractedPaintLayer::Editable(PresentationEditableElement::Text {
-            text_box: Some(text_box),
-            ..
-        }) = layer
-        else {
-            continue;
-        };
-        if text_box.paragraph_id == container_id {
-            text_box.x = left.max(0.0);
-            text_box.width = width;
         }
     }
 }
@@ -450,6 +537,7 @@ pub(super) fn editable_paragraph_line(
     clipped: bool,
     page_size: Size,
     editable_math: &impl Fn(&TextItem) -> Option<EquationKey>,
+    equation_is_complex: &impl Fn(Location) -> bool,
     identity: ParagraphLineIdentity,
 ) -> Option<Vec<PresentationEditableElement>> {
     if clipped
@@ -469,12 +557,15 @@ pub(super) fn editable_paragraph_line(
     }
 
     let mut runs = vec![];
+    let mut active_equations = vec![];
     collect_editable_line_text(
         &group.frame,
         line_transform,
         page_size,
         editable_math,
+        equation_is_complex,
         identity.location,
+        &mut active_equations,
         &mut runs,
     )?;
     if runs.is_empty()
@@ -600,7 +691,9 @@ fn collect_editable_line_text(
     transform: Transform,
     page_size: Size,
     editable_math: &impl Fn(&TextItem) -> Option<EquationKey>,
+    equation_is_complex: &impl Fn(Location) -> bool,
     paragraph_location: Location,
+    active_equations: &mut Vec<Location>,
     runs: &mut Vec<EditableLineRun>,
 ) -> Option<()> {
     for (position, item) in frame.items() {
@@ -617,7 +710,9 @@ fn collect_editable_line_text(
                     child_transform,
                     page_size,
                     editable_math,
+                    equation_is_complex,
                     paragraph_location,
+                    active_equations,
                     runs,
                 )?;
             }
@@ -631,14 +726,32 @@ fn collect_editable_line_text(
                         false,
                         page_size,
                         equation_key.is_some(),
+                        !active_equations.is_empty(),
                     )
                     .ok()?,
                     equation_key,
                 });
             }
             FrameItem::Tag(Tag::Start(content, _)) if content.is::<ParElem>() => return None,
+            FrameItem::Tag(Tag::Start(content, _)) if content.is::<EquationElem>() => {
+                let location = content
+                    .location()
+                    .expect("frame equation start tags must be located");
+                if equation_is_complex(location) {
+                    return None;
+                }
+                active_equations.push(location);
+            }
             FrameItem::Tag(Tag::End(location, ..)) if *location == paragraph_location => {
                 return None;
+            }
+            FrameItem::Tag(Tag::End(location, ..)) => {
+                if let Some(index) = active_equations
+                    .iter()
+                    .rposition(|candidate| candidate == location)
+                {
+                    active_equations.truncate(index);
+                }
             }
             FrameItem::Tag(_) => {}
             FrameItem::Link(..) => {}
@@ -711,7 +824,7 @@ fn text_font_size(element: &PresentationEditableElement) -> Option<f64> {
     }
 }
 
-fn valid_horizontal_bounds(x: f64, width: f64, page_size: Size) -> bool {
+pub(super) fn valid_horizontal_bounds(x: f64, width: f64, page_size: Size) -> bool {
     x.is_finite()
         && width.is_finite()
         && width > 0.0
@@ -726,6 +839,7 @@ pub(super) fn editable_text_element(
     clipped: bool,
     page_size: Size,
     editable_math: bool,
+    inside_equation: bool,
 ) -> Result<PresentationEditableElement, FallbackReason> {
     if clipped {
         return Err(FallbackReason::Clipped);
@@ -752,7 +866,7 @@ pub(super) fn editable_text_element(
     }
     let info = text.font.font().info();
     let is_math = info.flags.contains(FontFlags::MATH);
-    if is_math && !editable_math {
+    if is_math && inside_equation && !editable_math {
         return Err(FallbackReason::MathFont);
     }
     if info.variant.stretch != FontStretch::NORMAL {
@@ -778,7 +892,7 @@ pub(super) fn editable_text_element(
         width,
         height,
         text: text.text.to_string(),
-        font_family: if is_math {
+        font_family: if is_math && editable_math {
             "Cambria Math".into()
         } else {
             info.family.clone()

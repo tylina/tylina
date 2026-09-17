@@ -115,6 +115,42 @@ describe.sequential('real compiler to portable editable PPTX acceptance', () => 
     expect(result.slideXml.match(/Editable Typst image/gu)).toHaveLength(2)
   }, 120_000)
 
+  test('keeps a complex equation atomic when any part requires vector fallback', async () => {
+    const result = await compileSource('interleaved-inline-math', [
+      '#set page(width: 240pt, height: 135pt, margin: 12pt)',
+      'Complexity: $O(log n)$ time.'
+    ].join('\n'))
+
+    assertValidDeck(result.model, result.files)
+    const equationText = editableText(result.model)
+      .filter((element) => element.textBox?.paragraphId.startsWith('equation-'))
+    expect(equationText).toHaveLength(0)
+    expect(result.model.pages[0]!.vectorGroups).toHaveLength(1)
+    expect(result.model.fallbackTextCount).toBeGreaterThan(0)
+    expect(result.slideXml).toContain('Typst math')
+    expect(textObjectContents(result.slideXml).some((text) => text.includes('log'))).toBe(false)
+  }, 120_000)
+
+  test('writes one text object for source-owned runs split only by font fallback', async () => {
+    const result = await compileSource('font-fallback-title', [
+      '#set page(width: 360pt, height: 200pt, margin: 20pt)',
+      '#set text(font: ("New Computer Modern", "DejaVu Sans Mono"), size: 18pt)',
+      '#let card(title) = block[#text(weight: "bold", title)]',
+      '#card([Sakura Blossom / ກ])'
+    ].join('\n'))
+
+    assertValidDeck(result.model, result.files)
+    const titleRuns = editableText(result.model)
+      .filter((element) => element.text.includes('Sakura') || element.text.includes('ກ'))
+    const textBoxIds = new Set(titleRuns.map((element) => element.textBox?.id))
+    const titleObjects = textObjectContents(result.slideXml)
+      .filter((text) => text.includes('Sakura'))
+
+    expect(titleRuns.length).toBeGreaterThanOrEqual(2)
+    expect(textBoxIds.size).toBe(1)
+    expect(titleObjects).toEqual(['Sakura Blossom / ກ'])
+  }, 120_000)
+
   test('exports the complex Touying corpus through the same browser-portable writer', async () => {
     const result = await compileFixture(
       'touying-complex',
@@ -242,6 +278,10 @@ describe.sequential('real compiler to portable editable PPTX acceptance', () => 
 
 async function compileFixture(fixtureName: string, relativePath: string) {
   const source = await readFile(resolve(repoRootPath, relativePath), 'utf8')
+  return compileSource(fixtureName, source)
+}
+
+async function compileSource(fixtureName: string, source: string) {
   const rootPath = `/presentation-acceptance/${fixtureName}`
   const mainFilePath = `${rootPath}/main.typ`
   const workspace = createWorkspaceState({

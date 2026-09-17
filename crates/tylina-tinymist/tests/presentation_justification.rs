@@ -68,6 +68,99 @@ without turning every word into a separate object.
 }
 
 #[test]
+fn treats_math_capable_fonts_as_ordinary_text_outside_equations() {
+    let model = presentation_model(
+        r#"
+#set page(width: 360pt, height: 200pt, margin: 20pt)
+#set text(font: "New Computer Modern", size: 12pt)
+This ordinary paragraph uses a font with an OpenType MATH table, but it is not an equation.
+"#,
+    );
+    let text = text_elements(&model, 0);
+
+    assert_eq!(text.len(), 1, "{model}");
+    assert_eq!(text[0]["textBox"]["reflow"], json!(true), "{model}");
+    assert_eq!(
+        text[0]["fontFamily"],
+        json!("New Computer Modern"),
+        "{model}"
+    );
+    assert_eq!(model["fallbackTextCount"], json!(0), "{model}");
+}
+
+#[test]
+fn keeps_wrapped_mixed_style_math_capable_prose_in_one_compiler_paragraph() {
+    let model = presentation_model(
+        r##"
+#set page(width: 360pt, height: 200pt, margin: 20pt)
+#set text(font: "New Computer Modern", size: 20pt, fill: rgb("#3e2723"))
+This is the #text(fill: rgb("#c62828"), weight: "bold")[Cherry] theme — a Touying
+presentation theme inspired by Japanese cherry blossoms.
+"##,
+    );
+    let text = text_elements(&model, 0);
+    let paragraph_ids = text
+        .iter()
+        .filter_map(|element| element["textBox"]["paragraphId"].as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+    let line_indexes = text
+        .iter()
+        .filter_map(|element| element["textBox"]["lineIndex"].as_u64())
+        .collect::<std::collections::BTreeSet<_>>();
+    let contents = text
+        .iter()
+        .filter_map(|element| element["text"].as_str())
+        .collect::<String>();
+
+    assert_eq!(model["fallbackTextCount"], json!(0), "{model}");
+    assert_eq!(paragraph_ids.len(), 1, "{model}");
+    assert!(line_indexes.len() >= 2, "{model}");
+    assert_eq!(
+        contents,
+        "This is the Cherry theme — a Touying presentation theme inspired by Japanese cherry blossoms."
+    );
+    assert!(text.iter().any(|element| {
+        element["text"] == "Cherry" && element["bold"] == true && element["color"] == "#c62828"
+    }));
+}
+
+#[test]
+fn groups_source_owned_font_fallback_runs_without_a_paragraph_tag() {
+    let model = presentation_model(
+        r#"
+#set page(width: 360pt, height: 200pt, margin: 20pt)
+#set text(font: ("New Computer Modern", "DejaVu Sans Mono"), size: 18pt)
+#let card(title) = block[#text(weight: "bold", title)]
+#card([Sakura Blossom / ກ])
+"#,
+    );
+    let title = text_elements(&model, 0)
+        .into_iter()
+        .filter(|element| {
+            element["text"]
+                .as_str()
+                .is_some_and(|text| text.contains("Sakura") || text.contains('ກ'))
+        })
+        .collect::<Vec<_>>();
+    let text_box_ids = title
+        .iter()
+        .filter_map(|element| element["textBox"]["id"].as_str())
+        .collect::<std::collections::BTreeSet<_>>();
+
+    assert!(
+        title.len() >= 2,
+        "the fixture must exercise font fallback: {model}"
+    );
+    assert_eq!(text_box_ids.len(), 1, "{model}");
+    assert!(
+        text_box_ids
+            .first()
+            .is_some_and(|id| id.starts_with("source-text-")),
+        "the shared source Markup node must own the text box: {model}"
+    );
+}
+
+#[test]
 fn keeps_complex_styled_paragraphs_line_owned_without_word_fragmentation() {
     let model = presentation_model(
         r#"
