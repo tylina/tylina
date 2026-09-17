@@ -5,7 +5,7 @@ import { RepositoryReader } from '@tylina/repository'
 import { BrowserStorageError } from './storage/open-database'
 import { createBrowserGit } from './git'
 import { createBrowserAgent } from './agent'
-import { createBrowserCoreSkillCollection } from './agent/core-skill-collection'
+import { createBrowserSkillResourceReader } from '@tylina/agent-tools/skill-assets'
 import { createManagedSkillService } from '@tylina/agent-tools/managed-skills'
 import type { EditorHost } from '@tylina/editor-host'
 import { createDocumentIntelligenceHost } from '@tylina/editor-host/document-intelligence-client'
@@ -51,8 +51,6 @@ export interface BrowserHostOptions {
   resolveDirectory?: (rootPath: string, path: string, signal?: AbortSignal, refresh?: boolean) => Promise<void>
   helpAssets?: readonly HelpDocumentAsset[]
   storageName?: string
-  applicationVersion?: string
-  coreSkillUpdates?: boolean
   database?: BrowserWorkspaceDatabase
   runtime?: {
     compiler: TinymistClient
@@ -73,20 +71,11 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const reportPersistenceError = (error: Error) => options.onError
     ? options.onError(error, 'workspace-persistence') : console.error(error)
   const lifecycle = createBrowserLifecycle(reportPersistenceError)
-  const skills = await createBrowserCoreSkillCollection({
-    baseUrl: new URL('.', document.baseURI),
-    storageName,
-    tylinaVersion: options.applicationVersion ?? '0.0.0',
-    persistent: options.database === undefined && options.applicationVersion !== undefined &&
-      options.coreSkillUpdates === true
-  })
+  const skills = createBrowserSkillResourceReader(new URL('.', document.baseURI))
   const managedSkillStorage = options.database
     ? createMemoryManagedSkillStorage()
     : createBrowserManagedSkillStorage(`${storageName}-managed-skills`)
   const managedSkills = createManagedSkillService({ storage: managedSkillStorage })
-  const skillUpdateTimer = options.coreSkillUpdates === true
-    ? setTimeout(() => { void skills.checkForUpdate() }, 3_000)
-    : null
   const store = new BrowserWorkspaceStore(database, storageName, lifecycle.acceptSaved)
   let initialSession: Awaited<ReturnType<typeof store.loadSession>>
   try { initialSession = await store.loadSession() }
@@ -209,7 +198,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
       const name = entry?.label ?? createWorkspacePathBasename(snapshot.mainFilePath ?? snapshot.rootPath)
       surface.download(`${name}.zip`, await packWorkspace(await materialize(snapshot), fileLifetime.signal), 'application/zip')
     },
-    dispose() { if (skillUpdateTimer) clearTimeout(skillUpdateTimer); fileLifetime.abort(); engineOperations.dispose(); remoteFiles.dispose(); help?.dispose(); agent.dispose(); skills.dispose(); managedSkills.dispose(); managedSkillStorage.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
+    dispose() { fileLifetime.abort(); engineOperations.dispose(); remoteFiles.dispose(); help?.dispose(); agent.dispose(); skills.dispose(); managedSkills.dispose(); managedSkillStorage.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
   }
 }
 

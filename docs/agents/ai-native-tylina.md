@@ -302,8 +302,10 @@ latest release index 为每个兼容性下限保留最新集合，
 再一次性安装完整集合；
 这里的 SHA-256 只核对固定下载内容，不表达签名、来源信任或用户授权，
 也不暴露给 Agent。
-Web 在一个 IndexedDB 事务中写入资源和 active pointer；Native 先写 staging 目录，
-再以 rename 和原子 pointer 激活。运行中的宿主和会话始终固定启动时的集合，
+Electron、Node SDK 和 DSH 先写 staging 目录，再以 rename 和原子 pointer 激活。
+Web 直接使用当前部署打包的集合；
+更新 Web 部署即可更新 Skills，不在浏览器中轮询外部归档。
+运行中的宿主和会话始终固定启动时的集合，
 后台下载只供下次宿主启动使用；
 校验、安装或读取失败时回退应用内置集合，不能拼接两个版本。
 `skill.list`、`skill.read` 和 core instructions 必须来自同一个 active snapshot；

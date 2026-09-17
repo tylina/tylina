@@ -6,7 +6,6 @@ import { mountWorkspaceRouter } from './workspace-router'
 import helpAssets from 'virtual:tylina-help'
 import './web.css'
 import { mountStartupRecovery, prepareStartupLocale } from './startup'
-import manifest from '../package.json'
 
 const root = document.getElementById('root')!
 const notice = document.getElementById('web-notice')!
@@ -45,8 +44,6 @@ async function openEditor() {
     })
     const browser = await createBrowserHost({
       ...options,
-      applicationVersion: manifest.version,
-      coreSkillUpdates: import.meta.env.PROD,
       helpAssets,
       onError: showError
     })
