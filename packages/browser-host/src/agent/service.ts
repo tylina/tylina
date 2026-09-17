@@ -85,7 +85,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
     const details = online ? await http.catalog(online, AbortSignal.any([lifetime.signal, online.signal])) : undefined
     const models = details?.map((item) => item.id) ?? cached ?? [data.model]
     if (online) data.modelCatalog = { baseUrl: online.baseUrl, models, details }
-    if (!models.includes(data.model)) {
+    if (!models.includes(data.model) && data.harness !== 'pi') {
       if (!connection || !models.includes(connection.model)) throw new Error('The saved model is not available from this API. Choose an available model for this connection in Settings.')
       data.model = connection.model
     }
@@ -201,7 +201,7 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       const discoverModels = async () => {
         const details = await http.catalog(connection, signal), models = details.map((item) => item.id)
         session.data.modelCatalog = { baseUrl: connection.baseUrl, models, details }
-        if (!models.includes(session.data.model)) {
+        if (!models.includes(session.data.model) && session.data.harness !== 'pi') {
           if (!models.includes(connection.model)) throw new Error('The saved model is unavailable. Select an available model in Settings.')
           session.data.model = connection.model
         }

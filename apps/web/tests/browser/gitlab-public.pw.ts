@@ -11,7 +11,7 @@ for (const load of ['dependencies', 'all']) test(`a real anonymous GitLab projec
   url.searchParams.set('provider', 'gitlab'); url.searchParams.set('ref', '631b28f7ad573b177e419dc6749484cb8cad5fd8'); url.searchParams.set('main', 'tests/test-simple.typ')
   await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
   await page.goto(url.href)
-  await expect.poll(() => savedMain(page), { timeout: 120_000 }).toContain('#import "../../../desktop/tests/lib.typ": tasks')
+  await expect.poll(() => savedMain(page), { timeout: 120_000 }).toContain('#import "../lib.typ": tasks')
   await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 60_000 })
   await append(page, '\nEdited in Tylina from GitLab.')
   await page.reload()
