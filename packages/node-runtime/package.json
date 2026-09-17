@@ -11,13 +11,17 @@
     "./workspace": "./src/workspace/index.ts",
     "./git": "./src/git/index.ts",
     "./executables": "./src/executables.ts",
-    "./repository-clone": "./src/git/repository-clone.ts"
+    "./repository-clone": "./src/git/repository-clone.ts",
+    "./core-skill-runtime": "./src/core-skill-runtime.ts",
+    "./core-skill-selection": "./src/core-skill-selection.ts",
+    "./core-skill-update": "./src/core-skill-update.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run tests"
   },
   "dependencies": {
+    "@tylina/agent-tools": "workspace:*",
     "@tylina/editor-host": "workspace:*",
     "@tylina/document-intelligence": "workspace:*",
     "@tylina/embed": "workspace:*",
@@ -25,6 +29,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.1.0",
+    "fflate": "0.8.3",
     "typescript": "^6.0.3",
     "vitest": "4.1.9"
   }

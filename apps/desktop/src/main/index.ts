@@ -3,7 +3,7 @@ import { WORKSPACE_LINK_CHANNELS } from '@tylina/editor-host/workspace-links'
 import { createDesktopEngineOperations } from './engine-operations'
 import { registerEditorTypographySettings } from './editor-typography'
 import { registerEditorSettingsIpc } from './editor-settings-ipc'
-import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, shell } from 'electron'
+import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, net, shell } from 'electron'
 import { join } from 'node:path'
 
 import desktopPackage from '../../package.json'
@@ -172,6 +172,8 @@ import { PRESENTER_CHANNELS } from '@tylina/editor-host/presenter'
 import { createApplicationUpdateRuntime } from './application-update/runtime'
 import { createHelpDocumentActions } from './help-documents/actions'
 import { HELP_DOCUMENT_CHANNELS } from '@tylina/editor-host/help-documents'
+import { createCoreSkillCollectionUpdateRuntime } from './core-skill-update/runtime'
+import { createNodeCoreSkillCollectionRuntime } from '@tylina/node-runtime/core-skill-runtime'
 
 const isDev = !app.isPackaged
 const userDataOverride = process.env.TYLINA_USER_DATA_DIR?.trim()
@@ -187,11 +189,26 @@ const workspacePersistencePaths = createWorkspacePersistencePaths(
     overridePath: process.env.TYLINA_USER_DATA_DIR
   })
 )
-const builtInSkillsRootPath = resolveBuiltInSkillsRootPath({
+const packagedSkillsRootPath = resolveBuiltInSkillsRootPath({
   isPackaged: app.isPackaged,
   appPath: app.getAppPath(),
   resourcesPath: process.resourcesPath
 })
+const skillUpdateManifestOverride = isDev
+  ? process.env.TYLINA_SKILL_UPDATE_MANIFEST_URL?.trim()
+  : undefined
+const coreSkillCollectionManager = createNodeCoreSkillCollectionRuntime({
+  packagedSkillsRootPath,
+  collectionsDirPath: workspacePersistencePaths.coreSkillCollectionsDirPath,
+  tylinaVersion: desktopPackage.version,
+  enabled: !isDev || Boolean(skillUpdateManifestOverride),
+  request: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+  ...(skillUpdateManifestOverride
+    ? { manifestUrl: skillUpdateManifestOverride }
+    : {})
+})
+const coreSkillCollection = coreSkillCollectionManager.selection
+const builtInSkillsRootPath = coreSkillCollection.skillsRootPath
 const hostPathActions = createHostPathActions({
   platform: process.platform,
   revealPath: (path) => shell.showItemInFolder(path),
@@ -220,6 +237,9 @@ const applicationUpdateRuntime = createApplicationUpdateRuntime({
   ...(updateManifestOverride
     ? { manifestUrl: updateManifestOverride }
     : {})
+})
+const coreSkillCollectionUpdateRuntime = createCoreSkillCollectionUpdateRuntime({
+  checkForUpdate: coreSkillCollectionManager.checkForUpdate
 })
 const workspaceHistoryService = createWorkspaceHistoryService({
   historyDirPath: workspacePersistencePaths.historyDirPath
@@ -623,6 +643,7 @@ function createWindow(): void {
   })
   editorWindow = window
   applicationUpdateRuntime.attachWindow(window)
+  coreSkillCollectionUpdateRuntime.attachWindow(window)
   applicationWindowLifecycle.attachWindow(window)
   window.once('closed', () => {
     if (editorWindow !== window) return
@@ -651,6 +672,8 @@ app.on('window-all-closed', () => {
 
 app.on('will-quit', () => {
   applicationUpdateRuntime.dispose()
+  coreSkillCollectionUpdateRuntime.dispose()
+  coreSkillCollectionManager.dispose()
   workspacePersistenceService.dispose()
   workspaceTerminalService.dispose()
   presenterService.dispose()

@@ -26,13 +26,15 @@ describe('workspace Agent prompt starters', () => {
       'improve-writing',
       'quick-slides',
       'write-cv',
-      'create-poster'
+      'create-poster',
+      'engrave-music'
     ])
     expect(container.textContent).toContain('Summarize content')
     expect(container.textContent).toContain('Improve writing')
     expect(container.textContent).toContain('Create slides quickly')
     expect(container.textContent).toContain('Write a resume')
     expect(container.textContent).toContain('Create a poster')
+    expect(container.textContent).toContain('Engrave music notation')
     expect(container.querySelector('.workspaceAgentWelcome > p')).toBeNull()
 
     act(() => container.querySelector<HTMLButtonElement>(

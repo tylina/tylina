@@ -3,12 +3,18 @@ import { lstat, readdir, readFile } from 'node:fs/promises'
 import { extname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
+import { parseCoreSkillCollectionCatalog } from '@tylina/agent-tools/core-skill-catalog'
 import { MAX_MCP_SKILL_RESOURCE_BYTES, skillResourceMediaType, type SkillResourceManifest } from '@tylina/agent-tools/skills'
 
 /** Publish only the existing MCP text-resource surface; binaries and helpers keep their own runtime. */
 export async function buildSkillAssets() {
   const root = fileURLToPath(new URL('../../../integrations/tylina-skill/skills/', import.meta.url))
-  const assets = new Map<string, Uint8Array<ArrayBuffer>>(), manifest: SkillResourceManifest = { version: 1, resources: [] }
+  const catalog = parseCoreSkillCollectionCatalog(await readFile(join(root, 'catalog.json')))
+  const assets = new Map<string, Uint8Array<ArrayBuffer>>(), manifest: SkillResourceManifest = {
+    version: 1,
+    collection: catalog.descriptor,
+    resources: []
+  }
   const directories = [root]
   while (directories.length) {
     const directory = directories.pop()!

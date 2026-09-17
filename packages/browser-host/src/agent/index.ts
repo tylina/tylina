@@ -2,6 +2,7 @@ import type { WorkspaceAgentApi, WorkspaceAgentEvent } from '@tylina/editor-host
 import type { DocumentToolControlApi, TylinaMcpRendererRequest, TylinaMcpRendererResult } from '@tylina/editor-host/tylina-mcp-control'
 import type { TylinaMcpIntelligence } from '@tylina/agent-tools/ports'
 import type { ReadTylinaMcpSkillResource } from '@tylina/agent-tools/skills'
+import type { CoreSkillResourceEntry } from '@tylina/agent-tools/core-skill-collection'
 import type { BrowserWorkspaceStore } from '../workspace/store'
 import type { createBrowserLifecycle } from '../lifecycle'
 import { createEvent } from '../events'
@@ -17,6 +18,7 @@ export interface BrowserAgentOptions {
   lifecycle: ReturnType<typeof createBrowserLifecycle>
   intelligence: TylinaMcpIntelligence
   readSkillResource: ReadTylinaMcpSkillResource
+  listSkillResources(): Promise<CoreSkillResourceEntry[]>
   managedSkills: ManagedSkillService
   templates: BrowserAgentTemplates
   packages: ReturnType<typeof createBrowserAgentPackages>

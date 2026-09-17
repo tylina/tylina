@@ -427,13 +427,15 @@ Split 与明确的源码导航交给 VS Code，临时 Lens 和工具草稿保留
 只发布压缩后的 JS、公开 API 类型声明、WASM、资源和平台二进制；
 发布检查拒绝原始 TS/Rust、source map、私有 metadata 和超出允许列表的文件。
 DSH 保持独立 pnpm workspace 和发布流程，但跟随核心的统一发行版本。
-Electron、Web/WASM、SDK、字体资源、Native 与 DSH 使用同一版本号，
+Electron、Web/WASM、SDK、Native、DSH 与 VS Code 使用同一版本号，
 主次版本对齐 Typst/Tinymist，patch 对应完整跨平台 CI 验收后的正式发布。
 首个正式版本是 `0.15.0`；之后本地更新使用下一正式 patch 的 `alpha.N`，
 因此 `0.15.0` 之后从 `0.15.1-alpha.1` 开始。
 根 `package.json` 是核心版本源；集成依赖仍锁定真实发布产物，新产物发布后再更新依赖和锁文件。
 字体拆为带上游许可证的有界 npm 资源包；两种插件通过共享资源目录提供同一组惰性字体 URL，
 不在插件产物内重复复制编辑器、字体或 Skills。npm 安装包含完整资源，浏览器仍按需加载。
+字体分片按内容独立版本化；字体 bytes、许可证、catalog 与分片边界未变化时，
+核心新版本继续精确依赖已有字体版本，不重新发布相同的大体积资源。
 WASM bundle 使用浏览器 Worker；native bundle 按 OS 和架构解析可选的 Tinymist binary 包，
 通过宿主注入的同源 endpoint 连接共用 Node 运行时。
 平台依赖使用固定版本的 npm 包，锁文件记录内容完整性；
@@ -708,7 +710,27 @@ Skill resource reader 分别受 packaged Skills root 与 managed Skill owner 限
 不能借 portable path 读取 workspace、package cache 或其它宿主文件。
 `packages/agent-tools` 共用资源路径、文本类型、UTF-8 与 128 KiB 上限。
 Electron adapter 负责可信目录和文件系统读取；Web 构建从同一目录发布内容寻址的文本资源。
-浏览器按需获取 manifest 和指定资源，校验长度与 hash，并限制内存缓存；打开文档不预载 Skills。
+浏览器按需获取 manifest 和指定资源，校验长度与 hash，并限制内存缓存；
+打开文档不预载 Skills。
+官方核心 Skills 集合与用户／workspace Skill 安装状态分开。
+其唯一内容 owner 是 `integrations/tylina-skill/skills`；现有 `catalog.json` 的 collection descriptor
+保存集合版本和 `minimumTylinaVersion`，单个 Skill 仍只要求标准 `SKILL.md`。
+集合版本沿用 Tylina 的 semver 系列，开发快照可以使用 `alpha`，便于识别对应产品代际；
+它仍有独立发布节奏，不要求与宿主当前版本完全相等；
+兼容性只由 `minimumTylinaVersion` 判定。
+内容更新只推进集合版本；
+宿主命令、工具 schema 或资源读取契约变化才推进最低 Tylina 版本。
+每个 GitHub release 包含一个完整 ZIP；latest release index 为每个兼容性下限保留最新集合，
+旧宿主从中选择高于当前集合的最高兼容版本，而不是盲目使用 latest ZIP。
+宿主在完整下载后核对 manifest 声明的精确字节数和 SHA-256，
+再验证解压预算、catalog、依赖和入口。
+该 hash 只验证固定归档 bytes，不是签名、信任或 Agent 参数。
+Web 用一个 IndexedDB 事务写入整组资源和 active pointer；Native 写入 staging 目录后，
+通过 rename 与原子 pointer 激活。进程启动时只选择一次 active root；
+后台更新由下次进程采用，
+因此 core instructions、动态 `skill.list` 和资源读取不会在会话中混用版本；
+凡从该 root 读取的共享模板也必须保持同一 snapshot。
+无效、残缺、不兼容或不可读取的更新都回退 packaged root；宿主始终保留该只读 fallback。
 已安装 Skill 的 descriptor 与 ZIP 内容分开持久化；启停和信任变更只更新 descriptor，
 不会重新解包或重写 archive。读取资源时才加载对应 revision，并共享同一在途读取；
 异步加载后必须重新读取 descriptor；

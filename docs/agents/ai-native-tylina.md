@@ -271,10 +271,12 @@ Skills 可以从以下入口使用：
 Agent 可以根据当前文档推荐 Skill，
 但不能在用户不知情时自动执行修改。
 
-团队共享、在线来源、签名分发和复杂 Skill dependencies 属于后续能力。
+用户／workspace Skill 的团队共享、在线来源、签名分发和复杂 dependencies 属于后续能力；
+内置核心集合的官方更新使用下述独立边界，不改变用户安装 Skill 的信任语义。
 内置 Skills 与本地安装的用户／workspace Skills 共用按需发现和资源读取边界。
 可复用领域能力是 `integrations/tylina-skill/skills` 下的真实 Skill 包；
-顶层包统一命名为 `typst-<domain>`，并包含 `SKILL.md` 与 `agents/openai.yaml`。
+顶层包统一命名为 `typst-<domain>`，必须包含标准 `SKILL.md`；
+需要展示信息时可包含标准 `agents/openai.yaml`。
 内置 MCP server 在 session 初始化时加载一次唯一的 `typst-authoring` core，
 即使用户没有显式选择 Skill，Agent 也必须遵守 canonical source、真实验证与
 content/str 类型边界。普通 prompt 不能重复嵌入完整 core 或其他 Skill 正文。
@@ -285,6 +287,27 @@ Agent 首次需要该领域时，通过 `skill.list` 发现资源，
 TypeScript 只保留可序列化 id、target、兼容别名和 UI presentation，
 不能再保存第二份任务正文或依赖表。旧入口名只允许在输入归一化边界存在，
 不能继续出现在 catalog、资源目录或新持久化状态中。
+
+`integrations/tylina-skill/skills` 是内置核心集合的唯一内容 owner。
+集合版本和 `minimumTylinaVersion` 位于现有 `catalog.json` 的 collection descriptor；
+集合版本沿用 Tylina 的 semver 系列，开发快照可以使用 `alpha`，但保持独立发布节奏；
+宿主是否兼容只由 `minimumTylinaVersion` 判定，不要求两个版本号完全相等。
+单个 Skill 不增加 Tylina 私有 manifest。
+内容更新只推进集合版本；只有新增宿主命令、改变工具 schema 或资源读取契约时，
+才提高最低 Tylina 版本。
+每个 release 发布整组 Skills 和共享资源；
+latest release index 为每个兼容性下限保留最新集合，
+宿主选择高于当前集合且与自身版本兼容的最高版本。
+下载完成后先验证 release 中声明的精确字节数、SHA-256、归档预算、catalog 和所有标准入口，
+再一次性安装完整集合；
+这里的 SHA-256 只核对固定下载内容，不表达签名、来源信任或用户授权，
+也不暴露给 Agent。
+Web 在一个 IndexedDB 事务中写入资源和 active pointer；Native 先写 staging 目录，
+再以 rename 和原子 pointer 激活。运行中的宿主和会话始终固定启动时的集合，
+后台下载只供下次宿主启动使用；
+校验、安装或读取失败时回退应用内置集合，不能拼接两个版本。
+`skill.list`、`skill.read` 和 core instructions 必须来自同一个 active snapshot；
+集合内的共享模板仍属于该 snapshot，不能从另一版本的静态副本补齐。
 
 用户与 workspace 两级 Skills 管理当前接受本地 ZIP；安装状态属于应用资料，
 不进入 canonical workspace、Git、workspace ZIP 或文档 History。

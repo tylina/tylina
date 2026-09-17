@@ -6,6 +6,7 @@ import { mountWorkspaceRouter } from './workspace-router'
 import helpAssets from 'virtual:tylina-help'
 import './web.css'
 import { mountStartupRecovery, prepareStartupLocale } from './startup'
+import manifest from '../package.json'
 
 const root = document.getElementById('root')!
 const notice = document.getElementById('web-notice')!
@@ -42,7 +43,13 @@ async function openEditor() {
     if (options.runtime) owned.push(() => {
       options.runtime!.compiler.dispose(); options.runtime!.sourceCommands.dispose(); options.runtime!.languageService.dispose()
     })
-    const browser = await createBrowserHost({ ...options, helpAssets, onError: showError })
+    const browser = await createBrowserHost({
+      ...options,
+      applicationVersion: manifest.version,
+      coreSkillUpdates: import.meta.env.PROD,
+      helpAssets,
+      onError: showError
+    })
     // A successful host owns these runtimes from now on.
     if (options.runtime) owned.pop()
     owned.push(() => browser.dispose())

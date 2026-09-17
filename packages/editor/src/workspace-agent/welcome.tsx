@@ -30,6 +30,9 @@ const PROMPT_STARTERS: PromptStarter[] = [{
 }, {
   id: 'create-poster',
   skillId: 'create-poster'
+}, {
+  id: 'engrave-music',
+  skillId: 'engrave-music'
 }]
 
 export function WorkspaceAgentWelcome({

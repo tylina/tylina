@@ -2,13 +2,16 @@ import { cp, mkdir, readFile, writeFile, rm, readdir, stat, rename } from 'node:
 import { join, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+export const FONT_ASSET_VERSION = '0.15.0'
+
 export async function packageWebResources() {
   const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, 'release/npm')
   const { version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
-  const fontVersion = version
   const metadata = { version, type: 'module', license: 'UNLICENSED',
     publishConfig: { access: 'public', tag: version.includes('-alpha.') ? 'alpha' : 'latest' },
     homepage: 'https://tylina.github.io/', bugs: { url: 'https://github.com/tylina/tylina-issues/issues' } }
+  const fontMetadata = { ...metadata, version: FONT_ASSET_VERSION,
+    publishConfig: { access: 'public', tag: FONT_ASSET_VERSION.includes('-alpha.') ? 'alpha' : 'latest' } }
   for (const name of await readdir(output)) if (name.startsWith('font-assets-')) await rm(join(output, name), { recursive: true, force: true })
   const web = join(output, 'web-assets')
   await rm(web, { recursive: true, force: true }); await mkdir(join(web, 'licenses'), { recursive: true })
@@ -33,7 +36,7 @@ export async function packageWebResources() {
     for (const notice of notices) await cp(join(web, 'web/assets', notice), join(directory, 'licenses', notice))
     await writeFile(join(directory, 'licenses/README.md'), '# Font licenses\n\nFonts retain their upstream licenses. IBM Plex, Noto CJK, Inter, Fira Code and STIX Two use SIL OFL 1.1; Typst assets include the Apache 2.0 license and upstream NOTICE. See the included LICENSE and NOTICE files.\n')
     for (const file of files) await rename(join(web, 'web/assets', file), join(directory, 'web/assets', file))
-    await writeFile(join(directory, 'package.json'), JSON.stringify({ ...metadata, version: fontVersion, name,
+    await writeFile(join(directory, 'package.json'), JSON.stringify({ ...fontMetadata, name,
       license: 'SEE LICENSE IN licenses/README.md',
       description: 'Licensed Tylina fonts for on-demand browser loading', exports: { './package.json': './package.json' },
       files: ['web', 'licenses'] }, null, 2) + '\n')
@@ -44,7 +47,7 @@ export async function packageWebResources() {
     description: 'Compiled Tylina Web editor, WASM, templates and authoring Skills',
     exports: { '.': { types: './resources.d.ts', import: './resources.js' }, './package.json': './package.json' },
     files: ['web', 'skills', 'licenses', 'resources.js', 'resources.d.ts'],
-    dependencies: Object.fromEntries(packages.map((name) => [name, fontVersion])) }, null, 2) + '\n')
+    dependencies: Object.fromEntries(packages.map((name) => [name, FONT_ASSET_VERSION])) }, null, 2) + '\n')
   await writeFile(join(web, 'README.md'), '# Tylina Web resources\n\nPrebuilt editor, WebAssembly runtime, templates and Skills. `webAssetRoots` lists read-only static resource directories, including separately packaged fonts. `skillsRoot` locates authoring Skills. Core sources and source maps are excluded. Browser font URLs are unchanged and remain lazy-loaded.\n')
   console.log(`Split fonts across ${groups.length} bounded packages`)
 }

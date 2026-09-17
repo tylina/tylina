@@ -558,6 +558,7 @@ session-scoped MCP endpoint; new connections never silently switch an old client
 | `tylina-sdk/client` | Browser embedding, command client, filesystem types and WebSocket runtime |
 | `tylina-sdk/node` | Native processes, versioned Node workspace storage and script runtime |
 | `tylina-sdk/tools` | Shared command gateway, operation definitions and Skill contracts |
+| `tylina-sdk/core-skills` | Atomic compatible core Skill collection updates for Node hosts |
 | `tylina-sdk/commands` | Connect scripts to an authenticated live-editor MCP endpoint |
 | `tylina-sdk/local` | Open a standalone disk workspace for headless native document commands |
 | `tylina-sdk/protocol` | Runtime protocol and binary encoding helpers |

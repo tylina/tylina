@@ -7,6 +7,7 @@
     "./client": "./src/entries/client.ts",
     "./node": "./src/entries/node.ts",
     "./tools": "./src/entries/tools.ts",
+    "./core-skills": "./src/entries/core-skills.ts",
     "./protocol": "./src/entries/protocol.ts",
     "./commands": "./src/entries/commands.ts",
     "./local": "./src/entries/local.ts",

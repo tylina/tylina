@@ -1,4 +1,9 @@
 import { sha256 } from './crypto'
+import {
+  listCoreSkillResources,
+  parseCoreSkillCollectionDescriptor,
+  type CoreSkillCollectionDescriptor
+} from './core-skill-collection'
 import { createSkillResourceReader, MAX_MCP_SKILL_RESOURCE_BYTES, skillResourceMediaType, type SkillResourceManifest, type SkillResourceAsset } from './skills'
 
 /** Content-addressed text is fetched only when an Agent asks for that exact resource. */
@@ -8,7 +13,10 @@ export function createBrowserSkillResourceReader(base: URL, options: {
   const request = options.fetch ?? ((...args) => fetch(...args))
   const lifetime = new AbortController(), signal = options.signal ? AbortSignal.any([options.signal, lifetime.signal]) : lifetime.signal
   const manifestUrl = new URL('agent-skills/manifest.json', base), objectsUrl = new URL('agent-skills/objects/', base)
-  let manifest: Promise<Map<string, SkillResourceAsset>> | null = null
+  let manifest: Promise<{
+    collection: CoreSkillCollectionDescriptor
+    resources: Map<string, SkillResourceAsset>
+  }> | null = null
   const cache = new Map<string, Uint8Array<ArrayBuffer>>()
   const load = async (url: URL, limit: number, fresh = false) => {
     const response = await request(url, { credentials: 'same-origin', redirect: 'error', cache: fresh ? 'no-cache' : 'default',
@@ -33,7 +41,9 @@ export function createBrowserSkillResourceReader(base: URL, options: {
   const assets = () => manifest ??= (async () => {
     const bytes = await load(manifestUrl, 2 * 1024 * 1024, true)
     const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as SkillResourceManifest
-    if (value.version !== 1 || !Array.isArray(value.resources) || value.resources.length > 20_000) throw new Error('Invalid Skill resource manifest')
+    if (value.version !== 1 || !Array.isArray(value.resources) ||
+      value.resources.length > 20_000) throw new Error('Invalid Skill resource manifest')
+    const collection = parseCoreSkillCollectionDescriptor(value.collection)
     const result = new Map<string, SkillResourceAsset>()
     for (const entry of value.resources) {
       const url = new URL(entry.asset, base)
@@ -42,11 +52,11 @@ export function createBrowserSkillResourceReader(base: URL, options: {
         !url.pathname.startsWith(objectsUrl.pathname) || url.username || url.password || url.search || url.hash) throw new Error('Invalid Skill resource entry')
       result.set(entry.path, entry)
     }
-    return result
+    return { collection, resources: result }
   })().catch((error) => { manifest = null; throw error })
   const read = createSkillResourceReader({ async read(path) {
     signal.throwIfAborted()
-    const entry = (await assets()).get(path)
+    const entry = (await assets()).resources.get(path)
     if (!entry) throw new Error('Skill resource is unavailable')
     const cached = cache.get(entry.sha256)
     if (cached) { cache.delete(entry.sha256); cache.set(entry.sha256, cached); return cached }
@@ -56,5 +66,10 @@ export function createBrowserSkillResourceReader(base: URL, options: {
     while (cache.size > 64) cache.delete(cache.keys().next().value!)
     return bytes
   } })
-  return { read, dispose() { lifetime.abort(); cache.clear(); manifest = null } }
+  return {
+    read,
+    list: () => listCoreSkillResources(read),
+    describe: async () => (await assets()).collection,
+    dispose() { lifetime.abort(); cache.clear(); manifest = null }
+  }
 }

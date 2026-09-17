@@ -47,22 +47,27 @@ test('precise edits validate the complete original snapshot before one canonical
 
 test('Skill discovery is a command and reads no Skill bodies', async () => {
   const call = vi.fn()
+  const listBundledSkills = vi.fn(async () => [{
+    id: 'typst-next-domain',
+    path: 'typst-next-domain/SKILL.md'
+  }])
   const listSkills = vi.fn(async () => [{
     id: 'lab-policy',
     scope: 'workspace' as const,
     path: 'workspace/lab-policy/SKILL.md'
   }])
   const registry = createTylinaCommandRegistry(createTylinaToolDefinitions(), call, {
+    listBundledSkills,
     listSkills
   })
   expect(registry.definitions().map((tool) => tool.name)).toEqual(['tylina'])
   const result = await registry.call('tylina', { command: 'skill.list' })
   expect(result.structuredContent).toMatchObject({ skills: expect.arrayContaining([
-    { id: 'typst-slides', scope: 'bundled', path: 'typst-slides/SKILL.md' },
-    { id: 'typst-cv', scope: 'bundled', path: 'typst-cv/SKILL.md' },
+    { id: 'typst-next-domain', scope: 'bundled', path: 'typst-next-domain/SKILL.md' },
     { id: 'lab-policy', scope: 'workspace', path: 'workspace/lab-policy/SKILL.md' }
   ]) })
   expect(call).not.toHaveBeenCalled()
+  expect(listBundledSkills).toHaveBeenCalledTimes(1)
   expect(listSkills).toHaveBeenCalledTimes(1)
   expect((await registry.call('tylina', { command: 'help', args: { command: 'skill.list' } })).structuredContent)
     .toMatchObject({ command: 'skill.list', annotations: { readOnlyHint: true } })

@@ -98,6 +98,9 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       撤销读写授权和 Undo；独立磁盘 SDK 与真实 Codex 报告任务也已使用匹配 Native 候选验收。
       继续完成其它宿主、客户端和跨平台验收；本机 Claude Code 尚未登录。
 - [ ] 梳理全部 Skills 的渐进发现、核心约束、领域资源和脚本；用实际 Agent 验证任务闭环。
+      内置核心集合已支持独立版本、最低 Tylina 版本、多兼容下限 release index、
+      跨 Web／Electron／SDK／DSH 的后台原子更新和下次启动启用；
+      继续完成真实发布资产、旧版宿主升级、断网／损坏回退及实际 Agent 的跨版本验收。
 - [ ] 对照 Typst Web Playground、typst-assets、Noto CJK 与 IBM Plex 审核字体覆盖、许可和懒加载。
       字体面板已传递实际 FontInfo.axes，真实 Native LSP 与 Web/WASM 验证了 Fira Code 的 300–700；
       列表不预加载该字体，点击样例后才下载；

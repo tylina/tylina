@@ -26,6 +26,10 @@ The first formal release on the Typst/Tinymist 0.15 train is `0.15.0`. Prepare i
 is the single version source. The command synchronizes Desktop, Web/WASM, SDK/CLI, Native, DSH,
 the VS Code integration, package-manager metadata, and generated npm artifacts.
 
+Font asset shards are versioned by their packaged content rather than the core release. Keep the existing exact
+font dependency when font bytes, licenses, catalog and shard partition are unchanged; do not republish identical
+font packages merely to match a core patch or prerelease.
+
 Major/minor follow Typst/Tinymist. Each stable patch denotes a formal release that passed the complete
 cross-platform matrix. After a stable release, ordinary development targets the next patch with
 an `-alpha.1` suffix, then increments `alpha.N` until that patch is ready. Thus development after
@@ -59,7 +63,8 @@ Desktop builds typecheck production entrypoints with `apps/desktop/tsconfig.buil
 compiling native runtimes. The full `pnpm typecheck` command still checks tests; browser fixtures
 require prepared WASM assets and are not prerequisites for producing a desktop installer.
 The release workflow bundles Electron directly, then prepares and stages the native runtime once.
-DSH and generated npm packages follow the same release version as the core.
+DSH and generated core npm packages follow the same release version as the core; font asset shards follow the
+independent content version above.
 
 Each native matrix job audits the installer, runtime, Skills, offline OCR and native-module payloads separately,
 then runs packaged terminal and real-window MCP smoke tests against its bundled runtime before uploading installers.

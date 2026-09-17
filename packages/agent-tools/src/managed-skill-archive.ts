@@ -36,7 +36,7 @@ export async function prepareManagedSkillArchive({ bytes }: {
   if (skillBytes.byteLength > MAX_MCP_SKILL_RESOURCE_BYTES) {
     throw new Error('SKILL.md must not exceed 128 KiB')
   }
-  const metadata = await readSkillMetadata(skillBytes)
+  const metadata = await readStandardSkillMetadata(skillBytes)
   return {
     id: metadata.name,
     description: metadata.description,
@@ -152,7 +152,7 @@ function resolveCommonWrapper(paths: string[]): string | null {
   return roots.values().next().value ?? null
 }
 
-async function readSkillMetadata(bytes: Uint8Array<ArrayBuffer>): Promise<{
+export async function readStandardSkillMetadata(bytes: Uint8Array<ArrayBuffer>): Promise<{
   name: string
   description: string
 }> {

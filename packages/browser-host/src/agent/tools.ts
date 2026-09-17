@@ -128,6 +128,7 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
     operations.definitions(),
     operations.call.bind(operations),
     {
+      listBundledSkills: options.listSkillResources,
       listSkills: async () => (await options.managedSkills.listActive(rootPath)).map((skill) => ({
         id: skill.id,
         scope: skill.scope,

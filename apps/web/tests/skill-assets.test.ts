@@ -9,6 +9,10 @@ import { WORKSPACE_AGENT_SKILL_RESOURCE_IDS } from '@tylina/editor-host/workspac
 test('every advertised Skill and supported reference ships exact bytes, with lazy reads and a bounded cache', async () => {
   const assets = await buildSkillAssets(), base = new URL('https://tylina.test/app/')
   const manifest = JSON.parse(new TextDecoder().decode(assets.get('agent-skills/manifest.json')))
+  expect(manifest.collection).toEqual({
+    version: '0.15.0',
+    minimumTylinaVersion: '0.15.0'
+  })
   expect(manifest.resources.length).toBeGreaterThan(900)
   const calls: string[] = []
   const reader = createBrowserSkillResourceReader(base, { fetch: async (input, init) => {
@@ -19,6 +23,10 @@ test('every advertised Skill and supported reference ships exact bytes, with laz
   } })
   try {
     expect(calls).toEqual([])
+    await expect(reader.describe()).resolves.toEqual(manifest.collection)
+    await expect(reader.list()).resolves.toEqual(expect.arrayContaining([
+      { id: 'typst-authoring', path: 'typst-authoring/SKILL.md' }
+    ]))
     for (const skill of WORKSPACE_AGENT_SKILL_RESOURCE_IDS) {
       const path = `${skill}/SKILL.md`
       const result = await reader.read({ path })
@@ -29,7 +37,7 @@ test('every advertised Skill and supported reference ships exact bytes, with laz
     await reader.read({ path: 'typst-authoring/SKILL.md' })
     expect(calls.length).toBe(count)
     expect(calls.filter((path) => path.endsWith('manifest.json'))).toHaveLength(1)
-    expect(calls.length).toBe(WORKSPACE_AGENT_SKILL_RESOURCE_IDS.length + 1)
+    expect(calls.length).toBe(WORKSPACE_AGENT_SKILL_RESOURCE_IDS.length + 2)
     for (const item of manifest.resources) expect(createHash('sha256').update(assets.get(item.asset)!).digest('hex')).toBe(item.sha256)
   } finally { reader.dispose() }
 })
@@ -41,6 +49,7 @@ test('hash mismatches, external asset URLs and unsupported paths never return su
     const reader = createBrowserSkillResourceReader(new URL('https://tylina.test/app/'), { fetch: async (input) => {
       const url = new URL(String(input)); requested.push(url.href)
       if (url.pathname.endsWith('manifest.json')) return Response.json({ version: 1,
+        collection: { version: '0.15.0', minimumTylinaVersion: '0.15.0' },
         resources: [{ path: 'typst-authoring/SKILL.md', asset, bytes: 7, sha256: hash }] })
       return new Response('Wrong!!')
     } })

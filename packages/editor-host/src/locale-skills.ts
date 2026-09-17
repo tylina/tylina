@@ -362,7 +362,7 @@ export const SKILLS_ZH: Record<SkillsTranslationKey, string> = {
   'agent.skill.review-exam.title': '审阅试卷或练习单',
   'agent.skill.review-exam.description': '检查正确性、覆盖度、计分、答案泄漏、无障碍与打印版式。',
   'agent.skill.review-exam.prompt': '根据学习目标与交付要求审阅这份试卷或练习单：',
-  'agent.skill.engrave-music.title': '排版乐谱',
+  'agent.skill.engrave-music.title': '编写曲谱',
   'agent.skill.engrave-music.description': '忠实渲染给定谱面，不猜测音高、节奏、歌词或和声。',
   'agent.skill.engrave-music.prompt': '忠实排版以下乐谱，并检查所有受影响的乐行或页面：',
   'agent.skill.review-music.title': '审阅乐谱',

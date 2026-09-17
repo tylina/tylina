@@ -7,10 +7,20 @@ import type { TylinaMcpToolService } from '@tylina/agent-tools/contracts'
 export { TYLINA_MCP_TOOLS, TYLINA_MCP_TOOL_NAMES } from '@tylina/agent-tools/catalog'
 export { createTylinaMcpSessionInstructions } from '@tylina/agent-tools/instructions'
 
-export function createTylinaMcpServer({ tools, version, coreSkillInstructions, listSkills }: {
+export function createTylinaMcpServer({
+  tools,
+  version,
+  coreSkillInstructions,
+  listBundledSkills,
+  listSkills
+}: {
   tools: TylinaMcpToolService
   version: string
   coreSkillInstructions: string
+  listBundledSkills?: () => Promise<Array<{
+    id: string
+    path: string
+  }>>
   listSkills?: () => Promise<Array<{
     id: string
     scope: 'user' | 'workspace'
@@ -25,7 +35,7 @@ export function createTylinaMcpServer({ tools, version, coreSkillInstructions, l
   const commands = createTylinaCommandRegistry(
     operations.definitions(),
     operations.call.bind(operations),
-    { listSkills }
+    { listBundledSkills, listSkills }
   )
   for (const tool of commands.tools()) {
     server.registerTool(tool.name, { description: tool.description,

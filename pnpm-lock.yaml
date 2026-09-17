@@ -351,6 +351,9 @@ importers:
       fflate:
         specifier: 0.8.3
         version: 0.8.3
+      semver:
+        specifier: 7.7.4
+        version: 7.7.4
       yaml:
         specifier: 2.9.0
         version: 2.9.0
@@ -361,6 +364,9 @@ importers:
       '@types/node':
         specifier: ^26.1.0
         version: 26.1.2
+      '@types/semver':
+        specifier: 7.7.1
+        version: 7.7.1
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -658,6 +664,9 @@ importers:
 
   packages/node-runtime:
     dependencies:
+      '@tylina/agent-tools':
+        specifier: workspace:*
+        version: link:../agent-tools
       '@tylina/document-intelligence':
         specifier: workspace:*
         version: link:../document-intelligence
@@ -674,6 +683,9 @@ importers:
       '@types/node':
         specifier: ^26.1.0
         version: 26.1.2
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -3695,11 +3707,6 @@ packages:
     engines: {node: '>=10'}
     hasBin: true
 
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
-    engines: {node: '>=10'}
-    hasBin: true
-
   serialize-error@7.0.1:
     resolution: {integrity: sha512-8I8TjW5KMOKsZQTvoxjuSIa7foAwPWGOts+6o7sgjz41/qMD9VQHEDxi6PBvK2l0MXUmqZyNpUK+T2tQaaElvw==}
     engines: {node: '>=10'}
@@ -4650,7 +4657,7 @@ snapshots:
       env-paths: 3.0.0
       graceful-fs: 4.2.11
       progress: 2.0.3
-      semver: 7.8.5
+      semver: 7.7.4
       sumchecker: 3.0.1
     optionalDependencies:
       undici: 7.28.0
@@ -7459,8 +7466,6 @@ snapshots:
 
   semver@7.7.4: {}
 
-  semver@7.8.5: {}
-
   serialize-error@7.0.1:
     dependencies:
       type-fest: 0.13.1
@@ -7480,7 +7485,7 @@ snapshots:
 
   simple-update-notifier@2.0.0:
     dependencies:
-      semver: 7.8.5
+      semver: 7.7.4
 
   source-map-js@1.2.1: {}
 

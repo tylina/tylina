@@ -5,7 +5,7 @@ import { RepositoryReader } from '@tylina/repository'
 import { BrowserStorageError } from './storage/open-database'
 import { createBrowserGit } from './git'
 import { createBrowserAgent } from './agent'
-import { createBrowserSkillResourceReader } from '@tylina/agent-tools/skill-assets'
+import { createBrowserCoreSkillCollection } from './agent/core-skill-collection'
 import { createManagedSkillService } from '@tylina/agent-tools/managed-skills'
 import type { EditorHost } from '@tylina/editor-host'
 import { createDocumentIntelligenceHost } from '@tylina/editor-host/document-intelligence-client'
@@ -51,6 +51,8 @@ export interface BrowserHostOptions {
   resolveDirectory?: (rootPath: string, path: string, signal?: AbortSignal, refresh?: boolean) => Promise<void>
   helpAssets?: readonly HelpDocumentAsset[]
   storageName?: string
+  applicationVersion?: string
+  coreSkillUpdates?: boolean
   database?: BrowserWorkspaceDatabase
   runtime?: {
     compiler: TinymistClient
@@ -71,11 +73,20 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const reportPersistenceError = (error: Error) => options.onError
     ? options.onError(error, 'workspace-persistence') : console.error(error)
   const lifecycle = createBrowserLifecycle(reportPersistenceError)
-  const skills = createBrowserSkillResourceReader(new URL('.', document.baseURI))
+  const skills = await createBrowserCoreSkillCollection({
+    baseUrl: new URL('.', document.baseURI),
+    storageName,
+    tylinaVersion: options.applicationVersion ?? '0.0.0',
+    persistent: options.database === undefined && options.applicationVersion !== undefined &&
+      options.coreSkillUpdates === true
+  })
   const managedSkillStorage = options.database
     ? createMemoryManagedSkillStorage()
     : createBrowserManagedSkillStorage(`${storageName}-managed-skills`)
   const managedSkills = createManagedSkillService({ storage: managedSkillStorage })
+  const skillUpdateTimer = options.coreSkillUpdates === true
+    ? setTimeout(() => { void skills.checkForUpdate() }, 3_000)
+    : null
   const store = new BrowserWorkspaceStore(database, storageName, lifecycle.acceptSaved)
   let initialSession: Awaited<ReturnType<typeof store.loadSession>>
   try { initialSession = await store.loadSession() }
@@ -125,7 +136,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
   const agent = createBrowserAgent({ storageName, store, lifecycle, templates, packages, resolveFiles, intelligence: sourceCommands,
     resolveDirectory: options.resolveDirectory,
     pdfOcrRuntimeAssets: createBundledPdfOcrRuntimeAssets(new URL('.', document.baseURI)),
-    readSkillResource: skills.read, managedSkills,
+    readSkillResource: skills.read, listSkillResources: skills.list, managedSkills,
     showSettings: () => { void settings.api.showSettings('agent') },
     workspaceLabel: (rootPath) => menus.getState().fileState.recentEntries.find((entry) => entry.rootPath === rootPath)?.label ?? 'Tylina' })
   const history = createBrowserHistory(options.database ? createMemoryHistoryStorage() : createHistoryStorage(`${storageName}-history`))
@@ -198,7 +209,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
       const name = entry?.label ?? createWorkspacePathBasename(snapshot.mainFilePath ?? snapshot.rootPath)
       surface.download(`${name}.zip`, await packWorkspace(await materialize(snapshot), fileLifetime.signal), 'application/zip')
     },
-    dispose() { fileLifetime.abort(); engineOperations.dispose(); remoteFiles.dispose(); help?.dispose(); agent.dispose(); skills.dispose(); managedSkills.dispose(); managedSkillStorage.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
+    dispose() { if (skillUpdateTimer) clearTimeout(skillUpdateTimer); fileLifetime.abort(); engineOperations.dispose(); remoteFiles.dispose(); help?.dispose(); agent.dispose(); skills.dispose(); managedSkills.dispose(); managedSkillStorage.dispose(); git?.dispose(); links?.dispose(); editor.dispose(); exports.dispose(); presenter.dispose(); history.dispose(); templates.dispose(); compiler.dispose(); sourceCommands.dispose(); languageService.dispose(); store.dispose(); menus.dispose(); tools.dispose(); settings.dispose(); lifecycle.dispose() }
   }
 }
 

@@ -1,5 +1,6 @@
 import { createWorkspacePathExtension } from '@tylina/editor-host/workspace-path'
 import { isCanonicalVirtualWorkspaceRelativePath } from '@tylina/editor-host/virtual-workspace-path'
+import type { CoreSkillCollectionDescriptor } from './core-skill-collection'
 
 export const MAX_MCP_SKILL_RESOURCE_BYTES = 128 * 1024
 const MEDIA_TYPES = new Map([
@@ -41,4 +42,8 @@ export function createSkillResourceReader(options: {
 }
 
 export interface SkillResourceAsset { path: string; asset: string; bytes: number; sha256: string }
-export interface SkillResourceManifest { version: 1; resources: SkillResourceAsset[] }
+export interface SkillResourceManifest {
+  version: 1
+  collection: CoreSkillCollectionDescriptor
+  resources: SkillResourceAsset[]
+}

@@ -87,6 +87,8 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
 ## Release Versions
 
 - Electron, Web/WASM, SDK, Native, DSH and VS Code share one version; major/minor follow Typst/Tinymist (`0.15.x`).
+- Font asset shards are content-versioned and do not follow the core lockstep version. Keep their published version
+  when font bytes, licenses, catalog, and shard partition are unchanged; bump and publish them only when those change.
 - Patch numbers advance with formal releases verified by complete cross-platform CI, starting at `0.15.0`.
 - After stable `0.15.P`, local development uses the next patch's `alpha.N`; after `0.15.0`, start at `0.15.1-alpha.1`.
 - Root `package.json` owns the version. Use `pnpm release:version <version>` and `pnpm verify:version`.

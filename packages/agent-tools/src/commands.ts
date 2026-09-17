@@ -34,6 +34,10 @@ export type TylinaCommandCaller = (name: string, input: unknown, context?: ToolI
 export type TylinaCommandDefinitions = ReturnType<ToolRegistry['definitions']>
 export type TylinaCommandCatalog = ToolRegistry | TylinaCommandDefinitions
 export interface TylinaCommandRegistryOptions {
+  listBundledSkills?: () => Promise<Array<{
+    id: string
+    path: string
+  }>>
   listSkills?: () => Promise<Array<{
     id: string
     scope: 'user' | 'workspace'
@@ -80,8 +84,14 @@ export function createTylinaCommandRegistry(
     inputSchema: z.object({}).strict(),
     annotations: { title: 'Discover Skills', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
   }, async () => {
+    let bundled: Array<{ id: string; path: string }> =
+      WORKSPACE_AGENT_SKILL_RESOURCE_IDS.map((id) => ({
+        id,
+        path: `${id}/SKILL.md`
+      }))
     let installed: Awaited<ReturnType<NonNullable<typeof options.listSkills>>> = []
     let installedSkillsAvailable = Boolean(options.listSkills)
+    if (options.listBundledSkills) bundled = await options.listBundledSkills()
     try {
       if (options.listSkills) installed = await options.listSkills()
     } catch {
@@ -89,10 +99,9 @@ export function createTylinaCommandRegistry(
     }
     return reply({
       skills: [
-        ...WORKSPACE_AGENT_SKILL_RESOURCE_IDS.map((id) => ({
-          id,
-          scope: 'bundled' as const,
-          path: `${id}/SKILL.md`
+        ...bundled.map((skill) => ({
+          ...skill,
+          scope: 'bundled' as const
         })),
         ...installed
       ],

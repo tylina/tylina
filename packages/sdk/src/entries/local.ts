@@ -1,6 +1,7 @@
 import { lstat, realpath } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
+import { homedir } from 'node:os'
 import { createTinymistClient } from '@tylina/document-intelligence/protocol'
 import { createRestartingSidecarTransport } from '@tylina/document-intelligence/node'
 import { createNodeWorkspaceFileCommands, loadTylinaMcpWorkspaceSnapshot, nativeWorkspacePath } from '@tylina/node-runtime/workspace'
@@ -18,6 +19,9 @@ import { createLocalExport } from '../local-export'
 import { createLocalTemplates } from '../local-templates'
 import { createLocalPackageInspector } from '../local-packages'
 import { createNodePdfOcrRuntimeAssets } from '@tylina/document-formats/node-ocr'
+import { listCoreSkillResources } from '@tylina/agent-tools/core-skill-collection'
+import { createNodeCoreSkillCollectionRuntime } from '@tylina/node-runtime/core-skill-runtime'
+import sdkPackage from '../../package.json'
 
 export interface LocalTylinaOptions {
   workspace: string
@@ -26,6 +30,10 @@ export interface LocalTylinaOptions {
   runtime?: { sidecar: LspProcessOptions; lsp: LspProcessOptions }
   /** Undefined discovers installed tylina-web-assets; null disables bundled resources. */
   skillsRoot?: string | null
+  /** Automatic official core Skill updates are used only with the discovered packaged root. */
+  coreSkillUpdates?: boolean
+  /** Optional cache root for atomic core Skill collection releases. */
+  coreSkillCacheDir?: string
   /** Disable catalog access and template commands when the host does not need them. */
   templates?: false
   /** Optional template-previews directory; defaults to installed Web assets. */
@@ -45,11 +53,26 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
   let main = options.mainFile ? nativeWorkspacePath(root, options.mainFile) : null
   const runtime = options.runtime ?? installedRuntime()
   const assets = installedAssets()
-  const skillsRoot = options.skillsRoot === undefined ? installedSkills() : options.skillsRoot
+  const packagedSkillsRoot = options.skillsRoot === undefined ? installedSkills() : null
+  const coreSkills = packagedSkillsRoot
+    ? createNodeCoreSkillCollectionRuntime({
+        packagedSkillsRootPath: packagedSkillsRoot,
+        collectionsDirPath: resolve(options.coreSkillCacheDir ?? defaultCoreSkillCacheDir()),
+        tylinaVersion: sdkPackage.version,
+        enabled: options.coreSkillUpdates !== false
+      })
+    : null
+  const skillsRoot = options.skillsRoot === undefined
+    ? coreSkills?.selection.skillsRootPath ?? null
+    : options.skillsRoot
+  const skillReader = skillsRoot
+    ? createTylinaMcpSkillResourceReader({ skillsRootPath: skillsRoot })
+    : null
   const core = skillsRoot ? await loadTylinaMcpCoreSkillInstructions({ skillsRootPath: skillsRoot }) : ''
   options.signal?.throwIfAborted()
   const lifetime = new AbortController()
   const signal = options.signal ? AbortSignal.any([options.signal, lifetime.signal]) : lifetime.signal
+  if (coreSkills) void coreSkills.checkForUpdate().catch(() => undefined)
   const transport = createRestartingSidecarTransport(runtime.sidecar)
   const intelligence = createTinymistClient(transport)
   const files = createNodeWorkspaceFileCommands(root)
@@ -65,9 +88,7 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
     ...(assets
       ? { pdfOcrRuntimeAssets: createNodePdfOcrRuntimeAssets(join(assets, 'web')) }
       : {}),
-    readSkillResource: skillsRoot
-      ? createTylinaMcpSkillResourceReader({ skillsRootPath: skillsRoot })
-      : undefined,
+    readSkillResource: skillReader ?? undefined,
     appControl: {
       fileCommand,
       inspectPackage,
@@ -97,7 +118,11 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
     ...(options.templates === false ? [] : ['template.list', 'template.inspect', 'template.create'])]
   const names = new Set(available.map((command) => TYLINA_COMMANDS[command]))
   const definitions = operations.definitions().filter(({ name }) => names.has(name))
-  const registry = createTylinaCommandRegistry(definitions, operations.call.bind(operations))
+  const registry = createTylinaCommandRegistry(definitions, operations.call.bind(operations), {
+    ...(skillReader
+      ? { listBundledSkills: () => listCoreSkillResources(skillReader) }
+      : {})
+  })
   const pending = new Set<Promise<ToolResult>>()
   const call = (name: string, input: unknown, context?: ToolInvocationContext) => {
     const current = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs), ...(context?.signal ? [context.signal] : [])])
@@ -114,7 +139,7 @@ export async function openTylinaWorkspace(options: LocalTylinaOptions): Promise<
   let closing: Promise<void> | undefined
   const close = () => closing ??= (async () => {
     options.signal?.removeEventListener('abort', abort)
-    lifetime.abort(); transport.dispose()
+    lifetime.abort(); coreSkills?.dispose(); transport.dispose()
     await Promise.allSettled([...pending]); await files.close()
   })()
   const abort = () => { void close().catch(() => undefined) }
@@ -144,4 +169,16 @@ function installedSkills(): string | null {
 function installedAssets(): string | null {
   try { return dirname(createRequire(import.meta.url).resolve('tylina-web-assets/package.json')) }
   catch (error) { if (error && typeof error === 'object' && 'code' in error && error.code === 'MODULE_NOT_FOUND') return null; throw error }
+}
+
+function defaultCoreSkillCacheDir(): string {
+  if (process.platform === 'win32') {
+    const root = process.env.LOCALAPPDATA?.trim()
+    return join(root ? resolve(root) : join(homedir(), 'AppData', 'Local'), 'Tylina', 'core-skills')
+  }
+  if (process.platform === 'darwin') {
+    return join(homedir(), 'Library', 'Caches', 'Tylina', 'core-skills')
+  }
+  const root = process.env.XDG_CACHE_HOME?.trim()
+  return join(root ? resolve(root) : join(homedir(), '.cache'), 'tylina', 'core-skills')
 }

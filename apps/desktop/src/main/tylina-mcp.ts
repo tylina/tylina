@@ -1,5 +1,6 @@
 import { isAbsolute } from 'node:path'
 import { createNodePdfOcrRuntimeAssets } from '@tylina/document-formats/node-ocr'
+import { listCoreSkillResources } from '@tylina/agent-tools/core-skill-collection'
 
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 
@@ -39,6 +40,9 @@ const ocrAssetsRootPath = readAbsoluteEnvironmentPath(
   'TYLINA_MCP_OCR_ASSETS_ROOT',
   false
 )
+const bundledSkillReader = createTylinaMcpSkillResourceReader({
+  skillsRootPath
+})
 const coreSkillInstructions = await loadTylinaMcpCoreSkillInstructions({
   skillsRootPath
 })
@@ -50,6 +54,7 @@ const handle = serveStdio(() => {
     tools,
     version: SERVER_VERSION,
     coreSkillInstructions,
+    listBundledSkills: () => listCoreSkillResources(bundledSkillReader),
     listSkills: () => control.listManagedSkills()
   })
 }, {
@@ -93,9 +98,6 @@ function createToolServiceFromEnvironment(
   const control = createTylinaMcpAppControlClient({
     endpoint: controlEndpoint,
     token: controlToken
-  })
-  const bundledSkillReader = createTylinaMcpSkillResourceReader({
-    skillsRootPath
   })
   const readSkillResource = (request: { path: string }) =>
     request.path.startsWith('user/') || request.path.startsWith('workspace/')

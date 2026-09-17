@@ -1,5 +1,6 @@
 import { createWorkspacePathRelative } from '@tylina/editor-host/workspace-path'
 import { createBrowserHost } from '@tylina/browser-host'
+import manifest from '../package.json'
 import { createCallbackWorkspaceDatabase, createEmbeddedWorkspaceFiles, embeddedWorkspaceChangedPaths, readEmbeddedWorkspace, writeEmbeddedWorkspace } from '@tylina/browser-host/embedding'
 import { mountEditorWindow } from '@tylina/editor'
 import { createRpcPeer, type RpcPeer } from '@tylina/editor-host/message-port-rpc'
@@ -84,7 +85,7 @@ async function openWorkspace(workspace: EmbeddedWorkspace, revision?: string) {
     (rootPath, changedPaths) => browser?.notifyExternalWorkspaceChange({ rootPath, changedPaths })) : undefined
   if (files) disposers.push(files.dispose)
   remote = config!.runtime === 'remote' ? createEmbeddedRemoteRuntime(peer!, files?.read) : undefined
-  const next = await createBrowserHost({ database: nextDatabase, storageName: `tylina-embed-${crypto.randomUUID()}`, workspaceNavigation: false, runtime: remote, helpAssets, onError: report, resolveFiles: files?.read,
+  const next = await createBrowserHost({ database: nextDatabase, storageName: `tylina-embed-${crypto.randomUUID()}`, applicationVersion: manifest.version, workspaceNavigation: false, runtime: remote, helpAssets, onError: report, resolveFiles: files?.read,
     resolveDirectory: files?.discover,
     sourceHistory: config!.history === 'host' ? { run: (direction, path) => {
       const filePath = path === undefined ? undefined : createWorkspacePathRelative({ rootPath: initial.workspace.rootPath, path })

@@ -100,7 +100,11 @@ smoke('standalone SDK validates, renders and exports a real workspace edited thr
     }
     await expect(commands.query('document.export', { format: 'pdf', destination: 'exports/document.pdf' })).rejects.toThrow('already exists')
     const catalog = await commands.query('skill.list')
-    expect(catalog.skills).toContainEqual({ id: 'typst-authoring', path: 'typst-authoring/SKILL.md' })
+    expect(catalog.skills).toContainEqual({
+      id: 'typst-authoring',
+      path: 'typst-authoring/SKILL.md',
+      scope: 'bundled'
+    })
     expect(await readFile(join(repository, 'integrations/tylina-skill/skills/typst-authoring/SKILL.md'), 'utf8'))
       .toContain('name: typst-authoring')
     await files.writeText('next.typ', '= Another main', null)
