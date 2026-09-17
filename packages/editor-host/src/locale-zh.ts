@@ -52,6 +52,7 @@ export const zh: Record<TranslationKey, string> = {
   'menu.agentTask': 'Agent 任务…',
   'menu.symbols': '符号选择器…', 'menu.fonts': '字体…',
   'menu.profiling': '性能分析…', 'menu.export': '导出', 'menu.exportPdf': '导出为 PDF',
+  'menu.exportPptx': '导出为 PPTX',
   'menu.statistics': '文档统计…',
   'editorTool.blankDocument': '空白文档',
   'editorTool.preview': '预览',

@@ -73,6 +73,7 @@ const en = {
   'menu.statistics': 'Document Statistics…',
   'menu.export': 'Export',
   'menu.exportPdf': 'Export as PDF',
+  'menu.exportPptx': 'Export as PPTX',
   'menu.exportTool': 'Export Tool…',
   'menu.importTool': 'Import Content…',
   'editorTool.blankDocument': 'Blank document',
