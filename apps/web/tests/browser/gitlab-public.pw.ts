@@ -25,7 +25,7 @@ for (const load of ['dependencies', 'all']) test(`a real anonymous GitLab projec
   const history = page.getByRole('dialog', { name: 'Version History', exact: true })
   if (load === 'dependencies') {
     // A lazy working copy starts its own local Git history; it has no remote commit graph.
-    await expect(history.getByText('No commits yet. Create your first commit in Git.', { exact: true })).toBeVisible()
+    await expect(history.getByRole('heading', { name: 'No Git commits yet', exact: true })).toBeVisible()
     await expect(history.locator('.gitCommitSubject')).toHaveCount(0)
     expect(await savedMain(page)).toBe(unchanged)
     return
