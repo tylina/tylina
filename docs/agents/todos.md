@@ -117,9 +117,11 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       canonical structured value、模型可读文本和 Web／DSH 卡片分别投影，
       不再默认向模型或用户渲染完整 JSON。对照 Pi 与 DSH 的 read／edit／write、Skill loader
       和 replay-safe presentation，并验收旧版／当前 DSH 以及有／无 Better Sidebar。
-- [ ] 将已有的 Markdown→Typst 语义转换以受控 Agent 工作流暴露出来：从用户指定的工作区
-      `.md` 读取，预览转换产物与无法无损映射的结构，明确确认后写入一个新的 `.typ` 文件，
-      再用真实编译和渲染回执验收。复用 parser/sidecar 转换，不做正则或字符替换；不把
+- [ ] 盘点已在 App／sidecar 实现、但未在 Tylina command catalog 公开的文档能力；只纳入保持
+      canonical source/resource ownership 的语义工作流，并把宿主文件操作、用户手势与纯 UI 状态明确
+      留在原 owner。优先将 Content Import 暴露为可预览、报告保真警告、明确确认后才写入新 `.typ`
+      或当前选区的能力：工作区 UTF-8 plain text、Markdown、Typst、HTML、TeX、MathML 与已有图像资源
+      都须走其 parser/sidecar 路径，再用真实编译和渲染回执验收；不做正则或字符替换，也不把
       `document.import`（PDF/DOCX/PPTX/XLSX→Markdown）误称为反向转换。
 - [ ] 对照 Typst Web Playground、typst-assets、Noto CJK 与 IBM Plex 审核字体覆盖、许可和懒加载。
       字体面板已传递实际 FontInfo.axes，真实 Native LSP 与 Web/WASM 验证了 Fira Code 的 300–700；
