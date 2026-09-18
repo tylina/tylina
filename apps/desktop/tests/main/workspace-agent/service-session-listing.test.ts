@@ -19,7 +19,8 @@ describe('workspace Agent session listing', () => {
       listAgents: async () => ({
         defaultAgentId: 'bundled-codex',
         agents: []
-      })
+      }),
+      readSourceRevision: async () => null
     })
     const owner = {
       id: 1,
@@ -64,7 +65,8 @@ describe('workspace Agent session listing', () => {
       listAgents: async () => ({
         defaultAgentId: 'bundled-codex',
         agents: []
-      })
+      }),
+      readSourceRevision: async () => null
     })
     const owner = {
       id: 2,

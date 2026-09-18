@@ -115,6 +115,8 @@ const en = {
   'agent.sessionLocation': '{agent} · {workspace}',
   'agent.externalConnection': 'Connect external Agent',
   'agent.newConversation': 'New conversation',
+  'agent.downloadSessionLog': 'Download session log',
+  'agent.sessionLogFailed': 'Could not download the session log: {message}',
   'agent.startingConversation': 'Starting…',
   'agent.conversations': 'Conversations',
   'agent.recentConversations': 'Recent conversations',

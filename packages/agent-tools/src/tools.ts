@@ -6,7 +6,11 @@ import { createTylinaMcpPackageToolMethods } from './package-tools'
 import { createTylinaMcpDocumentImportTool } from './document-import-tools'
 import { createTylinaMcpOpenImageToolMethods } from './open-image-tools'
 import { createTylinaMcpDisplayRelativePath, resolveTylinaMcpSourceFilePath, resolveTylinaMcpWorkspaceRelativePath } from './workspace-paths'
-import type { TylinaMcpToolServiceOptions, TylinaMcpSnapshotRequest } from './ports'
+import {
+  TYLINA_MCP_SOURCE_REVISION,
+  type TylinaMcpToolServiceOptions,
+  type TylinaMcpSnapshotRequest
+} from './ports'
 import type { TylinaMcpToolService, TylinaMcpDiagnostic, TylinaMcpOutlineHeading, TylinaMcpSemanticTarget, TylinaMcpRenderPageFailure } from './contracts'
 export type * from './contracts'
 import {
@@ -204,8 +208,10 @@ export function createTylinaMcpToolService({
 
     importDocument,
 
-    readSkillResource(request) {
-      return loadSkillResource(request)
+    readSkillResource(request, signal) {
+      return signal
+        ? loadSkillResource(request, signal)
+        : loadSkillResource(request)
     },
 
     async validateDocument(signal) {
@@ -233,7 +239,7 @@ export function createTylinaMcpToolService({
               (hint) => hint.length > MAX_MCP_DIAGNOSTIC_HINT_LENGTH
             )
           ) === true
-        return {
+        return bindSourceRevision({
           valid: validation.valid,
           mainFile: snapshot.mainFileRelativePath,
           ...(validation.error
@@ -242,7 +248,7 @@ export function createTylinaMcpToolService({
           ...(diagnostics.length > 0 ? { diagnostics } : {}),
           ...(diagnosticCount > 0 ? { diagnosticCount } : {}),
           ...(diagnosticsTruncated ? { diagnosticsTruncated: true } : {})
-        }
+        }, snapshot.sourceRevision)
       } catch (error) {
         if (error instanceof EngineOperationCancelled) throw error
         return {
@@ -393,7 +399,7 @@ export function createTylinaMcpToolService({
         const summary = await intelligence.renderPageSummary({
           workspace: snapshot.workspace
         }, signal)
-        return {
+        return bindSourceRevision({
           valid: true,
           mainFile: snapshot.mainFileRelativePath,
           pageCount: summary.pages.length,
@@ -402,7 +408,7 @@ export function createTylinaMcpToolService({
             width: page.pageSize.width,
             height: page.pageSize.height
           }))
-        }
+        }, snapshot.sourceRevision)
       } catch (error) {
         if (error instanceof EngineOperationCancelled) throw error
         return {
@@ -481,7 +487,7 @@ export function createTylinaMcpToolService({
           pageIndex: page - 1,
           ppi
         }, signal)
-        return {
+        return bindSourceRevision({
           valid: true,
           mainFile: snapshot.mainFileRelativePath,
           page: rendered.pageIndex + 1,
@@ -496,7 +502,7 @@ export function createTylinaMcpToolService({
           },
           mimeType: 'image/png',
           pngBase64: rendered.pngBase64
-        }
+        }, snapshot.sourceRevision)
       } catch (error) {
         if (error instanceof EngineOperationCancelled) throw error
         return {
@@ -511,6 +517,19 @@ export function createTylinaMcpToolService({
       dispose?.()
     }
   }
+}
+
+function bindSourceRevision<T extends object>(
+  result: T,
+  sourceRevision: number | undefined
+): T {
+  if (sourceRevision !== undefined) {
+    Object.defineProperty(result, TYLINA_MCP_SOURCE_REVISION, {
+      value: sourceRevision,
+      enumerable: false
+    })
+  }
+  return result
 }
 
 function createMcpDiagnostics(

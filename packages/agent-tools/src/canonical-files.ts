@@ -15,6 +15,8 @@ export interface CanonicalFileChange {
 export interface CanonicalFileOwner {
   /** Stable for this open workspace lifetime, including away-and-back switches to the same root. */
   identity(): unknown
+  /** Monotonic revision of all canonical source and resource state. */
+  sourceRevision?(): number
   snapshot(): PersistedWorkspaceRecord
   /** Load only this entry through the host FS and admit its original bytes without creating an Undo action.
    * Missing entries stay absent; authored deletions must never be resurrected from stale disk bytes.
@@ -72,7 +74,11 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
       | { kind: 'text'; contents: string }
       | { kind: 'resource'; bytes: Uint8Array<ArrayBuffer>; resourceKind: WorkspaceResource['kind'] }
   }
-  const applyChanges = async (changes: PendingChange[], signal: AbortSignal) => {
+  const applyChanges = async (
+    changes: PendingChange[],
+    signal: AbortSignal,
+    expectedSourceRevision?: number
+  ) => {
     current(signal); ensureEditable()
     if (!changes.length || changes.length > 32) throw new Error('A workspace edit requires between 1 and 32 files')
     const paths = changes.map(({ file }) => absolute(file))
@@ -114,6 +120,12 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
     const latest = current(signal)
     if (paths.some((path) => !sameEntry(before, latest, path))) throw new Error('A file changed while the Agent prepared this edit; read it again before editing')
     ensureEditable()
+    if (expectedSourceRevision !== undefined &&
+      owner.sourceRevision?.() !== expectedSourceRevision) {
+      throw new Error(
+        'The workspace changed after the Agent validated this edit. Read the current files and try again.'
+      )
+    }
     owner.commit(prepared)
     // The canonical transaction has happened. A failed save is an explicit receipt, not a retryable mutation error.
     let saved = false, persistenceError: string | undefined
@@ -153,7 +165,7 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
       }
       return result.sort((a, b) => a.file.localeCompare(b.file))
     },
-    async writeText(file, contents, expectedVersion, signal) {
+    async writeText(file, contents, expectedVersion, signal, expectedSourceRevision) {
       if (contents.length > MAX_WORKSPACE_TEXT_CODE_UNITS) {
         throw new Error('Edited source exceeds the text write budget')
       }
@@ -161,9 +173,9 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
         file,
         expectedVersion,
         next: { kind: 'text', contents }
-      }], signal)
+      }], signal, expectedSourceRevision)
     },
-    async writeImport(request, signal) {
+    async writeImport(request, signal, expectedSourceRevision) {
       if (request.contents.length > MAX_WORKSPACE_TEXT_CODE_UNITS) {
         throw new Error('Edited source exceeds the text write budget')
       }
@@ -182,9 +194,9 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
             resourceKind: resource.resourceKind
           }
         }))
-      ], signal)
+      ], signal, expectedSourceRevision)
     },
-    async apply(changes, signal) {
+    async apply(changes, signal, expectedSourceRevision) {
       return applyChanges(changes.map(({ file, expectedVersion, bytes, resourceKind }) => ({
         file,
         expectedVersion,
@@ -195,7 +207,7 @@ export function createCanonicalWorkspaceFileTools(owner: CanonicalFileOwner): Wo
               bytes,
               resourceKind: resourceKind ?? 'other'
             }
-      })), signal)
+      })), signal, expectedSourceRevision)
     }
   }
 }

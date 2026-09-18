@@ -10,12 +10,19 @@ export function createCoreSkillCollectionUpdateRuntime({
   let scheduled = false
   let disposed = false
   let timer: ReturnType<typeof setTimeout> | null = null
+  let attachedWindow: BrowserWindow | null = null
   return {
     attachWindow(window: BrowserWindow) {
-      if (scheduled || disposed) return
-      scheduled = true
+      if (scheduled || disposed || attachedWindow) return
+      attachedWindow = window
+      window.once('closed', () => {
+        if (attachedWindow === window) attachedWindow = null
+      })
       window.webContents.once('did-finish-load', () => {
-        if (disposed || window.isDestroyed()) return
+        if (attachedWindow !== window || disposed) return
+        attachedWindow = null
+        if (window.isDestroyed()) return
+        scheduled = true
         timer = setTimeout(() => {
           timer = null
           void checkForUpdate().catch(() => undefined)
@@ -24,6 +31,7 @@ export function createCoreSkillCollectionUpdateRuntime({
     },
     dispose() {
       disposed = true
+      attachedWindow = null
       if (timer) clearTimeout(timer)
       timer = null
     }

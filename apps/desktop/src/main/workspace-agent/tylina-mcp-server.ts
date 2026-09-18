@@ -20,11 +20,13 @@ export function createTylinaMcpServer({
   listBundledSkills?: () => Promise<Array<{
     id: string
     path: string
+    description: string
   }>>
   listSkills?: () => Promise<Array<{
     id: string
     scope: 'user' | 'workspace'
     path: string
+    description: string
   }>>
 }): McpServer {
   const server = new McpServer({ name: 'tylina', version }, {

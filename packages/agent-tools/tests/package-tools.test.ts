@@ -25,6 +25,19 @@ const entry = (
   ...overrides
 })
 
+const skillResourceReader = (
+  skillMap: object,
+  packages: object[] = []
+) => vi.fn(async ({ path }: { path: string }) => ({
+  available: true as const,
+  path,
+  mediaType: 'application/json' as const,
+  bytes: 1,
+  content: JSON.stringify(path.endsWith('/index.json')
+    ? { packages }
+    : skillMap)
+}))
+
 test('searches package metadata and returns focused Skill routes', async () => {
   const loadPackageCatalog = vi.fn(async () => [
     entry('scoryst', {
@@ -36,27 +49,21 @@ test('searches package metadata and returns focused Skill routes', async () => {
     }),
     entry('paper-kit', { categories: ['paper'] })
   ])
-  const readSkillResource = vi.fn(async () => ({
-    available: true as const,
-    path: '_shared/packages/skill-map.json',
-    mediaType: 'application/json' as const,
-    bytes: 1,
-    content: JSON.stringify({
-      default_paths: ['typst-authoring/SKILL.md'],
-      category_routes: {
-        visualization: ['typst-charts/SKILL.md']
-      },
-      discipline_routes: {
-        music: ['typst-music/SKILL.md']
-      },
-      package_routes: {
-        scoryst: {
-          skill_paths: ['typst-music/SKILL.md'],
-          recipe_path: '_shared/packages/scoryst/README.md'
-        }
+  const readSkillResource = skillResourceReader({
+    default_paths: ['typst-authoring/SKILL.md'],
+    category_routes: {
+      visualization: ['typst-charts/SKILL.md']
+    },
+    discipline_routes: {
+      music: ['typst-music/SKILL.md']
+    },
+    package_routes: {
+      scoryst: {
+        skill_paths: ['typst-music/SKILL.md'],
+        recipe_path: '_shared/packages/scoryst/README.md'
       }
-    })
-  }))
+    }
+  })
   const tools = createTylinaMcpPackageToolMethods({
     loadPackageCatalog,
     readSkillResource
@@ -85,6 +92,9 @@ test('searches package metadata and returns focused Skill routes', async () => {
   expect(readSkillResource).toHaveBeenCalledWith({
     path: '_shared/packages/skill-map.json'
   })
+  expect(readSkillResource).toHaveBeenCalledWith({
+    path: '_shared/packages/index.json'
+  })
 
   await expect(tools.listPackages({
     query: 'scoryst engraving',
@@ -98,7 +108,48 @@ test('searches package metadata and returns focused Skill routes', async () => {
 
   await tools.listPackages({ category: 'paper', offset: 0, limit: 12 })
   expect(loadPackageCatalog).toHaveBeenCalledTimes(1)
-  expect(readSkillResource).toHaveBeenCalledTimes(1)
+  expect(readSkillResource).toHaveBeenCalledTimes(2)
+})
+
+test('searches localized capability terms from curated recipes', async () => {
+  const tools = createTylinaMcpPackageToolMethods({
+    loadPackageCatalog: async () => [entry('tiaoma', {
+      description: 'Barcode generator',
+      repository: 'https://github.com/Enter-tainer/zint-wasi'
+    })],
+    readSkillResource: skillResourceReader({
+      default_paths: ['typst-authoring/SKILL.md'],
+      category_routes: {},
+      discipline_routes: {},
+      package_routes: {
+        tiaoma: {
+          skill_paths: ['typst-office/SKILL.md'],
+          recipe_path: '_shared/packages/tiaoma/README.md'
+        }
+      }
+    }, [{
+      name: 'tiaoma',
+      search_terms: ['二维码', '条形码'],
+      readme_path: 'tiaoma/README.md',
+      demo_path: 'tiaoma/demo.typ'
+    }])
+  })
+
+  await expect(tools.listPackages({
+    query: '二维码',
+    offset: 0,
+    limit: 12
+  })).resolves.toMatchObject({
+    available: true,
+    matchedCount: 1,
+    packages: [{
+      name: 'tiaoma',
+      repository: 'https://github.com/Enter-tainer/zint-wasi',
+      universeUrl: 'https://typst.app/universe/package/tiaoma',
+      recipePath: '_shared/packages/tiaoma/README.md',
+      demoPath: '_shared/packages/tiaoma/demo.typ'
+    }]
+  })
 })
 
 test('uses broad category and discipline routes only without an exact package route', async () => {
@@ -107,17 +158,11 @@ test('uses broad category and discipline routes only without an exact package ro
       categories: ['visualization'],
       disciplines: ['music']
     })],
-    readSkillResource: async () => ({
-      available: true as const,
-      path: '_shared/packages/skill-map.json',
-      mediaType: 'application/json' as const,
-      bytes: 1,
-      content: JSON.stringify({
-        default_paths: ['typst-authoring/SKILL.md'],
-        category_routes: { visualization: ['typst-charts/SKILL.md'] },
-        discipline_routes: { music: ['typst-music/SKILL.md'] },
-        package_routes: {}
-      })
+    readSkillResource: skillResourceReader({
+      default_paths: ['typst-authoring/SKILL.md'],
+      category_routes: { visualization: ['typst-charts/SKILL.md'] },
+      discipline_routes: { music: ['typst-music/SKILL.md'] },
+      package_routes: {}
     })
   })
 
@@ -152,6 +197,120 @@ test('reports package index failures without fabricating an empty catalog', asyn
   })
 })
 
+test('keeps official package discovery available when optional bundled routing is invalid', async () => {
+  const readSkillResource = vi.fn(async ({ path }: { path: string }) => ({
+    available: true as const,
+    path,
+    mediaType: 'application/json' as const,
+    bytes: 1,
+    content: '{invalid'
+  }))
+  const tools = createTylinaMcpPackageToolMethods({
+    loadPackageCatalog: async () => [entry('example', { description: 'Still discoverable' })],
+    readSkillResource
+  })
+
+  await expect(tools.listPackages({ query: 'example', offset: 0, limit: 12 }))
+    .resolves.toMatchObject({
+      available: true,
+      routingAvailable: false,
+      localizedSearchAvailable: false,
+      packages: [{ name: 'example', skillPaths: [] }]
+    })
+})
+
+test('retries optional bundled routing after a transient resource read failure', async () => {
+  const resources = {
+    '_shared/packages/skill-map.json': JSON.stringify({
+      default_paths: ['typst-authoring/SKILL.md'],
+      category_routes: {},
+      discipline_routes: {},
+      package_routes: {
+        scoryst: {
+          skill_paths: ['typst-music/SKILL.md'],
+          recipe_path: '_shared/packages/scoryst/README.md'
+        }
+      }
+    }),
+    '_shared/packages/index.json': JSON.stringify({
+      packages: [{
+        name: 'scoryst',
+        search_terms: ['乐谱'],
+        readme_path: 'scoryst/README.md',
+        demo_path: 'scoryst/demo.typ'
+      }]
+    })
+  } as const
+  const attempts = new Map<string, number>()
+  const readSkillResource = vi.fn(async ({ path }: { path: string }) => {
+    const count = (attempts.get(path) ?? 0) + 1
+    attempts.set(path, count)
+    if (count === 1) return {
+      available: false as const,
+      path,
+      error: 'Resource is warming up'
+    }
+    return {
+      available: true as const,
+      path,
+      mediaType: 'application/json' as const,
+      bytes: resources[path as keyof typeof resources].length,
+      content: resources[path as keyof typeof resources]
+    }
+  })
+  const tools = createTylinaMcpPackageToolMethods({
+    loadPackageCatalog: async () => [entry('scoryst', {
+      description: 'Music engraving from ABC and MusicXML'
+    })],
+    readSkillResource
+  })
+
+  await expect(tools.listPackages({ query: 'scoryst', offset: 0, limit: 12 }))
+    .resolves.toMatchObject({
+      available: true,
+      routingAvailable: false,
+      localizedSearchAvailable: false,
+      packages: [{ name: 'scoryst', skillPaths: [] }]
+    })
+  await expect(tools.listPackages({ query: '乐谱', offset: 0, limit: 12 }))
+    .resolves.toMatchObject({
+      available: true,
+      routingAvailable: true,
+      localizedSearchAvailable: true,
+      packages: [{
+        name: 'scoryst',
+        skillPaths: ['typst-authoring/SKILL.md', 'typst-music/SKILL.md'],
+        recipePath: '_shared/packages/scoryst/README.md',
+        demoPath: '_shared/packages/scoryst/demo.typ'
+      }]
+    })
+  expect(readSkillResource).toHaveBeenCalledTimes(4)
+})
+
+test('bounds selected package metadata without changing exact identity', async () => {
+  const tools = createTylinaMcpPackageToolMethods({
+    loadPackageCatalog: async () => [entry('large', {
+      description: 'd'.repeat(10_000),
+      authors: Array.from({ length: 100 }, (_, index) => `author-${index}-${'x'.repeat(1_000)}`),
+      repository: `https://example.test/${'r'.repeat(10_000)}`
+    })]
+  })
+  const result = await tools.listPackages({ query: 'large', offset: 0, limit: 12 })
+  expect(result).toMatchObject({
+    available: true,
+    packages: [{
+      spec: '@preview/large:1.0.0',
+      name: 'large',
+      description: 'd'.repeat(4_096),
+      repository: null,
+      metadataTruncated: true
+    }]
+  })
+  if (!result.available) throw new Error('expected package result')
+  expect(result.packages[0].authors).toHaveLength(32)
+  expect(result.packages[0].authors.every((author) => author.length <= 512)).toBe(true)
+})
+
 test('inspects one exact package and applies the same focused Skill route', async () => {
   const packageEntry = entry('scoryst', {
     entrypoint: 'src/lib.typ',
@@ -171,22 +330,16 @@ test('inspects one exact package and applies the same focused Skill route', asyn
   const tools = createTylinaMcpPackageToolMethods({
     loadPackageCatalog: async () => [packageEntry],
     inspectPackage,
-    readSkillResource: async () => ({
-      available: true as const,
-      path: '_shared/packages/skill-map.json',
-      mediaType: 'application/json' as const,
-      bytes: 1,
-      content: JSON.stringify({
-        default_paths: ['typst-authoring/SKILL.md'],
-        category_routes: {},
-        discipline_routes: { music: ['typst-music/SKILL.md'] },
-        package_routes: {
-          scoryst: {
-            skill_paths: ['typst-music/SKILL.md'],
-            recipe_path: '_shared/packages/scoryst/README.md'
-          }
+    readSkillResource: skillResourceReader({
+      default_paths: ['typst-authoring/SKILL.md'],
+      category_routes: {},
+      discipline_routes: { music: ['typst-music/SKILL.md'] },
+      package_routes: {
+        scoryst: {
+          skill_paths: ['typst-music/SKILL.md'],
+          recipe_path: '_shared/packages/scoryst/README.md'
         }
-      })
+      }
     })
   })
 

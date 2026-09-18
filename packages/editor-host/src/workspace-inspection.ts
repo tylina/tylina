@@ -4,6 +4,7 @@ import { isCanonicalVirtualWorkspaceRelativePath } from './virtual-workspace-pat
 /** Read-only compiler input. Only already loaded canonical bytes cross the transport; never a directory tree. */
 export interface WorkspaceInspectionSnapshot {
   mainFile: string | null
+  sourceRevision?: number
   files: Record<string, string>
   resources: Record<string, Pick<WorkspaceResource, 'kind'> & { contentsBase64: string }>
   sourceFileCount: number
@@ -37,7 +38,11 @@ export function normalizeWorkspaceInspectionSnapshot(value: unknown): WorkspaceI
     if (!validPath(path) || !resource || typeof resource.contentsBase64 !== 'string' ||
       !['image', 'data', 'bibliography', 'font', 'other'].includes(resource.kind as string) || Object.hasOwn(files, path)) return null
   }
-  return { mainFile: c.mainFile as string | null, files: files as WorkspaceInspectionSnapshot['files'],
+  if (c.sourceRevision !== undefined &&
+    (!Number.isSafeInteger(c.sourceRevision) || (c.sourceRevision as number) < 0)) return null
+  return { mainFile: c.mainFile as string | null,
+    ...(c.sourceRevision === undefined ? {} : { sourceRevision: c.sourceRevision as number }),
+    files: files as WorkspaceInspectionSnapshot['files'],
     resources: resources as WorkspaceInspectionSnapshot['resources'],
     sourceFileCount: c.sourceFileCount as number, resourceFileCount: c.resourceFileCount as number }
 }

@@ -29,6 +29,11 @@ agent({ name: 'tylina-mcp-fixture' })
     protocolVersion: PROTOCOL_VERSION,
     agentCapabilities: {
       loadSession: true,
+      promptCapabilities: {
+        image: true,
+        audio: false,
+        embeddedContext: false
+      },
       sessionCapabilities: {
         resume: {}
       }

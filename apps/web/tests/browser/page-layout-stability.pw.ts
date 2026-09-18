@@ -1,4 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
+import {
+  captureRenderedDocumentPages,
+  countRenderedDocumentPages
+} from './fixtures/rendered-page-evidence'
 import { savedMain, webMenuAction } from './helpers'
 
 const pageBody = (title: string) => `= ${title}\n#rect(width: 120pt, height: 45pt, fill: rgb("126a87"))\nVisible content.\n`
@@ -27,6 +31,119 @@ async function expectPainted(page: Page) {
     }, png.toString('base64'))
   }).toBeGreaterThan(100)
 }
+
+async function countColorPixels({
+  page,
+  png,
+  rgb,
+  startYRatio = 0
+}: {
+  page: Page
+  png: Buffer
+  rgb: readonly [number, number, number]
+  startYRatio?: number
+}): Promise<number> {
+  return page.evaluate(async ({ base64, rgb, startYRatio }) => {
+    const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+    const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }))
+    try {
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+      const context = canvas.getContext('2d')!
+      context.drawImage(bitmap, 0, 0)
+      const startY = Math.floor(bitmap.height * startYRatio)
+      const pixels = context.getImageData(
+        0,
+        startY,
+        bitmap.width,
+        bitmap.height - startY
+      ).data
+      let painted = 0
+      for (let offset = 0; offset < pixels.length; offset += 4) {
+        if (
+          Math.abs(pixels[offset] - rgb[0]) < 3 &&
+          Math.abs(pixels[offset + 1] - rgb[1]) < 3 &&
+          Math.abs(pixels[offset + 2] - rgb[2]) < 3
+        ) painted++
+      }
+      return painted
+    } finally {
+      bitmap.close()
+    }
+  }, { base64: png.toString('base64'), rgb, startYRatio })
+}
+
+test('per-page evidence captures each complete rendered SVG page', async ({
+  page
+}, testInfo) => {
+  const source = [
+    '#set page(width: 300pt, height: 720pt, margin: 20pt)',
+    '= First tall page',
+    '#v(500pt)',
+    '#align(center, rect(',
+    '  width: 160pt,',
+    '  height: 48pt,',
+    '  fill: rgb("126a87"),',
+    '))',
+    '#pagebreak()',
+    '= Second tall page',
+    '#v(500pt)',
+    '#align(center, rect(',
+    '  width: 160pt,',
+    '  height: 48pt,',
+    '  fill: rgb("c35433"),',
+    '))'
+  ].join('\n')
+  await page.addInitScript(() => localStorage.setItem('tylina.locale', 'en'))
+  await page.goto('./')
+  const chooser = page.waitForEvent('filechooser')
+  await webMenuAction(page, 'File', 'Open…')
+  await (await chooser).setFiles({
+    name: 'tall-page.typ',
+    mimeType: 'text/plain',
+    buffer: Buffer.from(source)
+  })
+  await expect.poll(() => savedMain(page)).toBe(source)
+  await expect(page.getByTestId('tylina-root'))
+    .toHaveAttribute('data-compile-status', 'success')
+  const onboarding = page.getByRole('button', { name: 'Got it', exact: true })
+  if (await onboarding.isVisible()) await onboarding.click()
+
+  const pageCount = await countRenderedDocumentPages(page)
+  expect(pageCount).toBe(2)
+  const captures = await captureRenderedDocumentPages({
+    page,
+    pageCount,
+    pathForPage: (pageIndex) => testInfo.outputPath(
+      `rendered-page-${pageIndex + 1}.png`
+    )
+  })
+  expect(captures).toHaveLength(2)
+  expect(await countColorPixels({
+    page,
+    png: captures[0]!.png,
+    rgb: [18, 106, 135],
+    startYRatio: 0.75
+  })).toBeGreaterThan(100)
+  expect(await countColorPixels({
+    page,
+    png: captures[0]!.png,
+    rgb: [195, 84, 51],
+    startYRatio: 0.75
+  })).toBe(0)
+  expect(await countColorPixels({
+    page,
+    png: captures[1]!.png,
+    rgb: [195, 84, 51],
+    startYRatio: 0.75
+  })).toBeGreaterThan(100)
+  expect(await countColorPixels({
+    page,
+    png: captures[1]!.png,
+    rgb: [18, 106, 135],
+    startYRatio: 0.75
+  })).toBe(0)
+  await expect(page.locator('#web-toolbar')).toBeVisible()
+})
 
 test('Split, Slides, divider dragging and pagebreak undo keep actual document pixels painted', async ({ page }) => {
   test.setTimeout(100_000)

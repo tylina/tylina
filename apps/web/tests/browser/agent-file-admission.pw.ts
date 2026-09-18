@@ -1,13 +1,16 @@
 import { expect, test } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
 import { readToolText } from './fixtures/read-tool-result'
+
+const embedSdk = process.env.TYLINA_WEB_PRODUCTION === '1' ? '/tylina-embed.js'
+  : `/@fs/${fileURLToPath(new URL('../../../../packages/embed/src/index.ts', import.meta.url))}`
 
 test('Agent files use the embedded FS lazily and cancelled reads leave no stale admission or error banner', async ({ page }) => {
   await page.route('**/agent-files-host', (route) => route.fulfill({ contentType: 'text/html', body:
     '<!doctype html><html><body style="margin:0"><div id="editor" style="height:100vh"></div></body></html>' }))
   await page.goto('/agent-files-host')
-  await page.evaluate(async () => {
-    const url = '/tylina-embed.js'
-    const { createTylinaEditor } = await import(/* @vite-ignore */ url)
+  await page.evaluate(async (sdk) => {
+    const { createTylinaEditor } = await import(/* @vite-ignore */ sdk)
     const state = { reads: [] as string[], directories: [] as string[], errors: [] as string[], aborted: false }
     const editor = await createTylinaEditor(document.getElementById('editor'), {
       editorUrl: '/embed.html', tools: true, locale: 'en',
@@ -29,7 +32,7 @@ test('Agent files use the embedded FS lazily and cancelled reads leave no stale 
       async onSave() {}, onError(error: Error) { state.errors.push(error.message) }
     })
     Object.assign(window, { editor, state })
-  })
+  }, embedSdk)
   const call = (name: string, input: object = {}) => page.evaluate(({ name, input }) =>
     (window as any).editor.callTool(name, input), { name, input })
   expect((await call('list')).structuredContent.files).toEqual([{ file: 'papers', kind: 'directory' }])
@@ -40,7 +43,10 @@ test('Agent files use the embedded FS lazily and cancelled reads leave no stale 
   expect((await call('edit', { file_path: 'papers/notes.txt',
     old_string: 'Original',
     new_string: 'Changed'
-  })).structuredContent.saved).toBe(true)
+  })).structuredContent).toMatchObject({
+    saved: true,
+    compileCheck: 'unavailable-no-main'
+  })
   expect(readToolText(await call('read', { file_path: 'papers/notes.txt' }))).toBe('\uFEFFChanged')
   await page.evaluate(() => {
     const controller = new AbortController()
@@ -59,5 +65,67 @@ test('Agent files use the embedded FS lazily and cancelled reads leave no stale 
   expect(readToolText(await call('read', { file_path: 'papers/notes.txt' }))).toBe('\uFEFFChanged')
   expect((await page.evaluate(() => (window as any).editor.getWorkspace())).files['papers/notes.txt'])
     .toBe('\uFEFFChanged\r\n')
+  await page.evaluate(() => (window as any).editor.dispose())
+})
+
+test('Web Agent edits preflight the real main document before committing', async ({ page }) => {
+  await page.route('**/agent-compile-gate-host', (route) => route.fulfill({
+    contentType: 'text/html',
+    body: '<!doctype html><html><body style="margin:0"><div id="editor" style="height:100vh"></div></body></html>'
+  }))
+  await page.goto('/agent-compile-gate-host')
+  await page.evaluate(async (sdk) => {
+    const { createTylinaEditor } = await import(/* @vite-ignore */ sdk)
+    const editor = await createTylinaEditor(document.getElementById('editor'), {
+      editorUrl: '/embed.html', tools: true, locale: 'en', theme: 'light',
+      workspace: {
+        id: 'agent-compile-gate',
+        name: 'Compile gate',
+        mainFile: 'main.typ',
+        files: { 'main.typ': '= Valid\n\nText.\n' }
+      },
+      async onSave() {}
+    })
+    Object.assign(window, { editor })
+  }, embedSdk)
+  const embedded = page.frameLocator('#editor iframe')
+  await expect(embedded.locator('.typst-doc').first()).toBeVisible({ timeout: 30_000 })
+  const call = (input: object) => page.evaluate(async (value) => {
+    try {
+      return { result: await (window as any).editor.callTool('edit', value) }
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error) }
+    }
+  }, input)
+
+  const rejected = await call({
+    file_path: 'main.typ',
+    old_string: 'Text.',
+    new_string: '#let x ='
+  })
+  expect(rejected.error).toContain('would make the current main document fail to compile')
+  expect((await page.evaluate(() => (window as any).editor.getWorkspace())).files['main.typ'])
+    .toBe('= Valid\n\nText.\n')
+
+  const intermediate = await call({
+    file_path: 'main.typ',
+    old_string: 'Text.',
+    new_string: '#let y =',
+    allow_compile_errors: true
+  })
+  expect(intermediate.result.structuredContent.applied).toBe(true)
+  expect(intermediate.result.structuredContent.compileCheck).toBe('skipped-explicitly')
+  expect((await page.evaluate(() => (window as any).editor.getWorkspace())).files['main.typ'])
+    .toBe('= Valid\n\n#let y =\n')
+
+  const repaired = await call({
+    file_path: 'main.typ',
+    old_string: '#let y =',
+    new_string: 'Text.'
+  })
+  expect(repaired.result.structuredContent.applied).toBe(true)
+  expect(repaired.result.structuredContent.compileCheck).toBe('passed')
+  expect((await page.evaluate(() => (window as any).editor.getWorkspace())).files['main.typ'])
+    .toBe('= Valid\n\nText.\n')
   await page.evaluate(() => (window as any).editor.dispose())
 })

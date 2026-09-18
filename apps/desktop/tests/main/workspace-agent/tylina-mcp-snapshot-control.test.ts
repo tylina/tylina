@@ -8,7 +8,9 @@ import { createTylinaMcpAppControlClient, createTylinaMcpAppControlServer } from
 
 test('canonical snapshot transport uses the authenticated editor scope and preserves Unicode source', async () => {
   const rootPath = await realpath(await mkdtemp(join(tmpdir(), 'tylina-snapshot-control-')))
-  const snapshot = { mainFile: 'main.typ', files: { 'main.typ': '= 中文 😀' }, resources: {}, sourceFileCount: 1, resourceFileCount: 0 }
+  const snapshot = { mainFile: 'main.typ', sourceRevision: 7,
+    files: { 'main.typ': '= 中文 😀' }, resources: {},
+    sourceFileCount: 1, resourceFileCount: 0 }
   const request = vi.fn(async (value: TylinaMcpRendererRequest) => {
     expect(value).toMatchObject({ kind: 'get-workspace-snapshot', workspaceIdentityPath: '/drafts/test', mainFile: 'main.typ', sourceFile: 'main.typ' })
     return { kind: 'get-workspace-snapshot' as const, snapshot }
@@ -35,4 +37,5 @@ test('snapshot normalization rejects paths outside the session and malformed res
   expect(normalizeWorkspaceInspectionSnapshot({ ...snapshot,
     resources: { 'source.pdf': { kind: 'other', contentsBase64: 12 } } })).toBeNull()
   expect(normalizeWorkspaceInspectionSnapshot({ ...snapshot, sourceFileCount: -1 })).toBeNull()
+  expect(normalizeWorkspaceInspectionSnapshot({ ...snapshot, sourceRevision: -1 })).toBeNull()
 })

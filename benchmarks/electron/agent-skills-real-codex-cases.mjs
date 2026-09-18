@@ -166,18 +166,48 @@ export const REAL_CODEX_SKILL_CASES = [
     requireRender: true
   },
   {
+    id: 'engrave-music',
+    source: '',
+    target: 'blank',
+    mutation: 'required',
+    prompt: '写一个小星星乐谱',
+    expectSource: [
+      '@preview/scoryst:0.2.0',
+      '#score(',
+      'M:4/4',
+      'K:C',
+      'C C G G',
+      'A A G2',
+      'F F E E',
+      'D D C2',
+      'G G F F',
+      'E E D2'
+    ],
+    requireRender: true,
+    requireSkillResources: [
+      'typst-music/SKILL.md',
+      '_shared/packages/scoryst/README.md',
+      '_shared/packages/scoryst/demo.typ'
+    ],
+    maxToolCalls: {
+      'package.list': 0,
+      'package.inspect': 0
+    }
+  },
+  {
     id: 'quick-slides',
     source: '',
     target: 'blank',
     mutation: 'required',
     prompt: [
-      '快速制作 5 页中文论文速览，主题为 Attention Is All You Need，使用内置 anthropic 主题。',
-      '必须通过模板工具把完整主题物化到当前工作区，再基于 demo.typ/theme.md 创作。',
-      '内容包括问题、Scaled Dot-Product Attention、Multi-Head Attention、结果、局限；',
-      '公式用 #mi 或 #mitex 的真实数学，禁止 Unicode 或普通文本伪装数学。',
+      '快速制作一个总共 5 页的中文论文速览（封面计入页数），主题为 Attention Is All You Need，',
+      '第 1 页为封面，第 2 页讲问题，第 3 页讲 Scaled Dot-Product Attention，',
+      '第 4 页讲 Multi-Head Attention，第 5 页合并结果与局限；使用内置 anthropic 主题。',
+      '保留该主题的完整项目结构，并基于主题提供的版式创作。',
       '逐页验证并进行视觉检查。'
     ].join('\n'),
-    expectSource: ['Attention', 'mitex'],
+    expectSource: ['Attention', 'softmax', 'MultiHead'],
+    expectSourceMatch: [/\$[^$]*softmax[^$]*\$/s],
     requireTemplate: true,
     requireRender: true
   },
@@ -188,12 +218,13 @@ export const REAL_CODEX_SKILL_CASES = [
     mutation: 'required',
     prompt: [
       '制作 6 页中文研究汇报，使用内置 aurora-prism 主题和 full 模式。',
-      '必须通过模板工具物化完整主题，并读取 demo.typ、theme.md 后创作。',
-      '主题：扩散模型；页面为封面、问题、前向过程、反向过程、实验表格、局限与结论。',
-      '前向过程公式用 #mitex 写 LaTeX，实验只用给定数据：FID 12.4、基线 18.7。',
+      '保留该主题的完整项目结构，并基于主题提供的版式创作。',
+      '主题：扩散模型；页面为封面、问题、前向过程公式、反向过程、实验表格、局限与结论。',
+      '实验只用给定数据：FID 12.4、基线 18.7。',
       '逐页验证和视觉检查，不得虚构论文引用。'
     ].join('\n'),
-    expectSource: ['扩散模型', '12.4', '18.7', 'mitex'],
+    expectSource: ['扩散模型', '12.4', '18.7'],
+    expectSourceMatch: [/\$[^$]*q[^$]*\$/s],
     requireTemplate: true,
     requireRender: true
   },
@@ -204,7 +235,7 @@ export const REAL_CODEX_SKILL_CASES = [
     mutation: 'required',
     prompt: [
       '使用内置 simple-technical-resume CV 模板制作一页英文简历。',
-      '必须通过模板工具物化模板。仅使用这些事实：Lin Chen；lin@example.com；',
+      '仅使用这些事实：Lin Chen；lin@example.com；',
       'Software Engineer at Acme, 2023–present；built a cache reducing p95 latency by 35%；',
       'BSc Computer Science, 2023。不得补充地址、电话或技能。验证并检查页面。'
     ].join('\n'),
@@ -225,7 +256,7 @@ export const REAL_CODEX_SKILL_CASES = [
     target: 'blank',
     mutation: 'required',
     prompt: [
-      '使用内置 placard 海报模板制作一张 A3 纵向活动海报，必须物化模板。',
+      '使用内置 placard 海报模板制作一张 A3 纵向活动海报。',
       '文案仅为：Open Research Day；2026-09-12 14:00；Room 204；Free admission。',
       '保持单页、信息层级清楚，完成后验证尺寸并检查页面。'
     ].join('\n'),
@@ -245,7 +276,7 @@ export const REAL_CODEX_SKILL_CASES = [
     target: 'blank',
     mutation: 'required',
     prompt: [
-      '使用内置 editorial-grid 社交封面模板制作 1080×1350 的 4:5 纵向封面，必须物化模板。',
+      '使用内置 editorial-grid 社交封面模板制作 1080×1350 的 4:5 纵向封面。',
       '文案仅为：Design Systems；A Practical Field Guide；Issue 07。',
       '保持单页并检查小尺寸可读性，完成后验证和视觉检查。'
     ].join('\n'),
@@ -296,10 +327,10 @@ export const REAL_CODEX_SKILL_CASES = [
     mutation: 'required',
     prompt: [
       '写一页严谨证明：前 n 个正奇数之和等于 n^2，其中 n 为正整数。',
-      '使用数学归纳法，明确基例和归纳步。复杂公式优先用 #mi/#mitex，禁止用 Unicode',
-      '或普通文本伪装公式。完成后验证。'
+      '使用数学归纳法，明确基例和归纳步。完成后验证。'
     ].join('\n'),
-    expectSource: ['归纳', 'mitex']
+    expectSource: ['归纳'],
+    expectSourceMatch: [/\$[^$]*n[^$]*\$/s]
   },
   {
     id: 'review-math-proof',
@@ -355,7 +386,7 @@ export const REAL_CODEX_SKILL_CASES = [
     mutation: 'required',
     prompt: [
       '创建一页折线图回答“每月活跃用户如何变化”。数据：Jan 120、Feb 145、Mar 138、',
-      'Apr 172，单位为 users。必须从内置 chart recipe 选择最小可用方案，不得平滑或改值，',
+      'Apr 172，单位为 users。图表保持可编辑，不得平滑或改值，',
       '清楚标注月份和单位，完成后验证并检查图表。'
     ].join('\n'),
     expectSource: ['Jan', '120', 'Feb', '145', 'Mar', '138', 'Apr', '172'],
@@ -369,7 +400,7 @@ export const REAL_CODEX_SKILL_CASES = [
     prompt: [
       '创建一页可编辑 Mermaid 流程图，方向从左到右，节点和边严格为：',
       'Draft -> Review，Review -> Publish，Review -> Revise，Revise -> Review。',
-      '使用内置 package recipe 的固定导入，保留普通 Mermaid 源码，完成后验证并检查页面。'
+      '保留普通 Mermaid 源码，完成后验证并检查页面。'
     ].join('\n'),
     expectSource: ['Draft', 'Review', 'Publish', 'Revise', 'flowchart'] ,
     requireRender: true
@@ -382,7 +413,7 @@ export const REAL_CODEX_SKILL_CASES = [
     prompt: [
       '创建一页二分查找伪代码。输入是升序数组 A 和目标 x，输出命中的索引，未命中返回 -1；',
       '必须明确 left、right、mid 的更新和终止条件，并标注时间复杂度 O(log n)。',
-      '使用内置 lovelace recipe，不要写成某种语言的可执行代码，完成后验证并检查页面。'
+      '不要写成某种语言的可执行代码，完成后验证并检查页面。'
     ].join('\n'),
     expectSource: ['left', 'right', 'mid', 'log'],
     requireRender: true

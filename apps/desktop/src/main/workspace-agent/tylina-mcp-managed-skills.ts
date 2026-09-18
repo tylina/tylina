@@ -10,6 +10,7 @@ export interface TylinaMcpManagedSkillCatalogEntry {
   id: string
   scope: 'user' | 'workspace'
   path: string
+  description: string
 }
 
 export type TylinaMcpManagedSkillControlResult =
@@ -79,7 +80,10 @@ function isManagedSkillCatalogEntry(value: unknown): value is TylinaMcpManagedSk
     /^[a-z0-9]+(?:-[a-z0-9]+)*$/u.test(candidate.id) && candidate.id.length <= 64 &&
     (candidate.scope === 'user' || candidate.scope === 'workspace') &&
     typeof candidate.path === 'string' && isCanonicalVirtualWorkspaceRelativePath(candidate.path) &&
-    candidate.path === `${candidate.scope}/${candidate.id}/SKILL.md`
+    candidate.path === `${candidate.scope}/${candidate.id}/SKILL.md` &&
+    typeof candidate.description === 'string' &&
+    candidate.description.trim() === candidate.description &&
+    candidate.description.length > 0 && candidate.description.length <= 1024
 }
 
 function isManagedSkillResourcePath(path: string): boolean {

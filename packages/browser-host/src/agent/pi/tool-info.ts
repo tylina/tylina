@@ -4,7 +4,10 @@ import {
 } from '@tylina/agent-tools/commands'
 import type { ToolRegistry } from '@tylina/agent-tools/registry'
 import type { JournalEntry } from '../journal'
-import type { PiProjectedToolInvocation } from './projection'
+import type {
+  PiProjectedToolInfo,
+  PiProjectedToolInvocation
+} from './projection'
 
 const restoredToolInfo: Readonly<Record<string, { title: string; edit: boolean }>> = {
   tylina: { title: 'Tylina', edit: true },
@@ -31,18 +34,38 @@ export function createPiToolInfoResolver({
   const prior = new Map(previous.flatMap((entry) => entry.kind === 'tool'
     ? [[entry.id, entry] as const]
     : []))
-  return ({ id, name, arguments: input }: PiProjectedToolInvocation) => {
-    const invoked = describeTylinaCommandInvocation(operations, name, input)
-    if (invoked) return { title: invoked.title, edit: invoked.readOnlyHint === false }
-    if (name !== 'tylina') {
-      const definition = definitions.find((tool) => tool.name === name)
-      if (definition) return {
-        title: definition.annotations.title,
-        edit: definition.annotations.readOnlyHint === false
-      }
-    }
+  return ({
+    id,
+    name,
+    arguments: input
+  }: PiProjectedToolInvocation): PiProjectedToolInfo => {
     const preserved: ToolEntry | undefined = prior.get(id)
-    if (preserved) return { title: preserved.name, edit: preserved.edit }
-    return restoredToolInfo[name] ?? { title: name, edit: false }
+    let presentation: Pick<PiProjectedToolInfo, 'title' | 'edit'>
+    const invoked = describeTylinaCommandInvocation(operations, name, input)
+    if (invoked) {
+      presentation = {
+        title: invoked.title,
+        edit: invoked.readOnlyHint === false
+      }
+    } else if (name !== 'tylina') {
+      const definition = definitions.find((tool) => tool.name === name)
+      presentation = definition
+        ? {
+            title: definition.annotations.title,
+            edit: definition.annotations.readOnlyHint === false
+          }
+        : restoredToolInfo[name] ?? { title: name, edit: false }
+    } else {
+      presentation = restoredToolInfo[name] ?? { title: name, edit: false }
+    }
+    if (!preserved) return presentation
+    return {
+      title: preserved.name,
+      edit: preserved.edit,
+      historical: true,
+      ...(preserved.imageDelivery
+        ? { imageDelivery: preserved.imageDelivery }
+        : {})
+    }
   }
 }

@@ -15,22 +15,11 @@ import {
   normalizeWorkspaceAgentPath,
   normalizeWorkspaceAgentPrompt,
   normalizeWorkspaceAgentPromptAttachments,
-  type CreateWorkspaceAgentRequest,
-  type WorkspaceAgentAuthenticateRequest,
   type WorkspaceAgentCatalog,
-  type WorkspaceAgentDeleteSessionRequest,
   type WorkspaceAgentEvent,
-  type WorkspaceAgentListSessionsRequest,
-  type WorkspaceAgentListSessionsResponse,
-  type WorkspaceAgentPermissionResponse,
-  type WorkspaceAgentPromptRequest,
-  type WorkspaceAgentRestoreSessionRequest,
-  type WorkspaceAgentRestoreSessionResponse,
   type WorkspaceAgentSessionConfigOption,
   type WorkspaceAgentSessionDescriptor,
-  type WorkspaceAgentSessionRequest,
-  type WorkspaceAgentSessionStatus,
-  type WorkspaceAgentSetConfigOptionRequest
+  type WorkspaceAgentSessionStatus
 } from '@tylina/editor-host/workspace-agent'
 import {
   normalizeWorkspaceAgentSkillInvocation
@@ -60,6 +49,7 @@ import {
 } from './session-descriptor'
 import {
   createWorkspaceAgentCompletionVerifier,
+  requiresWorkspaceAgentVisualEvidence,
   WorkspaceAgentCompletionVerificationError,
   type WorkspaceAgentCompletionVerifier
 } from './completion-verifier'
@@ -82,15 +72,14 @@ import {
   handleWorkspaceAgentSessionUpdate,
   type WorkspaceAgentEventPayload
 } from './session-updates'
+import type {
+  WorkspaceAgentOwner as AgentOwner,
+  WorkspaceAgentService
+} from './service-contract'
+
+export type { WorkspaceAgentService } from './service-contract'
 
 const MAX_EVENT_TITLE_LENGTH = 500
-
-interface AgentOwner {
-  id: number
-  isDestroyed(): boolean
-  send(channel: string, ...args: unknown[]): void
-  once(event: 'destroyed', listener: () => void): unknown
-}
 
 interface PendingPermission {
   optionIds: Set<string>
@@ -130,53 +119,18 @@ export type CreateWorkspaceAgentRuntime = (
   }
 ) => Promise<AcpRuntime>
 
-export interface WorkspaceAgentService {
-  listAgents(): Promise<WorkspaceAgentCatalog>
-  create(
-    owner: AgentOwner,
-    request: CreateWorkspaceAgentRequest
-  ): Promise<WorkspaceAgentSessionDescriptor>
-  listSessions(
-    owner: AgentOwner,
-    request: WorkspaceAgentListSessionsRequest
-  ): Promise<WorkspaceAgentListSessionsResponse>
-  restoreSession(
-    owner: AgentOwner,
-    request: WorkspaceAgentRestoreSessionRequest
-  ): Promise<WorkspaceAgentRestoreSessionResponse>
-  deleteSession(
-    owner: AgentOwner,
-    request: WorkspaceAgentDeleteSessionRequest
-  ): Promise<void>
-  reconnect(
-    owner: AgentOwner,
-    request: WorkspaceAgentSessionRequest
-  ): Promise<WorkspaceAgentSessionDescriptor>
-  authenticate(owner: AgentOwner, request: WorkspaceAgentAuthenticateRequest): Promise<void>
-  prompt(owner: AgentOwner, request: WorkspaceAgentPromptRequest): Promise<void>
-  cancel(owner: AgentOwner, request: WorkspaceAgentSessionRequest): Promise<void>
-  close(owner: AgentOwner, request: WorkspaceAgentSessionRequest): Promise<void>
-  setConfigOption(
-    owner: AgentOwner,
-    request: WorkspaceAgentSetConfigOptionRequest
-  ): Promise<void>
-  respondPermission(
-    owner: AgentOwner,
-    request: WorkspaceAgentPermissionResponse
-  ): void
-  dispose(): Promise<void>
-}
-
 export function createWorkspaceAgentService({
   createRuntime,
   listAgents,
   defaultAgentId,
+  readSourceRevision,
   homePath = homedir(),
   draftsDirPath
 }: {
   createRuntime: CreateWorkspaceAgentRuntime
   listAgents: () => Promise<WorkspaceAgentCatalog>
   defaultAgentId: string | null
+  readSourceRevision: (workspaceIdentityPath: string) => Promise<number | null>
   homePath?: string
   draftsDirPath?: string
 }): WorkspaceAgentService {
@@ -463,10 +417,26 @@ export function createWorkspaceAgentService({
         session.isPromptRunning = false
         throw new Error('Workspace agent session is unavailable')
       }
+      let initialSourceRevision: number | null
+      try {
+        initialSourceRevision = await readSourceRevision(
+          session.descriptor.workspaceRootPath
+        )
+      } catch (error) {
+        session.isPromptRunning = false
+        throw error
+      }
       const promptGeneration = session.runtimeGeneration
       const runningPrompt = session.completionVerifier.run(
         (nextContent) => session.runtime.prompt(nextContent),
-        content
+        content,
+        {
+          visualEvidence: requiresWorkspaceAgentVisualEvidence(
+            skill,
+            session.runtime.promptCapabilities?.image === true
+          ),
+          initialSourceRevision
+        }
       )
       sendEvent(session, {
         type: 'user-message',
@@ -650,7 +620,9 @@ export function createWorkspaceAgentService({
         : null,
       sequence: 0,
       pendingPermissions: new Map(),
-      completionVerifier: createWorkspaceAgentCompletionVerifier()
+      completionVerifier: createWorkspaceAgentCompletionVerifier({
+        readSourceRevision: () => readSourceRevision(requestedPath)
+      })
     }
     addSession(session)
     try {

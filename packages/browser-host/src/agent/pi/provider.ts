@@ -2,7 +2,8 @@ import { createProvider, type AssistantMessage, type Model, type ProviderStreams
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-stream'
 import type { createModelHttp, ModelConnection } from '../http'
 import type { ChatRequest, ChatUsage } from '../protocol'
-import { piRequestMessages } from './messages'
+import { projectPiRequestMessages } from './messages'
+import { downsampleAgentImages } from '../model-images'
 
 /** Pi owns durable intents and receipts; the existing transport owns HTTP validation and credentials. */
 export function createBrowserPiProvider(options: {
@@ -13,6 +14,7 @@ export function createBrowserPiProvider(options: {
   signal: AbortSignal
   images: boolean
   beforeRequest?(): void | Promise<void>
+  onImageDelivery?(toolCallIds: string[]): void
   onError?(error: unknown): void
   onUsage(usage: ChatUsage | null): void
 }) {
@@ -33,8 +35,16 @@ export function createBrowserPiProvider(options: {
         signal.throwIfAborted()
         output.push({ type: 'start', partial })
         const positions = new Map<'content' | 'reasoning', number>()
+        const projected = projectPiRequestMessages(
+          context,
+          options.images && model.input.includes('image')
+        )
+        // Pi owns session history and its native compaction/overflow recovery.
+        // The provider adapter must not silently rewrite old prompts or tool
+        // receipts before the harness sees them.
+        const modelMessages = await downsampleAgentImages(projected.messages)
         const completed = await options.http.complete(options.connection, { ...options.request,
-          messages: piRequestMessages(context, options.images && model.input.includes('image')), tools: context.tools?.map((tool) => ({
+          messages: modelMessages, tools: context.tools?.map((tool) => ({
             type: 'function', function: { name: tool.name, description: tool.description, parameters: tool.parameters }
           })) }, { signal, onDelta(delta) {
             // A partial tool argument never becomes an executable Pi tool call.
@@ -50,6 +60,9 @@ export function createBrowserPiProvider(options: {
             else if (block.type === 'thinking') { block.thinking += delta.text; output.push({ type: 'thinking_delta', contentIndex: index, delta: delta.text, partial }) }
           } })
         usage = completed.usage
+        if (projected.deliveredImageToolCallIds.length) {
+          options.onImageDelivery?.(projected.deliveredImageToolCallIds)
+        }
         Object.assign(partial, { tylinaUsage: usage })
         if (!['stop', 'tool_calls'].includes(completed.finishReason)) throw new Error(completed.finishReason === 'length'
           ? 'The model reached its output limit before completing the turn' : 'The model interrupted its response; try again')

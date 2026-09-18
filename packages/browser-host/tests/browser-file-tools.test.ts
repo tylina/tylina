@@ -3,8 +3,12 @@ import { ToolRegistry } from '../../agent-tools/src/registry'
 import { createWorkspaceFileCommandHandler, type WorkspaceFileTools } from '../../agent-tools/src/files'
 import { sha256 } from '../../agent-tools/src/crypto'
 import { registerBrowserFileTools } from '../src/agent/file-tools'
+import type { BrowserAgentCompileAdmission } from '../src/agent/compile-gate'
 
-function setup(initial = 'Human 👋 text') {
+function setup(initial = 'Human 👋 text', validateMutation?: (request: {
+  filePath: string
+  content: string | null
+}, signal?: AbortSignal) => Promise<BrowserAgentCompileAdmission>) {
   const files = new Map<string, string | Uint8Array<ArrayBuffer>>([['main.typ', initial]])
   const writeText = vi.fn(async (path: string, value: string, expected: string | null) => {
     const current = files.get(path)
@@ -33,9 +37,9 @@ function setup(initial = 'Human 👋 text') {
       return { applied: true, saved: true }
     }
   }
-  const command = createWorkspaceFileCommandHandler(owner), registry = new ToolRegistry()
-  registerBrowserFileTools(registry, command)
-  return { registry, files, owner, writeText }
+  const command = vi.fn(createWorkspaceFileCommandHandler(owner)), registry = new ToolRegistry()
+  registerBrowserFileTools(registry, command, { validateMutation })
+  return { registry, files, owner, writeText, command }
 }
 
 test('publishes conventional file tools without internal versions or legacy names', () => {
@@ -48,6 +52,9 @@ test('publishes conventional file tools without internal versions or legacy name
     'remove',
     'list'
   ])
+  expect(definitions.find(({ name }) => name === 'write')?.description).toContain(
+    'Pass the complete replacement directly in this call'
+  )
   expect(JSON.stringify(definitions)).not.toMatch(
     /sha256|expectedVersion|tylina_(?:read|write|edit|delete|list)_/iu
   )
@@ -186,6 +193,86 @@ test('retains concurrency protection inside exact edits', async () => {
   expect(writeText).not.toHaveBeenCalled()
 })
 
+test('preflights candidate source and requires an explicit intermediate-error opt-in', async () => {
+  const validateMutation = vi.fn(async ({ content }: { content: string | null }) => {
+    if (content?.includes('broken')) throw new Error('candidate does not compile')
+    return { compileCheck: 'passed' as const, expectedSourceRevision: 8 }
+  })
+  const { registry, files, writeText } = setup('= Valid\n', validateMutation)
+
+  await expect(registry.call('edit', {
+    file_path: 'main.typ',
+    old_string: 'Valid',
+    new_string: 'broken'
+  })).rejects.toThrow('does not compile')
+  expect(files.get('main.typ')).toBe('= Valid\n')
+  expect(writeText).not.toHaveBeenCalled()
+  expect(validateMutation).toHaveBeenCalledWith({
+    filePath: 'main.typ',
+    content: '= broken\n'
+  }, undefined)
+
+  const skipped = await registry.call('edit', {
+    file_path: 'main.typ',
+    old_string: 'Valid',
+    new_string: 'broken',
+    allow_compile_errors: true
+  })
+  expect(files.get('main.typ')).toBe('= broken\n')
+  expect(validateMutation).toHaveBeenCalledTimes(1)
+  expect(skipped.structuredContent).toMatchObject({
+    compileCheck: 'skipped-explicitly'
+  })
+  expect(skipped.content[0]).toMatchObject({
+    text: expect.stringContaining('preflight was explicitly skipped')
+  })
+})
+
+test('carries a passed preflight revision to the internal canonical mutation only', async () => {
+  const validateMutation = vi.fn(async () => ({
+    compileCheck: 'passed' as const,
+    expectedSourceRevision: 12
+  }))
+  const { registry, command } = setup('= Valid\n', validateMutation)
+
+  await registry.call('edit', {
+    file_path: 'main.typ',
+    old_string: 'Valid',
+    new_string: 'Updated'
+  })
+
+  expect(command).toHaveBeenNthCalledWith(1, {
+    kind: 'file-command',
+    operation: 'read',
+    args: { file: 'main.typ', limit: 384 * 1024 }
+  }, undefined)
+  expect(command).toHaveBeenNthCalledWith(2, {
+    kind: 'file-command',
+    operation: 'edit',
+    expectedSourceRevision: 12,
+    args: {
+      file: 'main.typ',
+      expectedVersion: expect.any(String),
+      edits: [{ start: 2, end: 7, text: 'Updated' }]
+    }
+  }, undefined)
+
+  await registry.call('write', {
+    file_path: 'created.typ',
+    content: '= Created'
+  })
+  expect(command).toHaveBeenNthCalledWith(3, {
+    kind: 'file-command',
+    operation: 'write',
+    expectedSourceRevision: 12,
+    args: {
+      file: 'created.typ',
+      contents: '= Created',
+      expectedVersion: null
+    }
+  }, undefined)
+})
+
 test('write remembers its own result but does not overwrite unread or externally changed files', async () => {
   const { registry, files } = setup()
   await registry.call('write', { file_path: 'new.typ', content: 'Created' })
@@ -220,8 +307,26 @@ test('lists subsequent metadata pages for local directory owners', async () => {
   for (let i = 0; i < 129; i++) files.set(`${i}.typ`, '')
   const first = await registry.call('list', {})
   expect(first.structuredContent).toMatchObject({ nextOffset: 128 })
+  expect(first.content[0]).toMatchObject({
+    type: 'text',
+    text: expect.stringContaining('Directory .: 128 entries.')
+  })
+  expect(first.content[0]).toMatchObject({
+    text: expect.stringContaining('More entries: continue with offset 128.')
+  })
+  expect(first.content[0]).not.toMatchObject({ text: expect.stringContaining('"files"') })
   const next = await registry.call('list', { offset: 128 })
   expect(next.structuredContent).toMatchObject({ total: 130, nextOffset: null })
+})
+
+test('bounds directory output before the owner chooses its continuation', async () => {
+  const { registry, files } = setup()
+  for (let i = 0; i < 20; i++) files.set(`${String(i).padStart(2, '0')}-${'x'.repeat(8_000)}.typ`, '')
+  const result = await registry.call('list', { limit: 20 })
+  const output = result.content.find((part) => part.type === 'text')?.text ?? ''
+  expect(output.length).toBeLessThan(50 * 1024)
+  expect(result.structuredContent).toMatchObject({ nextOffset: 7 })
+  expect(output).toContain('More entries: continue with offset 7.')
 })
 
 test('remove uses the host-observed version and preserves later human edits', async () => {

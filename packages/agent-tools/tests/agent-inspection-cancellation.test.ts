@@ -2,12 +2,22 @@ import { expect, test, vi } from 'vitest'
 import { createWorkspaceState } from '@tylina/document-intelligence'
 import { createTylinaMcpToolService } from '@tylina/agent-tools/tools'
 import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
-import type { TylinaMcpIntelligence, TylinaMcpSnapshotRequest } from '@tylina/agent-tools/ports'
+import {
+  TYLINA_MCP_SOURCE_REVISION_META_KEY,
+  type TylinaMcpIntelligence,
+  type TylinaMcpSnapshotRequest
+} from '@tylina/agent-tools/ports'
 
 function setup() {
   const controller = new AbortController()
   const workspace = createWorkspaceState({ rootPath: '/project', mainFilePath: '/project/main.typ', files: { '/project/main.typ': '= Main' } })
-  const loadSnapshot = vi.fn(async (_request: TylinaMcpSnapshotRequest) => ({ workspace, mainFileRelativePath: 'main.typ', sourceFileCount: 1, resourceFileCount: 0 }))
+  const loadSnapshot = vi.fn(async (_request: TylinaMcpSnapshotRequest) => ({
+    workspace,
+    mainFileRelativePath: 'main.typ',
+    sourceRevision: 7,
+    sourceFileCount: 1,
+    resourceFileCount: 0
+  }))
   const validateWorkspace = vi.fn(async () => ({ valid: true }))
   const getCurrentMainFile = vi.fn(async () => ({ kind: 'get-current-main-file' as const, mainFile: 'main.typ' }))
   const service = createTylinaMcpToolService({ rootPath: workspace.rootPath, mainFilePath: workspace.mainFilePath,
@@ -15,6 +25,19 @@ function setup() {
     appControl: { getCurrentMainFile, setMainFile: vi.fn(), exportDocument: vi.fn() } })
   return { controller, loadSnapshot, validateWorkspace, getCurrentMainFile, registry: createTylinaToolRegistry(service) }
 }
+
+test('validation carries canonical revision only in host metadata', async () => {
+  const { registry } = setup()
+  const result = await registry.call('tylina_validate_document', {})
+  expect(result._meta).toEqual({
+    [TYLINA_MCP_SOURCE_REVISION_META_KEY]: 7
+  })
+  expect(result.structuredContent).not.toHaveProperty('sourceRevision')
+  expect(result.content).toEqual([{
+    type: 'text',
+    text: 'Compilation succeeded: main.typ.'
+  }])
+})
 
 test.each([
   ['tylina_validate_document', {}], ['tylina_evaluate_document', { expression: '1 + 1' }],

@@ -1,6 +1,8 @@
 import { expect, test, vi } from 'vitest'
+import type { AssistantMessage } from '@earendil-works/pi-ai'
 import { createBrowserPiProvider } from '../src/agent/pi/provider'
 import { piRequestMessages, piUserMessage } from '../src/agent/pi/messages'
+import { createPiEphemeralToolMetadata } from '../src/agent/pi/runtime'
 import { createModelHttp } from '../src/agent/http'
 import { chunk, connection, stream } from './fixtures/agent-http'
 
@@ -9,18 +11,36 @@ const model: Options['model'] = { id: 'fixture', name: 'Fixture', provider: 'tyl
   baseUrl: connection.baseUrl, reasoning: true, input: ['text', 'image'], contextWindow: 10_000, maxTokens: 1000,
   cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }
 const call = { index: 0, id: 'write-1', type: 'function', function: { name: 'write', arguments: '{"text":"新内容"}' } }
+
+test('Pi keeps completion metadata only for the matching live tool event', () => {
+  const bridge = createPiEphemeralToolMetadata()
+  const metadata = { 'io.tylina/sourceRevision': 7 }
+  bridge.remember('validate-1', {
+    content: [{ type: 'text', text: 'Compilation succeeded.' }],
+    structuredContent: { valid: true },
+    _meta: metadata
+  })
+  expect(bridge.take('other')).toBeUndefined()
+  expect(bridge.take('validate-1')).toEqual(metadata)
+  expect(bridge.take('validate-1')).toBeUndefined()
+})
+
 function setup(response: () => Response | Promise<Response>) {
-  const request = vi.fn<typeof fetch>(async () => response()), usage = vi.fn<Options['onUsage']>(), controller = new AbortController()
+  const request = vi.fn<typeof fetch>(async () => response())
+  const usage = vi.fn<Options['onUsage']>()
+  const imageDelivery = vi.fn<(toolCallIds: string[]) => void>()
+  const controller = new AbortController()
   const provider = createBrowserPiProvider({ http: createModelHttp(request), connection, model,
     request: { model: 'fixture', thinking: { type: 'enabled' }, reasoning_effort: 'max' },
-    images: true, signal: controller.signal, onUsage: usage })
+    images: true, signal: controller.signal, onUsage: usage,
+    onImageDelivery: imageDelivery })
   const run = async () => {
     const output = provider.streamSimple(model, { messages: [piUserMessage('Edit the document')] })
     const events = []
     for await (const event of output) events.push(structuredClone(event))
     return { events, message: await output.result() }
   }
-  return { run, request, usage, controller, provider }
+  return { run, request, usage, imageDelivery, controller, provider }
 }
 
 test('Pi receives exact reasoning, complete tool identities and reported usage through bounded SSE', async () => {
@@ -75,13 +95,57 @@ test('batched image receipts follow all tool answers and remain intact when imag
     content: [{ type: 'text' as const, text: 'page' }, { type: 'image' as const, mimeType: 'image/png', data: 'AA==' }] }
   const second = { ...first, toolCallId: 'b' }
   const context = { messages: [first, second] }
-  expect(piRequestMessages(context, true).map((message) => message.role)).toEqual(['tool', 'tool', 'user'])
+  const withImages = piRequestMessages(context, true)
+  expect(withImages.map((message) => message.role)).toEqual(['tool', 'tool', 'user'])
+  expect(withImages[0]?.content).toContain('Image delivery: included 1 image')
+  expect(JSON.stringify(withImages.at(-1))).toContain('data:image/png;base64,AA==')
   const textOnly = piRequestMessages(context, false)
   expect(JSON.stringify(textOnly)).not.toContain('AA==')
   expect(JSON.stringify(textOnly)).toContain('has not seen these images')
   expect(first.content[1]).toHaveProperty('data', 'AA==')
   expect(piRequestMessages({ messages: [piUserMessage([{ type: 'image_url', image_url: { url: 'data:image/png;base64,AA==' } }])] }, false))
     .toEqual([{ role: 'user', content: [{ type: 'text', text: expect.stringContaining('not available') }] }])
+})
+
+test('only fresh tool visual evidence enters a later Pi model request', () => {
+  const previous = { role: 'toolResult' as const, toolCallId: 'previous', toolName: 'tylina', isError: false, timestamp: 1,
+    content: [{ type: 'text' as const, text: 'Rendered old page.' },
+      { type: 'image' as const, mimeType: 'image/png', data: 'OLD=' }] }
+  const response = { role: 'assistant', api: 'tylina-browser', provider: model.provider, model: model.id,
+    content: [{ type: 'text' as const, text: 'I inspected the old page.' }], stopReason: 'stop' as const, timestamp: 2,
+    usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } } satisfies AssistantMessage
+  const current = { ...previous, toolCallId: 'current', timestamp: 3,
+    content: [{ type: 'text' as const, text: 'Rendered current page.' },
+      { type: 'image' as const, mimeType: 'image/png', data: 'CURRENT=' }] }
+
+  const projected = piRequestMessages({ messages: [previous, response, current] }, true)
+  expect(JSON.stringify(projected)).not.toContain('OLD=')
+  expect(JSON.stringify(projected)).toContain('CURRENT=')
+  expect(projected.find((message) => message.role === 'tool' && message.tool_call_id === 'previous')?.content)
+    .toContain('from this later request')
+  expect(previous.content[1]).toHaveProperty('data', 'OLD=')
+})
+
+test('a rendered ImageContent enters the next image-enabled provider request', async () => {
+  const options = setup(() => stream([chunk({ content: 'I inspected the rendered page.' }, 'stop')]))
+  const rendered = { role: 'toolResult' as const, toolCallId: 'render-1', toolName: 'tylina',
+    isError: false, timestamp: 1, content: [
+      { type: 'text' as const, text: 'Rendered page 1.' },
+      { type: 'image' as const, mimeType: 'image/png', data: 'iVBORw0KGgo=' }
+    ] }
+  const output = options.provider.streamSimple(model, { messages: [rendered] })
+  for await (const _event of output) { /* consume the provider stream */ }
+  expect((await output.result()).stopReason).toBe('stop')
+  const request = JSON.parse(String(options.request.mock.calls[0][1]?.body))
+  const receipt = request.messages.find((message: { role: string }) => message.role === 'tool')
+  const attachment = request.messages.find((message: { content: unknown }) => Array.isArray(message.content))
+  expect(receipt.content).toContain('Image delivery: included 1 image')
+  expect(attachment.content).toEqual([
+    { type: 'text', text: expect.stringContaining('render-1') },
+    { type: 'image_url', image_url: { url: 'data:image/png;base64,iVBORw0KGgo=' } }
+  ])
+  expect(options.imageDelivery).toHaveBeenCalledWith(['render-1'])
 })
 
 test('a text-only Pi model cannot receive retained images even when the connection allows vision', async () => {

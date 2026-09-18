@@ -28,7 +28,8 @@ function setup() {
         }
   })
   const owner: CanonicalFileOwner = { snapshot: () => snapshot, identity: () => identity, materialize,
-    discoverDirectory: vi.fn(), canEdit: () => true, commit: vi.fn(), persist: vi.fn() }
+    sourceRevision: () => 9, discoverDirectory: vi.fn(), canEdit: () => true,
+    commit: vi.fn(), persist: vi.fn() }
   return { owner, materialize, inspect: createEditorWorkspaceInspection(owner)!, changeLifetime: () => { identity++ } }
 }
 
@@ -41,7 +42,8 @@ test('inspection transfers only canonical loaded bytes and materializes only the
     resourceFile: 'image.png'
   })
   expect(materialize).toHaveBeenCalledExactlyOnceWith('/drafts/test/child.typ', undefined)
-  expect(result).toEqual({ mainFile: 'main.typ', files: { 'main.typ': 'Live source', 'child.typ': 'Loaded source' },
+  expect(result).toEqual({ mainFile: 'main.typ', sourceRevision: 9,
+    files: { 'main.typ': 'Live source', 'child.typ': 'Loaded source' },
     resources: { 'image.png': { kind: 'image', contentsBase64: 'AA==' } }, sourceFileCount: 2, resourceFileCount: 2 })
   expect(owner.discoverDirectory).not.toHaveBeenCalled()
   expect(owner.persist).not.toHaveBeenCalled()

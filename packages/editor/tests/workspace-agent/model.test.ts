@@ -90,6 +90,53 @@ describe('workspace agent view model', () => {
     ])
   })
 
+  test('keeps audit receipts out of the user-visible tool transcript', () => {
+    let state = createWorkspaceAgentViewState(descriptor)
+    state = apply(state, {
+      type: 'tool-call',
+      toolCallId: 'render-page',
+      title: 'Render page',
+      kind: 'read',
+      status: 'in_progress',
+      locations: [],
+      details: { input: 'Page 1 at 144 PPI' },
+      receipt: {
+        command: 'render.page',
+        args: { page: 1, ppi: 144 }
+      }
+    }, 1)
+    state = apply(state, {
+      type: 'tool-call',
+      toolCallId: 'render-page',
+      title: null,
+      kind: null,
+      status: 'completed',
+      locations: null,
+      details: { output: 'Rendered main.typ page 1 at 144 PPI.' },
+      receipt: {
+        structuredContent: {
+          mainFile: 'main.typ',
+          page: 1,
+          imageSizePixels: { width: 1191, height: 839 }
+        }
+      }
+    }, 2)
+
+    expect(state.transcript).toEqual([{
+      id: 'tool:render-page',
+      type: 'tool',
+      toolCallId: 'render-page',
+      title: 'Render page',
+      kind: 'read',
+      status: 'completed',
+      locations: [],
+      details: {
+        input: 'Page 1 at 144 PPI',
+        output: 'Rendered main.typ page 1 at 144 PPI.'
+      }
+    }])
+  })
+
   test('ignores stale or foreign events and records resolved permissions', () => {
     let state = createWorkspaceAgentViewState(descriptor)
     state = apply(state, {

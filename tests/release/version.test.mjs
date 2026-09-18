@@ -6,7 +6,9 @@ import { join } from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { parseReleaseVersion, assertUpstreamTrain, readReleaseTextVersion,
-  setReleaseTextVersion } from '../../scripts/release-version.mjs'
+  setReleaseTextVersion, coreManifestPaths,
+  lockstepPackageLockPaths, readPackageLockVersions,
+  setPackageLockVersion, requiredReleaseInputPaths } from '../../scripts/release-version.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 test('formal and local releases share the upstream train but use separate publishing channels', () => {
@@ -49,6 +51,71 @@ test('Cargo release versions round-trip with LF and Windows CRLF', () => {
       assert.equal(readReleaseTextVersion(path, updated), '0.15.0')
     }
   }
+})
+
+test('the root version owner covers every lockstep surface but not content-versioned fonts', () => {
+  const manifests = coreManifestPaths(root)
+  for (const path of [
+    'package.json',
+    'apps/desktop/package.json',
+    'apps/web/package.json',
+    'packages/sdk/package.json',
+    'packages/wasm-runtime/package.json',
+    'packages/node-runtime/package.json',
+    'integrations/npm-sdk/package.json',
+    'integrations/tinymist-tylina/package.json',
+    'integrations/website/package.json'
+  ]) assert.ok(manifests.includes(path), `Missing lockstep manifest: ${path}`)
+  assert.deepEqual(lockstepPackageLockPaths, [
+    'integrations/tinymist-tylina/package-lock.json',
+    'integrations/tylina-skill/package-lock.json',
+    'integrations/website/package-lock.json'
+  ])
+  for (const path of lockstepPackageLockPaths) assert.ok(requiredReleaseInputPaths.includes(path))
+  for (const path of [
+    'integrations/tinymist-tylina/package.json',
+    'integrations/dsh-tylina/bundle-wasm/package.json',
+    'integrations/dsh-tylina/bundle-native/package.json',
+    'integrations/tylina-skill/package.json',
+    'integrations/tylina-skill/skills/catalog.json',
+    'integrations/website/package.json'
+  ]) assert.ok(requiredReleaseInputPaths.includes(path), `Missing release input: ${path}`)
+  assert.ok(
+    [...manifests, ...requiredReleaseInputPaths]
+      .every((path) => !path.includes('font-assets') && !path.endsWith('web-resources.mjs')),
+    'Content-versioned font assets must stay outside the root release owner'
+  )
+  for (const publishedArtifact of [
+    'integrations/website/web-app.json',
+    'integrations/website/public/updates/stable.json',
+    'integrations/npm-sdk/web-resources.mjs'
+  ]) {
+    assert.ok(!requiredReleaseInputPaths.includes(publishedArtifact),
+      `Published or content-versioned artifact must not be pre-bumped: ${publishedArtifact}`)
+  }
+})
+
+test('npm lock metadata follows a release without changing dependency resolution', () => {
+  const input = JSON.stringify({
+    name: 'fixture',
+    version: '0.15.1',
+    lockfileVersion: 3,
+    packages: {
+      '': { name: 'fixture', version: '0.15.1', dependencies: { fflate: '0.8.3' } },
+      'node_modules/fflate': { version: '0.8.3', integrity: 'sha512-example' }
+    }
+  })
+  const output = setPackageLockVersion(input, '0.15.2')
+  assert.deepEqual(readPackageLockVersions(output), { root: '0.15.2', package: '0.15.2' })
+  const lock = JSON.parse(output)
+  assert.deepEqual(lock.packages[''].dependencies, { fflate: '0.8.3' })
+  assert.deepEqual(lock.packages['node_modules/fflate'], {
+    version: '0.8.3', integrity: 'sha512-example'
+  })
+  assert.throws(
+    () => setPackageLockVersion('{"lockfileVersion":3}', '0.15.2', 'broken/package-lock.json'),
+    /Missing package version in broken\/package-lock\.json/u
+  )
 })
 
 test('current synchronized release rejects a different tag and obeys the formal-release guard', () => {

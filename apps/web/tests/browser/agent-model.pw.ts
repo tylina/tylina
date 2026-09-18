@@ -24,7 +24,7 @@ test('browser model transport runs the shared tool loop over CORS and SSE with r
       expect(requests).toHaveLength(3)
       expect(requests[0].headers.authorization).toBe('Bearer browser-test-key')
       expect(requests[1].body.messages[1].reasoning_content).toBe('先编译文档。')
-      expect(JSON.parse(requests[1].body.messages[2].content)).toMatchObject({ valid: true, mainFile: 'main.typ' })
+      expect(requests[1].body.messages[2].content).toBe('Compilation succeeded: main.typ.')
       const last = requests[2].body.messages
       const imageMessages = last.filter((message: { content: unknown }) => Array.isArray(message.content) &&
         message.content.some((part: { image_url?: unknown }) => part.image_url))

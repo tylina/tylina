@@ -6,11 +6,12 @@ import { sha256 } from '../src/crypto'
 
 afterEach(() => vi.restoreAllMocks())
 function setup() {
-  let identity = {}, record: PersistedWorkspaceRecord = { rootPath: '/workspace', mainFilePath: '/workspace/main.typ',
+  let identity = {}, sourceRevision = 7, record: PersistedWorkspaceRecord = { rootPath: '/workspace', mainFilePath: '/workspace/main.typ',
     activeSourceFilePath: '/workspace/main.typ', files: { '/workspace/main.typ': { path: '/workspace/main.typ', contents: 'Human 👋 text' } },
     resources: {}, filePaths: ['/workspace/main.typ', '/workspace/other.typ'], folders: ['/workspace/chapters'] }
-  const owner: CanonicalFileOwner = {
+  const owner: CanonicalFileOwner & { sourceRevision(): number } = {
     identity: () => identity, snapshot: () => record,
+    sourceRevision: () => sourceRevision,
     materialize: vi.fn(async () => undefined), canEdit: () => true, persist: vi.fn(async () => true),
     commit: vi.fn((changes) => {
       const next = { ...record, files: { ...record.files }, resources: { ...record.resources }, filePaths: [...(record.filePaths ?? [])] }
@@ -31,7 +32,7 @@ function setup() {
     includeDocumentImport: true
   })
   return { owner, tools, command, current: () => record, replace: (next: PersistedWorkspaceRecord) => { record = next },
-    switchLifetime: () => { identity = {} } }
+    advanceSourceRevision: () => { sourceRevision += 1 }, switchLifetime: () => { identity = {} } }
 }
 const signal = () => new AbortController().signal
 
@@ -145,6 +146,40 @@ test('rechecks human edits after asynchronous hashing before committing', async 
   await expect(tools.writeText('main.typ', 'Agent', hash, signal())).rejects.toThrow('prepared this edit')
   expect(owner.commit).not.toHaveBeenCalled()
   expect(current().files['/workspace/main.typ'].contents).toBe('New human input')
+})
+
+test('a preflight workspace revision rejects an edit after an imported dependency changes', async () => {
+  const { command, current, replace, advanceSourceRevision, owner } = setup()
+  const expectedSourceRevision = owner.sourceRevision()
+  replace({
+    ...current(),
+    files: {
+      ...current().files,
+      '/workspace/dependency.typ': {
+        path: '/workspace/dependency.typ',
+        contents: '= Human dependency edit'
+      }
+    },
+    filePaths: [...(current().filePaths ?? []), '/workspace/dependency.typ']
+  })
+  advanceSourceRevision()
+
+  await expect(command({
+    kind: 'file-command',
+    operation: 'edit',
+    expectedSourceRevision,
+    args: {
+      file: 'main.typ',
+      expectedVersion: await sha256('Human 👋 text'),
+      edits: [{ start: 6, end: 8, text: 'Agent' }]
+    }
+  } as Parameters<typeof command>[0])).rejects.toThrow('workspace changed')
+
+  expect(current().files['/workspace/main.typ'].contents).toBe('Human 👋 text')
+  expect(current().files['/workspace/dependency.typ'].contents)
+    .toBe('= Human dependency edit')
+  expect(owner.commit).not.toHaveBeenCalled()
+  expect(owner.persist).not.toHaveBeenCalled()
 })
 
 test('cancellation and same-root lifetime switches discard pending reads', async () => {

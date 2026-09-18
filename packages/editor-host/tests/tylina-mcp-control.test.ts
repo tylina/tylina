@@ -26,3 +26,25 @@ describe('Tylina document export control', () => {
     }
   )
 })
+
+test('preserves a valid canonical source revision on internal file commands', () => {
+  expect(normalizeTylinaMcpRendererRequest({
+    kind: 'file-command',
+    requestId: 'edit',
+    workspaceIdentityPath: '/workspace',
+    operation: 'edit',
+    expectedSourceRevision: 42,
+    args: { file: 'main.typ' }
+  })).toMatchObject({
+    kind: 'file-command',
+    expectedSourceRevision: 42
+  })
+  expect(normalizeTylinaMcpRendererRequest({
+    kind: 'file-command',
+    requestId: 'edit',
+    workspaceIdentityPath: '/workspace',
+    operation: 'edit',
+    expectedSourceRevision: -1,
+    args: { file: 'main.typ' }
+  })).toBeNull()
+})

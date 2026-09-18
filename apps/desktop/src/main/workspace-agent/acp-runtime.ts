@@ -56,6 +56,9 @@ export interface AcpRuntime {
   readonly agentName: string
   readonly protocolVersion: number
   readonly authMethods: AuthMethod[]
+  readonly promptCapabilities?: {
+    readonly image: boolean
+  }
   readonly sessionCapabilities: AcpSessionLifecycleCapabilities
   authenticate(methodId: string): Promise<void>
   startSession(cwd: string): Promise<AcpOpenedSession>
@@ -252,6 +255,9 @@ export async function createAcpRuntime({
         fallbackAgentName,
       protocolVersion: initialized.protocolVersion,
       authMethods: initialized.authMethods ?? [],
+      promptCapabilities: {
+        image: agentCapabilities.promptCapabilities?.image === true
+      },
       sessionCapabilities: {
         listSessions: Boolean(agentCapabilities.sessionCapabilities?.list),
         loadSession: Boolean(agentCapabilities.loadSession),

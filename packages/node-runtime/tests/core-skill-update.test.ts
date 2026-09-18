@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import { sha256 } from '@tylina/agent-tools/crypto'
 import type { CoreSkillCollectionRelease } from '@tylina/agent-tools/core-skill-collection'
+import { createTylinaMcpSkillResourceReader } from '@tylina/agent-tools/node/skills'
 import { createCoreSkillCollectionUpdateService } from '@tylina/node-runtime/core-skill-update'
 import { createNodeCoreSkillCollectionRuntime } from '@tylina/node-runtime/core-skill-runtime'
 import { resolveCoreSkillCollectionSelection } from '@tylina/node-runtime/core-skill-selection'
@@ -48,8 +49,7 @@ describe('Node core Skill collection updates', () => {
       'utf8'
     ))).toEqual({
       schemaVersion: 1,
-      version: '0.15.1',
-      minimumTylinaVersion: '0.15.0'
+      version: '0.15.1'
     })
 
     expect(resolveCoreSkillCollectionSelection({
@@ -94,9 +94,31 @@ describe('Node core Skill collection updates', () => {
     await writeCollection(updatedSkillsRoot, '0.15.1')
     await writeFile(join(collectionsDirPath, 'active.json'), JSON.stringify({
       schemaVersion: 1,
+      version: '0.15.1'
+    }))
+    expect(resolveCoreSkillCollectionSelection({
+      packagedSkillsRootPath,
+      collectionsDirPath,
+      tylinaVersion: '0.15.0',
+      allowUpdatedCollection: true
+    })).toMatchObject({
+      source: 'updated',
+      descriptor: { version: '0.15.1', minimumTylinaVersion: '0.15.0' }
+    })
+    await writeFile(join(collectionsDirPath, 'active.json'), JSON.stringify({
+      schemaVersion: 1,
       version: '0.15.1',
       minimumTylinaVersion: '0.15.0'
     }))
+    expect(resolveCoreSkillCollectionSelection({
+      packagedSkillsRootPath,
+      collectionsDirPath,
+      tylinaVersion: '0.15.0',
+      allowUpdatedCollection: true
+    })).toMatchObject({
+      source: 'updated',
+      descriptor: { version: '0.15.1', minimumTylinaVersion: '0.15.0' }
+    })
     await rm(join(updatedSkillsRoot, 'typst-tables', 'SKILL.md'))
     expect(resolveCoreSkillCollectionSelection({
       packagedSkillsRootPath,
@@ -106,6 +128,102 @@ describe('Node core Skill collection updates', () => {
     })).toMatchObject({
       source: 'packaged',
       descriptor: { version: '0.15.0' }
+    })
+  })
+
+  test('rejects an updated collection with a symlinked Skill directory', async () => {
+    const root = await temporaryRoot()
+    const packagedSkillsRootPath = join(root, 'packaged', 'skills')
+    const collectionsDirPath = join(root, 'profile', 'core-skills')
+    const updatedSkillsRoot = join(collectionsDirPath, 'versions', '0.15.1', 'skills')
+    await writeCollection(packagedSkillsRootPath, '0.15.0')
+    await writeCollection(updatedSkillsRoot, '0.15.1')
+    const originalDirectory = join(updatedSkillsRoot, 'typst-tables')
+    const aliasedDirectory = join(updatedSkillsRoot, 'actual-typst-tables')
+    await rename(originalDirectory, aliasedDirectory)
+    await symlink(
+      aliasedDirectory,
+      originalDirectory,
+      process.platform === 'win32' ? 'junction' : 'dir'
+    )
+    await mkdir(collectionsDirPath, { recursive: true })
+    await writeFile(join(collectionsDirPath, 'active.json'), JSON.stringify({
+      schemaVersion: 1,
+      version: '0.15.1'
+    }))
+
+    expect(resolveCoreSkillCollectionSelection({
+      packagedSkillsRootPath,
+      collectionsDirPath,
+      tylinaVersion: '0.15.0',
+      allowUpdatedCollection: true
+    })).toMatchObject({
+      source: 'packaged',
+      descriptor: { version: '0.15.0' }
+    })
+  })
+
+  test('uses the selected catalog compatibility floor instead of legacy pointer metadata', async () => {
+    const root = await temporaryRoot()
+    const packagedSkillsRootPath = join(root, 'packaged', 'skills')
+    const collectionsDirPath = join(root, 'profile', 'core-skills')
+    const updatedSkillsRootPath = join(
+      collectionsDirPath,
+      'versions',
+      '0.15.1',
+      'skills'
+    )
+    await writeCollection(packagedSkillsRootPath, '0.15.0')
+    await writeCollection(updatedSkillsRootPath, '0.15.1', '0.15.1')
+    await writeFile(join(collectionsDirPath, 'active.json'), JSON.stringify({
+      schemaVersion: 1,
+      version: '0.15.1',
+      minimumTylinaVersion: '0.15.0'
+    }))
+
+    expect(resolveCoreSkillCollectionSelection({
+      packagedSkillsRootPath,
+      collectionsDirPath,
+      tylinaVersion: '0.15.0',
+      allowUpdatedCollection: true
+    })).toMatchObject({
+      source: 'packaged',
+      descriptor: { version: '0.15.0' }
+    })
+  })
+
+  test('does not mix packaged resources into a selected updated snapshot', async () => {
+    const root = await temporaryRoot()
+    const packagedSkillsRootPath = join(root, 'packaged', 'skills')
+    const collectionsDirPath = join(root, 'profile', 'core-skills')
+    const updatedSkillsRootPath = join(
+      collectionsDirPath,
+      'versions',
+      '0.15.1',
+      'skills'
+    )
+    await writeCollection(packagedSkillsRootPath, '0.15.0')
+    const packagedResourcePath = join(packagedSkillsRootPath, '_shared', 'example.typ')
+    await mkdir(dirname(packagedResourcePath), { recursive: true })
+    await writeFile(packagedResourcePath, '#let packaged = true')
+    await writeCollection(updatedSkillsRootPath, '0.15.1')
+    await writeFile(join(collectionsDirPath, 'active.json'), JSON.stringify({
+      schemaVersion: 1,
+      version: '0.15.1'
+    }))
+    const selection = resolveCoreSkillCollectionSelection({
+      packagedSkillsRootPath,
+      collectionsDirPath,
+      tylinaVersion: '0.15.0',
+      allowUpdatedCollection: true
+    })
+    const read = createTylinaMcpSkillResourceReader({
+      skillsRootPath: selection.skillsRootPath
+    })
+
+    expect(selection.source).toBe('updated')
+    await expect(read({ path: '_shared/example.typ' })).resolves.toMatchObject({
+      available: false
     })
   })
 
@@ -148,6 +266,7 @@ describe('Node core Skill collection updates', () => {
     await expect(runtime.checkForUpdate()).resolves.toBe(true)
     expect(request).toHaveBeenCalledTimes(2)
     expect(request.mock.calls[1]?.[0]).toBe(compatible.archive.url)
+    expect(runtime.selection.descriptor.version).toBe('0.15.0')
     expect(resolveCoreSkillCollectionSelection({
       packagedSkillsRootPath,
       collectionsDirPath,
@@ -155,6 +274,60 @@ describe('Node core Skill collection updates', () => {
       allowUpdatedCollection: true
     }).descriptor.version).toBe('0.15.1')
     runtime.dispose()
+  })
+
+  test('keeps the active collection when verification fails and permits a later retry', async () => {
+    const root = await temporaryRoot()
+    const packagedSkillsRootPath = join(root, 'packaged', 'skills')
+    const collectionsDirPath = join(root, 'profile', 'core-skills')
+    const activeSkillsRootPath = join(collectionsDirPath, 'versions', '0.15.1', 'skills')
+    await writeCollection(packagedSkillsRootPath, '0.15.0')
+    await writeCollection(activeSkillsRootPath, '0.15.1')
+    await writeFile(join(collectionsDirPath, 'active.json'), JSON.stringify({
+      schemaVersion: 1,
+      version: '0.15.1'
+    }))
+    const validBytes = collectionArchive('0.15.2')
+    const corruptedBytes = validBytes.slice()
+    corruptedBytes[corruptedBytes.length - 1] ^= 1
+    const release = await releaseFor(validBytes, '0.15.2')
+    let returnCorruptedArchive = true
+    const service = createCoreSkillCollectionUpdateService({
+      collectionsDirPath,
+      current: { version: '0.15.1', minimumTylinaVersion: '0.15.0' },
+      tylinaVersion: '0.15.0',
+      loadRelease: async () => release,
+      loadArchive: async () => returnCorruptedArchive ? corruptedBytes : validBytes
+    })
+
+    await expect(service.check()).rejects.toThrow(
+      'archive does not match its release manifest'
+    )
+    expect(JSON.parse(await readFile(
+      join(collectionsDirPath, 'active.json'),
+      'utf8'
+    ))).toEqual({ schemaVersion: 1, version: '0.15.1' })
+    expect(resolveCoreSkillCollectionSelection({
+      packagedSkillsRootPath,
+      collectionsDirPath,
+      tylinaVersion: '0.15.0',
+      allowUpdatedCollection: true
+    })).toMatchObject({
+      source: 'updated',
+      descriptor: { version: '0.15.1' }
+    })
+
+    returnCorruptedArchive = false
+    await expect(service.check()).resolves.toBe(true)
+    expect(resolveCoreSkillCollectionSelection({
+      packagedSkillsRootPath,
+      collectionsDirPath,
+      tylinaVersion: '0.15.0',
+      allowUpdatedCollection: true
+    })).toMatchObject({
+      source: 'updated',
+      descriptor: { version: '0.15.2' }
+    })
   })
 })
 
@@ -164,8 +337,12 @@ async function temporaryRoot(): Promise<string> {
   return root
 }
 
-async function writeCollection(skillsRootPath: string, version: string): Promise<void> {
-  const files = collectionFiles(version)
+async function writeCollection(
+  skillsRootPath: string,
+  version: string,
+  minimumTylinaVersion = '0.15.0'
+): Promise<void> {
+  const files = collectionFiles(version, minimumTylinaVersion)
   for (const [path, bytes] of Object.entries(files)) {
     if (!path.startsWith('skills/')) continue
     const target = join(skillsRootPath, ...path.slice('skills/'.length).split('/'))
@@ -181,14 +358,17 @@ function collectionArchive(version: string): Uint8Array<ArrayBuffer> {
   }) as Uint8Array<ArrayBuffer>
 }
 
-function collectionFiles(version: string): Record<string, Uint8Array> {
+function collectionFiles(
+  version: string,
+  minimumTylinaVersion = '0.15.0'
+): Record<string, Uint8Array> {
   const skill = (name: string) => strToU8(
     `---\nname: ${name}\ndescription: Guidance for ${name}.\n---\n`
   )
   return {
     'skills/catalog.json': strToU8(JSON.stringify({
       version: 1,
-      collection: { version, minimumTylinaVersion: '0.15.0' },
+      collection: { version, minimumTylinaVersion },
       skills: [
         { id: 'typst-authoring', dependencies: [], source: [] },
         { id: 'typst-tables', dependencies: ['typst-authoring'], source: [] }

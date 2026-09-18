@@ -133,6 +133,7 @@ describe('workspace Agent built-in Skills', () => {
     })
     expect(slides).toContain('Apply mode complex')
     expect(slides).toContain('typst-slides/SKILL.md')
+    expect(slides).toContain('The selected Skill entrypoints are already loaded in this prompt')
     expect(slides).toContain('Do not substitute a similarly named host or global Skill')
     expect(slides).toContain('does not prove that the workspace is empty')
     expect(getWorkspaceAgentSkillResourceIds('complex-slides')).toEqual([
@@ -165,6 +166,13 @@ describe('workspace Agent built-in Skills', () => {
       'typst-academic',
       'typst-thesis'
     ])
+    const thesis = createWorkspaceAgentSkillInstruction({
+      id: 'write-thesis',
+      target: 'blank'
+    })
+    expect(thesis).toContain(
+      'typst-longform/SKILL.md, typst-academic/SKILL.md, typst-thesis/SKILL.md'
+    )
     expect(getWorkspaceAgentSkillResourceIds('research-literature')).toEqual([
       'typst-authoring',
       'typst-academic',
@@ -269,7 +277,7 @@ describe('workspace Agent built-in Skills', () => {
     const instruction = createWorkspaceAgentSkillInstruction({ id: 'build-diagram', target: 'document' })
     expect(instruction).toContain('Continue in the current document')
     expect(instruction).toContain('A populated document is not a reason to create a separate artifact')
-    expect(instruction).toContain('Tylina skill.read command')
+    expect(instruction).toContain('call skill.read only for an exact reference')
     expect(instruction).not.toContain('tylina_read_skill_resource')
     expect(instruction).not.toContain('tylina_set_main_file')
     expect(instruction).not.toContain('prefer a new file')

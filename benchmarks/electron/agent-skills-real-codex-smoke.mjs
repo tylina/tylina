@@ -27,7 +27,6 @@ import {
   assertRealCodexSkillCase,
   readCompletedToolCalls,
   readLatestUsage,
-  readStructuredToolResult,
   snapshotTypstWorkspace,
   summarizeWorkspaceSnapshot,
   unique
@@ -181,6 +180,13 @@ async function runCase(testCase, index) {
       responseCharacters: response.length,
       screenshot: relative(caseRootPath, screenshotPath)
     }
+    await Promise.all([
+      writeJson(join(evidencePath, 'events.json'), events),
+      writeJson(join(evidencePath, 'ui.json'), ui),
+      writeFile(join(evidencePath, 'active-main.typ'), activeSource, 'utf8'),
+      writeFile(join(evidencePath, 'agent-response.txt'), response, 'utf8'),
+      writeFile(join(evidencePath, 'electron.log'), electron.readLog(), 'utf8')
+    ])
     assertRealCodexSkillCase({
       testCase,
       beforeWorkspace,
@@ -191,14 +197,7 @@ async function runCase(testCase, index) {
       events,
       ui
     })
-    await Promise.all([
-      writeJson(join(evidencePath, 'events.json'), events),
-      writeJson(join(evidencePath, 'ui.json'), ui),
-      writeJson(join(evidencePath, 'result.json'), result),
-      writeFile(join(evidencePath, 'active-main.typ'), activeSource, 'utf8'),
-      writeFile(join(evidencePath, 'agent-response.txt'), response, 'utf8'),
-      writeFile(join(evidencePath, 'electron.log'), electron.readLog(), 'utf8')
-    ])
+    await writeJson(join(evidencePath, 'result.json'), result)
     return result
   } catch (error) {
     const diagnostic = client
@@ -614,7 +613,7 @@ async function resolveActiveMainFilePath({
   events
 }) {
   const observedMain = readCompletedToolCalls(events)
-    .map((call) => readStructuredToolResult(call.output)?.mainFile)
+    .map((call) => call.structuredContent?.mainFile)
     .filter((value) => typeof value === 'string')
     .at(-1)
   if (typeof observedMain === 'string') {

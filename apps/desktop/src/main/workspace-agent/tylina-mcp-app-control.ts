@@ -342,7 +342,8 @@ export function createTylinaMcpAppControlServer({
         skills: (await managedSkills.listActive(workspaceIdentityPath)).map((skill) => ({
           id: skill.id,
           scope: skill.scope,
-          path: `${skill.scope}/${skill.id}/SKILL.md`
+          path: `${skill.scope}/${skill.id}/SKILL.md`,
+          description: skill.description
         }))
       }
     }

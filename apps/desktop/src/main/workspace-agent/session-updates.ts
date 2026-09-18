@@ -23,6 +23,9 @@ import {
   projectWorkspaceAgentToolDetails
 } from './tool-details'
 import {
+  projectWorkspaceAgentToolReceipt
+} from './tool-receipt'
+import {
   projectWorkspaceAgentUsage
 } from './usage'
 
@@ -68,19 +71,23 @@ export function handleWorkspaceAgentSessionUpdate(
       return
     case 'tool_call':
     case 'tool_call_update':
-      target.send({
-        type: 'tool-call',
-        toolCallId: normalizeWorkspaceAgentEventId(update.toolCallId),
-        title: update.title?.slice(0, MAX_EVENT_TITLE_LENGTH) ?? null,
-        kind: update.kind ?? null,
-        status: update.status ?? null,
-        locations: normalizeWorkspaceAgentToolLocations(
-          update.locations,
-          update.content,
-          toolLocationContext
-        ),
-        details: projectWorkspaceAgentToolDetails(update)
-      })
+      {
+        const receipt = projectWorkspaceAgentToolReceipt(update)
+        target.send({
+          type: 'tool-call',
+          toolCallId: normalizeWorkspaceAgentEventId(update.toolCallId),
+          title: update.title?.slice(0, MAX_EVENT_TITLE_LENGTH) ?? null,
+          kind: update.kind ?? null,
+          status: update.status ?? null,
+          locations: normalizeWorkspaceAgentToolLocations(
+            update.locations,
+            update.content,
+            toolLocationContext
+          ),
+          details: projectWorkspaceAgentToolDetails(update),
+          ...(receipt ? { receipt } : {})
+        })
+      }
       return
     case 'plan':
       target.send({

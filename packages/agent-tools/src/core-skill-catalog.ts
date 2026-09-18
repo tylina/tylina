@@ -72,12 +72,20 @@ export function parseCoreSkillCollectionDescriptor(
   if (!isRecord(value)) {
     throw new Error('Core Skill collection compatibility metadata is invalid')
   }
-  const version = normalizeCollectionVersion(value.version)
+  const version = parseCoreSkillCollectionVersion(value.version)
   const minimumTylinaVersion = normalizeStableVersion(value.minimumTylinaVersion)
-  if (!version || !minimumTylinaVersion) {
+  if (!minimumTylinaVersion) {
     throw new Error('Core Skill collection compatibility metadata is invalid')
   }
   return { version, minimumTylinaVersion }
+}
+
+export function parseCoreSkillCollectionVersion(value: unknown): string {
+  const version = normalizeCollectionVersion(value)
+  if (!version) {
+    throw new Error('Core Skill collection version is invalid')
+  }
+  return version
 }
 
 function normalizeStableVersion(value: unknown): string | null {

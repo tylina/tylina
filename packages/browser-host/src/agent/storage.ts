@@ -12,7 +12,8 @@ const messageSchema = z.discriminatedUnion('role', [
     z.object({ type: z.literal('text'), text }),
     z.object({ type: z.literal('image_url'), image_url: z.object({ url: z.string().max(24 * 1024 * 1024) }) })
   ])).max(128)]) }),
-  z.object({ role: z.literal('tool'), tool_call_id: z.string().max(512), content: text }),
+  z.object({ role: z.literal('tool'), tool_call_id: z.string().max(512), content: text,
+    isError: z.literal(true).optional() }),
   z.object({ role: z.literal('assistant'), content: text.nullable(), reasoning_content: text.optional(),
     tool_calls: z.array(z.object({ id: z.string().max(512), type: z.literal('function'),
       function: z.object({ name: z.string().max(256), arguments: z.string().max(512 * 1024) }) })).max(64).optional() })
@@ -34,8 +35,9 @@ export function repairInterruptedSession(session: StoredAgentSession): boolean {
   let pending = new Set<string>(), changed = false
   const finish = () => {
     for (const id of pending) {
-      repaired.push({ role: 'tool', tool_call_id: id, content: JSON.stringify({ error:
-        'The browser closed before this tool result was recorded. The action may have completed; inspect current files before deciding what to do. Do not replay this call automatically.' }) })
+      repaired.push({ role: 'tool', tool_call_id: id, isError: true,
+        content: 'The browser closed before this tool result was recorded. The action may have completed; ' +
+          'inspect current files before deciding what to do. Do not replay this call automatically.' })
       changed = true
     }
     pending.clear()

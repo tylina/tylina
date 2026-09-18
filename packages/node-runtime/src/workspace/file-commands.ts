@@ -9,6 +9,7 @@ import { readProjectFile, workspaceSizeLimit, fileSizeLimit, type DiskSnapshot }
 
 export interface NodeWorkspaceDirectoryChange { directory: string; expected: boolean; next: boolean; creationMode?: number }
 export interface NodeWorkspaceFileChange { file: string; expectedVersion: string | null; bytes: Uint8Array<ArrayBuffer> | null; creationMode?: number }
+type NodeWorkspaceApplyContext = readonly NodeWorkspaceDirectoryChange[] | number
 const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex')
 
 /** A disk-backed command owner. Only requested files and their parent metadata enter a transaction. */
@@ -20,7 +21,16 @@ export function createNodeWorkspaceFileCommands(root: string) {
     tail = result.then(() => undefined, () => undefined)
     return result
   }
-  const apply = (changes: NodeWorkspaceFileChange[], signal?: AbortSignal, directories: readonly NodeWorkspaceDirectoryChange[] = []) => serialize(async () => {
+  const apply = (
+    changes: NodeWorkspaceFileChange[],
+    signal?: AbortSignal,
+    directoriesOrSourceRevision: NodeWorkspaceApplyContext = []
+  ) => serialize(async () => {
+    // Agent file tools may supply their editor revision in this position. Native files already
+    // use byte-exact per-file versions; directory transactions supply the directory changes.
+    const directories = typeof directoriesOrSourceRevision === 'number'
+      ? []
+      : directoriesOrSourceRevision
     signal?.throwIfAborted()
     if (!changes.length && !directories.length || changes.length + directories.length > 4096) throw new Error('Supply 1–4096 file or directory changes')
     const before: DiskSnapshot = { files: new Map(), folders: new Set(), revision: '' }

@@ -76,7 +76,7 @@ export function ModelConnectionSettings({ api, defaultId, onSelect }: {
 function ModelConnectionForm({ api, entry, onClose }: { api: AgentModelConnectionsApi; entry: AgentModelConnection | null; onClose(): void }) {
   const { t } = useI18n()
   const [value, setValue] = useState<AgentModelConnectionInput>(entry ? { ...entry, apiKey: '' } : {
-    id: null, name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', model: '', images: false,
+    id: null, name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', model: '', images: true,
     thinking: 'default', keyStorage: 'tab', apiKey: ''
   })
   const [reasoningLevels, setReasoningLevels] = useState(entry?.reasoningLevels?.join(', ') ?? '')

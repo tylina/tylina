@@ -47,7 +47,12 @@ for (const slides of [false, true]) for (const nested of [false, true]) test(`Ag
     })
     await page.getByLabel('Ask the Agent to work in this document…', { exact: true }).fill('Change the sentence on the third page.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(page.getByText('The third page was updated.', { exact: true })).toBeVisible()
+    const agent = page.getByRole('complementary', { name: 'Agent', exact: true })
+    await expect(agent.getByText(
+      'The third page was updated.',
+      { exact: true }
+    )).toHaveCount(1)
+    await expect(agent.getByRole('alert')).toHaveCount(0)
     await expect.poll(() => savedMain(page)).toBe(source.replace('Change this sentence.', 'The Agent updated this sentence.'))
     await expect(root).toHaveAttribute('data-compile-status', 'success')
     const third = page.locator('.typstPage[data-page-index="2"]')

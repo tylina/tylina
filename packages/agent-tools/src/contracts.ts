@@ -200,7 +200,10 @@ export interface TylinaMcpToolService extends TylinaMcpTemplateToolMethods,
     file?: string
     kinds?: DocumentNodeKind[]
   }, signal?: AbortSignal): Promise<TylinaMcpSemanticTargetsResult>
-  readSkillResource(request: { path: string }): Promise<TylinaMcpSkillResourceResult>
+  readSkillResource(
+    request: { path: string },
+    signal?: AbortSignal
+  ): Promise<TylinaMcpSkillResourceResult>
   renderSummary(signal?: AbortSignal): Promise<TylinaMcpRenderSummary>
   renderOverview(request: {
     startPage: number

@@ -70,9 +70,7 @@ import {
   type WorkspaceAgentContextRequest
 } from './context-request'
 import { useWorkspaceAgentConfigPreferences } from './config-preference-runtime'
-import {
-  reduceWorkspaceAgentView
-} from './model'
+import { reduceWorkspaceAgentView } from './model'
 import {
   resolveWorkspaceAgentDefaultId,
   usePreferredWorkspaceAgentId
@@ -111,6 +109,7 @@ import {
 } from './use-automatic-context'
 import { WorkspaceAgentComposerContexts } from './composer-contexts'
 import { useWorkspaceAgentMessageFlushPolicy } from './use-message-flush-policy'
+import { WorkspaceAgentSessionLogAction } from './session-log-action'
 import { useEditorHost } from '../app/editor-host'
 import { useEffectiveEditorTypography } from '../app/typography'
 
@@ -671,7 +670,11 @@ export function WorkspaceAgentSurface({
         defaultAgentId={defaultAgentId} isAgentPickerOpen={isAgentPickerOpen}
         onAgentPickerOpenChange={setIsAgentPickerOpen} onManageConnections={onManageAgentConnections}
         onCloseSession={handleCloseSession} workingSessionCount={workingSessionCount}
-        status={status} modelConnections={Boolean(api.modelConnections)} headerActions={headerActions} />
+        status={status} modelConnections={Boolean(api.modelConnections)} headerActions={<>
+          <WorkspaceAgentSessionLogAction api={api} sessionId={activeSessionId}
+            onError={setLocalError} />
+          {headerActions}
+        </>} />
 
       <div
         ref={transcriptRef}

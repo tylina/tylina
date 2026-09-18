@@ -69,6 +69,39 @@ The recovery suite terminates a real Worker without emitting an error or respons
 switching, main-file switching, and automatic recovery without losing edits. An exact double-click
 query is also terminated silently; subsequent clicks and native Document input must work in the same
 workspace, without switching to Source or refreshing the page.
+
+The opt-in browser Skill audit calls a real DeepSeek Flash model and is skipped unless both live
+environment variables are present. Load the local test key from macOS Keychain without placing it in
+a file or command output:
+
+```sh
+TYLINA_WEB_LIVE_AGENT=1 \
+TYLINA_WEB_LIVE_API_KEY="$(security find-generic-password \
+  -s tylina-local-web-test -a deepseek -w)" \
+pnpm --filter @tylina/web exec playwright test agent-skills-live.pw.ts --workers=1
+```
+
+The audit selects an id containing `flash` from the real `/models` response and refuses another model
+when none is returned. Its tracked inventory reuses canonical Electron cases for music, charts,
+pseudocode, editable diagrams, slides, CV, and poster work; it also covers a long-form handbook,
+an exam scaffold, citation audit, science, linguistics, office, thesis, tables, QR cards,
+Typed Scores, Fretwork, and blank and existing-document IEEE template variants.
+The default suite is a bounded cross-path smoke set;
+use `TYLINA_WEB_LIVE_SUITE=full` for every tracked domain or select exact cases with
+`TYLINA_WEB_LIVE_CASES=<comma-separated ids>`. The complete inventory and exact
+evidence layout are documented in [Real Agent benchmark assets](agent/README.md).
+The audit checks compilation, every persisted text file, local Skill-resource reads, semantic tool-card
+summaries, bounded model/tool attempts, durable image-delivery receipts, renderer-owned page-count agreement,
+and the product's bounded session-log export.
+It also records content-free per-request cost and reasoning telemetry. The log and final source are not anonymized,
+so keep the ignored evidence local unless it has been reviewed for intentional sharing.
+Tracing and automatic screenshots are disabled so credentials cannot enter Playwright artifacts;
+retained screenshots contain only the Document preview. Evidence is kept under
+`.benchmarks/web-agent-skills-live/<UTC>--<model>--<browser>--<profile>--<run>/<case>/`, outside Playwright's
+routinely cleaned output tree.
+Each per-page PNG uses the renderer-owned SVG page identity instead of the transparent Document interaction layer.
+The capture temporarily fits one complete page into the visible paint window, restores the SVG viewport afterward,
+and keeps fixed Web chrome out of the page image.
 The layout suite checks actual screenshot pixels through Split/Slides changes, divider dragging, and
 page-break paste/Undo/Redo. A successful compile or an SVG element alone does not prove visible paint.
 The `repository-interaction.pw.ts` regression opens the public undergradmath repository with lazy dependencies,
@@ -459,7 +492,7 @@ Audit selected built-in Skills through production Electron, the release sidecar,
 an authenticated system Codex through the packaged ACP adapter, and real Tylina MCP tools:
 
 ```sh
-pnpm test:electron:agent-skills-real -- --skills=quick-slides,write-cv
+pnpm test:electron:agent-skills-real --skills=quick-slides,write-cv
 ```
 
 This audit deliberately fixes the profile to `GPT-5.6-Luna / Medium` and rejects
@@ -468,9 +501,11 @@ It verifies persisted Typst, real compilation, selected domain resources, templa
 materialization, retained main-file switches, rendering receipts, permissions,
 and forbidden shell-compile or unsolicited-export paths. Each case writes its
 events, final source, response, screenshot, UI state, and Electron log to the
-printed temporary audit root. Omit `--skills` only for an intentional full 23-case
+printed temporary audit root. Omit `--skills` only for an intentional full 24-case
 run; it consumes authenticated model tokens, so ordinary iteration should rerun
-only affected Skill ids.
+only affected Skill ids. The `engrave-music` case reproduces the real blank-workspace
+“写一个小星星乐谱” request: it requires the selected music Skill and bundled Scoryst
+recipe and example, forbids package search, compiles the result, and retains visual evidence.
 
 Verify external Codex with the standalone SDK CLI/stdio gateway and the independently installed
 `tylina-skill`, using an isolated project and the currently staged SDK/native npm tarballs:

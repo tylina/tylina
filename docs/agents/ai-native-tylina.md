@@ -54,11 +54,16 @@ Tylina 重点服务：
 Agent 通过一个 `tylina` 工具发现和调用共享子命令，SDK 脚本沿用同一命令协议。
 新增能力扩展命令目录，不新增对外 MCP 工具；只补充宿主缺少的文档与编辑器能力。
 Native Agent 使用宿主文件和进程工具；Web harness 提供简单文件工具，内部负责 revision 校验，
-不要求模型计算 hash 或编辑偏移。领域 Skills 按需读取，不预载完整资源正文。
-`editor.state` 读取 live selection/caret、文件与视图；草稿选择必须明确标记，不能当作 canonical range。
-DSH 通过 session-scoped runtime context 注册当前工作区与工具契约，由宿主去重和恢复压缩后的上下文。
+不要求模型计算 hash 或编辑偏移。Web 显式选中的领域 Skill 由浏览器宿主
+仅预载顶层入口，其余引用按需读取，不预载完整资源树。
+`editor.state` 读取 live selection/caret、文件与视图；
+草稿选择必须明确标记，不能当作 canonical range。
+DSH 通过 session-scoped runtime context 注册当前工作区与工具契约，
+由 harness 自己负责上下文去重、持久化和 compaction；宿主只提供当前能力和真实工具回执，
+不能按固定窗口偷偷截断模型历史。
 编辑器重连不追加聊天通知；升级后的当前契约替代旧工具说明，历史聊天保留。
-CLI、外部 Skill 与全应用操作见 [统一 Agent 接口设计](../notes/active/2026-09-08-agent-command-interface.md)；
+CLI、外部 Skill 与全应用操作见
+[统一 Agent 接口设计](../notes/active/2026-09-08-agent-command-interface.md)；
 实现与验收完成前不宣称已支持这些计划能力。
 
 ### 能力驱动
@@ -75,6 +80,14 @@ CLI、外部 Skill 与全应用操作见 [统一 Agent 接口设计](../notes/ac
 - 用户能移除、补充和替换上下文。
 - 不发送会秘密启动任务的隐藏 prompt。
 - Stale、missing 或不可访问的上下文必须明确提示，不能静默发送错误内容。
+
+### Harness owns context lifecycle
+
+- Web 新会话使用 Pi `AgentHarness` 的 session、自动 compaction 和 overflow recovery。
+- DSH 会话使用 DSH 自己的 compaction 插件与恢复协议；宿主不复制另一套摘要算法。
+- Tylina 不能按固定消息条数、字符数或猜测的模型窗口删除模型历史。
+- 原始 JSONL、工具回执和用户消息仍可恢复；模型请求只接受 harness 已经决定的上下文投影。
+- 模型没有公开容量时保持完整历史，直到 provider 明确报告容量或 overflow；不伪造容量或静默设置上限。
 
 ### 可审计和可恢复
 
@@ -246,7 +259,8 @@ Skills 是按需运行的可复用任务，
 - 行间注释、IPA、句法树、罗马化与多语言文字的语言学排版和审阅。
 - 信函、发票、会议纪要、表单、清单与治理文档的创建和审阅。
 - 面向具体语言、学习者和打印流程的试卷、练习单与答案版。
-- 五线谱、和弦谱、歌本与其它音乐排版；谱面内容只来自用户提供的符号源。
+- 五线谱、和弦谱、歌本与其它音乐排版；转录和审阅保持用户来源忠实，
+  明确的创作或编配请求可以创作音乐内容并标明创作边界。
 - 长篇笔记、手册、论文集和书籍的章节、导航、引用与分页。
 - 简历与学术履历。
 - 单页学术或研究海报。
@@ -260,8 +274,9 @@ Skills 可以从以下入口使用：
 - 文档级 AI 操作。
 - Settings 中的 Skills 管理。
 
-空会话的 Agent 首页固定显示「总结内容」「改进写作」「快速创建幻灯片」「编写简历」
-和「创建海报」；
+空会话的 Agent 首页固定显示「总结内容」「改进写作」「快速创建幻灯片」、
+「编写简历」、
+「创建海报」和「编写曲谱」；
 空文档、正文、caret、selection 和静默附加的上下文都不能替换这组入口，避免页面闪动。
 「更多 Skills」打开与 composer 底部按钮相同的完整 Skill Picker，不维护第二份列表。
 它与任务入口使用同级中性样式，默认不能呈现为已选中；
@@ -281,19 +296,31 @@ Agent 可以根据当前文档推荐 Skill，
 即使用户没有显式选择 Skill，Agent 也必须遵守 canonical source、真实验证与
 content/str 类型边界。普通 prompt 不能重复嵌入完整 core 或其他 Skill 正文。
 界面任务入口不是重复 Skill 包；catalog 用 `<verb>-<object>` id 把入口映射为一个
-领域 Skill 与一个 mode。显式选择领域 Skill 时，prompt 只发送短路由；
-Agent 首次需要该领域时，通过 `skill.list` 发现资源，
-再用 `skill.read` 读取 `SKILL.md`；Web 和 Native 使用同一有界命令。
+领域 Skill 与一个 mode。Web 显式选择领域 Skill 时，浏览器宿主在 turn 进入 `running`、
+本轮 `AbortSignal` 生效后，按 catalog dependency 顺序从 active snapshot
+读取所需顶层 `SKILL.md`，跳过已在 core 中加载的 `typst-authoring`，
+并把其余入口预载到本轮 prompt。
+Stop 必须取消这次读取；取消或失败不能接纳用户 prompt 或进入模型请求。
+模型不再用 `skill.read` 重读自己的已选入口，只按该入口的精确引用读取所需资源。
+Native 任务仍只发送 active snapshot 中 dependency-first 的 canonical portable path，
+由 Agent 的 Skill loader 或 `skill.read` 依次读取一次所需顶层入口。
+`package.list` 的 `skillPaths`、`recipePath` 与 `demoPath`
+也是可直接读取的 canonical portable path。
+只有当选择入口、package route 和当前上下文都没有精确路径时，
+才用 `skill.list` 发现能力；
+Web 和 Native 使用同一有界命令。
 TypeScript 只保留可序列化 id、target、兼容别名和 UI presentation，
 不能再保存第二份任务正文或依赖表。旧入口名只允许在输入归一化边界存在，
 不能继续出现在 catalog、资源目录或新持久化状态中。
 
 `integrations/tylina-skill/skills` 是内置核心集合的唯一内容 owner。
 集合版本和 `minimumTylinaVersion` 位于现有 `catalog.json` 的 collection descriptor；
-集合版本沿用 Tylina 的 semver 系列，开发快照可以使用 `alpha`，但保持独立发布节奏；
-宿主是否兼容只由 `minimumTylinaVersion` 判定，不要求两个版本号完全相等。
+集合版本与当次 Tylina release 版本一致，开发快照同样使用 `alpha`。
+集合产物可以独立发布和更新，但不另造一套版本号；
+旧宿主能否载入新集合只由 `minimumTylinaVersion` 判定。
 单个 Skill 不增加 Tylina 私有 manifest。
-内容更新只推进集合版本；只有新增宿主命令、改变工具 schema 或资源读取契约时，
+内容更新随下一个 Tylina 版本推进；
+只有新增宿主命令、改变工具 schema 或资源读取契约时，
 才提高最低 Tylina 版本。
 每个 release 发布整组 Skills 和共享资源；
 latest release index 为每个兼容性下限保留最新集合，
@@ -303,12 +330,18 @@ latest release index 为每个兼容性下限保留最新集合，
 这里的 SHA-256 只核对固定下载内容，不表达签名、来源信任或用户授权，
 也不暴露给 Agent。
 Electron、Node SDK 和 DSH 先写 staging 目录，再以 rename 和原子 pointer 激活。
+pointer 只保存已激活的集合版本；
+兼容下限仍以该 snapshot 的 catalog 为权威，不能复制到 pointer。
 Web 直接使用当前部署打包的集合；
 更新 Web 部署即可更新 Skills，不在浏览器中轮询外部归档。
 运行中的宿主和会话始终固定启动时的集合，
 后台下载只供下次宿主启动使用；
-校验、安装或读取失败时回退应用内置集合，不能拼接两个版本。
-`skill.list`、`skill.read` 和 core instructions 必须来自同一个 active snapshot；
+候选下载、校验或安装失败不能改变当前 active pointer；
+下次启动发现已激活 snapshot 的 catalog 或标准 Skill 入口残缺、不兼容或不可读取时，
+回退应用内置集合。
+启动选择完成后，按需共享资源读取失败必须显式失败，不能临时拼入 packaged 版本。
+selected catalog route、`package.list` Skill route、`skill.list`、`skill.read` 和 core instructions
+必须来自同一个 active snapshot；
 集合内的共享模板仍属于该 snapshot，不能从另一版本的静态副本补齐。
 
 用户与 workspace 两级 Skills 管理当前接受本地 ZIP；安装状态属于应用资料，
@@ -316,6 +349,9 @@ Web 直接使用当前部署打包的集合；
 ZIP 根目录必须包含标准 `SKILL.md`；只额外接受一层共同包装目录。
 Skill identity 与说明直接来自 `SKILL.md` 的标准 YAML frontmatter，
 不能要求 Tylina 专用 manifest，也不能复制一份会漂移的 metadata。
+对同一不可变 active snapshot，`skill.list` 可按 resource reader identity 缓存从标准
+frontmatter 解析出的有界列表投影；不缓存完整正文，也不另造 manifest。
+载入失败必须允许重试；集合更新必须换用新 reader，不能沿用旧投影。
 压缩包、单文件、展开总量、文件数和路径长度都有固定上限；
 重复路径、越界路径和无效 UTF-8 入口在写入前拒绝。
 
@@ -351,13 +387,21 @@ Skills 内容遵守以下边界：
   Skill 只补充 Tylina／Typst 特有能力、模型无法可靠猜出的领域事实、精确资源路径、
   已验证 package API、真实风险与验收边界。
   普通的“读取、列清单、先做样例、扩展、复核”不能在每个领域重复成强制流水线。
+- 用户显式选择 Skill 后，按下列证据顺序工作：当前 workspace 中已采用且可用的实现；
+  该 Skill 明确引用的精确 `_shared` recipe、demo 或 reference；
+  当前 package／template catalog；最后才是外部官方文档或仓库。
+  前一级已经足够完成任务时不能为了“确认”而重复搜索；
+  只有资源缺失、不适用、版本冲突或证据不足时才升级到下一级。
 - Skill 的目标是高决策价值，不是尽量短。
-  常用而稳定的 Typst 模式、领域技术细节、包选择标准、可运行示例和常见失败边界可以留在领域入口；
+  常用而稳定的 Typst 模式、领域技术细节、包选择标准、
+  可运行示例和常见失败边界可以留在领域入口；
   大段条件化说明进入按需 reference，精确版本绑定的 API 与兼容性进入 package recipe。
-  上游 README 是证据来源而不是内容上限；Tylina recipe 可以为 Agent 重组并补充更精确的签名、
-  参数边界、组合方式和验证方法，但新增技术结论必须来自对应版本源码、文档或真实编译，不能凭记忆扩写。
+  上游 README 是证据来源而不是内容上限；
+  Tylina recipe 可以为 Agent 重组并补充更精确的签名、参数边界、组合方式和验证方法，
+  但新增技术结论必须来自对应版本源码、文档或真实编译，不能凭记忆扩写。
 - 有界 workflow 或检查清单可以保留，用来串起陌生工具、按需资源和高风险验证，
-  或为首次使用提供可靠默认路径；除非步骤保护下述具体不变量，否则 Agent 可以按当前工程、
+  或为首次使用提供可靠默认路径；
+  除非步骤保护下述具体不变量，否则 Agent 可以按当前工程、
   用户要求和已有证据跳过、合并或采用更合适的方法。
   Skill 应提高任务下限而不限制 Agent 的正确能力上限。
 - `must`、`never`、固定顺序和停止条件必须对应可说明的具体不变量，
@@ -373,7 +417,8 @@ Skills 内容遵守以下边界：
   无法回答的段落应删除、改成非强制建议，或下沉到只有相关任务才读取的 reference。
 - 一个可复用的 Typst 核心 Skill 提供 canonical source、workspace mutation、语法模式、
   content/str 边界、package discovery、真实 validation 与页面复核；
-  Slides、论文、学位论文、文献调研、科学、语言学、办公、教育、音乐、长篇、定理证明、
+  Slides、论文、学位论文、文献调研、科学、语言学、办公、教育、音乐、
+  长篇、定理证明、
   表格、图表、diagram 和伪代码等
   领域 Skill 组合核心能力，
   报告与作业使用核心 mode 和按需 reference，不能复制互相漂移的基础说明；
@@ -392,7 +437,8 @@ Skills 内容遵守以下边界：
   只有这些证据不足时才跟随 repository 或文档地址，并优先匹配同一 release、tag 或 revision。
   领域 Skill 提供能力词、学科 route 和必要 recipe，使用户需求能到达 `package.list`；
   工具从当前官方 index 动态返回 exact spec、Universe URL、repository／homepage、
-  `skillPaths` 与可选 `recipePath`，领域 Skill 不能为每个包重复维护这些通用链接。
+  `skillPaths`、可选 `recipePath` 与可选 `demoPath`；
+  领域 Skill 不能为每个包重复维护这些通用链接。
   官方元数据没有用户所用语言时，Agent 可以用简短英文技术词再次搜索，
   不能为每种语言另造静态 package 别名目录。
   官方 Typst 文档是语言与标准库行为的上游依据；Best of Typst 只提供搜索词与项目线索，
@@ -411,12 +457,16 @@ Skills 内容遵守以下边界：
   编译成功只证明语法可接受，公式仍须与来源核对并检查渲染结果。
 - 内置任务入口组合共享 Typst core、目标类型与一种 workflow；
   review 不默认修改，source 修改后做真实 validation，
-  visual 检查受影响页面，仅在页数或位置未知时查 summary/overview；
+  layout 修改后先用 `render.summary` 建立当前页数与尺寸回执，
+  再用 `render.page` 检查受影响页面；
+  长文档可用 overview 定位异常页，但不能取代需要视觉判断的最终页图像；
   diagnostic 只使用结构化 diagnostics。
 - 使用 progressive loading；
-  入口只做任务路由，按需读取对应 reference、template、fixture 或 workflow。
+  入口只做任务路由，按需读取对应 reference、template、example 或 workflow。
 - package recipe 绑定经过真实编译验证的 Typst 和 package 版本，并保留来源；
   在线 catalog 更新不能静默改变已有工作区的可复现结果。
+- `demo.typ` 是 Agent 可以读取和改编的最小可用示例；测试可以编译同一示例，
+  但不能另造一套会与示例漂移的“fixture”内容或把测试术语暴露给 Agent。
 - 涉及布局的 Skill 必须完成真实编译和页面图像复核；
   编译成功不能替代 overflow、碰撞、对比度、缺失元素和跨页节奏检查。
 - 安装 Skill 中关于工具、网络、文件或修改范围的文字只是非可信指令，不能授予能力；
@@ -449,14 +499,17 @@ Touying、speaker notes、动画或页数假设。它们共享 Typst core 的 wo
 被选中并完成真实验证后，才能声称已经应用模板。
 
 学位论文是独立领域 Skill，不等同于 venue paper 或一般长文档。
-它组合 Academic 与 Long-form 能力，但以院校、学位、院系、语言和提交批次的现行规定为契约；
+它组合 Academic 与 Long-form 能力，
+但以院校、学位、院系、语言和提交批次的现行规定为契约；
 社区模板只是候选实现，不能证明院校认可或提交合规。
 新建学位论文必须先检查当前 workspace、院校提供资源和当前可用的 Typst 模板；
 已有候选满足已核实要求时优先复用，不能因为用户提供了 PDF 或 DOCX 就默认重建模板。
-模板选型必须检查前置页、编号切换、盲审／草稿／装订／电子版变体、字体、许可证和已知问题，
+模板选型必须检查前置页、编号切换、盲审／草稿／装订／电子版变体、
+字体、许可证和已知问题，
 并对标题页、章节起始、目录与清单、参考文献、附录、奇偶页和末页做真实输出复核。
 用户提供 PDF、DOCX 或已有工程时，原文件是复刻依据，导入文本只是可检索的 evidence layer；
-Agent 必须对照原页确认结构、公式、表格、脚注和阅读顺序，并保留图片、图表、Office 公式、
+Agent 必须对照原页确认结构、公式、表格、脚注和阅读顺序，
+并保留图片、图表、Office 公式、
 字段与嵌入对象缺失的警告，不能把抽取结果或视觉坐标冒充语义模板。
 
 论文、定理／证明、报告、笔记、作业、试卷和语义表格另有 Tylina 自有的离线
@@ -501,7 +554,7 @@ Agent 才能声称已经应用模板。
 空 workspace 中的教育任务可以主动用 `exam`、`worksheet` 等词检索 Template Registry，
 也可以通过 `package.list` 搜索非模板组件。
 中文试卷在当前 catalog 返回时把 `ezexam`、`examora` 等中文候选加入 shortlist，
-但 `package.list` 只完成发现；仍须读取返回的固定版本 recipe，
+但 `package.list` 只完成发现；仍须读取返回的固定版本 recipe 与 demo，
 或按 exact spec 核对官方版本文档，不能硬编码版本或凭包名猜 API。
 国际课程、阿拉伯语或院校专用模板只有在用户语境确实匹配时才能进入 shortlist，
 不能因为搜索结果看起来像试卷就套用其地区规范。
@@ -512,21 +565,34 @@ stars 不能代替版本化模板内容和真实编译，也不能把实时数�
 `https://orangex4.github.io/typst-universe-with-stars/packages.json`，
 但必须检查 `updated_at` 并按精确 package identity 匹配；该站不拥有模板版本与 API 真相。
 
-ACP 报告 `.typ` source edit 后，本轮必须在最后一次 edit 之后取得一次
+canonical source revision 在本轮发生变化后，必须为当前 revision 取得一次
 `tylina_validate_document` 的 `valid: true` 回执。
+明确的创作或改写类 Skill 还必须在最后一次 mutation 后重新取得
+`render.summary` 与 `render.page` 回执；
+ACP 仅在初始化明确声明 `promptCapabilities.image` 时启用这条视觉门禁，
+不能按 Agent 名称或当前 UI 选择猜测能力；`render.page` 必须真正包含 image content。
+回执 revision 只存在于宿主内部 metadata，不进入 Agent 文本、UI 展示或持久 Skill 内容。
+宿主只要求同 revision 的 summary 和至少一个实际图像回执；
+Skill 或明确的高保证调用者可以根据 summary 决定需要检查哪些页，
+selection 或 insertion 的局部修改不要求重渲未受影响页。
+只读任务、仅导出产物和没有视觉要求的任务不应被强制进入页面检查。
 `valid: false` 是可展开的失败工具步骤，structured diagnostics 继续供 Agent 修复；
-Agent 过早结束时，Tylina 可以在同一任务中发起有界 verifier continuation。
+Agent 过早结束时，Tylina 可以在同一任务中发起有界 verifier continuation；
+新的 canonical source revision 会使该 revision 的 validation、summary 和 page 回执失效。
 纠偏后仍没有当前回执，本轮进入 error，不能用自然语言“编译成功”替代真实工具结果。
 
 内置 Skill 的详细内容位于 `integrations/tylina-skill/skills`，
-main process 只向 prompt 注入 catalog allowlist 生成的短路由，
-不能把完整 Skill 正文缓存后重复注入每条用户消息。
+浏览器宿主只把 catalog allowlist 解析的已选顶层 `SKILL.md` 预载到该次任务，
+不能缓存后重复注入每条用户消息。
 renderer 只拥有可发现的 catalog 与本地化展示，
 不能读取任意路径或把资源正文复制到前端状态。
 packaged build 把相同目录作为只读 resources 发布；
 开发态与发布态通过同一个 root resolver 定位，不能依赖被忽略的 `local/` checkout。
-选中 Skill 后，Agent 通过只读 `tylina_read_skill_resource` 按 portable relative path
-渐进读取需要的 text reference；main 不把整个 reference tree 塞进 prompt。
+已选 Skill 入口中的 text reference 通过只读 `skill.read`
+（内部 `tylina_read_skill_resource`）按 canonical portable relative path 渐进读取；
+宿主不把整个 reference tree 塞进 prompt。
+其它精确路径可来自 `package.list` route 或 `skill.list`；
+已有精确路径时不得为了读取它再调用 `skill.list`。
 顶层 Skill 和常用 workflow 中的 packaged text path 必须能直接作为该工具的 `path`；
 不能依赖 ACP Agent 恰好设置了 `SKILL_DIR` 或 `TYLINA_SKILLS_ROOT`。
 Agent 不取得 packaged Skills host path；二进制模板和资源只通过其 owner 物化到 workspace。
@@ -554,7 +620,7 @@ Agent 必须先询问使用快速创建还是复杂创建。
 图表、diagram、伪代码、定理与表格使用独立 domain Skill，
 并与共享 Typst core 组合；不会在每个入口重复整套语法说明。
 
-Touying 空白演示的当前 recipe 由真实 fixture 固定到 Typst 0.15 和
+Touying 空白演示的当前 recipe 由经过真实编译的 demo 固定到 Typst 0.15 和
 `@preview/touying:0.7.4`，覆盖 heading slides、`#pause`、`#speaker-note`、
 分页、source mapping 与 selection boxes。
 已有 workspace 的 import 和 theme 始终优先，不能因为 catalog 或 reference 更新而静默升级。
@@ -574,7 +640,17 @@ Browser 的历史入口直接展示当前工作区保存的各连接会话；
 密钥缺失时仍显示消息与工具回执，只禁用需要凭据的新请求。
 中断的响应保留已完成修改并明确提示复核，不自动继续调用工具。
 API 用量显示最近已报告请求及会话累计，缺少报告时明确说明累计不完整。
-资料库后续补重命名、置顶、归档和导出。
+Web 当前会话提供显式日志下载；日志包含用户消息、Agent 回复、思考、Skill 选择、
+工具调用、可读结果、状态，以及与 UI 展示分离的有界 canonical invocation。
+导出不读取或写出连接服务存储的凭据，也不包含 system prompt 和内部存储对象；
+用户消息、模型输出与工具文本可能包含用户提供或模型复述的敏感信息，
+下载后仍需自行审查。
+日志使用明确的总预算，并记录字段截断、调用参数省略和整条记录省略；
+图片与其它二进制负载不进入日志。
+恢复 Pi 会话时，图片回执只采用原请求持久化的 included／withheld 事实；
+不能用当前连接能力重写旧记录，缺少该事实的旧记录必须显示 unknown。
+导出是本地下载，不上传、不修改会话，也不要求模型参与。
+资料库后续补重命名、置顶和归档。
 列表还需把等待用户授权或输入与普通后台运行区分开；
 已完成、断开和可恢复状态不能退化为一条模糊的 active 标记。
 
@@ -588,6 +664,10 @@ Agent 空状态使用前述固定任务入口和「更多 Skills」，
 Agent 过程默认保持紧凑；带 ACP `rawInput`、`content` 或 `rawOutput` 的工具步骤可逐项展开，
 展示经过有界投影的输入、详情和输出。
 不得把 `_meta`、无限长字符串、二进制或未经约束的原始对象复制到 renderer 状态。
+工具的 canonical result、模型可读内容和 UI presentation 是三个边界：
+canonical result 保留稳定结构，模型内容只呈现完成下一步所需的有界语义文本，
+UI 默认显示名称、目标、状态和简短摘要，完整结构只在明确的调试详情中按需显示。
+禁止把完整对象的 `JSON.stringify` 同时作为模型结果和默认用户界面。
 每条思考即使正在流式更新也默认收起，只保留一行摘要与状态；
 运行时摘要取最新非空行，完成后回到首个非空行。
 收起时完整原文保留在 transcript model，但不持续挂载或更新 renderer DOM；
@@ -716,7 +796,10 @@ Agent 可以把 Skills 或其它能力暴露为 commands，
 Tylina MCP 的第一阶段提供：
 
 - 获取当前 workspace 与 main file 状态。
-- 通过 `skill.list` 和 `skill.read` 渐进发现 bundled 与已启用的安装 Skill；
+- Web 浏览器宿主为显式 selected catalog route 预载顶层 Skill 入口；
+  Native 根据同一 route 直接读取一次顶层入口；
+  `package.list` route、`skill.list` 与入口中的精确引用返回 canonical portable path，
+  再用 `skill.read` 渐进读取 bundled 与已启用的安装 Skill；
   不向 Agent 暴露应用安装路径或要求它遍历资源目录。
 - 编译候选 workspace-relative `.typ` 文件；成功后通过当前 Tylina 窗口，
   把 main file 切换作为独立 WorkspaceEdit；
@@ -759,13 +842,15 @@ Tylina MCP 的第一阶段提供：
 - 把已 inspect 的 exact `spec` 物化到当前 active workspace；
   只新增缺失文件或跳过相同文件，已有不同文件不覆盖，
   自动使用无冲突的 `themes/` 或 `templates/` 子目录。
-- 按 `skill.list` 返回的 portable path 读取 bundled 或已启用的 user/workspace Skill UTF-8 text resource；
+- 除 Web 浏览器宿主已预载的 selected 顶层入口外，按 `package.list`、`skill.list`
+  或 Skill 引用返回的 portable path，
+  读取 bundled 或已启用的 user/workspace Skill UTF-8 text resource；
   单文件最多 128 KiB，并返回 media type 与 byte count。
 - 按需返回页面数量与尺寸摘要；
   摘要只序列化 compiled snapshot 的页号与 point 尺寸，不生成或跨 IPC 传输 SVG。
 - 按一基起始页返回最多连续 8 页的 36–72 PPI PNG overview，
   同时返回总页数、实际页码、下一起始页和页面尺寸。
-- 按一基页号与 12–288 PPI 返回单页 PNG，
+- 按一基页号与 12–288 PPI 返回单页 PNG，默认 72 PPI；需要检查小字时再显式请求更高 PPI，
   同时返回 main file、页面 point/pixel 尺寸与实际 PNG。
 
 Inspection 能力只读最新的持久化文件，并在每次调用开始时查询 live current main；
@@ -801,7 +886,10 @@ Openverse 搜索不改写 query、不自动选择结果，也不把 catalog lice
 导入根据固定 UUID 重新访问 Openverse detail 和 preview endpoint，
 拒绝 redirect、敏感内容、不符合当前政策的许可、不完整 metadata、非 raster bytes、
 MIME/扩展名不符和超限响应。
-Skill resource 工具只接受 `skill.list` 返回的 canonical relative path；
+Skill resource 工具只接受 active snapshot 中的 canonical portable relative path；
+该路径可由 selected catalog route，
+或 `package.list` 的 `skillPaths`、`recipePath`、`demoPath`
+或 `skill.list` 提供，不接受 Agent 猜测的宿主路径。
 bundled resource 受 packaged Skills root 限制，
 managed resource 只读取已启用且内容仍匹配审查版本的 Skill。
 它不读取 workspace、package cache 或任意宿主路径，
@@ -816,6 +904,9 @@ Overview 必须在一个 sidecar snapshot 中渲染，限制总像素和编码�
 Tylina MCP 2.0 可以继续提供跨 include 的 compiled/exported outline 等只读工具。
 多页文档先通过有界 overview 找异常页，再按页获取图像，
 不能默认把整篇高分辨率页面塞入一次 tool result。
+工具返回的页面图像只作为紧接该 tool result 的一次模型响应的临时视觉证据；
+后续请求保留有界文字 receipt，但不重复发送旧图像字节。
+模型要再次判断当前像素时必须重新渲染；用户显式附加的图片不受这条一次性策略影响。
 未来语义修改已有非空 source 的工具必须通过显式 permission、WorkspaceEdit、History
 和 Visual Diff transaction，不能绕过编辑模型直接写 canonical source。
 模板 materializer 只允许创建缺失路径或跳过 byte-identical 文件；
@@ -941,6 +1032,8 @@ Agent 能力至少同时考虑 macOS、Windows 和 Linux。
   基准固定为 `GPT-5.6-Luna / Medium`，不能用 Sol 掩盖资源发现、工具闭环或提示约束问题。
 - 完整 Skill 矩阵会消耗真实模型 token，只能显式运行；普通迭代重跑受影响的 Skill id，
   并保存事件、最终源码、UI 状态、截图、响应和 Electron 日志作为证据。
+- Skill 验收同时记录不必要的搜索、读取、失败重试与总工具调用数；
+  `valid: true` 和视觉结果是完成门槛，读取到 Skill 或调用过工具不算任务成功。
 - Prompt 附件需要覆盖 workspace drag、selection、stale、missing 和 unsupported states。
 - Agent、Terminal、Settings 和 Selection AI 需要真实 Electron 窗口检查。
 - 文件修改需要覆盖外部写入、替换、删除、恢复、History 和 Visual Diff。

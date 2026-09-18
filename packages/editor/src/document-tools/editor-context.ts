@@ -11,7 +11,8 @@ export async function readTylinaEditorContext(state: EditorState, monaco: Active
   lens: SourceLensDraft | null, canonical?: WorkspaceSourceSnapshot): Promise<TylinaEditorContext> {
   if (canonical?.mainFilePath === null) {
     const result: TylinaEditorContext = { mainFile: null, activeFile: null, mode: state.mode,
-      surface: 'document', revision: canonical.revision, selectionStatus: 'none', selection: null }
+      surface: 'document', revision: canonical.sourceRevision,
+      selectionStatus: 'none', selection: null }
     if (state.mode === 'document' || monaco?.surface !== 'source' || !monaco.filePath) return result
     const source = canonical.files.get(monaco.filePath)?.text.getText()
     const file = createWorkspacePathRelative({ rootPath: canonical.rootPath, path: monaco.filePath })
@@ -31,7 +32,8 @@ export async function readTylinaEditorContext(state: EditorState, monaco: Active
   const relative = (path: string) => createWorkspacePathRelative({ rootPath: workspace.rootPath, path })
   const result: TylinaEditorContext = {
     mainFile: relative(workspace.mainFilePath), activeFile: relative(state.activeSourceFilePath),
-    mode: state.mode, surface: state.activeEditingSurface, revision: canonical?.revision ?? workspace.sourceRevision,
+    mode: state.mode, surface: state.activeEditingSurface,
+    revision: canonical?.sourceRevision ?? workspace.sourceRevision,
     selectionStatus: 'none', selection: null
   }
   let source: string | undefined, filePath: string | null = null

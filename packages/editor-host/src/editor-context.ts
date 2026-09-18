@@ -5,6 +5,7 @@ export interface TylinaEditorContext {
   activeFile: string | null
   mode: 'document' | 'split' | 'source'
   surface: 'document' | 'source' | 'lens' | 'preamble'
+  /** Canonical compile-input revision; admission-only workspace changes do not advance it. */
   revision: number
   selectionStatus: 'available' | 'none' | 'unavailable'
   selection: {

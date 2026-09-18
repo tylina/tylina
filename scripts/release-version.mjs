@@ -1,6 +1,25 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
+export const vscodeManifestPath = 'integrations/tinymist-tylina/package.json'
+export const websiteManifestPath = 'integrations/website/package.json'
+export const dshManifestPaths = ['package.json', 'plugin/package.json', 'bundle-wasm/package.json', 'bundle-native/package.json']
+export const skillManifestPath = 'integrations/tylina-skill/package.json'
+export const skillCatalogPath = 'integrations/tylina-skill/skills/catalog.json'
+export const lockstepPackageLockPaths = [
+  'integrations/tinymist-tylina/package-lock.json',
+  'integrations/tylina-skill/package-lock.json',
+  'integrations/website/package-lock.json'
+]
+export const requiredReleaseInputPaths = [
+  vscodeManifestPath,
+  websiteManifestPath,
+  ...dshManifestPaths.map((path) => `integrations/dsh-tylina/${path}`),
+  skillManifestPath,
+  skillCatalogPath,
+  ...lockstepPackageLockPaths
+]
+
 /** Tylina's release train is intentionally narrower than arbitrary SemVer. */
 export function parseReleaseVersion(version) {
   const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-alpha\.([1-9]\d*))?$/.exec(version ?? '')
@@ -11,11 +30,12 @@ export function parseReleaseVersion(version) {
 
 export function coreManifestPaths(root) {
   const paths = ['package.json', 'integrations/npm-sdk/package.json']
-  const vscode = 'integrations/tinymist-tylina/package.json'
-  if (existsSync(join(root, vscode))) paths.push(vscode)
+  if (existsSync(join(root, vscodeManifestPath))) paths.push(vscodeManifestPath)
+  if (existsSync(join(root, websiteManifestPath))) paths.push(websiteManifestPath)
   for (const directory of ['apps', 'packages']) {
-    for (const entry of readdirSync(join(root, directory), { withFileTypes: true })) {
-      const path = join(directory, entry.name, 'package.json')
+    for (const entry of readdirSync(join(root, directory), { withFileTypes: true })
+      .sort((left, right) => left.name.localeCompare(right.name, 'en'))) {
+      const path = `${directory}/${entry.name}/package.json`
       if (entry.isDirectory() && existsSync(join(root, path))) paths.push(path)
     }
   }
@@ -53,4 +73,18 @@ export function setReleaseTextVersion(path, text, version) {
   return text.replace(pattern, (_, prefix, _current, suffix) => prefix + version + suffix)
 }
 
-export const dshManifestPaths = ['package.json', 'plugin/package.json', 'bundle-wasm/package.json', 'bundle-native/package.json']
+export function readPackageLockVersions(text, path = 'package-lock.json') {
+  const lock = JSON.parse(text)
+  if (typeof lock.version !== 'string' || typeof lock.packages?.['']?.version !== 'string') {
+    throw new Error(`Missing package version in ${path}`)
+  }
+  return { root: lock.version, package: lock.packages[''].version }
+}
+
+export function setPackageLockVersion(text, version, path = 'package-lock.json') {
+  const lock = JSON.parse(text)
+  readPackageLockVersions(text, path)
+  lock.version = version
+  lock.packages[''].version = version
+  return JSON.stringify(lock, null, 2) + '\n'
+}

@@ -202,6 +202,8 @@ describe('Tylina MCP server', () => {
         offset: 0,
         limit: 12,
         returnedCount: 1,
+        routingAvailable: true,
+        localizedSearchAvailable: true,
         packages: []
       })),
       inspectPackage: vi.fn(async ({ spec }) => ({
@@ -297,7 +299,8 @@ describe('Tylina MCP server', () => {
       listSkills: async () => [{
         id: 'lab-policy',
         scope: 'workspace',
-        path: 'workspace/lab-policy/SKILL.md'
+        path: 'workspace/lab-policy/SKILL.md',
+        description: 'Workspace laboratory policy.'
       }]
     })
     const client = new Client({ name: 'test-client', version: 'test' })
@@ -331,7 +334,8 @@ describe('Tylina MCP server', () => {
         skills: expect.arrayContaining([{
           id: 'lab-policy',
           scope: 'workspace',
-          path: 'workspace/lab-policy/SKILL.md'
+          path: 'workspace/lab-policy/SKILL.md',
+          description: 'Workspace laboratory policy.'
         }])
       })
       const listed = { tools: await Promise.all(TYLINA_MCP_TOOL_NAMES.map(async (name) => {
@@ -356,7 +360,7 @@ describe('Tylina MCP server', () => {
       })
       expect(tools.readSkillResource).toHaveBeenCalledWith({
         path: 'workspace/lab-policy/SKILL.md'
-      })
+      }, expect.any(AbortSignal))
       expect(listed.tools.find((tool) => tool.name === 'tylina_validate_document'))
         .toMatchObject({
           description: expect.stringContaining('required completion receipt'),

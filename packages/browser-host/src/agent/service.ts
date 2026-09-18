@@ -1,5 +1,6 @@
-import { browserFileToolLocationsFromJson } from './tool-locations'
+import { browserFileToolLocations } from './tool-locations'
 import { describeTylinaCommandInvocation } from '@tylina/agent-tools/commands'
+import { renderToolInvocation } from '@tylina/agent-tools/result-text'
 import type { WorkspaceAgentApi, WorkspaceAgentEvent, WorkspaceAgentSessionDescriptor } from '@tylina/editor-host/workspace-agent'
 import type { WorkspaceAgentSavedSessionsApi } from '@tylina/editor-host/agent-saved-sessions'
 import type { TylinaMcpRendererRequest, TylinaMcpRendererResult } from '@tylina/editor-host/tylina-mcp-control'
@@ -12,12 +13,21 @@ import { createAgentWorkspace } from './workspace'
 import { createBrowserWorkspaceTools } from './tools'
 import { createBrowserAgentPrompt } from './prompt'
 import { createModelHttp, ModelHttpError } from './http'
-import { runAgentTurn } from './turn'
+import type { runAgentTurn } from './turn'
 import type { BrowserAgentOptions } from './index'
 import type { ChatToolCall } from './protocol'
 import { createBrowserAgentUsage, projectBrowserAgentUsage, recordBrowserAgentUsage } from './usage'
 import { browserModelRequest, browserSessionConfig, type ReasoningEffort } from './session-config'
 import { withAgentSessionLock } from './session-lock'
+import { createBrowserAgentSessionLog } from './session-log'
+import {
+  renderAgentToolContent,
+  updateRenderedAgentToolImageDelivery
+} from './tool-result-content'
+import { createCanonicalToolInvocation } from './tool-invocation'
+import { createAgentCompletionVerifier } from './completion-verifier'
+import { getWorkspaceAgentSkillEntrypoint } from '@tylina/editor-host/workspace-agent-skills'
+import type { ToolResult } from '@tylina/agent-tools/registry'
 
 interface Session {
   data: StoredAgentSession
@@ -27,8 +37,9 @@ interface Session {
   controller: AbortController | null
   failedAuthenticationScope: AbortSignal | null
 }
-type ServiceApi = Pick<WorkspaceAgentApi, 'listAgents' | 'testAgentConnection' | 'create' | 'listSessions' |
-  'restoreSession' | 'deleteSession' | 'reconnect' | 'authenticate' | 'prompt' | 'cancel' | 'close' | 'setConfigOption'>
+type ServiceApi = Required<Pick<WorkspaceAgentApi, 'listAgents' | 'testAgentConnection' | 'create' | 'listSessions' |
+  'restoreSession' | 'deleteSession' | 'downloadSessionLog' | 'reconnect' | 'authenticate' | 'prompt' |
+  'cancel' | 'close' | 'setConfigOption'>>
 export function createBrowserAgentService(options: BrowserAgentOptions & {
   emit(event: WorkspaceAgentEvent): void
   changed(): void
@@ -126,7 +137,12 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
         recovery = withAgentSessionLock(options.storageName, agentSessionId,
           async () => {
             const value = await storage.recover(agentSessionId, workspaceRootPath)
-            if (value?.harness === 'pi') await (await import('./pi/session')).readBrowserPiConversation(options.storageName, value)
+            if (value?.harness === 'pi') {
+              await (await import('./pi/session')).readBrowserPiConversation(
+                options.storageName,
+                value
+              )
+            }
             return value
           }, lifetime.signal)
           .finally(() => recoveries.delete(recoveryKey))
@@ -174,7 +190,6 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
   }
   const run = async (session: Session, request: Parameters<WorkspaceAgentApi['prompt']>[0], controller: AbortController) => {
     const connection = accounts.connection(session.data.connectionId), files = workspace(session.data.rootPath)
-    const prompt = createBrowserAgentPrompt(request, files.snapshot())
     const signal = AbortSignal.any([controller.signal, lifetime.signal, connection.signal])
     const turnId = crypto.randomUUID()
     session.data.outcome = { status: 'running', error: null }
@@ -182,8 +197,15 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
     let failure: unknown = null
     try {
       signal.throwIfAborted()
+      const prompt = await createBrowserAgentPrompt(
+        request,
+        files.snapshot(),
+        options.readSkillResource,
+        signal
+      )
+      signal.throwIfAborted()
       {
-        const core = await loadCoreSkillInstructions(options.readSkillResource)
+        const core = await loadCoreSkillInstructions(options.readSkillResource, signal)
         signal.throwIfAborted()
         session.data.messages = session.data.messages.filter(message => message.role !== 'system')
         session.data.messages.unshift({ role: 'system', content: createTylinaMcpSessionInstructions(core, 'memory') +
@@ -213,8 +235,34 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       if (session.data.harness !== 'pi') await acceptPrompt()
       await discoverModels()
       let modified = false
-      const { documentTools, registry, operations } = createBrowserWorkspaceTools(options, session.data.rootPath, signal, () => { modified = true })
+      const { documentTools, registry, operations } = createBrowserWorkspaceTools(
+        options,
+        session.data.rootPath,
+        signal,
+        (kind) => {
+          if (kind !== 'document') return
+          modified = true
+        }
+      )
+      const visualEvidenceRequired = prompt.skill
+        ? ['create-or-edit', 'transform-existing'].includes(
+            getWorkspaceAgentSkillEntrypoint(prompt.skill.id).intent
+          )
+        : false
+      const completion = createAgentCompletionVerifier({
+        requireVisualEvidence: visualEvidenceRequired,
+        visualEvidenceAvailable:
+          connection.images && modelInfo(connection, session.data)?.images !== false,
+        sourceRevision: () => files.sourceIdentity()?.sourceRevision ?? null
+      })
       const toolIds = new WeakMap<ChatToolCall, string>()
+      const toolHistoryIds = new Map<string, string>()
+      const completionEvidence = new Map<string, {
+        name: string
+        input: unknown
+        status: 'completed' | 'failed'
+        result?: ToolResult
+      }>()
       try {
         const turn: Parameters<typeof runAgentTurn>[0] = { http, connection, request: browserModelRequest(connection, session.data, modelInfo(connection, session.data)),
           messages: session.data.messages, tools: registry, signal, images: connection.images && modelInfo(connection, session.data)?.images !== false, checkpoint: () => save(session),
@@ -224,12 +272,93 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
                 role: event.delta.kind === 'reasoning' ? 'thought' : 'agent', text: event.delta.text })
             } else if (event.type === 'tool') {
               let id = toolIds.get(event.call)
-              if (!id) { id = event.historyId ?? crypto.randomUUID(); toolIds.set(event.call, id) }
-              const tool = describeTylinaCommandInvocation(event.call.function.name === 'tylina' ? operations : registry, event.call.function.name, event.call.function.arguments)
+              if (!id) {
+                id = event.historyId ?? crypto.randomUUID()
+                toolIds.set(event.call, id)
+                toolHistoryIds.set(event.call.id, id)
+              }
+              const invocation = parseToolArguments(event.call.function.arguments)
+              const hasImage = event.result?.content.some((part) => part.type === 'image') === true
+              completion.observeTool(
+                event.call.function.name,
+                invocation,
+                event.status,
+                {
+                  // A rendered image is only visual evidence after the next
+                  // request actually carries its bytes to the model.
+                  // A result image is visual evidence only when the current
+                  // connection can actually carry image parts to the model.
+                  // The provider emits a later image-delivery event when that
+                  // request has completed; text-only connections stay false.
+                  imageDelivered: hasImage ? false : undefined,
+                  result: event.result
+                }
+              )
+              if (event.status !== 'running') {
+                const evidence = {
+                  name: event.call.function.name,
+                  input: invocation,
+                  status: event.status,
+                  ...(event.result ? { result: event.result } : {})
+                } as const
+                completionEvidence.set(event.call.id, evidence)
+                completionEvidence.set(id, evidence)
+              }
+              const tool = describeTylinaCommandInvocation(
+                event.call.function.name === 'tylina' ? operations : registry,
+                event.call.function.name,
+                invocation
+              )
+              const imageDelivery = event.result?.content.some(
+                (part) => part.type === 'image'
+              ) === true
+                ? turn.images ? 'unknown' as const : 'withheld' as const
+                : undefined
               record(session, { kind: 'tool', id, name: tool?.title ?? event.call.function.name,
-                input: event.call.function.arguments, locations: browserFileToolLocationsFromJson(event.call.function.name, event.call.function.arguments), edit: tool?.readOnlyHint === false,
+                input: renderToolInvocation(event.call.function.name, invocation),
+                invocation: createCanonicalToolInvocation(event.call.function.name, invocation),
+                locations: browserFileToolLocations(event.call.function.name, invocation),
+                edit: tool?.readOnlyHint === false,
                 status: event.status === 'running' ? 'in_progress' : event.status,
-                output: event.result?.content.filter((content) => content.type === 'text').map((content) => content.text).join('\n').slice(0, 256 * 1024) })
+                ...(imageDelivery ? { imageDelivery } : {}),
+                output: event.result
+                  ? renderAgentToolContent(
+                      event.result.content,
+                      imageDelivery === 'unknown'
+                        ? 'pending'
+                        : imageDelivery ?? turn.images
+                    )
+                  : undefined })
+            } else if (event.type === 'image-delivery') {
+              const historyIds = [
+                ...(event.historyIds ?? []),
+                ...(event.toolCallIds ?? []).flatMap((toolCallId) => {
+                  const historyId = toolHistoryIds.get(toolCallId)
+                  return historyId ? [historyId] : []
+                })
+              ]
+              for (const historyId of historyIds) {
+                const receipt = session.data.journal.find(
+                  (entry) => entry.kind === 'tool' && entry.id === historyId
+                )
+                if (receipt?.kind === 'tool' && receipt.imageDelivery === 'unknown') {
+                  receipt.imageDelivery = 'included'
+                  if (receipt.output) {
+                    receipt.output = updateRenderedAgentToolImageDelivery(
+                      receipt.output,
+                      'included'
+                    )
+                  }
+                  record(session, receipt)
+                }
+                const evidence = completionEvidence.get(historyId)
+                if (evidence) {
+                  completion.observeTool(evidence.name, evidence.input, evidence.status, {
+                    imageDelivered: true,
+                    result: evidence.result
+                  })
+                }
+              }
             } else if (event.type === 'verification') {
               record(session, { kind: 'message', id: crypto.randomUUID(), role: 'thought', text: event.instruction })
             } else if (event.type === 'usage') {
@@ -240,23 +369,22 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
             }
           },
           async verifyCompletion() {
-            if (!modified && session.data.harness !== 'pi') return null
-            const before = files.sourceIdentity()
-            const validation = await documentTools.validateDocument()
-            signal.throwIfAborted()
-            const current = files.sourceIdentity()
-            if (!before || !current || before.rootPath !== current.rootPath ||
-              before.sourceRevision !== current.sourceRevision) {
-              return 'The workspace changed while final compilation was pending. Inspect and validate the current document before completing.'
-            }
-            return validation.valid ? null : `The current workspace does not compile: ${JSON.stringify(validation).slice(0, 8192)}. Fix it and validate again.`
+            if (!modified) return null
+            return completion.instruction()
           }
         }
         if (session.data.harness === 'pi') {
           await (await import('./pi/session')).runBrowserPiTurn({ ...turn, storageName: options.storageName, data: session.data,
-            operations, prompt: { ...prompt, kind: 'user', id: turnId }, accepted: acceptPrompt })
+            operations, modelContextWindow: modelInfo(connection, session.data)?.contextWindow,
+            prompt: { ...prompt, kind: 'user', id: turnId }, accepted: acceptPrompt })
           session.descriptor.usage = projectBrowserAgentUsage(session.data.usage!)
-        } else await runAgentTurn(turn)
+        } else {
+          // AI SDK is retained only for sessions created by older releases.
+          // Keep it out of the current Pi entry chunk and load it only when
+          // such a legacy session is actually resumed.
+          const { runAgentTurn } = await import('./turn')
+          await runAgentTurn(turn)
+        }
       } finally { documentTools.dispose() }
     } catch (error) {
       if (!signal.aborted) failure = error
@@ -307,6 +435,11 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
       const source = requireSession(sourceSessionId), data = await storage.read(agentSessionId)
       if (!data || data.rootPath !== source.data.rootPath || data.connectionId !== source.data.connectionId) throw new Error('This conversation belongs to another workspace')
       return savedSessions.remove({ workspaceRootPath: source.data.rootPath, agentSessionId })
+    },
+    async downloadSessionLog({ sessionId }) {
+      const session = requireSession(sessionId)
+      const log = createBrowserAgentSessionLog(session.data)
+      options.download(log.filename, new TextEncoder().encode(log.text), 'application/json;charset=utf-8')
     },
     async reconnect({ sessionId }) { const session = requireSession(sessionId); accounts.connection(session.data.connectionId); return structuredClone(session.descriptor) },
     async authenticate({ sessionId }) {
@@ -360,4 +493,8 @@ export function createBrowserAgentService(options: BrowserAgentOptions & {
   }
   return { api, savedSessions, connections: accounts.api,
     dispose() { lifetime.abort(); stopAccounts(); accounts.dispose(); for (const session of sessions.values()) session.controller?.abort(); sessions.clear(); storage.dispose() } }
+}
+
+function parseToolArguments(value: string): unknown {
+  try { return JSON.parse(value) as unknown } catch { return value }
 }

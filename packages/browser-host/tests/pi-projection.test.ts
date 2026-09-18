@@ -20,12 +20,56 @@ test('Pi history scopes repeated provider call IDs to their actual assistant ent
   const before = structuredClone(snapshot)
   const result = projectPiConversation(snapshot, () => ({ title: 'Write workspace file', edit: true }))
   expect(result.journal).toEqual([
-    { kind: 'tool', id: 'first:reused', name: 'Write workspace file', edit: true, input: '{"text":"one"}', status: 'completed', output: 'saved one' },
-    { kind: 'tool', id: 'second:reused', name: 'Write workspace file', edit: true, input: '{"text":"two"}', status: 'completed', output: 'saved two' }
+    { kind: 'tool', id: 'first:reused', name: 'Write workspace file', edit: true,
+      invocation: {
+        name: 'write', argumentsJson: '{"text":"one"}', truncated: false, omissions: []
+      },
+      input: 'Write arguments:\nText: one', status: 'completed', output: 'saved one' },
+    { kind: 'tool', id: 'second:reused', name: 'Write workspace file', edit: true,
+      invocation: {
+        name: 'write', argumentsJson: '{"text":"two"}', truncated: false, omissions: []
+      },
+      input: 'Write arguments:\nText: two', status: 'completed', output: 'saved two' }
   ])
   expect(result.usage.reported).toBe(0)
   expect(result.usage.complete).toBe(false)
   expect(snapshot).toEqual(before)
+})
+
+test('restores legacy Tylina JSON envelopes through the readable result renderer', () => {
+  const value = { valid: true, mainFile: 'main.typ' }
+  const snapshot = {
+    transcript: [
+      entry('request', { role: 'assistant', api: 'fixture', provider: 'fixture', model: 'fixture',
+        usage, stopReason: 'toolUse', timestamp: 1, content: [{ type: 'toolCall', id: 'legacy',
+          name: 'tylina', arguments: { command: 'document.validate', args: {} } }] }),
+      entry('result', { role: 'toolResult', toolCallId: 'legacy', toolName: 'tylina', isError: false,
+        timestamp: 1, details: value, content: [{ type: 'text', text: JSON.stringify(value) }] })
+    ],
+    operation: null
+  }
+
+  expect(projectPiConversation(snapshot).journal).toContainEqual(expect.objectContaining({
+    kind: 'tool', output: 'Compilation succeeded: main.typ.'
+  }))
+})
+
+test('does not rewrite authored JSON that differs from Pi structured details', () => {
+  const snapshot = {
+    transcript: [
+      entry('request', { role: 'assistant', api: 'fixture', provider: 'fixture', model: 'fixture',
+        usage, stopReason: 'toolUse', timestamp: 1, content: [{ type: 'toolCall', id: 'json',
+          name: 'tylina', arguments: { command: 'document.validate', args: {} } }] }),
+      entry('result', { role: 'toolResult', toolCallId: 'json', toolName: 'tylina', isError: false,
+        timestamp: 1, details: { valid: true, mainFile: 'main.typ' },
+        content: [{ type: 'text', text: '{"authored":"JSON"}' }] })
+    ],
+    operation: null
+  }
+
+  expect(projectPiConversation(snapshot).journal).toContainEqual(expect.objectContaining({
+    kind: 'tool', output: '{"authored":"JSON"}'
+  }))
 })
 
 test('the visible user prompt comes from its durable metadata rather than expanded model instructions', () => {
@@ -44,6 +88,52 @@ test('unacknowledged tools require review and unmatched receipts cannot fabricat
   const view = projectPiConversation({ transcript: [assistant('request', {})], operation: null })
   expect(view.journal[0]).toMatchObject({ kind: 'tool', status: 'failed', output: expect.stringContaining('may have completed') })
   expect(() => projectPiConversation({ transcript: [receipt('orphan', 'must not be invented')], operation: null })).toThrow('unmatched')
+})
+
+test('restored tool cards preserve delivery facts and keep legacy delivery unknown', () => {
+  const rendered = entry('rendered', { role: 'toolResult', toolCallId: 'reused', toolName: 'write',
+    isError: false, timestamp: 1, content: [
+      { type: 'text', text: 'Rendered page 1.' },
+      { type: 'image', mimeType: 'image/png', data: 'private-image-bytes' }
+  ] })
+  const snapshot = { transcript: [assistant('request', {}), rendered], operation: null }
+  const live = projectPiConversation(snapshot, undefined, 'included')
+  const preserved = projectPiConversation(
+    snapshot,
+    createPiToolInfoResolver({
+      tools: new ToolRegistry(),
+      operations: createTylinaToolDefinitions(),
+      previous: live.journal
+    }),
+    'withheld'
+  ).journal[0]
+  const legacyPrevious = structuredClone(live.journal)
+  const legacyTool = legacyPrevious[0]
+  if (!legacyTool || legacyTool.kind !== 'tool') {
+    throw new Error('Expected a projected tool receipt')
+  }
+  delete legacyTool.imageDelivery
+  const legacy = projectPiConversation(
+    snapshot,
+    createPiToolInfoResolver({
+      tools: new ToolRegistry(),
+      operations: createTylinaToolDefinitions(),
+      previous: legacyPrevious
+    }),
+    'included'
+  ).journal[0]
+
+  expect(preserved).toMatchObject({
+    kind: 'tool',
+    imageDelivery: 'included',
+    output: expect.stringContaining('included 1 image')
+  })
+  expect(legacy).toMatchObject({
+    kind: 'tool',
+    imageDelivery: 'unknown',
+    output: expect.stringContaining('unknown for 1 image')
+  })
+  expect(JSON.stringify([preserved, legacy])).not.toContain('private-image-bytes')
 })
 
 test('restored aggregate Tylina calls retain their invocation-specific impact', () => {

@@ -11,11 +11,13 @@ import { createAgentTemplateTools } from './templates'
 import type { BrowserAgentOptions } from './index'
 import { ingestSourceDocumentOffMainThread } from '@tylina/document-formats/ingestion-worker'
 import { createSkillResourceReader } from '@tylina/agent-tools/skills'
+import { createBrowserAgentCompileGate } from './compile-gate'
 
 /** The HTTP Agent and embedding hosts operate on the same current source and transactions. */
 export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
   control(request: TylinaMcpRendererRequest, signal?: AbortSignal): Promise<TylinaMcpRendererResult>
-}, rootPath: string, signal: AbortSignal, mutated: () => void = () => undefined) {
+}, rootPath: string, signal: AbortSignal,
+mutated: (kind: 'document' | 'artifact') => void = () => undefined) {
   signal.throwIfAborted()
   const files = createAgentWorkspace(rootPath, options.store, options.lifecycle, options.resolveFiles, options.resolveDirectory)
   const managedSkillReader = createSkillResourceReader({
@@ -25,10 +27,13 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
       return bytes
     }
   })
-  const readSkillResource = async (request: { path: string }) =>
-    request.path.startsWith('user/') || request.path.startsWith('workspace/')
-      ? managedSkillReader(request)
-      : options.readSkillResource(request)
+  const readSkillResource: import('@tylina/agent-tools/skills').ReadTylinaMcpSkillResource =
+    async (request, requestSignal) => {
+      const reader = request.path.startsWith('user/') || request.path.startsWith('workspace/')
+        ? managedSkillReader
+        : options.readSkillResource
+      return requestSignal ? reader(request, requestSignal) : reader(request)
+    }
   const fileCommand = async (
     request: import('@tylina/editor-host/workspace-file-commands').WorkspaceFileCommand,
     requestSignal?: AbortSignal
@@ -42,7 +47,7 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
   }
   const publishFileCommand: typeof fileCommand = async (request, requestSignal) => {
     const data = await fileCommand(request, requestSignal)
-    if (data.applied === true) mutated()
+    if (data.applied === true) mutated('document')
     return data
   }
   const documentTools = createTylinaMcpToolService({ rootPath, mainFilePath: files.snapshot().mainFilePath,
@@ -64,7 +69,12 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
         await files.read(file, combined)
       }
       combined.throwIfAborted()
-      return createMemoryMcpWorkspaceSnapshot(files.snapshot(), request)
+      const identity = files.sourceIdentity()
+      const snapshot = await createMemoryMcpWorkspaceSnapshot(files.snapshot(), request)
+      return {
+        ...snapshot,
+        ...(identity ? { sourceRevision: identity.sourceRevision } : {})
+      }
     },
     appControl: {
       async fileCommand(request, requestSignal) {
@@ -113,12 +123,13 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
         const result = await options.control({ kind: 'set-main-file', requestId: crypto.randomUUID(), workspaceIdentityPath: rootPath, mainFileRelativePath: mainFile }, combined)
         combined.throwIfAborted()
         if (result.kind !== 'set-main-file') throw new Error('The editor returned an invalid main-file result')
+        if (result.previousMainFile !== result.mainFile) mutated('document')
         return result
       },
       async exportDocument(request, requestSignal) {
         const combined = requestSignal ? AbortSignal.any([signal, requestSignal]) : signal
         const result = await createAgentExport(files, options.control, combined)(request)
-        mutated()
+        mutated('artifact')
         return result
       }
     }
@@ -132,10 +143,17 @@ export function createBrowserWorkspaceTools(options: BrowserAgentOptions & {
       listSkills: async () => (await options.managedSkills.listActive(rootPath)).map((skill) => ({
         id: skill.id,
         scope: skill.scope,
-        path: `${skill.scope}/${skill.id}/SKILL.md`
+        path: `${skill.scope}/${skill.id}/SKILL.md`,
+        description: skill.description
       }))
     }
   )
-  registerBrowserFileTools(registry, publishFileCommand)
+  registerBrowserFileTools(registry, publishFileCommand, {
+    validateMutation: createBrowserAgentCompileGate({
+      rootPath,
+      workspace: files,
+      intelligence: options.intelligence
+    })
+  })
   return { registry, operations, documentTools, files, dispose: () => documentTools.dispose() }
 }

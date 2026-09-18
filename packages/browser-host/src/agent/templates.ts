@@ -19,7 +19,7 @@ export type BrowserAgentTemplates = Pick<ReturnType<typeof createBrowserTemplate
   'prepareTemplate' | 'loadCatalogSnapshot' | 'baseUrl' | 'library'>
 
 export function createAgentTemplateTools(templates: BrowserAgentTemplates, workspace: ReturnType<typeof createAgentWorkspace>,
-  signal: AbortSignal, modified: () => void): TylinaMcpTemplateToolMethods {
+  signal: AbortSignal, modified: (kind: 'document' | 'artifact') => void): TylinaMcpTemplateToolMethods {
   return {
     async listTemplates(request) {
       signal.throwIfAborted()
@@ -74,7 +74,7 @@ export function createAgentTemplateTools(templates: BrowserAgentTemplates, works
         await workspace.apply(plan.files, signal)
         const paths = (action: string) => plan.files.filter((file) => file.action === action).map((file) => file.file).sort()
         const createdFiles = paths('create')
-        if (createdFiles.length) modified()
+        if (createdFiles.length) modified('document')
         try { templates.library.recent(prepared.template) } catch { /* Recents cannot undo a completed file transaction. */ }
         const { source, spec, name, version } = prepared.template
         return { available: true, template: { source, spec, name, version }, destination: plan.destination,

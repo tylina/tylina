@@ -42,8 +42,10 @@ SDK 可禁用模板能力；取消传至请求独有的下载或 LSP owner，不
 主文件选择只在当前进程中保留；无 main 的工作区可创建文件，再验证和选择 main。
 脚本、进程及运行时准备属于宿主能力，不在统一 Tylina 命令目录中。
 独立命令默认 120 秒期限，SDK 可设置；超时和取消传至实际引擎或文件事务，关闭等待已拥有的工作收口。
-文件命令使用共享 Node 路径边界和按文件原子发布，前置 hash 检查、最终冲突检查与受保护的失败恢复。
-同一进程中的 Node workspace store 和独立连接共享 root 发布队列，避免两个旧 hash 校验后的写入交错。
+文件命令使用共享 Node 路径边界和按文件原子发布；宿主内部完成不透明版本检查、
+最终冲突检查与受保护的失败恢复。
+同一进程中的 Node workspace store 和独立连接共享 root 发布队列，
+避免两个旧版本的写入交错。
 外部写入仍逐文件检查；多文件发布不是文件系统级原子事务，恢复冲突时必须检查当前文件，不自动重试。
 只读取请求文件及其父目录 metadata；文件系统模式的 native 编译器按需读取依赖。
 这些能力已在本地 native SDK、独立 tarball CLI/stdio 中验证；native SDK 的两种 PPTX
@@ -116,8 +118,17 @@ Native Agent 使用宿主自带文件工具。
 浏览器文件工具读取 canonical memory；Native Agent 使用宿主文件编辑与既有外部修改接收机制。
 Electron 的原生持久化和浏览器工作区事务仍由各自宿主负责，
 不共用磁盘路径或建立第二份可写状态。
+浏览器 `edit`、`write` 和 `remove` 默认先把候选文件集交给真实 Tinymist 编译 current main；
+只有候选 workspace 编译成功才发布 canonical mutation。
+当前 main 已经编译失败时，候选状态仍必须一次修复成功，不得用“没有变得更差”放行。
+`allow_compile_errors: true` 是明确的中间状态旁路；回执必须标记 `skipped-explicitly`，
+不能把旁路冒充为编译成功。
+工作区没有可用 current main 时可以发布文件变更，但回执必须标记 `unavailable-no-main`；
+后续仍需选择 main 并取得真实 validation 回执，才能宣称文档可用。
 浏览器 `list` 按目录获取直接子项的 metadata，`read` 才按需载入文件；
 首次读取保留已有 Undo。
+目录的 structured page 和模型可读投影都必须有界；
+有更多项时显式返回 cursor 或 offset，不在投影层扫描、拼接或隐藏枚举余下目录。
 内部 Node 文件 provider 使用分页，最多 256 项，返回未知总数 `total: null` 和 `nextCursor`。
 后续请求保持 directory 并传 cursor，不能改用 offset；
 目录变化后拒绝续页，调用方重新开始发现。
@@ -152,14 +163,30 @@ Inspection 通过受认证通道取得一次源码快照，复用 native Tinymis
 `workspace.info` 的文件计数标记 `fileCountsScope: known`，只计入本次 inspection 已知文件，不冒充全仓库统计。
 
 工具参数、默认值、annotations、结构化结果和图像投影由 `packages/agent-tools` 共用。
+每个工具结果分为三层：canonical structured value 在 schema 和 transport 预算内保留稳定结构；
+模型可读文本只投影完成下一步所需的语义；UI renderer 独立生成标题、目标、状态与摘要。
+模型文本与 UI 默认视图不得用完整 `JSON.stringify` 代替语义投影；
+列表、嵌套集合、单个字符串与整体文本分别设限，截断时说明如何缩小查询或继续分页。
+宿主收到同一模型响应中的工具批次时，会保留独立调用的并发机会；
+已声明的结果依赖会被延后。
+例如 `skill.read` 后的模板发现、`template.list` 后的检查或创建、`package.list` 后的包检查，
+以及 `render.summary`／`render.overview` 后的 `render.page`，必须在下一次模型请求中重新发起。
+被延后的调用返回可读的可重试错误，不执行副作用；
+模型不能通过把依赖调用放进同一批来绕过顺序。
 浏览器 function calling 使用同一 registry；memory snapshot adapter 捕获当前 canonical bytes，
 并通过真实 WASM provider 读取语义和渲染结果。宿主集成分别拥有控制通道与生命周期。
 
 MCP initialize instructions 同时加载一次 `typst-authoring/SKILL.md`，
 作为整个 ACP session 的 Typst authoring contract。
-普通用户 prompt 不重复携带该正文；显式选择领域 Skill 时，
-Native Agent 通过自己的 Skill loader 或文件工具读取对应资源；
-所选 Skill 的绝对路径直接随任务提供。Web 使用浏览器宿主的资源读取入口。
+普通用户 prompt 不重复携带该正文。Web 显式选择领域 Skill 时，
+浏览器宿主在本轮进入 running 且取消信号生效后，
+预载 active snapshot 中的顶层 `SKILL.md`；
+模型不再用 `skill.read` 重读该入口。
+显式选择的 Native Agent 任务通过自己的 Skill loader 或只读资源工具
+直接读取一次对应顶层入口。
+入口选中的精确引用、`package.list` 的 Skill／recipe route 或 `skill.list`
+仍返回 canonical portable relative path，再按需使用只读资源工具。
+宿主不暴露绝对路径，也不预载整个 reference tree。
 
 Electron 的文件修改通过 renderer 现有 external-edit transaction 接入 History 和 Visual Diff；
 自动保存与显式工具保存复用 workspace durability owner，Draft 原地保存不打开 Save As。
@@ -225,8 +252,9 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
 - `tylina_render_summary`：返回 live main 的页面数量与 point 尺寸，不传输 SVG。
 - `tylina_render_overview`：从一基起始页返回最多八张 36–72 PPI PNG；
   用于先定位页面，再请求细节。
-- `tylina_render_page`：按一基页号返回一张 36–288 PPI PNG。
-  文本 JSON 回执包含有界页面 metadata，image content 携带实际 PNG；
+- `tylina_render_page`：按一基页号返回一张 12–288 PPI PNG，默认 72 PPI。
+  72 PPI 足够检查布局、溢出与层次；Agent 只有在小字或细节确实需要时才请求更高的
+  显式 PPI。文本 JSON 回执包含有界页面 metadata，image content 携带实际 PNG；
   structured receipt 不重复 Base64 或内部版本。
 
 ### Catalog 与 Skills
@@ -270,7 +298,8 @@ Web/DSH 保留既有 canonical workspace transaction。所有宿主都不建立�
   `themes/<name>/` 或 `templates/<name>/`。相同文件跳过，已有空文件和非空文件都不覆盖。
   返回实际 destination、entrypoint、created、unchanged
   与 avoided conflicts，供 Agent 后续迁移内容和切换 main。
-- `tylina_read_skill_resource`：读取 `skill.list` 选中的 bundled 或已启用 user/workspace Skill 文本资源；
+- `tylina_read_skill_resource`：按 selected catalog route、`package.list` 或 `skill.list` 给出的
+  canonical portable path，读取 bundled 或已启用 user/workspace Skill 文本资源；
   不读取 workspace、package cache、二进制主题资产或任意其它宿主路径。
   `_shared/docs/index.json` 是内置 Typst 与 Touying 文档镜像的稳定发现入口；
   每个 collection index 声明 portable `resourceBase` 和 focused routes。

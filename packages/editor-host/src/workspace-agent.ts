@@ -401,6 +401,20 @@ export interface WorkspaceAgentToolDetails {
   output?: string | null
 }
 
+export type WorkspaceAgentToolReceiptValue =
+  | null
+  | boolean
+  | number
+  | string
+  | WorkspaceAgentToolReceiptValue[]
+  | { [key: string]: WorkspaceAgentToolReceiptValue }
+
+export interface WorkspaceAgentToolReceipt {
+  command?: string
+  args?: { [key: string]: WorkspaceAgentToolReceiptValue }
+  structuredContent?: { [key: string]: WorkspaceAgentToolReceiptValue }
+}
+
 export interface WorkspaceAgentPlanEntry {
   content: string
   priority: 'high' | 'medium' | 'low'
@@ -458,6 +472,7 @@ export type WorkspaceAgentEvent =
       status: WorkspaceAgentToolStatus | null
       locations: WorkspaceAgentLocation[] | null
       details?: WorkspaceAgentToolDetails
+      receipt?: WorkspaceAgentToolReceipt
     })
   | (WorkspaceAgentEventBase & {
       type: 'plan'
@@ -523,6 +538,8 @@ export interface WorkspaceAgentApi {
     request: WorkspaceAgentRestoreSessionRequest
   ): Promise<WorkspaceAgentRestoreSessionResponse>
   deleteSession(request: WorkspaceAgentDeleteSessionRequest): Promise<void>
+  /** Optional host-owned local export; the browser provides a sanitized session log. */
+  downloadSessionLog?(request: WorkspaceAgentSessionRequest): Promise<void>
   reconnect(
     request: WorkspaceAgentSessionRequest
   ): Promise<WorkspaceAgentSessionDescriptor>

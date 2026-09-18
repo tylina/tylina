@@ -10,13 +10,15 @@ import { browserPiModel } from './catalog'
 import { openBrowserPiSession } from './runtime'
 import { projectPiConversation } from './projection'
 import { createPiToolInfoResolver } from './tool-info'
+import type { StoredToolImageDelivery } from '../tool-result-content'
 
 const context = BACKGROUND_CONTEXT
 const project = async (
   runtime: Awaited<ReturnType<typeof openBrowserPiSession>>,
   data: StoredAgentSession,
   tools: ToolRegistry,
-  operations: TylinaCommandCatalog
+  operations: TylinaCommandCatalog,
+  currentImageDelivery: StoredToolImageDelivery
 ) => {
   const watch = await runtime.lane.watch(context)
   try {
@@ -24,7 +26,7 @@ const project = async (
       tools,
       operations,
       previous: data.journal
-    }))
+    }), currentImageDelivery)
     data.journal = view.journal; data.usage = view.usage
     data.title = await runtime.harness.getName(context) ?? data.title
     if (view.interrupted) data.outcome = { status: 'failed', error: 'This Pi response was interrupted. Completed edits were kept; inspect the document before continuing.' }
@@ -37,10 +39,12 @@ export async function runBrowserPiTurn(options: Parameters<typeof runAgentTurn>[
   operations: ToolRegistry
   prompt: Extract<JournalEntry, { kind: 'user' }> & { content: string }
   accepted(): Promise<void>
+  modelContextWindow?: number
 }) {
   const { data, prompt } = options
   const runtime = await openBrowserPiSession({ ...options, sessionId: data.id, rootPath: data.rootPath,
-    createIfMissing: data.journal.length === 0, model: browserPiModel(data.model, data.connectionId, options.images),
+    createIfMissing: data.journal.length === 0,
+    model: browserPiModel(data.model, data.connectionId, options.images, options.modelContextWindow),
     systemPrompt: data.messages.filter((message) => message.role === 'system').map((message) => message.content).join('\n'),
     async onAccepted() { await options.accepted(); await runtime.harness.setName(data.title, context) }
   })
@@ -49,13 +53,24 @@ export async function runBrowserPiTurn(options: Parameters<typeof runAgentTurn>[
     const { content, ...metadata } = prompt
     await runtime.prompt(content, prompt.id, metadata)
   } finally {
-    try { await project(runtime, data, options.tools, options.operations) }
+    try {
+      await project(
+        runtime,
+        data,
+        options.tools,
+        options.operations,
+        options.images ? 'unknown' : 'withheld'
+      )
+    }
     finally { await runtime.close() }
   }
 }
 
 /** Read only: no model discovery, credential requirement, tool execution, or recovery drive. */
-export async function readBrowserPiConversation(storageName: string, data: StoredAgentSession) {
+export async function readBrowserPiConversation(
+  storageName: string,
+  data: StoredAgentSession
+) {
   // Empty conversations can exist before their first Pi admission.
   const { createPiFileSystem } = await import('./files')
   const fs = createPiFileSystem(storageName, data.id)
@@ -70,6 +85,12 @@ export async function readBrowserPiConversation(storageName: string, data: Store
     signal: new AbortController().signal, images: false, systemPrompt: '', tools: new ToolRegistry(),
     emit() {}, async verifyCompletion() { throw new Error('A read-only Pi session cannot execute') } })
   try {
-    await project(runtime, data, new ToolRegistry(), createTylinaToolDefinitions())
+    await project(
+      runtime,
+      data,
+      new ToolRegistry(),
+      createTylinaToolDefinitions(),
+      'unknown'
+    )
   } finally { await runtime.close() }
 }

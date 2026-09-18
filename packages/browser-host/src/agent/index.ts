@@ -24,6 +24,7 @@ export interface BrowserAgentOptions {
   packages: ReturnType<typeof createBrowserAgentPackages>
   pdfOcrRuntimeAssets: import('@tylina/document-formats/ingestion').PdfOcrRuntimeAssets
   showSettings(): void
+  download(name: string, bytes: Uint8Array<ArrayBuffer>, mimeType: string): void
   workspaceLabel(rootPath: string): string
 }
 export function createBrowserAgent(options: BrowserAgentOptions) {
@@ -74,6 +75,7 @@ export function createBrowserAgent(options: BrowserAgentOptions) {
     listSessions: async (request) => (await load()).api.listSessions(request),
     restoreSession: async (request) => (await load()).api.restoreSession(request),
     deleteSession: async (request) => (await load()).api.deleteSession(request),
+    downloadSessionLog: async (request) => (await load()).api.downloadSessionLog(request),
     reconnect: async (request) => (await load()).api.reconnect(request),
     authenticate: async (request) => (await load()).api.authenticate(request),
     prompt: async (request) => (await load()).api.prompt(request),

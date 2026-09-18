@@ -36,8 +36,9 @@ function setup() {
     canEditBrowsingWorkspace: () => !runtime.repository.hasActiveComposition(), setFolderPaths: vi.fn(), replaceEditorState: replace,
     applyExternalRefresh: (_before, next) => replace(next, { history: 'external' }), persist })
   const command = createEditorFileCommandHandler(owner, () => runtime.repository.hasActiveComposition())!
-  const run = (operation: Parameters<typeof command>[0]['operation'], args: Record<string, unknown>, signal?: AbortSignal) =>
-    command({ kind: 'file-command', operation, args }, signal)
+  const run = (operation: Parameters<typeof command>[0]['operation'], args: Record<string, unknown>,
+    expectedSourceRevision?: number, signal?: AbortSignal) => command({ kind: 'file-command', operation, args,
+      ...(expectedSourceRevision === undefined ? {} : { expectedSourceRevision }) }, signal)
   return { owner, runtime, state, disk, readWorkspaceFile, readWorkspaceDirectoryEntries, persist, run, changeLifetime: () => { epoch++ } }
 }
 
@@ -67,6 +68,31 @@ test('same-root lifecycle replacement discards read bytes before admission or ba
   await expect(run('read', { file: 'chapter.typ' })).rejects.toThrow('no longer open')
   expect(disk.current).toBe(baseline)
   expect(state.current.workspace.files['/workspace/chapter.typ']).toBeUndefined()
+})
+
+test('rejects an Agent edit when another imported file changes after preflight', async () => {
+  const { owner, run } = setup()
+  owner.commit([
+    { path: '/workspace/main.typ', contents: '#include "dependency.typ"\n= Main' },
+    { path: '/workspace/dependency.typ', contents: '= Dependency' }
+  ])
+  const main = await run('read', { file: 'main.typ' })
+  const expectedSourceRevision = owner.sourceRevision!()
+
+  owner.commit([{
+    path: '/workspace/dependency.typ',
+    contents: '= Human dependency edit'
+  }])
+
+  await expect(run('edit', {
+    file: 'main.typ',
+    expectedVersion: main.version,
+    edits: [{ start: 28, end: 32, text: 'Agent' }]
+  }, expectedSourceRevision)).rejects.toThrow('workspace changed')
+  expect(owner.snapshot().files['/workspace/main.typ'].contents)
+    .toBe('#include "dependency.typ"\n= Main')
+  expect(owner.snapshot().files['/workspace/dependency.typ'].contents)
+    .toBe('= Human dependency edit')
 })
 
 test('a canonical deletion does not resurrect from pending disk contents', async () => {

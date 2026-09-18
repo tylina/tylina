@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate'
-import { describe, expect, test } from 'vitest'
+import { describe, expect, test, vi } from 'vitest'
 
 import { sha256 } from '../src/crypto'
 import {
@@ -58,19 +58,20 @@ describe('core Skill collection', () => {
   })
 
   test('selects the newest release compatible with an older Tylina host', () => {
-    const compatible = releaseFor(12, 'a'.repeat(64), '0.15.1')
-    const current = releaseFor(13, 'b'.repeat(64), '0.16.0', '0.16.0')
+    const firstCompatible = releaseFor(11, 'a'.repeat(64), '0.15.1')
+    const newestCompatible = releaseFor(12, 'b'.repeat(64), '0.15.2')
+    const incompatible = releaseFor(13, 'c'.repeat(64), '0.15.3', '0.15.2')
     const index = normalizeCoreSkillCollectionReleaseIndex({
       schemaVersion: 1,
       channel: 'stable',
-      releases: [compatible, current]
+      releases: [firstCompatible, incompatible, newestCompatible]
     })
     expect(index).not.toBeNull()
     expect(selectCoreSkillCollectionRelease({
       index: index!,
       current: descriptor,
       tylinaVersion: '0.15.0'
-    })).toEqual(compatible)
+    })).toEqual(newestCompatible)
   })
 
   test('uses the minimum Tylina contract independently of collection releases', () => {
@@ -95,13 +96,105 @@ describe('core Skill collection', () => {
       }
     })
     await expect(listCoreSkillResources(read)).resolves.toEqual([
-      { id: 'typst-authoring', path: 'typst-authoring/SKILL.md' },
-      { id: 'typst-tables', path: 'typst-tables/SKILL.md' }
+      { id: 'typst-authoring', path: 'typst-authoring/SKILL.md',
+        description: 'Guidance for typst-authoring.' },
+      { id: 'typst-tables', path: 'typst-tables/SKILL.md',
+        description: 'Guidance for typst-tables.' }
     ])
     await expect(read({ path: 'typst-tables/SKILL.md' })).resolves.toMatchObject({
       available: true,
       content: expect.stringContaining('name: typst-tables')
     })
+  })
+
+  test('caches standard SKILL.md metadata for one immutable collection reader', async () => {
+    const bytes = archive()
+    const prepared = await prepareCoreSkillCollectionArchive({ bytes })
+    const byPath = new Map(prepared.files.map((file) => [file.path, file.bytes]))
+    const readBytes = vi.fn(async (path: string) => {
+      const value = byPath.get(path)
+      if (!value) throw new Error('missing')
+      return value
+    })
+    const read = createCoreSkillCollectionResourceReader({ read: readBytes })
+
+    const [first, second] = await Promise.all([
+      listCoreSkillResources(read),
+      listCoreSkillResources(read)
+    ])
+    const third = await listCoreSkillResources(read)
+
+    expect(second).toEqual(first)
+    expect(second).not.toBe(first)
+    expect(third).toEqual(first)
+    expect(third).not.toBe(first)
+    expect(readBytes.mock.calls.map(([path]) => path)).toEqual([
+      'skills/catalog.json',
+      'skills/typst-authoring/SKILL.md',
+      'skills/typst-tables/SKILL.md'
+    ])
+  })
+
+  test('bounds concurrent entrypoint metadata reads without changing catalog order', async () => {
+    const ids = [
+      'typst-authoring',
+      ...Array.from({ length: 10 }, (_, index) => `typst-domain-${index}`)
+    ]
+    let active = 0
+    let maximumActive = 0
+    const read = vi.fn(async ({ path }: { path: string }) => {
+      if (path === 'catalog.json') return {
+        available: true as const,
+        path,
+        mediaType: 'application/json' as const,
+        bytes: 1,
+        content: JSON.stringify({
+          version: 1,
+          collection: descriptor,
+          skills: ids.map((id) => ({ id, dependencies: [], source: [] })),
+          entrypoints: []
+        })
+      }
+      active += 1
+      maximumActive = Math.max(maximumActive, active)
+      await Promise.resolve()
+      active -= 1
+      const id = path.split('/')[0]
+      return {
+        available: true as const,
+        path,
+        mediaType: 'text/markdown' as const,
+        bytes: 1,
+        content: `---\nname: ${id}\ndescription: Guidance for ${id}.\n---\n`
+      }
+    })
+
+    const resources = await listCoreSkillResources(read)
+    expect(resources.map(({ id }) => id)).toEqual(ids)
+    expect(maximumActive).toBeGreaterThan(1)
+    expect(maximumActive).toBeLessThanOrEqual(4)
+  })
+
+  test('does not retain a failed standard metadata load', async () => {
+    const prepared = await prepareCoreSkillCollectionArchive({ bytes: archive() })
+    const byPath = new Map(prepared.files.map((file) => [file.path, file.bytes]))
+    let unavailable = true
+    const read = createCoreSkillCollectionResourceReader({
+      async read(path) {
+        if (path === 'skills/catalog.json' && unavailable) {
+          unavailable = false
+          throw new Error('temporary failure')
+        }
+        const value = byPath.get(path)
+        if (!value) throw new Error('missing')
+        return value
+      }
+    })
+
+    await expect(listCoreSkillResources(read)).rejects.toThrow(
+      'Core Skill catalog is unavailable'
+    )
+    await expect(listCoreSkillResources(read)).resolves.toHaveLength(2)
   })
 
   test('rejects partial, mismatched, and escaping collections', async () => {
@@ -116,6 +209,11 @@ describe('core Skill collection', () => {
     await expect(prepareCoreSkillCollectionArchive({
       bytes: archive({ extra: { '../outside.md': strToU8('outside') } })
     })).rejects.toThrow('invalid path')
+    await expect(prepareCoreSkillCollectionArchive({
+      bytes: archive({
+        extra: { 'skills/typst-authoring': strToU8('not a directory') }
+      })
+    })).rejects.toThrow('conflicting path')
   })
 
   test('bounds streamed update metadata and accepts archives without a length header', async () => {

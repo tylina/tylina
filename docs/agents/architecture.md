@@ -427,11 +427,13 @@ Split 与明确的源码导航交给 VS Code，临时 Lens 和工具草稿保留
 只发布压缩后的 JS、公开 API 类型声明、WASM、资源和平台二进制；
 发布检查拒绝原始 TS/Rust、source map、私有 metadata 和超出允许列表的文件。
 DSH 保持独立 pnpm workspace 和发布流程，但跟随核心的统一发行版本。
-Electron、Web/WASM、SDK、Native、DSH 与 VS Code 使用同一版本号，
+Electron、Web/WASM、SDK、Native、DSH、VS Code、官网与核心 Skill 集合使用同一版本号，
 主次版本对齐 Typst/Tinymist，patch 对应完整跨平台 CI 验收后的正式发布。
 首个正式版本是 `0.15.0`；之后本地更新使用下一正式 patch 的 `alpha.N`，
 因此 `0.15.0` 之后从 `0.15.1-alpha.1` 开始。
-根 `package.json` 是核心版本源；集成依赖仍锁定真实发布产物，新产物发布后再更新依赖和锁文件。
+根 `package.json` 是统一版本源；Skill 的 `minimumTylinaVersion` 是独立兼容下限，
+只在所需宿主工具契约变化时更新。
+集成依赖仍锁定真实发布产物，新产物发布后再更新依赖和锁文件。
 字体拆为带上游许可证的有界 npm 资源包；两种插件通过共享资源目录提供同一组惰性字体 URL，
 不在插件产物内重复复制编辑器、字体或 Skills。npm 安装包含完整资源，浏览器仍按需加载。
 字体分片按内容独立版本化；字体 bytes、许可证、catalog 与分片边界未变化时，
@@ -657,8 +659,16 @@ provider-backed main-file outline、source-file semantic targets、
 rendered page summary、
 有界 PNG overview、按 PPI 获取单页 PNG，
 把 inspect 后的精确模板冲突安全地物化到 active session workspace，
-Native Agent 使用已有文件与进程工具；Skill 通过 `skill.list` 和 `skill.read` 按需提供，
-不向模型暴露应用安装目录。
+Native Agent 使用已有文件与进程工具；
+显式 selected catalog route 所需的顶层 Skill 入口由 Web 浏览器宿主
+按 catalog dependency 顺序在 active turn 中可取消地预载，
+已加载的 `typst-authoring` core 不重复注入。
+模型不再重读自己的入口。`package.list` 返回的 Skill、recipe 与 demo 路径，
+以及 `skill.list` 和 Skill 内的精确引用，
+继续返回 canonical portable path，再由 `skill.read` 按需提供；
+同一 selected route 在 Native 中由 Agent loader 或 `skill.read`
+按 dependency-first 路径读取一次所需顶层入口。
+任何路径都不向模型暴露应用安装目录。
 Web harness 提供普通 read/edit/write/remove/list，内部沿用 canonical 文件事务与并发校验；
 这些宿主文件能力不作为额外的 Tylina MCP 工具暴露。
 Workspace info 只返回工作区和 main 等文档身份；
@@ -711,26 +721,35 @@ Skill resource reader 分别受 packaged Skills root 与 managed Skill owner 限
 `packages/agent-tools` 共用资源路径、文本类型、UTF-8 与 128 KiB 上限。
 Electron adapter 负责可信目录和文件系统读取；Web 构建从同一目录发布内容寻址的文本资源。
 浏览器按需获取 manifest 和指定资源，校验长度与 hash，并限制内存缓存；
-打开文档不预载 Skills。
+打开文档不预载 Skills；Web 只在用户显式选择的 active turn 预载顶层入口。
+同一不可变集合的 `skill.list` 可按 reader identity 缓存标准 `SKILL.md` frontmatter 投影；
+不缓存完整正文、不另造 metadata manifest，失败载入仍可重试。
 官方核心 Skills 集合与用户／workspace Skill 安装状态分开。
 其唯一内容 owner 是 `integrations/tylina-skill/skills`；现有 `catalog.json` 的 collection descriptor
 保存集合版本和 `minimumTylinaVersion`，单个 Skill 仍只要求标准 `SKILL.md`。
-集合版本沿用 Tylina 的 semver 系列，开发快照可以使用 `alpha`，便于识别对应产品代际；
-它仍有独立发布节奏，不要求与宿主当前版本完全相等；
-兼容性只由 `minimumTylinaVersion` 判定。
-内容更新只推进集合版本；
+集合版本与当次 Tylina release 版本一致，开发快照同样使用 `alpha`。
+集合产物可以独立发布和更新，但不另造版本号；
+旧宿主能否载入新集合只由 `minimumTylinaVersion` 判定。
+内容更新随下一个 Tylina 版本推进；
 宿主命令、工具 schema 或资源读取契约变化才推进最低 Tylina 版本。
 每个 GitHub release 包含一个完整 ZIP；latest release index 为每个兼容性下限保留最新集合，
 旧宿主从中选择高于当前集合的最高兼容版本，而不是盲目使用 latest ZIP。
 宿主在完整下载后核对 manifest 声明的精确字节数和 SHA-256，
 再验证解压预算、catalog、依赖和入口。
 该 hash 只验证固定归档 bytes，不是签名、信任或 Agent 参数。
-Web 用一个 IndexedDB 事务写入整组资源和 active pointer；Native 写入 staging 目录后，
-通过 rename 与原子 pointer 激活。进程启动时只选择一次 active root；
-后台更新由下次进程采用，
+Electron、Node SDK 和 DSH 写入 staging 目录后，通过 rename 与原子 pointer 激活。
+pointer 只保存已激活的集合版本；
+兼容下限仍由该 snapshot 的 catalog 拥有，不能复制到 pointer。
+Web 只使用当前部署打包的不可变集合；更新部署即更新 Skills，
+不在浏览器中轮询、下载或激活外部核心集合。
+Native 宿主启动时只选择一次 active root，后台更新由下次进程采用，
 因此 core instructions、动态 `skill.list` 和资源读取不会在会话中混用版本；
 凡从该 root 读取的共享模板也必须保持同一 snapshot。
-无效、残缺、不兼容或不可读取的更新都回退 packaged root；宿主始终保留该只读 fallback。
+候选下载、校验或安装失败不能修改 active pointer；
+启动时已激活 snapshot 的 catalog 或标准 Skill 入口残缺、不兼容或不可读取时，
+Native 宿主回退 packaged root；
+宿主始终保留该只读 fallback。
+启动选择完成后，按需共享资源读取失败必须显式失败，不能临时混入 packaged root。
 已安装 Skill 的 descriptor 与 ZIP 内容分开持久化；启停和信任变更只更新 descriptor，
 不会重新解包或重写 archive。读取资源时才加载对应 revision，并共享同一在途读取；
 异步加载后必须重新读取 descriptor；
@@ -744,18 +763,26 @@ revision 只用于拒绝过期设置操作，不作为签名或信任证明。
 不能在每次设置刷新时扫描其它 workspace。
 浏览器的模型 transport 与 Agent adapter 位于 `packages/browser-host/src/agent`。
 新建浏览器会话默认使用 Pi `AgentHarness` 与 `JsonlSessionRepo`；
-新建会话时选择 Pi 或 AI SDK，并选择独立的模型连接；创建后固定 harness。
+新建会话只选择模型连接，不再显示 harness 选择。
 输入框的会话设置只提供可中途调整的模型和推理强度，不再提供框架切换。
-所有兼容连接均可选择开源 AI SDK 的 `ToolLoopAgent` 拥有多步模型与工具调度；
-已有 AI SDK 会话继续使用原运行时，不改写为 Pi 格式。
-Pi 按需加载；harness 选择不依赖模型名称或固定目录，也不筛除 API 发现的模型。
-模型身份来自当前连接；未声明的容量与价格在 Pi 适配层记为未知，不猜测或发送输出限制。
+发版前已存在的 AI SDK 会话为了保留历史仍使用原运行时，
+不改写为 Pi 格式，也不对新会话暴露入口。
+Pi 按需加载；运行时不依赖模型名称或固定目录，也不筛除 API 发现的模型。
+模型身份来自当前连接；未声明的容量与价格在 Pi 适配层记为未知，
+不猜测或发送输出限制。
 Pi 的 JSONL 是模型消息、工具意图与回执的权威状态，存于同一会话数据库的分块 IndexedDB。
-共享 Dock journal 只是可重建投影；用户可见 prompt metadata 与真实 API usage 随 Pi 消息持久保存。
+共享 Dock journal 只是可重建投影；
+用户可见 prompt metadata 与真实 API usage 随 Pi 消息持久保存。
 打开历史不需要密钥、不发现模型，也不驱动未完成操作；
-用户明确继续后才结束遗留操作并接受新消息，文档工具使用 `replay: never`，不能自动重放修改。
+用户明确继续后才结束遗留操作并接受新消息；
+文档工具使用 `replay: never`，不能自动重放修改。
 Pi 与 AI SDK 复用会话锁、凭据、模型 transport、文档工具与最终编译验证。
-自动 compaction 与后台 lane 尚未开放；会话存储达到预算时明确要求开启新对话。
+Pi 使用 `AgentHarness` 自带的 compaction、overflow recovery 与 lane 状态；
+宿主不另造固定窗口压缩器，也不在模型未声明容量时猜测阈值。
+API 明确提供 context window 时才启用 Pi 的自动阈值 compaction；否则保留完整历史，
+等待 provider 的明确 overflow 信号或用户主动开始新会话。
+AI SDK 旧会话不由宿主预先压缩；新 Web 会话不再创建 AI SDK harness。
+旧 loop 只在恢复这类会话并发送新消息时动态加载，不进入当前 Pi 入口包。
 Tylina provider adapter 保留有界 HTTP、完整响应校验和原始 reasoning。
 每次 assistant checkpoint 完成后才向 SDK 发布可执行调用，
 同批文档工具串行通过共享 registry 执行；完成回执持久化失败时禁止后续修改。
@@ -765,12 +792,15 @@ Typst 编译使用浏览器 WASM Worker，模型推理由用户配置的 API 服
 不要求用户安装程序或启动本机服务，也不通过 Tylina 代理转发 API Key 和文档内容。
 ACP stdio 与本机 MCP 进程由 Electron 或 Node 宿主提供，不能在 Web 中伪装成可用能力。
 模型 transport 与 tool loop
-不持有 canonical source 或凭据存储。HTTP 请求拒绝重定向，支持取消，并限制 body、event 和 idle 时间。
+不持有 canonical source 或凭据存储。
+HTTP 请求拒绝重定向，支持取消，并限制 body、event 和 idle 时间。
 只有包含完成标记和 finish reason 的完整响应才能进入模型会话或执行工具；
 `length`、中断、无效参数和断流不能被当作完成。
 模型历史保留原始 `reasoning_content` 和 tool-call ID；完成的工具结果先保存，再请求下一轮。
-浏览器会话以同一配置协议向输入框底部提供模型和推理强度选择，renderer 不判断 provider 能力。
-模型列表与能力来自当前 API；保留已声明参数、推理强度值和图像输入信息，不按型号名称推断能力。
+浏览器会话以同一配置协议向输入框底部提供模型和推理强度选择，
+renderer 不判断 provider 能力。
+模型列表与能力来自当前 API；
+保留已声明参数、推理强度值和图像输入信息，不按型号名称推断能力。
 未声明与明确不支持必须区分；连接设置可覆盖推理协议格式和强度值。
 只返回型号的 API 使用可调整的协议默认值，UI 明确标记来源，不能伪称已发现模型能力。
 推理参数按声明的协议编码；thinking 与 effort 联用的接口在显式选择强度时开启 thinking。
@@ -790,6 +820,10 @@ Browser Agent 的文件适配器通过 lifecycle 同步读取当前 canonical sn
 底层写入以读取时的 exact-content version 校验目标文件；
 该版本只为跨异步／IPC 边界的乐观并发服务，
 不要求保留或传递完整旧文件，且始终留在宿主内。
+Web 默认编译门禁通过时，还把该次验证对应的 canonical source revision 留在内部命令中；
+canonical owner 必须在同步 commit 紧邻前原子比对该 revision。
+用户在门禁后修改任何其它源码或资源，包括 Agent 未触碰的导入依赖，
+都必须拒绝旧候选并保留用户修改。
 普通 Agent `read/edit/write` 不接收或回传它；
 先保存用户编辑，再在 IndexedDB transaction 中重新检查当前与持久化 bytes 和输入门控。
 可编辑文本在写入事务前使用共用的整文件换行规则；二进制资源保留原 bytes。
@@ -808,7 +842,8 @@ Settings 保存连接 metadata，并从用户指定 API 的真实 `/models` 响�
 使用用户当前连接中经真实 API 验证的模型并持久化新的选择。
 Pi 保留原模型选择，发送前失效时要求在会话设置中选择其它已支持模型；
 不能丢弃对话或重新执行已完成的工具。
-浏览器不显示本机进程配置；认证入口直接打开模型设置，关闭设置不能使会话停在 connecting。
+浏览器不显示本机进程配置；
+认证入口直接打开模型设置，关闭设置不能使会话停在 connecting。
 会话、模型消息、工具回执和最终状态使用独立 IndexedDB，
 每次 checkpoint 在 transaction 中比较 revision；过期 tab 不能覆盖会话或复活已删除记录。
 发送、修改模型配置、中断修复和删除还受同一会话的 Web Lock 保护。
@@ -819,9 +854,11 @@ Pi 保留原模型选择，发送前失效时要求在会话设置中选择其�
 历史列表只读取摘要；Browser 的 saved-session capability 按 workspace 跨模型连接列出本地记录，
 不需要先建立在线会话。打开记录保留原连接身份，不自动重放工具或发送模型请求。
 当前 tab 分别记住每个 workspace 的会话选择，刷新后先恢复该记录；
-旧版本没有选择记录时，打开最近有消息的会话。显式关闭当前选择后不能立即自动重开它。
+旧版本没有选择记录时，打开最近有消息的会话。
+显式关闭当前选择后不能立即自动重开它。
 没有密钥、连接已移除或 API 不可达时仍能查看本地历史；发送新消息才验证模型与凭据。
-恢复时的读取与中断修复在同一 IndexedDB transaction 中执行，避免与关闭页面的最终 checkpoint 竞争。
+恢复时的读取与中断修复在同一 IndexedDB transaction 中执行，
+避免与关闭页面的最终 checkpoint 竞争。
 浏览器用量仅累计 API 实际报告的 input、output 和 total，记录已报告请求数及完整性，
 刷新后保留累计值；缺少报告不估算，不将请求 Token 数冒充上下文容量或费用。
 关闭页面前未记录结果的工具明确标为需要检查，未完成响应保留中断状态。
@@ -831,7 +868,8 @@ Browser Agent 导出使用共享 Tinymist export pipeline 捕获内存 bytes，
 同时捕获编辑器 owner 的 source revision；异步导出返回后只比较 root 与该 revision，
 不能序列化整份 source/resource map 来制造第二套变化检测。
 确认 canonical source 与资源未变后，通过相同文件 transaction 保存 PDF 或页面资源。
-Draft 的 export command 使用与 LSP didOpen 相同的 provider path，不能把虚拟宿主路径直接交给 Tinymist。
+Draft 的 export command 使用与 LSP didOpen 相同的 provider path，
+不能把虚拟宿主路径直接交给 Tinymist。
 Preload 只暴露按 `WebContents` owner 校验的 typed session IPC；
 普通 session 请求不能选择任意 executable、传入环境变量或访问 stdio。
 默认 Agent 只有在用户明确选择并保存 renderer 全局偏好后才存在；
@@ -889,15 +927,22 @@ Renderer 只显示 Agent 实际声明的名称、说明与 input hint；
 
 Tylina 自带的 Skills 与 ACP Agent 声明的 commands 分开。
 Renderer 只提交已知 Skill id 与 selection、insertion、document 或 blank target；
-main 组合对应 target guidance、任务说明和可直接读取的 packaged Skill 绝对路径；
+main 组合对应 target guidance、任务说明和可直接读取的
+packaged Skill canonical portable relative path；不向 renderer 或 Agent 暴露宿主绝对路径。
 共享 Typst core 保留在会话契约中，不重复拼入普通用户消息。
 用户 prompt 始终作为独立 content block 保持权威，不能被 Skill 模板替换。
 Source workflow 修改后调用结构化 validation；
-visual workflow 直接检查受影响页 PNG；只有页数或位置未知时才读取 summary 或 overview，
-不能把 overview 当成细节检查或把编译成功当成视觉通过。
-Main 在一次 active prompt 内观察 ACP 报告的 `.typ` file edit 与 `tylina` 的 `document.validate` lifecycle。
-识别原始命令参数和对应回执，不能依赖旧独立工具名或把其它命令的成功误算作 validation。
-最后一次 source edit 之后完成且返回 `valid: true` 的调用，才形成当前 validation receipt；
+visual workflow 先用 summary 固定当前页数与尺寸，再检查受影响页 PNG；
+overview 只用于长文档定位，不能代替细节检查，也不能把编译成功当成视觉通过。
+Main 在一次 active prompt 前后读取 renderer owner 的 canonical source revision，
+不能把 ACP `kind`、location 或 diff 当成 source mutation 真值。
+识别原始命令参数和对应回执，
+不能依赖旧独立工具名或把其它命令的成功误算作 validation。
+validation、summary 与 page 由编译快照携带内部 source revision；
+只有 revision 与当前 owner 相同且返回 `valid: true`，才形成当前回执。
+空白或 document 目标的视觉工作仍须取得 summary 和实际 page image；
+宿主不根据目标类型擅自要求全部 page image，具体页由任务和 Skill 决定；
+selection 或 insertion 目标只要求当前 revision 的局部页面证据，不机械重渲其它页。
 返回 `valid: false` 的 MCP result 保持 failed。
 Agent 无当前回执却结束时，main 在同一任务内最多发起两次 assistant-only verifier continuation；
 仍未取得回执则把 session turn 置为 error，而不是接受 Agent 的成功声明。

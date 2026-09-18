@@ -52,7 +52,9 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(content[1]).toMatchObject({
       type: 'text',
       annotations: { audience: ['assistant'] },
-      text: expect.stringContaining('typst-slides/SKILL.md with the Tylina skill.read command')
+      text: expect.stringContaining(
+        'Read these exact bundled Skill entrypoints in order with the Tylina skill.read command'
+      )
     })
     expect(content[1]).not.toEqual(expect.objectContaining({
       text: expect.stringContaining('/Applications/')
@@ -180,10 +182,14 @@ describe('workspace Agent bundled Skill resources', () => {
     expect(authoring).toContain('in-place continuation')
     expect(authoring).toContain('explicit overwrite')
     expect(authoring).toContain('## Package Discovery')
-    expect(authoring).toContain('_shared/packages/index.json')
-    expect(authoring).toContain('`skillPaths` and optional `recipePath`')
+    expect(authoring).not.toContain('_shared/packages/index.json')
+    expect(authoring).toMatch(
+      /`skillPaths`, `recipePath`, and `demoPath` values/u
+    )
     expect(authoring).toContain('add a package merely because it is listed')
-    expect(authoring).toContain('Use `package.list`')
+    expect(authoring).toContain(
+      '`package.list` for the official Typst Universe catalog'
+    )
     expect(authoring).toContain('typst-authoring/references/assignment.md')
     expect(authoring).toContain(
       'typst-authoring/references/templates-and-packages.md'
@@ -205,7 +211,12 @@ describe('workspace Agent bundled Skill resources', () => {
     )
     expect(templatesAndPackages).toContain('`template.create`')
     expect(templatesAndPackages).toContain('Inspection is read-only')
-    expect(templatesAndPackages).toContain('thumbnail only when')
+    expect(templatesAndPackages).toContain('`thumbnail` only for visual comparison')
+    expect(templatesAndPackages).toMatch(
+      /is a search\s+query, not an exact template spec/u
+    )
+    expect(templatesAndPackages).toContain('Start with `documentation`')
+    expect(templatesAndPackages).not.toContain('@preview/charged-ieee')
     expect(templatesAndPackages).toContain('All packaged text paths are resource identifiers')
     expect(templatesAndPackages).toContain('Call `package.list` before Web search')
     expect(templatesAndPackages).toContain('including packages that are not templates')

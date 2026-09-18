@@ -85,6 +85,8 @@ export const zh: Record<TranslationKey, string> = {
   'agent.sessionLocation': '{agent} · {workspace}',
   'agent.externalConnection': '连接外部 Agent',
   'agent.newConversation': '新建会话', 'agent.startingConversation': '新建中…',
+  'agent.downloadSessionLog': '下载会话日志',
+  'agent.sessionLogFailed': '无法下载会话日志：{message}',
   'agent.conversations': '会话',
   'agent.recentConversations': '最近会话',
   'agent.recentConversationsFor': '{agent} 的最近会话',

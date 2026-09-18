@@ -23,8 +23,15 @@ repository pointer so clean CI checkouts can reproduce the build.
 
 The first formal release on the Typst/Tinymist 0.15 train is `0.15.0`. Prepare it with
 `pnpm release:version 0.15.0`, then run `pnpm verify:version v0.15.0 --stable`. Root `package.json`
-is the single version source. The command synchronizes Desktop, Web/WASM, SDK/CLI, Native, DSH,
-the VS Code integration, package-manager metadata, and generated npm artifacts.
+is the single version source. The command synchronizes source manifests for Desktop, Web/WASM,
+SDK/CLI, Native, DSH, the VS Code integration, the public website and the core Skill collection. It
+also updates the sidecar version and npm lock metadata owned by the VS Code, website and Skill
+submodules. Generated npm artifacts read the root version when they are built; they are not edited
+in place.
+
+The website's `web-app.json`, stable update metadata and download manifests identify artifacts that
+already exist. Version preparation never changes them; update them only after the matching Web build,
+installers and release notes have been published and verified.
 
 Font asset shards are versioned by their packaged content rather than the core release. Keep the existing exact
 font dependency when font bytes, licenses, catalog and shard partition are unchanged; do not republish identical
@@ -36,6 +43,22 @@ an `-alpha.1` suffix, then increments `alpha.N` until that patch is ready. Thus 
 `0.15.0` begins at `0.15.1-alpha.1`. Stable packages use npm's `latest` channel; prereleases use `alpha`.
 DSH dependency pins and website download manifests keep identifying actual published artifacts;
 update them after the corresponding packages and downloads exist.
+
+Install the independent Skill repository's dependency and run the complete local release gate before
+committing a stable version:
+
+```sh
+npm ci --prefix integrations/tylina-skill
+pnpm verify:release-contracts v0.15.0 --stable
+```
+
+The gate checks every lockstep version and publish channel, the SDK's Node/browser boundary, Skill
+metadata and release archive, and real Typst compilation of all curated package, scenario, chart and
+icon examples. `typst` must be available on `PATH` (or selected with `TYPST_BIN`) and use the same
+major/minor train. The shared compiler adapter forces `TYPST_IGNORE_SYSTEM_FONTS=true`, so local and
+Ubuntu gates see the same font set. Tylina-owned examples must provide portable fallbacks; unavoidable
+warnings from a pinned upstream package require an exact message-and-source allowlist. Formal CI
+installs Typst 0.15.0 exactly.
 
 ## CI and tagged releases
 
@@ -66,6 +89,15 @@ The release workflow bundles Electron directly, then prepares and stages the nat
 DSH and generated core npm packages follow the same release version as the core; font asset shards follow the
 independent content version above.
 
+Before any platform build starts, one `release-contracts` job runs the same version, SDK boundary and
+complete Skill compilation gate against the exact selected commit. A failure prevents all six expensive
+native jobs. Native-only repair builds still initialize every version-owning submodule and run the shared
+version verifier, but do not repeat the full Skill compilation matrix.
+
+The core Skill repository has its own stable-tag workflow because its ZIP and compatibility index are
+published independently. That workflow installs the pinned Typst compiler and runs the same complete
+Skill gate before creating a release. Prerelease tags do not publish a stable Skill archive.
+
 Each native matrix job audits the installer, runtime, Skills, offline OCR and native-module payloads separately,
 then runs packaged terminal and real-window MCP smoke tests against its bundled runtime before uploading installers.
 The MCP check verifies external Agent authorization,
@@ -83,12 +115,14 @@ from another branch is rejected before any native build starts. Pushing a stable
 Release, then mirrors the same installers and checksums to the public
 `tylina/tylina-issues` Release used by the website.
 
-Before tagging, run the Release workflow manually with a branch, tag, or commit in its `ref` input. This uses the complete native matrix and uploads the installers plus `SHA256SUMS.txt` as 14-day workflow artifacts, but it never creates or changes a GitHub Release. The version consistency check runs from the selected commit rather than the workflow's default checkout.
+Create one stable tag from the verified `main` commit and let the tag-triggered Release workflow build and
+publish the complete six-platform matrix. Do not create a second tag or manually assemble artifacts from
+separate workflow runs. If a platform job fails, re-run the failed jobs for that same workflow run; the
+workflow's concurrency key and tag/commit checks keep retries on the original release identity.
 
-Manual runs can select one `platform` to verify or recover an individual build. Their checksums cover only
-that run's artifacts; they are not a complete release manifest. Tags always build all platforms.
-When assembling a release from separate runs, verify the same application source and version, collect every
-supported installer, and regenerate checksums over the complete set before publication.
+The workflow-dispatch path is for non-publishing rehearsal or a narrowly selected platform check only. Its
+artifacts are not a release and must not be mixed into the tagged run. A rehearsal can be run against a
+branch, tag, or commit with the `ref` input and never creates or changes either GitHub Release.
 
 CI and release jobs cache the pnpm store, Cargo registry/git sources and build output, Electron archives, and
 electron-builder toolsets. Electron caches live outside the repository so downloaded CommonJS tooling cannot inherit

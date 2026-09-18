@@ -3,6 +3,7 @@ import { createServer, type ServerResponse } from 'node:http'
 /** Actual cross-origin HTTP and SSE; model answers are deterministic test fixtures. */
 export async function startAgentApi(script?: (round: number, body: any) => {
   text?: string
+  reasoning?: string
   tool?: { name: string; arguments: string }
 }) {
   const requests: { mode: string; headers: Record<string, unknown>; body: any }[] = []
@@ -31,7 +32,11 @@ export async function startAgentApi(script?: (round: number, body: any) => {
     const round = rounds.get(mode) ?? 0; rounds.set(mode, round + 1)
     if (script) {
       const result = script(round, requests.at(-1)!.body)
-      send(response, result.tool ? { tool_calls: [{ index: 0, id: `call-${round}`, type: 'function', function: result.tool }] }
+      send(response, result.tool ? {
+        ...(result.text ? { content: result.text } : {}),
+        ...(result.reasoning ? { reasoning_content: result.reasoning } : {}),
+        tool_calls: [{ index: 0, id: `call-${round}`, type: 'function', function: result.tool }]
+      }
         : { content: result.text ?? 'Completed.' }, result.tool ? 'tool_calls' : 'stop')
       return
     }
@@ -39,9 +44,10 @@ export async function startAgentApi(script?: (round: number, body: any) => {
       const calls = [
         { name: 'read', arguments: '{"file_path":"main.typ"}' },
         { name: 'write', arguments: JSON.stringify({ file_path: 'main.typ', content: '= Browser Agent\n\nEdited through the real workspace. 中文。\n' }) },
+        { name: 'tylina', arguments: '{"command":"document.export","args":{"format":"pdf","destination":"exports/Agent.pdf"}}' },
         { name: 'tylina', arguments: '{"command":"document.validate"}' },
-        { name: 'tylina', arguments: '{"command":"render.page","args":{"page":1,"ppi":72}}' },
-        { name: 'tylina', arguments: '{"command":"document.export","args":{"format":"pdf","destination":"exports/Agent.pdf"}}' }
+        { name: 'tylina', arguments: '{"command":"render.summary"}' },
+        { name: 'tylina', arguments: '{"command":"render.page","args":{"page":1,"ppi":72}}' }
       ]
       if (round < calls.length) send(response, { reasoning_content: 'Use the current workspace and real compiler.', tool_calls: [{
         index: 0, id: 'reused-provider-call-id', type: 'function', function: calls[round] }] }, 'tool_calls')

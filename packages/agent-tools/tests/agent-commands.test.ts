@@ -13,11 +13,21 @@ test('one command entry discovers only available schemas and preserves images, e
     annotations: { title: 'Render', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } }, execute)
   const registry = createTylinaCommandRegistry(operations.definitions(), operations.call.bind(operations))
   expect(registry.definitions().map((tool) => tool.name)).toEqual(['tylina'])
+  expect(registry.definitions()[0]?.description).toContain(
+    '{"command":"template.list","args":{"query":"name"}}'
+  )
+  expect(registry.definitions()[0]?.description).toContain(
+    'package.inspect uses args.spec and an include array'
+  )
   const client = createTylinaCommandClient(registry.call.bind(registry))
   expect(await client.query('help')).toMatchObject({ commands: [{ command: 'render.page', readOnly: true }] })
   expect(await client.query('help', { command: 'render.page' })).toMatchObject({ inputSchema: { required: ['page'] } })
   await expect(client.execute('file.write')).rejects.toThrow()
   await expect(client.execute('render.page', { page: 0 })).rejects.toThrow()
+  await expect(client.execute('render.page', {
+    page: 1,
+    resolution: 288
+  })).rejects.toThrow(/unrecognized|unknown|invalid/i)
   expect(execute).not.toHaveBeenCalled()
   const signal = AbortSignal.abort(new Error('Document closed'))
   await expect(client.execute('render.page', { page: 1 }, { signal })).rejects.toThrow('Document closed')
@@ -45,16 +55,18 @@ test('precise edits validate the complete original snapshot before one canonical
   expect(writeText).toHaveBeenCalledWith('main.typ', 'Title 😀\r\nchanged', version, expect.any(AbortSignal))
 })
 
-test('Skill discovery is a command and reads no Skill bodies', async () => {
+test('Skill discovery publishes standard descriptions without dispatching a document tool', async () => {
   const call = vi.fn()
   const listBundledSkills = vi.fn(async () => [{
     id: 'typst-next-domain',
-    path: 'typst-next-domain/SKILL.md'
+    path: 'typst-next-domain/SKILL.md',
+    description: 'Create documents in the next Typst domain.'
   }])
   const listSkills = vi.fn(async () => [{
     id: 'lab-policy',
     scope: 'workspace' as const,
-    path: 'workspace/lab-policy/SKILL.md'
+    path: 'workspace/lab-policy/SKILL.md',
+    description: 'Follow this laboratory policy.'
   }])
   const registry = createTylinaCommandRegistry(createTylinaToolDefinitions(), call, {
     listBundledSkills,
@@ -63,9 +75,15 @@ test('Skill discovery is a command and reads no Skill bodies', async () => {
   expect(registry.definitions().map((tool) => tool.name)).toEqual(['tylina'])
   const result = await registry.call('tylina', { command: 'skill.list' })
   expect(result.structuredContent).toMatchObject({ skills: expect.arrayContaining([
-    { id: 'typst-next-domain', scope: 'bundled', path: 'typst-next-domain/SKILL.md' },
-    { id: 'lab-policy', scope: 'workspace', path: 'workspace/lab-policy/SKILL.md' }
+    { id: 'typst-next-domain', scope: 'bundled', path: 'typst-next-domain/SKILL.md',
+      description: 'Create documents in the next Typst domain.' },
+    { id: 'lab-policy', scope: 'workspace', path: 'workspace/lab-policy/SKILL.md',
+      description: 'Follow this laboratory policy.' }
   ]) })
+  expect(result.content[0]).toMatchObject({
+    type: 'text',
+    text: expect.stringContaining('Create documents in the next Typst domain.')
+  })
   expect(call).not.toHaveBeenCalled()
   expect(listBundledSkills).toHaveBeenCalledTimes(1)
   expect(listSkills).toHaveBeenCalledTimes(1)
@@ -93,7 +111,7 @@ test('workspace save is discoverable only with a persistence owner and does not 
   const standalone = createTylinaCommandRegistry(operations.definitions(), operations.call.bind(operations))
   const client = createTylinaCommandClient(standalone.call.bind(standalone))
   await expect(client.query('help', { command: 'workspace.save' })).rejects.toThrow('Unavailable')
-  const save = vi.fn(async () => ({ saved: true }))
+  const save = vi.fn(async (): Promise<Record<string, unknown>> => ({ saved: true }))
   const connected = new ToolRegistry()
   registerWorkspaceSaveCommand(
     connected,
@@ -105,6 +123,22 @@ test('workspace save is discoverable only with a persistence owner and does not 
   expect((await gateway.call('tylina', { command: 'workspace.save' }, { signal })).structuredContent).toEqual({ saved: true })
   expect(save).toHaveBeenCalledWith(signal)
   await expect(gateway.call('tylina', { command: 'workspace.save', args: { contents: 'Do not replay' } })).rejects.toThrow()
+
+  save.mockResolvedValueOnce({ saved: false, persistenceError: 'x'.repeat(10_000) })
+  const incomplete = await gateway.call('tylina', { command: 'workspace.save' })
+  expect(incomplete.isError).toBe(true)
+  expect(incomplete.structuredContent).toEqual({
+    saved: false,
+    persistenceError: 'x'.repeat(8_192)
+  })
+  expect(incomplete.content[0]).toMatchObject({
+    type: 'text',
+    text: expect.stringMatching(/^Workspace save is incomplete:/u)
+  })
+
+  save.mockResolvedValueOnce({ saved: 'yes' } as never)
+  await expect(gateway.call('tylina', { command: 'workspace.save' }))
+    .rejects.toThrow('invalid workspace-save receipt')
 })
 
 
@@ -126,6 +160,16 @@ test('Tylina complements native harness tools without registering legacy hash fi
   expect(commands).toContain('skill.read')
   expect(commands).not.toContain('file.read')
   expect(commands).not.toContain('file.edit')
+  const templateHelp = await registry.call('tylina', {
+    command: 'help',
+    args: { command: 'template.inspect' }
+  })
+  expect(templateHelp.content[0]).toMatchObject({
+    type: 'text',
+    text: expect.stringContaining(
+      'Exact template spec returned by `tylina_list_templates`.'
+    )
+  })
   await expect(registry.call('tylina', { command: 'file.read', args: { file: 'main.typ' } })).rejects.toThrow()
   expect(call).not.toHaveBeenCalled()
 })

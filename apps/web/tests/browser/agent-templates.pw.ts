@@ -10,12 +10,16 @@ const cases = [
 ]
 for (const fixture of cases) test(`browser Agent inspects and materializes ${fixture.label} across turns, preserving existing files and compiling the real entrypoint`, async ({ page }) => {
   test.setTimeout(180_000)
-  const results: any[] = []
+  const results: string[] = []
   let entrypoint = ''
   const api = await startAgentApi((round, body) => {
-    const last = body.messages.findLast((message: { role: string }) => message.role === 'tool')
-    if (last && round !== 3) results.push(JSON.parse(last.content))
-    if (round === 4) entrypoint = results.at(-1)?.entrypoint ?? 'unavailable.typ'
+    const last = body.messages.findLast((message: { role: string; content?: unknown }) =>
+      message.role === 'tool')
+    if (last && round !== 3 && typeof last.content === 'string') results.push(last.content)
+    if (round === 4) {
+      entrypoint = /^Entrypoint: (.+)$/mu.exec(results.at(-1) ?? '')?.[1] ??
+        'unavailable.typ'
+    }
     const calls: Record<number, [string, object]> = {
       0: ['template.list', { query: fixture.query }],
       1: ['template.inspect', { spec: fixture.spec, include: ['documentation', 'manifest', 'entrypoint', 'files', 'thumbnail'] }],
@@ -24,7 +28,8 @@ for (const fixture of cases) test(`browser Agent inspects and materializes ${fix
       5: ['template.create', { spec: fixture.spec, destination: '.' }],
       6: ['document.setMain', { file: entrypoint }],
       7: ['document.validate', {}],
-      8: ['render.page', { page: 1, ppi: 72 }]
+      8: ['render.summary', {}],
+      9: ['render.page', { page: 1, ppi: 72 }]
     }
     const call = calls[round]
     return call ? { tool: { name: 'tylina', arguments: JSON.stringify({ command: call[0], args: call[1] }) } }
@@ -55,36 +60,65 @@ for (const fixture of cases) test(`browser Agent inspects and materializes ${fix
     await expect(page.getByText('The exact template was inspected.', { exact: true })).toBeVisible({ timeout: 90_000 })
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).not.toBeVisible()
     expect(await savedMain(page)).toBe(original)
-    expect(results[0]).toMatchObject({ available: true, templates: expect.arrayContaining([expect.objectContaining({ spec: fixture.spec })]) })
+    expect(results[0]).toContain(fixture.spec)
     if (fixture.spec.startsWith('tylina:')) {
-      expect(results[0].unavailableSources).toEqual(['typst-universe'])
+      expect(results[0]).toContain('Unavailable catalog sources: typst-universe.')
     }
     const inspected = results[1]
-    expect(inspected).toMatchObject({ available: true, entrypoint: { path: fixture.file, truncated: false }, files: { truncated: false }, thumbnail: { mimeType: fixture.label === 'Universe' ? 'image/webp' : 'image/png' } })
-    expect(inspected.documentation.content.length).toBeGreaterThan(10)
-    expect(inspected.entrypoint).not.toHaveProperty('sha256')
+    expect(inspected).toContain(`Template: ${fixture.spec}`)
+    expect(inspected).toContain(`Entrypoint — ${fixture.file}`)
+    expect(inspected).toContain('Files:')
+    expect(inspected).toContain(
+      fixture.label === 'Universe' ? '(image/webp,' : '(image/png,'
+    )
+    expect(inspected).toContain('Documentation — ')
+    expect(inspected).not.toContain('sha256')
     if (fixture.label === 'Universe') {
-      expect(inspected.manifest).toMatchObject({ path: 'typst.toml', mediaType: 'application/toml' })
-      expect(inspected.manifest.content).toContain('charged-ieee')
+      expect(inspected).toContain('Manifest — typst.toml')
+      expect(inspected).toContain('charged-ieee')
     }
     await prompt.fill('Use that template for a separate new document and verify its pages.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(page.getByText('The template was materialized and compiled.', { exact: true })).toBeVisible({ timeout: 90_000 })
+    const agent = page.getByRole('complementary', { name: 'Agent', exact: true })
+    await expect(agent.getByText(
+      'The template was materialized and compiled.',
+      { exact: true }
+    )).toHaveCount(1, { timeout: 90_000 })
     await expect(page.getByRole('button', { name: 'Stop', exact: true })).not.toBeVisible()
-    expect(api.requests).toHaveLength(10)
-    expect(results[2]).toMatchObject({ available: true, destination: fixture.destination, relocated: true, avoidedConflicts: [fixture.file], unchangedFiles: [] })
-    expect(results[2].createdFiles).toEqual(inspected.files.paths.map((path: string) => `${fixture.destination}/${path}`).sort())
-    expect(results[3]).toMatchObject({ available: true, createdFiles: [], unchangedFiles: results[2].createdFiles })
-    expect(results[4]).toMatchObject({ available: false, conflicts: [fixture.file] })
-    expect(results[5]).toMatchObject({ valid: true, mainFile: entrypoint })
-    expect(results[6]).toMatchObject({ valid: true })
-    expect(results[7]).toMatchObject({ valid: true, page: 1 })
+    await expect(agent.getByRole('alert')).toHaveCount(0)
+    expect(api.requests).toHaveLength(11)
+    expect(results[2]).toContain(`Materialized ${fixture.spec} at ${fixture.destination}.`)
+    expect(results[2]).toContain(`Entrypoint: ${entrypoint}`)
+    expect(results[2]).toContain('Placement: relocated to avoid conflicts')
+    expect(results[2]).toContain('Action: author the relocated scaffold in place')
+    expect(results[2]).toContain('Keep the existing main file; do not copy or recreate this scaffold there.')
+    expect(results[2]).toContain(`- ${fixture.file}`)
+    expect(results[3]).toContain('Existing identical files:')
+    expect(results[4]).toContain(
+      `Template materialization ${fixture.spec} unavailable:`
+    )
+    expect(results[4]).toContain('Conflicting files:')
+    expect(results[4]).toContain(fixture.file)
+    expect(results[5]).toContain(`Main file set to ${entrypoint}`)
+    expect(results[6]).toContain(`Compilation succeeded: ${entrypoint}.`)
+    expect(results[7]).toContain(`Document compiled: ${entrypoint};`)
+    expect(results[8]).toContain(`Rendered page 1 of ${entrypoint} at 72 PPI.`)
     await expect.poll(async () => (await savedWorkspace(page))?.mainFilePath).toBe(`${before.rootPath}/${entrypoint}`)
     const after = (await savedWorkspace(page))!
+    const createdFiles = Object.keys(after.files)
+      .filter((path) => !(path in before.files))
+      .map((path) => path.slice(`${after.rootPath}/`.length))
+      .sort()
+    expect(createdFiles.length).toBeGreaterThan(0)
+    for (const path of createdFiles) {
+      expect(results[2]).toContain(`- ${path}`)
+      expect(results[3]).toContain(`- ${path}`)
+    }
     expect(after.rootPath).toBe(before.rootPath)
     expect(after.files[before.mainFilePath!].contents).toBe(original)
     expect(after.mainFilePath).toBe(`${after.rootPath}/${entrypoint}`)
-    expect(await savedMain(page)).toBe(inspected.entrypoint.content)
+    const materializedMain = await savedMain(page)
+    expect(materializedMain).not.toBe(original)
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
     await expect(page.locator('.typst-doc').first()).toBeVisible()
     if (fixture.artifact === 'table') {
@@ -101,13 +135,13 @@ for (const fixture of cases) test(`browser Agent inspects and materializes ${fix
         .toEqual(Object.keys(after.files).sort())
       expect(await savedMain(page)).toBe(original)
       await webMenuAction(page, 'Edit', 'Redo')
-      await expect.poll(() => savedMain(page)).toBe(inspected.entrypoint.content)
+      await expect.poll(() => savedMain(page)).toBe(materializedMain)
     }
     await page.screenshot({ path: `../../.benchmarks/web-agent-template-${fixture.artifact}.png` })
     await page.reload()
     await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success', { timeout: 60_000 })
-    expect(await savedMain(page)).toBe(inspected.entrypoint.content)
-    expect(api.requests).toHaveLength(10)
+    expect(await savedMain(page)).toBe(materializedMain)
+    expect(api.requests).toHaveLength(11)
     expect(errors).toEqual([])
   } finally { await api.close() }
 })

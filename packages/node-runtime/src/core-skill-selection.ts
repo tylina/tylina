@@ -5,6 +5,7 @@ import {
   isCoreSkillCollectionCompatible,
   isNewerCoreSkillCollection,
   parseCoreSkillCollectionCatalog,
+  parseCoreSkillCollectionVersion,
   type CoreSkillCollectionDescriptor
 } from '@tylina/agent-tools/core-skill-collection'
 
@@ -36,19 +37,19 @@ export function resolveCoreSkillCollectionSelection({
     const pointer = parseActivePointer(
       readFileSync(join(collectionsDirPath, 'active.json'), 'utf8')
     )
-    if (!isCoreSkillCollectionCompatible(pointer, tylinaVersion) ||
-      !isNewerCoreSkillCollection(pointer, packaged)) return fallback
+    const versionsDirPath = join(collectionsDirPath, 'versions')
+    const versionDirPath = join(versionsDirPath, pointer.version)
     const skillsRootPath = join(
-      collectionsDirPath,
-      'versions',
-      pointer.version,
+      versionDirPath,
       'skills'
     )
-    const metadata = lstatSync(skillsRootPath)
-    if (!metadata.isDirectory() || metadata.isSymbolicLink()) return fallback
+    if (!isRegularDirectory(versionsDirPath) ||
+      !isRegularDirectory(versionDirPath) ||
+      !isRegularDirectory(skillsRootPath)) return fallback
     const descriptor = readCollectionDescriptor(skillsRootPath)
     if (descriptor.version !== pointer.version ||
-      descriptor.minimumTylinaVersion !== pointer.minimumTylinaVersion) {
+      !isCoreSkillCollectionCompatible(descriptor, tylinaVersion) ||
+      !isNewerCoreSkillCollection(descriptor, packaged)) {
       return fallback
     }
     return { descriptor, skillsRootPath, source: 'updated' }
@@ -58,10 +59,18 @@ export function resolveCoreSkillCollectionSelection({
 }
 
 function readCollectionDescriptor(skillsRootPath: string): CoreSkillCollectionDescriptor {
+  const catalogPath = join(skillsRootPath, 'catalog.json')
+  if (!isRegularFile(catalogPath)) {
+    throw new Error('Core Skill collection catalog is unavailable')
+  }
   const catalog = parseCoreSkillCollectionCatalog(
-    readFileSync(join(skillsRootPath, 'catalog.json'))
+    readFileSync(catalogPath)
   )
   for (const skill of catalog.skills) {
+    const skillDirectory = join(skillsRootPath, skill.id)
+    if (!isRegularDirectory(skillDirectory)) {
+      throw new Error(`Core Skill collection is missing ${skill.id}`)
+    }
     const entrypoint = lstatSync(join(skillsRootPath, skill.id, 'SKILL.md'))
     if (!entrypoint.isFile() || entrypoint.isSymbolicLink()) {
       throw new Error(`Core Skill collection is missing ${skill.id}`)
@@ -70,18 +79,24 @@ function readCollectionDescriptor(skillsRootPath: string): CoreSkillCollectionDe
   return catalog.descriptor
 }
 
-function parseActivePointer(contents: string): CoreSkillCollectionDescriptor {
+function parseActivePointer(contents: string): { version: string } {
   const value: unknown = JSON.parse(contents)
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('Invalid active core Skill collection')
   }
   const candidate = value as Record<string, unknown>
-  if (candidate.schemaVersion !== 1 || typeof candidate.version !== 'string' ||
-    typeof candidate.minimumTylinaVersion !== 'string') {
+  if (candidate.schemaVersion !== 1) {
     throw new Error('Invalid active core Skill collection')
   }
-  return {
-    version: candidate.version,
-    minimumTylinaVersion: candidate.minimumTylinaVersion
-  }
+  return { version: parseCoreSkillCollectionVersion(candidate.version) }
+}
+
+function isRegularDirectory(path: string): boolean {
+  const metadata = lstatSync(path)
+  return metadata.isDirectory() && !metadata.isSymbolicLink()
+}
+
+function isRegularFile(path: string): boolean {
+  const metadata = lstatSync(path)
+  return metadata.isFile() && !metadata.isSymbolicLink()
 }

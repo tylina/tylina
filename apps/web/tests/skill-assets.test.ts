@@ -9,14 +9,19 @@ import { WORKSPACE_AGENT_SKILL_RESOURCE_IDS } from '@tylina/editor-host/workspac
 test('every advertised Skill and supported reference ships exact bytes, with lazy reads and a bounded cache', async () => {
   const assets = await buildSkillAssets(), base = new URL('https://tylina.test/app/')
   const manifest = JSON.parse(new TextDecoder().decode(assets.get('agent-skills/manifest.json')))
+  const rootPackage = JSON.parse(await readFile(
+    fileURLToPath(new URL('../../../package.json', import.meta.url)),
+    'utf8'
+  ))
   expect(manifest.collection).toEqual({
-    version: '0.15.0',
+    version: rootPackage.version,
     minimumTylinaVersion: '0.15.0'
   })
   expect(manifest.resources.length).toBeGreaterThan(900)
   const calls: string[] = []
   const reader = createBrowserSkillResourceReader(base, { fetch: async (input, init) => {
     const url = new URL(String(input)), path = url.pathname.slice('/app/'.length)
+    expect(url.origin).toBe(base.origin)
     expect(init?.credentials).toBe('same-origin'); expect(init?.redirect).toBe('error')
     calls.push(path)
     return new Response(assets.get(path), { status: assets.has(path) ? 200 : 404 })
@@ -25,7 +30,11 @@ test('every advertised Skill and supported reference ships exact bytes, with laz
     expect(calls).toEqual([])
     await expect(reader.describe()).resolves.toEqual(manifest.collection)
     await expect(reader.list()).resolves.toEqual(expect.arrayContaining([
-      { id: 'typst-authoring', path: 'typst-authoring/SKILL.md' }
+      expect.objectContaining({
+        id: 'typst-authoring',
+        path: 'typst-authoring/SKILL.md',
+        description: expect.any(String)
+      })
     ]))
     for (const skill of WORKSPACE_AGENT_SKILL_RESOURCE_IDS) {
       const path = `${skill}/SKILL.md`
@@ -33,11 +42,23 @@ test('every advertised Skill and supported reference ships exact bytes, with laz
       const original = await readFile(fileURLToPath(new URL(`../../../integrations/tylina-skill/skills/${path}`, import.meta.url)))
       expect(result).toMatchObject({ available: true, bytes: original.length })
     }
+    for (const path of [
+      '_shared/packages/skill-map.json',
+      '_shared/packages/scoryst/README.md',
+      '_shared/packages/scoryst/demo.typ'
+    ]) {
+      const result = await reader.read({ path })
+      const original = await readFile(fileURLToPath(new URL(
+        `../../../integrations/tylina-skill/skills/${path}`,
+        import.meta.url
+      )))
+      expect(result).toMatchObject({ available: true, bytes: original.length })
+    }
     const count = calls.length
     await reader.read({ path: 'typst-authoring/SKILL.md' })
     expect(calls.length).toBe(count)
     expect(calls.filter((path) => path.endsWith('manifest.json'))).toHaveLength(1)
-    expect(calls.length).toBe(WORKSPACE_AGENT_SKILL_RESOURCE_IDS.length + 2)
+    expect(calls.length).toBe(WORKSPACE_AGENT_SKILL_RESOURCE_IDS.length * 2 + 5)
     for (const item of manifest.resources) expect(createHash('sha256').update(assets.get(item.asset)!).digest('hex')).toBe(item.sha256)
   } finally { reader.dispose() }
 })

@@ -237,11 +237,14 @@ export function createWorkspaceAgentSkillInstruction(
   invocation: WorkspaceAgentSkillInvocation
 ): string {
   const entrypoint = getWorkspaceAgentSkillEntrypoint(invocation.id)
-  const domainResourceInstruction = entrypoint.skill === 'typst-authoring'
+  const resourcePaths = getWorkspaceAgentSkillResourceIds(invocation.id)
+    .filter((resourceId) => resourceId !== 'typst-authoring')
+    .map((resourceId) => `${resourceId}/SKILL.md`)
+  const domainResourceInstruction = resourcePaths.length === 0
     ? 'Tylina session instructions contain the shared document context.'
     : [
-        `Read ${entrypoint.skill}/SKILL.md with the Tylina skill.read command if it is not already loaded.`,
-        'Read only the references that its workflow selects.',
+        `The selected Skill entrypoints are already loaded in this prompt: ${resourcePaths.join(', ')}.`,
+        'Use their guidance directly; call skill.read only for an exact reference they point to when that detail is needed.',
         'Do not substitute a similarly named host or global Skill.'
       ].join(' ')
   return [
@@ -249,7 +252,17 @@ export function createWorkspaceAgentSkillInstruction(
     `Apply mode ${entrypoint.mode} from the bundled ${entrypoint.skill} Skill.`,
     INTENT_GUIDANCE[entrypoint.intent],
     domainResourceInstruction,
-    'Tylina capabilities use the `tylina` tool: {"command":"document.validate"} validates; {"command":"render.page","args":{"page":1}} returns a page image. Use native file tools for source.',
+    'When a template or package decision is unfamiliar, consult ' +
+      '`typst-authoring/references/templates-and-packages.md` with skill.read. ' +
+      'If the selected Skill already provides an exact recipe or demo, use it directly; otherwise ' +
+      'use template.list or package.list to discover candidates, then inspect the returned spec before applying it. ' +
+      'Do not repeat discovery for an exact candidate already present in the workspace or selected Skill. ' +
+      'After template.create, use the returned entrypoint and destination: when materialization was relocated, ' +
+      'continue editing that scaffold and call document.setMain for its entrypoint rather than leaving a duplicate ' +
+      'unselected template tree beside the current document.',
+    'Tylina capabilities use the `tylina` tool: {"command":"document.validate"} validates; ' +
+      '{"command":"render.page","args":{"page":1}} returns a layout-readable 72 PPI page image. ' +
+      'Request an explicit higher ppi only when fine detail needs it. Use native file tools for source.',
     TARGET_GUIDANCE[invocation.target],
     [
       'The user-visible prompt remains authoritative.',

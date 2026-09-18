@@ -9,6 +9,8 @@ import type { InspectPackage, LoadPackageCatalog } from './package-tools'
 export interface TylinaMcpWorkspaceSnapshot {
   workspace: WorkspaceState | null
   mainFileRelativePath: string | null
+  /** Canonical compile-input revision captured with `workspace`; never model-facing. */
+  sourceRevision?: number
   sourceFileCount: number
   resourceFileCount: number
   materializedResource?: {
@@ -16,6 +18,11 @@ export interface TylinaMcpWorkspaceSnapshot {
     bytes: Uint8Array<ArrayBuffer>
   }
 }
+
+/** Internal evidence carried from a canonical snapshot to the host completion verifier. */
+export const TYLINA_MCP_SOURCE_REVISION = Symbol('tylina.mcp.sourceRevision')
+export const TYLINA_MCP_SOURCE_REVISION_META_KEY =
+  'io.tylina/sourceRevision'
 
 export interface TylinaMcpSnapshotRequest {
   signal?: AbortSignal

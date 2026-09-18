@@ -52,6 +52,15 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
   ownership, lifetime, recovery, and rotation. Random identifiers can correlate a pending operation; they do not
   establish trust, integrity, authenticity, or encryption.
 - Delete obsolete scaffold, heuristic, compatibility, and fallback paths when the current design makes them wrong.
+- 不在宿主按固定消息条数或字符数截断、改写或摘要模型上下文；Web 复用 Pi 的 session、compaction
+  与 overflow recovery，DSH 复用自身的 compaction 插件。只有 harness 在其能力契约内决定压缩时，宿主才投影
+  结果；原始会话、工具回执和用户消息必须保持可恢复。未知模型容量不能靠猜测的窗口或隐藏上限代替。
+- Keep an Agent tool's canonical value, model-facing text, and UI presentation separate. Model-facing results must be
+  bounded and directly readable; do not use a full `JSON.stringify` dump as the default model or user rendering when a
+  concise semantic projection is possible. Preserve structured data for programmatic consumers and optional details.
+- An explicitly selected Skill is a routing decision. Read that Skill and its exact referenced local resources before
+  broad package, template, repository, or Web discovery. Escalate discovery only when the selected resources are
+  missing, inapplicable, or insufficient, and distinguish creative requests from fidelity-bound transcription or review.
 
 ## Work Method
 
@@ -67,6 +76,8 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
   mocks only prove boundaries.
 - UX-sensitive changes also require real-window checks for layout, caret, selection, lens, IME, scrolling, workspace,
   or templates.
+- Agent and Skill changes require a real model run for each affected entrypoint. Preserve the session log, final source,
+  validation receipt, and relevant rendered pages; deterministic tests prove contracts but do not prove task quality.
 - Performance claims require the matching benchmark suite with a release sidecar and repeatable p50/p95 evidence.
   User-visible interaction performance also requires the real Electron suite.
 
@@ -76,7 +87,8 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
   workspace persistence, and templates separate.
 - Source and test files stay below 1000 lines.
   When touching an oversized file, extract a focused module instead of extending mixed responsibility.
-- Versioned third-party snapshots in resource directories or the Skill content repository are exempt from the 1000-line limit.
+- Versioned third-party snapshots in resource directories or the Skill content repository are exempt from the
+  1000-line limit.
   Keep upstream helpers intact instead of splitting them solely for repository style; Tylina-owned adapters,
   forks, and newly authored resource scripts remain subject to the limit.
 - Tests follow their owning package or app; shared fixtures and cross-host tests live in root `tests`.
@@ -86,7 +98,10 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
 
 ## Release Versions
 
-- Electron, Web/WASM, SDK, Native, DSH and VS Code share one version; major/minor follow Typst/Tinymist (`0.15.x`).
+- Electron, Web/WASM, SDK, Native, DSH, VS Code, the public website and the core Skill collection share one
+  version;
+  major/minor follow Typst/Tinymist (`0.15.x`). The Skill collection's minimum supported Tylina version
+  is an independent compatibility floor and changes only when its required host tool contract changes.
 - Font asset shards are content-versioned and do not follow the core lockstep version. Keep their published version
   when font bytes, licenses, catalog, and shard partition are unchanged; bump and publish them only when those change.
 - Patch numbers advance with formal releases verified by complete cross-platform CI, starting at `0.15.0`.
@@ -97,7 +112,8 @@ Project-specific rules only. General coding hygiene is intentionally omitted.
 ## Agent Documents
 
 - Keep current contracts in `docs/agents`, open tasks in `docs/agents/todos.md`, and dated decisions in `docs/notes`.
-- Before adding a decision, search existing contracts and notes for overlap; reconcile replaced guidance in the same change.
+- Before adding a decision, search existing contracts and notes for overlap; reconcile replaced guidance in the
+  same change.
   Dates establish chronology, not authority. Archived notes are historical context, not current instructions.
 - Keep prose in `docs/agents/*.md` at or below 120 Unicode characters per line.
 - Hard-wrap long paragraphs and list items at semantic punctuation boundaries. Prefer `。；！？：`, then `，`;

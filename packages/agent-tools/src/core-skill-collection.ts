@@ -4,11 +4,13 @@ import {
   createSkillResourceReader,
   type ReadTylinaMcpSkillResource
 } from './skills'
+import { readStandardSkillMetadata } from './managed-skill-archive'
 import {
   isCoreSkillCollectionCompatible,
   isNewerCoreSkillCollection,
   parseCoreSkillCollectionCatalog,
   parseCoreSkillCollectionDescriptor,
+  parseCoreSkillCollectionVersion,
   type CoreSkillCollectionDescriptor
 } from './core-skill-catalog'
 
@@ -17,6 +19,7 @@ export {
   isNewerCoreSkillCollection,
   parseCoreSkillCollectionCatalog,
   parseCoreSkillCollectionDescriptor,
+  parseCoreSkillCollectionVersion,
   type CoreSkillCollectionDescriptor
 } from './core-skill-catalog'
 
@@ -24,6 +27,7 @@ export const CORE_SKILL_COLLECTION_MANIFEST_URL =
   'https://github.com/tylina/tylina-skill/releases/latest/download/tylina-skill-release.json'
 export const MAX_CORE_SKILL_COLLECTION_ARCHIVE_BYTES = 32 * 1024 * 1024
 const MAX_COLLECTION_MANIFEST_BYTES = 32 * 1024
+const MAX_SKILL_METADATA_READ_CONCURRENCY = 4
 
 export interface CoreSkillCollectionRelease extends CoreSkillCollectionDescriptor {
   archive: {
@@ -42,7 +46,13 @@ export interface CoreSkillCollectionReleaseIndex {
 export interface CoreSkillResourceEntry {
   id: string
   path: string
+  description: string
 }
+
+const coreSkillResourceMetadata = new WeakMap<
+  ReadTylinaMcpSkillResource,
+  Promise<readonly CoreSkillResourceEntry[]>
+>()
 
 export function normalizeCoreSkillCollectionRelease(
   value: unknown
@@ -150,8 +160,57 @@ export async function readCoreSkillCollectionArchiveResponse(
 export async function listCoreSkillResources(
   read: ReadTylinaMcpSkillResource
 ): Promise<CoreSkillResourceEntry[]> {
+  let pending = coreSkillResourceMetadata.get(read)
+  if (!pending) {
+    pending = loadCoreSkillResourceMetadata(read)
+    coreSkillResourceMetadata.set(read, pending)
+    void pending.catch(() => {
+      if (coreSkillResourceMetadata.get(read) === pending) {
+        coreSkillResourceMetadata.delete(read)
+      }
+    })
+  }
+  return (await pending).map((entry) => ({ ...entry }))
+}
+
+async function loadCoreSkillResourceMetadata(
+  read: ReadTylinaMcpSkillResource
+): Promise<readonly CoreSkillResourceEntry[]> {
   const catalog = await readCoreSkillCollectionCatalog(read)
-  return catalog.skills.map(({ id }) => ({ id, path: `${id}/SKILL.md` }))
+  return mapWithConcurrency(catalog.skills, MAX_SKILL_METADATA_READ_CONCURRENCY, async ({ id }) => {
+    const path = `${id}/SKILL.md`
+    const resource = await read({ path })
+    if (!resource.available) {
+      throw new Error(`Core Skill entrypoint is unavailable: ${path}`)
+    }
+    const metadata = await readStandardSkillMetadata(
+      new TextEncoder().encode(resource.content)
+    )
+    if (metadata.name !== id) {
+      throw new Error(`Core Skill metadata does not match its catalog entry: ${id}`)
+    }
+    return { id, path, description: metadata.description }
+  })
+}
+
+async function mapWithConcurrency<Input, Output>(
+  values: readonly Input[],
+  concurrency: number,
+  project: (value: Input) => Promise<Output>
+): Promise<Output[]> {
+  const results = new Array<Output>(values.length)
+  let nextIndex = 0
+  const worker = async () => {
+    while (nextIndex < values.length) {
+      const index = nextIndex++
+      results[index] = await project(values[index])
+    }
+  }
+  await Promise.all(Array.from(
+    { length: Math.min(concurrency, values.length) },
+    worker
+  ))
+  return results
 }
 
 export async function describeCoreSkillResources(
@@ -171,11 +230,13 @@ async function readCoreSkillCollectionCatalog(
 export function createCoreSkillCollectionResourceReader({
   read
 }: {
-  read(path: string, limit: number): Promise<Uint8Array<ArrayBuffer>>
+  read(path: string, limit: number, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>>
 }): ReadTylinaMcpSkillResource {
   return createSkillResourceReader({
-    read(path, limit) {
-      return read(`skills/${path}`, limit)
+    read(path, limit, signal) {
+      return signal
+        ? read(`skills/${path}`, limit, signal)
+        : read(`skills/${path}`, limit)
     }
   })
 }

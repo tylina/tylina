@@ -27,6 +27,7 @@ export function createEditorWorkspaceInspection(owner: CanonicalFileOwner | unde
     }
     // Capture one synchronous canonical revision. Transient previews, anchors and composition are not source.
     const snapshot = current()
+    const sourceRevision = owner.sourceRevision?.()
     const relative = (path: string) => {
       const file = createWorkspacePathRelative({ rootPath, path })
       if (!file) throw new Error('The requested source is outside the Agent workspace')
@@ -38,6 +39,8 @@ export function createEditorWorkspaceInspection(owner: CanonicalFileOwner | unde
         { kind: resource.kind, contentsBase64: resource.contentsBase64 }]]))
     const paths = new Set([...(snapshot.filePaths ?? []), ...Object.keys(snapshot.files), ...Object.keys(snapshot.resources)])
     const sourceFileCount = [...paths].filter((path) => createWorkspacePathExtension(path).toLowerCase() === '.typ').length
-    return { mainFile: request.mainFile, files, resources, sourceFileCount, resourceFileCount: paths.size - sourceFileCount }
+    return { mainFile: request.mainFile,
+      ...(sourceRevision === undefined ? {} : { sourceRevision }),
+      files, resources, sourceFileCount, resourceFileCount: paths.size - sourceFileCount }
   }
 }

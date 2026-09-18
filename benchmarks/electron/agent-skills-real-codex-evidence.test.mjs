@@ -25,7 +25,7 @@ const testCase = {
 
 test('keeps the real Codex audit inventory complete and unique', () => {
   const ids = REAL_CODEX_SKILL_CASES.map(({ id }) => id)
-  assert.equal(ids.length, 23)
+  assert.equal(ids.length, 24)
   assert.equal(new Set(ids).size, ids.length)
 })
 
@@ -66,6 +66,100 @@ test('allows a dependency edit that changes the rendered image at the same page 
   }))
   evidence.toolNames.push('mcp.Tylina.tylina_render_page')
   assert.doesNotThrow(() => assertRealCodexSkillCase(evidence))
+})
+
+test('does not treat a Skill resource name in readable output as a completed exact read', () => {
+  const evidence = createEvidence()
+  evidence.testCase = {
+    ...evidence.testCase,
+    requireSkillResources: ['typst-music/SKILL.md']
+  }
+  evidence.events.push(
+    {
+      type: 'tool-call',
+      toolCallId: 'coincidental-output',
+      title: 'mcp.Tylina.tylina',
+      status: 'in_progress',
+      details: {
+        input: JSON.stringify({
+          command: 'skill.read',
+          args: { path: 'typst-music/SKILL.md' }
+        })
+      }
+    },
+    {
+      type: 'tool-call',
+      toolCallId: 'coincidental-output',
+      title: null,
+      status: 'completed',
+      details: { output: 'Suggestion: read typst-music/SKILL.md next.' }
+    }
+  )
+  assert.throws(
+    () => assertRealCodexSkillCase(evidence),
+    /did not read required Skill resource typst-music\/SKILL\.md/
+  )
+})
+
+test('accepts a localized Scoryst score without requiring an English title', () => {
+  const musicCase = REAL_CODEX_SKILL_CASES.find(({ id }) => id === 'engrave-music')
+  assert.ok(musicCase)
+  const source = `#import "@preview/scoryst:0.2.0": score
+
+#let tune = \`\`\`abc
+M:4/4
+K:C
+C C G G | A A G2 | F F E E | D D C2 |
+G G F F | E E D2 | G G F F | E E D2 |
+C C G G | A A G2 | F F E E | D D C2 |
+\`\`\`.text
+
+= 小星星
+
+#score(tune)
+`
+  const events = [
+    {
+      type: 'user-message',
+      skill: { id: 'engrave-music', target: 'blank' }
+    },
+    ...toolPair('music-skill', 'tylina_read_skill_resource', {}, {
+      path: 'typst-music/SKILL.md'
+    }),
+    ...toolPair('scoryst-readme', 'tylina_read_skill_resource', {}, {
+      path: '_shared/packages/scoryst/README.md'
+    }),
+    ...toolPair('scoryst-demo', 'tylina_read_skill_resource', {}, {
+      path: '_shared/packages/scoryst/demo.typ'
+    }),
+    ...toolPair('music-validate', 'tylina_validate_document', { valid: true }),
+    ...toolPair('music-render', 'tylina_render_page', {
+      mainFile: 'main.typ',
+      page: 1,
+      ppi: 144,
+      imageSizePixels: { width: 1191, height: 839 }
+    })
+  ]
+  assert.doesNotThrow(() => assertRealCodexSkillCase({
+    testCase: musicCase,
+    beforeWorkspace: {
+      'main.typ': { bytes: 0, source: '' }
+    },
+    afterWorkspace: {
+      'main.typ': { bytes: Buffer.byteLength(source), source }
+    },
+    activeMainFile: 'main.typ',
+    response: '已完成《小星星》乐谱。',
+    toolNames: events
+      .filter((event) => event.status === 'in_progress')
+      .map((event) => event.title),
+    events,
+    ui: {
+      compileStatus: 'success',
+      selectedSkillIds: ['engrave-music'],
+      unresolvedPermissions: 0
+    }
+  }))
 })
 
 function createEvidence() {
@@ -124,6 +218,17 @@ function createEvidence() {
 
 function toolPair(id, tool, structuredContent, input = {}, kind = null) {
   const title = `mcp.Tylina.${tool}`
+  const command = ({
+    tylina_validate_document: 'document.validate',
+    tylina_render_page: 'render.page',
+    tylina_render_summary: 'render.summary',
+    tylina_set_main_file: 'document.setMain',
+    tylina_list_templates: 'template.list',
+    tylina_inspect_template: 'template.inspect',
+    tylina_materialize_template: 'template.create',
+    tylina_export_document: 'document.export',
+    tylina_read_skill_resource: 'skill.read'
+  })[tool]
   return [
     {
       type: 'tool-call',
@@ -131,7 +236,8 @@ function toolPair(id, tool, structuredContent, input = {}, kind = null) {
       title,
       kind,
       status: 'in_progress',
-      details: { input: JSON.stringify(input) }
+      details: { input: JSON.stringify(input) },
+      ...(command ? { receipt: { command, args: input } } : {})
     },
     {
       type: 'tool-call',
@@ -139,9 +245,8 @@ function toolPair(id, tool, structuredContent, input = {}, kind = null) {
       title: null,
       kind,
       status: 'completed',
-      details: {
-        output: JSON.stringify({ result: { structuredContent } })
-      }
+      details: { output: `${tool} completed.` },
+      ...(command ? { receipt: { structuredContent } } : {})
     }
   ]
 }

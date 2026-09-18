@@ -5,6 +5,24 @@ on:
 permissions:
   contents: read
 jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - name: Initialize version owners
+        run: >-
+          git submodule update --init --depth=1
+          vendor/tinymist
+          integrations/tinymist-tylina
+          integrations/tylina-skill
+          integrations/dsh-tylina
+          integrations/website
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/verify-release-version.mjs --complete
+
   matrix:
     runs-on: ubuntu-latest
     outputs:
@@ -14,7 +32,9 @@ jobs:
       - id: platforms
         run: node -e 'require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify({include:require("./integrations/npm-sdk/platforms.json")}) + "\n")'
   build:
-    needs: matrix
+    needs:
+      - validate
+      - matrix
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.matrix.outputs.matrix) }}

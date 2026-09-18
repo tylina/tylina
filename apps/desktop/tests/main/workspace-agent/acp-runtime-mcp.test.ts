@@ -39,6 +39,7 @@ describe('ACP runtime MCP session setup', () => {
     })
 
     try {
+      expect(runtime.promptCapabilities?.image).toBe(true)
       mcpServers[0] = {
         name: 'Mutated',
         command: '/mutated',

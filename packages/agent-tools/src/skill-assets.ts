@@ -6,7 +6,7 @@ import {
 } from './core-skill-collection'
 import { createSkillResourceReader, MAX_MCP_SKILL_RESOURCE_BYTES, skillResourceMediaType, type SkillResourceManifest, type SkillResourceAsset } from './skills'
 
-/** Content-addressed text is fetched only when an Agent asks for that exact resource. */
+/** Exact reads retain bounded content; listing retains only parsed standard frontmatter. */
 export function createBrowserSkillResourceReader(base: URL, options: {
   fetch?: typeof fetch; signal?: AbortSignal
 } = {}) {
@@ -18,9 +18,15 @@ export function createBrowserSkillResourceReader(base: URL, options: {
     resources: Map<string, SkillResourceAsset>
   }> | null = null
   const cache = new Map<string, Uint8Array<ArrayBuffer>>()
-  const load = async (url: URL, limit: number, fresh = false) => {
+  const load = async (
+    url: URL,
+    limit: number,
+    fresh = false,
+    requestSignal?: AbortSignal
+  ) => {
+    requestSignal?.throwIfAborted()
     const response = await request(url, { credentials: 'same-origin', redirect: 'error', cache: fresh ? 'no-cache' : 'default',
-      signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]) })
+      signal: AbortSignal.any([signal, ...(requestSignal ? [requestSignal] : []), AbortSignal.timeout(30_000)]) })
     if (!response.ok || !response.body) throw new Error('The packaged Skill resource could not be loaded')
     const reader = response.body.getReader(), chunks: Uint8Array[] = []
     let size = 0, done = false
@@ -39,6 +45,9 @@ export function createBrowserSkillResourceReader(base: URL, options: {
     return bytes
   }
   const assets = () => manifest ??= (async () => {
+    // The manifest is an immutable collection snapshot shared by list/read callers.
+    // A cancelled turn stops waiting through createSkillResourceReader, but must not
+    // cancel and poison the shared load for an unrelated caller.
     const bytes = await load(manifestUrl, 2 * 1024 * 1024, true)
     const value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as SkillResourceManifest
     if (value.version !== 1 || !Array.isArray(value.resources) ||
@@ -54,21 +63,42 @@ export function createBrowserSkillResourceReader(base: URL, options: {
     }
     return { collection, resources: result }
   })().catch((error) => { manifest = null; throw error })
-  const read = createSkillResourceReader({ async read(path) {
-    signal.throwIfAborted()
+  const readResourceBytes = async (
+    path: string,
+    requestSignal: AbortSignal | undefined,
+    retain: boolean
+  ) => {
+    AbortSignal.any([signal, ...(requestSignal ? [requestSignal] : [])]).throwIfAborted()
     const entry = (await assets()).resources.get(path)
+    requestSignal?.throwIfAborted()
     if (!entry) throw new Error('Skill resource is unavailable')
     const cached = cache.get(entry.sha256)
-    if (cached) { cache.delete(entry.sha256); cache.set(entry.sha256, cached); return cached }
-    const bytes = await load(new URL(entry.asset, base), entry.bytes)
+    if (cached) {
+      requestSignal?.throwIfAborted()
+      cache.delete(entry.sha256)
+      cache.set(entry.sha256, cached)
+      return cached
+    }
+    const bytes = await load(new URL(entry.asset, base), entry.bytes, false, requestSignal)
     if (bytes.length !== entry.bytes || await sha256(bytes) !== entry.sha256) throw new Error('The packaged Skill resource does not match its manifest')
-    cache.set(entry.sha256, bytes)
-    while (cache.size > 64) cache.delete(cache.keys().next().value!)
+    requestSignal?.throwIfAborted()
+    if (retain) {
+      cache.set(entry.sha256, bytes)
+      while (cache.size > 64) cache.delete(cache.keys().next().value!)
+    }
     return bytes
-  } })
+  }
+  const read = createSkillResourceReader({
+    read: (path, _limit, requestSignal) =>
+      readResourceBytes(path, requestSignal, true)
+  })
+  const readMetadata = createSkillResourceReader({
+    read: (path, _limit, requestSignal) =>
+      readResourceBytes(path, requestSignal, false)
+  })
   return {
     read,
-    list: () => listCoreSkillResources(read),
+    list: () => listCoreSkillResources(readMetadata),
     describe: async () => (await assets()).collection,
     dispose() { lifetime.abort(); cache.clear(); manifest = null }
   }

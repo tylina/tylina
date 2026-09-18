@@ -4,6 +4,7 @@ import { createDesktopEngineOperations } from './engine-operations'
 import { registerEditorTypographySettings } from './editor-typography'
 import { registerEditorSettingsIpc } from './editor-settings-ipc'
 import { app, BrowserWindow, clipboard, ipcMain, Menu, nativeTheme, net, shell } from 'electron'
+import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
 import desktopPackage from '../../package.json'
@@ -362,6 +363,17 @@ const workspaceAgentMcpService = createWorkspaceAgentMcpService({
 const workspaceAgentService = createWorkspaceAgentService({
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   defaultAgentId: null,
+  readSourceRevision: async (workspaceIdentityPath) => {
+    const result = await tylinaMcpRendererControl.request({
+      kind: 'get-editor-context',
+      requestId: randomUUID(),
+      workspaceIdentityPath
+    })
+    if (result.kind !== 'get-editor-context') {
+      throw new Error('Tylina returned the wrong editor context result')
+    }
+    return result.context.revision
+  },
   listAgents: () => workspaceAgentCatalogService.listAgents(),
   createRuntime: async (options) => workspaceAgentCatalogService.createRuntime({
     ...options,

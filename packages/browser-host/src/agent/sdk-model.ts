@@ -1,6 +1,8 @@
 import type { createModelHttp, ModelConnection } from './http'
 import type { ChatCompletion, ChatDelta, ChatRequest, ChatUsage } from './protocol'
 import { fromSdkPrompt, type BrowserSdkModel } from './sdk-messages'
+import { TOOL_RESULT_IMAGES_PREFIX } from './tool-result-content'
+import { downsampleAgentImages } from './model-images'
 
 /** AI SDK provider adapter preserving bounded HTTP, reasoning and complete-response validation. */
 export function createBrowserSdkModel(options: {
@@ -9,16 +11,19 @@ export function createBrowserSdkModel(options: {
   request: Omit<ChatRequest, 'messages' | 'tools'>
   onDelta(delta: ChatDelta): void
   onUsage(usage: ChatUsage | null): void
+  onImageDelivery?(toolCallIds: string[]): void
   onResponse(result: ChatCompletion): Promise<void>
 }): BrowserSdkModel {
   const complete = async (input: Parameters<BrowserSdkModel['doStream']>[0], onDelta?: (delta: ChatDelta) => void) => {
     let result: ChatCompletion | undefined
+    const projectedMessages = await downsampleAgentImages(fromSdkPrompt(input.prompt))
     try {
-      result = await options.http.complete(options.connection, { ...options.request, messages: fromSdkPrompt(input.prompt),
+      result = await options.http.complete(options.connection, { ...options.request, messages: projectedMessages,
         tools: input.tools?.map((tool) => {
           if (tool.type !== 'function') throw new Error('This browser connection executes registered document tools')
           return { type: 'function', function: { name: tool.name, description: tool.description ?? '', parameters: tool.inputSchema } }
         }) }, { signal: input.abortSignal, onDelta })
+      if (result) options.onImageDelivery?.(imageToolCallIds(projectedMessages))
     } finally { options.onUsage(result?.usage ?? null) }
     // The durable assistant request is a barrier before the SDK sees executable calls.
     await options.onResponse(result)
@@ -64,4 +69,16 @@ export function createBrowserSdkModel(options: {
       } }) }
     }
   }
+}
+
+function imageToolCallIds(messages: ReturnType<typeof fromSdkPrompt>): string[] {
+  const current = [...messages].reverse().find((message) => message.role === 'user' &&
+    Array.isArray(message.content) && message.content.some((part) =>
+      part.type === 'text' && part.text.startsWith(TOOL_RESULT_IMAGES_PREFIX)))
+  if (!current || current.role !== 'user' || typeof current.content === 'string') return []
+  return current.content.flatMap((part) => {
+    if (part.type !== 'text' || !part.text.startsWith(TOOL_RESULT_IMAGES_PREFIX)) return []
+    const match = /^Tylina tool result images for ([^\s(]+)/u.exec(part.text)
+    return match?.[1] ? [match[1]] : []
+  })
 }

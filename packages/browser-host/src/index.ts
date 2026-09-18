@@ -127,6 +127,7 @@ export async function createBrowserHost(options: BrowserHostOptions = {}) {
     pdfOcrRuntimeAssets: createBundledPdfOcrRuntimeAssets(new URL('.', document.baseURI)),
     readSkillResource: skills.read, listSkillResources: skills.list, managedSkills,
     showSettings: () => { void settings.api.showSettings('agent') },
+    download: surface.download,
     workspaceLabel: (rootPath) => menus.getState().fileState.recentEntries.find((entry) => entry.rootPath === rootPath)?.label ?? 'Tylina' })
   const history = createBrowserHistory(options.database ? createMemoryHistoryStorage() : createHistoryStorage(`${storageName}-history`))
   history.api.storage = options.database ? 'session' : 'browser'

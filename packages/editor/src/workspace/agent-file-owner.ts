@@ -43,7 +43,11 @@ export function createEditorFileOwner(options: EditorFileOwnerOptions): Workspac
   }
   const hasEntry = (record: PersistedWorkspaceRecord, path: string) => Boolean(record.files[path] || record.resources[path] || record.filePaths?.includes(path) || record.folders?.includes(path))
   return {
-    identity: options.identity, snapshot, canEdit, persist: options.persist,
+    identity: options.identity,
+    sourceRevision: () => editorStateRef.current.workspace.sourceRevision,
+    snapshot,
+    canEdit,
+    persist: options.persist,
     applyEntrySnapshot(next, move) {
       if (!canEdit() || next.rootPath !== snapshot().rootPath) throw new Error('The workspace cannot accept this folder change')
       if (browsingWorkspaceRef.current || next.mainFilePath === null) {

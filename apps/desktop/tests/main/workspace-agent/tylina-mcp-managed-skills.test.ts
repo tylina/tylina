@@ -49,7 +49,8 @@ describe('Tylina MCP managed Skill control', () => {
       await expect(client.listManagedSkills()).resolves.toEqual([{
         id: 'lab-policy',
         scope: 'workspace',
-        path: 'workspace/lab-policy/SKILL.md'
+        path: 'workspace/lab-policy/SKILL.md',
+        description: 'Apply reviewed laboratory writing conventions.'
       }])
       expect(listActive).toHaveBeenCalledWith(workspaceIdentityPath)
 
@@ -78,7 +79,8 @@ describe('Tylina MCP managed Skill control', () => {
     const entry = {
       id: 'lab-policy',
       scope: 'workspace',
-      path: 'workspace/lab-policy/SKILL.md'
+      path: 'workspace/lab-policy/SKILL.md',
+      description: 'Apply reviewed laboratory writing conventions.'
     }
     expect(normalizeManagedSkillControlResult({
       kind: 'list-managed-skills',

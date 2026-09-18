@@ -103,6 +103,15 @@ function extractCollectionFiles(
     path,
     bytes: new Uint8Array(value)
   })).sort((left, right) => left.path.localeCompare(right.path, 'en'))
+  for (const { path } of files) {
+    let separator = path.indexOf('/')
+    while (separator >= 0) {
+      if (paths.has(path.slice(0, separator))) {
+        throw new Error('Core Skill collection contains a conflicting path')
+      }
+      separator = path.indexOf('/', separator + 1)
+    }
+  }
   const actualBytes = files.reduce((total, file) => {
     if (file.bytes.byteLength > MAX_COLLECTION_FILE_BYTES) {
       throw new Error('Core Skill collection file exceeds its byte limit')

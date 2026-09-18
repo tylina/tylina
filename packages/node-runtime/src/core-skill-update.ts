@@ -92,7 +92,7 @@ async function installCoreSkillCollection({
       join(collectionsDirPath, 'active.json'),
       `${JSON.stringify({
         schemaVersion: 1,
-        ...collection.descriptor
+        version: collection.descriptor.version
       }, null, 2)}\n`
     )
     if (replaced) {

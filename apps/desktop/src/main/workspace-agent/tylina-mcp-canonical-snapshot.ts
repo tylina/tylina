@@ -30,7 +30,9 @@ export async function loadCanonicalTylinaMcpSnapshot(request: TylinaMcpSnapshotR
     resourceFile
   }, request.signal))
   if (!snapshot || snapshot.mainFile !== mainFile) throw new Error('Tylina returned an invalid canonical workspace snapshot')
-  const result = { mainFileRelativePath: mainFile, sourceFileCount: snapshot.sourceFileCount, resourceFileCount: snapshot.resourceFileCount }
+  const result = { mainFileRelativePath: mainFile,
+    ...(snapshot.sourceRevision === undefined ? {} : { sourceRevision: snapshot.sourceRevision }),
+    sourceFileCount: snapshot.sourceFileCount, resourceFileCount: snapshot.resourceFileCount }
   const resource = resourceFile ? snapshot.resources[resourceFile] : undefined
   if (resourceFile && !resource) {
     throw new Error('The requested source document was not materialized')

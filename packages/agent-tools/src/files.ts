@@ -29,14 +29,15 @@ export interface WorkspaceFileTools {
     file: string,
     contents: string,
     expectedVersion: string | null,
-    signal: AbortSignal
+    signal: AbortSignal,
+    expectedSourceRevision?: number
   ): Promise<Record<string, unknown>>
   apply(changes: Array<{
     file: string
     expectedVersion: string | null
     bytes: Uint8Array<ArrayBuffer> | null
     resourceKind?: 'image' | 'data' | 'bibliography' | 'font' | 'other'
-  }>, signal: AbortSignal): Promise<Record<string, unknown>>
+  }>, signal: AbortSignal, expectedSourceRevision?: number): Promise<Record<string, unknown>>
   writeImport?(request: {
     file: string
     contents: string
@@ -46,7 +47,7 @@ export interface WorkspaceFileTools {
       bytes: Uint8Array<ArrayBuffer>
       resourceKind: 'image' | 'data' | 'bibliography' | 'font' | 'other'
     }>
-  }, signal: AbortSignal): Promise<Record<string, unknown>>
+  }, signal: AbortSignal, expectedSourceRevision?: number): Promise<Record<string, unknown>>
 }
 
 export const MAX_INTERNAL_RESOURCE_WRITE_BYTES = 2 * 1024 * 1024
@@ -185,12 +186,15 @@ export function createWorkspaceFileCommandHandler(
       }
       case 'write': {
         const input = write.parse(request.args)
-        return workspace.writeText(
+        const args = [
           input.file,
           input.contents,
           input.expectedVersion,
           signal
-        )
+        ] as const
+        return request.expectedSourceRevision === undefined
+          ? workspace.writeText(...args)
+          : workspace.writeText(...args, request.expectedSourceRevision)
       }
       case 'edit': {
         const input = edit.parse(request.args)
@@ -201,20 +205,26 @@ export function createWorkspaceFileCommandHandler(
         }
         if (current.text === null) throw new Error('Precise edits require UTF-8 text')
         const contents = applyTextEdits(current.text, input.edits)
-        return workspace.writeText(
+        const args = [
           input.file,
           contents,
           input.expectedVersion,
           signal
-        )
+        ] as const
+        return request.expectedSourceRevision === undefined
+          ? workspace.writeText(...args)
+          : workspace.writeText(...args, request.expectedSourceRevision)
       }
       case 'remove': {
         const input = remove.parse(request.args)
-        return workspace.apply(input.files.map((entry) => ({
+        const changes = input.files.map((entry) => ({
           file: entry.file,
           expectedVersion: entry.expectedVersion,
           bytes: null
-        })), signal)
+        }))
+        return request.expectedSourceRevision === undefined
+          ? workspace.apply(changes, signal)
+          : workspace.apply(changes, signal, request.expectedSourceRevision)
       }
       case 'write-resource': {
         if (!options.includeResourceWrite) {
@@ -233,12 +243,15 @@ export function createWorkspaceFileCommandHandler(
             { cause: error }
           )
         }
-        return workspace.apply([{
+        const changes = [{
           file: input.file,
           bytes,
           expectedVersion: input.expectedVersion,
           resourceKind: input.resourceKind
-        }], signal)
+        }]
+        return request.expectedSourceRevision === undefined
+          ? workspace.apply(changes, signal)
+          : workspace.apply(changes, signal, request.expectedSourceRevision)
       }
       case 'write-import': {
         if (!options.includeDocumentImport || !workspace.writeImport) {
@@ -265,12 +278,19 @@ export function createWorkspaceFileCommandHandler(
             resourceKind: resource.resourceKind
           }
         })
-        return workspace.writeImport({
+        const imported = {
           file: input.file,
           contents: input.contents,
           expectedVersion: input.expectedVersion,
           resources
-        }, signal)
+        }
+        return request.expectedSourceRevision === undefined
+          ? workspace.writeImport(imported, signal)
+          : workspace.writeImport(
+              imported,
+              signal,
+              request.expectedSourceRevision
+            )
       }
     }
   }

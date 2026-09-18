@@ -32,6 +32,13 @@ test('standalone file transactions preserve untouched content, reject stale batc
     ])
     expect(results.map(({ status }) => status)).toEqual(['fulfilled', 'rejected'])
     expect(await readFile(join(root, 'chapters/main.typ'), 'utf8')).toBe('= First')
+    const current = await files.read('chapters/main.typ')
+    await files.apply([{
+      file: 'chapters/main.typ',
+      expectedVersion: current.version,
+      bytes: text('= Agent revision')
+    }], new AbortController().signal, 7)
+    expect(await readFile(join(root, 'chapters/main.typ'), 'utf8')).toBe('= Agent revision')
     await files.writeImport({
       file: 'notes/import.md',
       contents: '![Evidence](../assets/evidence.png)\n',

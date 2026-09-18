@@ -4,6 +4,7 @@ import { join, relative } from 'node:path'
 const DOMAIN_SKILL_RESOURCES = {
   'write-academic-paper': 'typst-academic',
   'review-academic': 'typst-academic',
+  'engrave-music': 'typst-music',
   'quick-slides': 'typst-slides',
   'complex-slides': 'typst-slides',
   'write-cv': 'typst-cv',
@@ -27,7 +28,8 @@ const TYLINA_COMMAND_TOOL_NAMES = {
   'template.list': 'tylina_list_templates',
   'template.inspect': 'tylina_inspect_template',
   'template.create': 'tylina_materialize_template',
-  'document.export': 'tylina_export_document'
+  'document.export': 'tylina_export_document',
+  'skill.read': 'tylina_read_skill_resource'
 }
 
 export function assertRealCodexSkillCase({
@@ -69,7 +71,8 @@ export function assertRealCodexSkillCase({
   })
   assertToolBoundaries(testCase, toolNames, events)
   assertRenderEvidence(testCase, events)
-  assertDomainSkillRead(testCase, toolNames, events)
+  assertDomainSkillRead(testCase, events)
+  assertRequiredSkillResources(testCase, events)
   if (ui.unresolvedPermissions !== 0) {
     throw new Error(`${testCase.id} left an unresolved permission card in the UI`)
   }
@@ -152,12 +155,12 @@ function assertRenderEvidence(testCase, events) {
   const renderCalls = readCompletedToolCalls(events)
     .filter((call) => call.title.includes('tylina_render_page'))
   const renderResults = renderCalls
-    .map((call) => readStructuredToolResult(call.output))
+    .map((call) => call.structuredContent)
     .filter(Boolean)
   if (testCase.forbidDuplicateRenderVariants) {
     const observed = new Map()
     for (const call of renderCalls) {
-      const result = readStructuredToolResult(call.output)
+      const result = call.structuredContent
       if (!result) continue
       const key = [result.page, result.ppi].join(':')
       const previous = observed.get(key)
@@ -190,16 +193,30 @@ function assertRenderEvidence(testCase, events) {
   }
 }
 
-function assertDomainSkillRead(testCase, toolNames, events) {
+function assertDomainSkillRead(testCase, events) {
   const skillResource = DOMAIN_SKILL_RESOURCES[testCase.id]
   if (!skillResource) return
-  const readEvents = events.filter(event => event.type === 'tool-call')
-  if (!readEvents.some((event) => JSON.stringify(event)
-    .includes(`${skillResource}/SKILL.md`))) {
+  if (!hasCompletedSkillRead(events, `${skillResource}/SKILL.md`)) {
     throw new Error(
       `${testCase.id} did not read ${skillResource}/SKILL.md in its real session`
     )
   }
+}
+
+function assertRequiredSkillResources(testCase, events) {
+  for (const path of testCase.requireSkillResources ?? []) {
+    if (!hasCompletedSkillRead(events, path)) {
+      throw new Error(`${testCase.id} did not read required Skill resource ${path}`)
+    }
+  }
+}
+
+function hasCompletedSkillRead(events, path) {
+  return readCompletedToolCalls(events).some((call) =>
+    call.command === 'skill.read' &&
+    call.args?.path === path &&
+    call.structuredContent !== null
+  )
 }
 
 function assertRetainedMainFileSwitch({ caseId, activeMainFile, events, required }) {
@@ -212,7 +229,7 @@ function assertRetainedMainFileSwitch({ caseId, activeMainFile, events, required
     }
     return
   }
-  const expectedMain = readStructuredToolResult(lastSwitch.output)?.mainFile
+  const expectedMain = lastSwitch.structuredContent?.mainFile
   if (typeof expectedMain !== 'string') {
     throw new Error(`${caseId} set_main_file did not return a main file`)
   }
@@ -226,26 +243,34 @@ function assertRetainedMainFileSwitch({ caseId, activeMainFile, events, required
 
 export function readCompletedToolCalls(events) {
   const titles = new Map()
-  const commands = new Map()
+  const invocations = new Map()
+  const structuredResults = new Map()
   const started = new Map()
   const calls = []
   for (const [eventIndex, event] of events.entries()) {
     if (event.type !== 'tool-call' || typeof event.toolCallId !== 'string') continue
     if (typeof event.title === 'string') titles.set(event.toolCallId, event.title)
-    try {
-      const input = JSON.parse(event.details?.input ?? '{}')
-      const command = input.command ?? input.arguments?.command
-      if (typeof command === 'string') {
-        commands.set(event.toolCallId, TYLINA_COMMAND_TOOL_NAMES[command] ?? command)
-      }
-    } catch { /* Native command text is not JSON. */ }
+    const receipt = record(event.receipt)
+    if (typeof receipt?.command === 'string') {
+      invocations.set(event.toolCallId, {
+        command: receipt.command,
+        args: record(receipt.args) ?? {}
+      })
+    }
+    const structuredContent = record(receipt?.structuredContent)
+    if (structuredContent) structuredResults.set(event.toolCallId, structuredContent)
     if (event.status === 'in_progress' && !started.has(event.toolCallId)) {
       started.set(event.toolCallId, eventIndex)
     }
     if (event.status !== 'completed') continue
+    const invocation = invocations.get(event.toolCallId)
     calls.push({
-      title: commands.get(event.toolCallId) ?? titles.get(event.toolCallId) ?? event.title ?? '',
-      output: event.details?.output,
+      title: invocation
+        ? TYLINA_COMMAND_TOOL_NAMES[invocation.command] ?? invocation.command
+        : titles.get(event.toolCallId) ?? event.title ?? '',
+      command: invocation?.command ?? null,
+      args: invocation?.args ?? null,
+      structuredContent: structuredResults.get(event.toolCallId) ?? null,
       startedIndex: started.get(event.toolCallId) ?? eventIndex,
       completedIndex: eventIndex
     })
@@ -261,28 +286,22 @@ function startedToolNames(events) {
   return events
     .filter((event) => event.type === 'tool-call' && event.status === 'in_progress')
     .map((event) => {
-      try {
-        const input = JSON.parse(event.details?.input ?? '{}')
-        const command = input.command ?? input.arguments?.command
-        if (typeof command === 'string') return TYLINA_COMMAND_TOOL_NAMES[command] ?? command
-      } catch { /* Native command text is not JSON. */ }
+      const receipt = record(event.receipt)
+      if (typeof receipt?.command === 'string') {
+        return TYLINA_COMMAND_TOOL_NAMES[receipt.command] ?? receipt.command
+      }
       return event.title ?? ''
     })
 }
 
-export function readStructuredToolResult(output) {
-  if (typeof output !== 'string') return null
-  const text = output.split('\n\nImage ·', 1)[0]
-  try {
-    const envelope = JSON.parse(text)
-    return envelope?.result?.structuredContent ?? envelope
-  } catch {
-    return null
-  }
-}
-
 function normalizeRelativePath(path) {
   return path.replaceAll('\\', '/').replace(/^\.\//, '')
+}
+
+function record(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value
+    : null
 }
 
 function assertTool(toolNames, expected, caseId) {

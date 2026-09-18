@@ -51,7 +51,8 @@ try {
   const selected = process.env.TYLINA_LIVE_MODEL || 'deepseek-v4-flash';
   expect(models).toContain(selected);
   await model.selectOption(selected); console.log('Selected',selected);
-  if (images) await settings.getByLabel('This model supports images',{exact:true}).check();
+  const imageInput=settings.getByLabel('Let the Agent view page previews',{exact:true});
+  if(images) await imageInput.check(); else await imageInput.uncheck();
   await settings.getByRole('button',{name:'Save connection',exact:true}).click();
   await expect(settings.getByLabel('API key',{exact:true})).not.toBeVisible();
   await settings.getByRole('radio',{name:'Default connection: DeepSeek',exact:true}).check();

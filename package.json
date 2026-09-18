@@ -1,6 +1,6 @@
 {
   "name": "tylina",
-  "version": "0.15.1",
+  "version": "0.15.2",
   "description": "A document-first Typst editor for desktop and the Web.",
   "private": true,
   "type": "module",
@@ -91,6 +91,7 @@
     "verify:npm-sdk": "node integrations/npm-sdk/verify.mjs",
     "release:version": "node scripts/set-release-version.mjs",
     "verify:version": "node scripts/verify-release-version.mjs",
+    "verify:release-contracts": "node scripts/verify-release-contracts.mjs",
     "test:release": "node --test tests/release/*.test.mjs",
     "prepare:native-runtime": "node scripts/prepare-native-runtime.mjs"
   },

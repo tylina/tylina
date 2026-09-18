@@ -102,8 +102,20 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       继续完成其它宿主、客户端和跨平台验收；本机 Claude Code 尚未登录。
 - [ ] 梳理全部 Skills 的渐进发现、核心约束、领域资源和脚本；用实际 Agent 验证任务闭环。
       内置核心集合已支持独立版本、最低 Tylina 版本、多兼容下限 release index、
-      跨 Web／Electron／SDK／DSH 的后台原子更新和下次启动启用；
+      Web 随部署固定 snapshot；Electron／SDK／DSH 后台原子更新并在下次启动启用。
+      正式统一到 0.15.2 时，因 `package.list.demoPath` 已成为 Skill 消费的宿主工具契约，
+      将 `minimumTylinaVersion` 同步提高到 0.15.2；普通内容更新不提高该下限。
       继续完成真实发布资产、旧版宿主升级、断网／损坏回退及实际 Agent 的跨版本验收。
+      全量复核 19 个内置 Skill、package recipes、入口文案和 progressive resources；
+      显式选择 Skill 时先用其精确本地资源；
+      只有资源缺失、不适用或证据不足才搜索 catalog 或外部资料。
+      用真实 Pi Agent 重跑音乐、幻灯片、论文／学位论文、试卷、简历／海报、
+      表格／图表和文献调研；保存 session log、最终源码、真实 validation 和页面截图，
+      并记录不必要搜索、失败重试与工具调用数。
+- [ ] 全量复核 Tylina Agent tools 的 schema、模型结果、错误、截断和 UI presentation；
+      canonical structured value、模型可读文本和 Web／DSH 卡片分别投影，
+      不再默认向模型或用户渲染完整 JSON。对照 Pi 与 DSH 的 read／edit／write、Skill loader
+      和 replay-safe presentation，并验收旧版／当前 DSH 以及有／无 Better Sidebar。
 - [ ] 对照 Typst Web Playground、typst-assets、Noto CJK 与 IBM Plex 审核字体覆盖、许可和懒加载。
       字体面板已传递实际 FontInfo.axes，真实 Native LSP 与 Web/WASM 验证了 Fira Code 的 300–700；
       列表不预加载该字体，点击样例后才下载；
@@ -328,7 +340,7 @@ Electron 的 Document／Split 各 75 项交互通过，结果指纹一致。
       继续完成目录／远端安装、宿主能力兼容提示、跨窗口更新、损坏恢复 UI，
       以及 packaged Electron 和真实 Web 的安装、更新、失败恢复验收。
 - [ ] 为统一命令目录增加跨 include 的 compiled/exported outline 等只读能力。
-- [ ] 为会话资料库补重命名、置顶、归档和导出；
+- [ ] 为会话资料库补重命名、置顶和归档；
       在会话切换器中把等待授权或输入与普通后台运行明确区分。
 - [ ] 在 packaged macOS、Windows、Linux 记录真实 ACP Agent 的启动、权限、恢复、
       MCP、退出清理与 Document benchmark；

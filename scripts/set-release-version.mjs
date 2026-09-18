@@ -2,16 +2,21 @@ import { readFileSync, writeFileSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { parseReleaseVersion, assertUpstreamTrain, coreManifestPaths, dshManifestPaths,
-  releaseTextVersionPaths, setReleaseTextVersion } from './release-version.mjs'
+  releaseTextVersionPaths, setReleaseTextVersion, skillManifestPath,
+  skillCatalogPath, lockstepPackageLockPaths,
+  setPackageLockVersion, requiredReleaseInputPaths } from './release-version.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const release = parseReleaseVersion(process.argv[2])
 assertUpstreamTrain(root, release)
-const paths = coreManifestPaths(root)
-const dsh = join(root, 'integrations/dsh-tylina')
-if (existsSync(join(dsh, 'package.json'))) {
-  paths.push(...dshManifestPaths.map((path) => join('integrations/dsh-tylina', path)))
+for (const path of requiredReleaseInputPaths) {
+  if (!existsSync(join(root, path))) {
+    throw new Error(`Missing lockstep release input: ${path}; initialize the release submodules first`)
+  }
 }
+const paths = coreManifestPaths(root)
+paths.push(...dshManifestPaths.map((path) => `integrations/dsh-tylina/${path}`))
+paths.push(skillManifestPath)
 // Validate every input before writing any manifest.
 const writes = paths.map((path) => {
   const value = JSON.parse(readFileSync(join(root, path), 'utf8'))
@@ -19,16 +24,16 @@ const writes = paths.map((path) => {
   if (value.publishConfig) value.publishConfig.tag = release.channel
   return [path, JSON.stringify(value, null, 2) + '\n']
 })
-const vscodeLockPath = 'integrations/tinymist-tylina/package-lock.json'
-if (existsSync(join(root, vscodeLockPath))) {
-  const lock = JSON.parse(readFileSync(join(root, vscodeLockPath), 'utf8'))
-  if (typeof lock.version !== 'string' || typeof lock.packages?.['']?.version !== 'string') {
-    throw new Error(`Missing extension version in ${vscodeLockPath}`)
-  }
-  lock.version = release.version
-  lock.packages[''].version = release.version
-  writes.push([vscodeLockPath, JSON.stringify(lock, null, 2) + '\n'])
+for (const packageLockPath of lockstepPackageLockPaths) {
+  const text = readFileSync(join(root, packageLockPath), 'utf8')
+  writes.push([packageLockPath, setPackageLockVersion(text, release.version, packageLockPath)])
 }
+const catalog = JSON.parse(readFileSync(join(root, skillCatalogPath), 'utf8'))
+if (typeof catalog.collection?.version !== 'string') {
+  throw new Error(`Missing collection version in ${skillCatalogPath}`)
+}
+catalog.collection.version = release.version
+writes.push([skillCatalogPath, JSON.stringify(catalog, null, 2) + '\n'])
 for (const path of releaseTextVersionPaths) {
   const text = readFileSync(join(root, path), 'utf8')
   writes.push([path, setReleaseTextVersion(path, text, release.version)])

@@ -65,12 +65,12 @@ test('model discovery validates the actual list and exposes status errors withou
 
 test('model discovery preserves declared capabilities without classifying model names', async () => {
   const http = createModelHttp(async () => Response.json({ data: [
-    { id: 'new-alias', supported_parameters: ['reasoning'], reasoning: { supported_efforts: ['economy', 'extended'] }, architecture: { input_modalities: ['text', 'image'] } },
+    { id: 'new-alias', context_length: 131072, supported_parameters: ['reasoning'], reasoning: { supported_efforts: ['economy', 'extended'] }, architecture: { input_modalities: ['text', 'image'] } },
     { id: 'deepseek-v4-pro', supported_parameters: [], architecture: { input_modalities: ['text'] } },
     { id: 'unknown', supported_parameters: 'invalid', reasoning_efforts: [4] }
   ] }))
   expect(await http.catalog(connection)).toEqual([
-    { id: 'new-alias', parameters: ['reasoning'], efforts: ['economy', 'extended'], images: true },
+    { id: 'new-alias', parameters: ['reasoning'], efforts: ['economy', 'extended'], images: true, contextWindow: 131072 },
     { id: 'deepseek-v4-pro', parameters: [], images: false }, { id: 'unknown' }
   ])
 })

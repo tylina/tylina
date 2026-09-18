@@ -458,6 +458,12 @@ explicit `{ sidecar, lsp }` process options; `skillsRoot` can supply trusted pac
 (default 120 seconds); cancellation reaches the compiler or file transaction owner. Closing waits
 for owned work to settle and disposes processes. Failed commands retain an `isError` receipt.
 
+When `skillsRoot` is omitted and `tylina-web-assets` is installed, the SDK selects one compatible core
+Skill collection at startup. It checks the official stable Skill release index in the background and uses a
+successfully installed collection only after the next process start; the packaged collection remains the
+fallback. Set `coreSkillUpdates: false` to disable that check, or `coreSkillCacheDir` to choose its cache root.
+Supplying an explicit `skillsRoot` selects that trusted snapshot and disables official collection updates.
+
 Disk source and resources are canonical here. There is no selection, unsaved editor input or editor
 History, and no implicit switch to another window. File operations use the shared Node path policy,
 per-file atomic publication, hash checks and guarded batch rollback. Reads discover direct directory

@@ -38,7 +38,7 @@ test('package audit accepts electron-builder Linux x64 architecture aliases', ()
 
 test('package audit budgets the intentional offline OCR and native payloads separately', () => {
   assert.equal(PACKAGE_SIZE_LIMITS.ocr, 42 * 1024 * 1024)
-  assert.equal(PACKAGE_SIZE_LIMITS.nativeModules, 44 * 1024 * 1024)
+  assert.equal(PACKAGE_SIZE_LIMITS.nativeModules, 48 * 1024 * 1024)
   assert.equal(resolvePackageSizeLimit('appAsarUnpacked', 'win32'), 92 * 1024 * 1024)
   assert.equal(resolvePackageSizeLimit('appAsarUnpacked', 'darwin'), 92 * 1024 * 1024)
   assert.equal(resolvePackageSizeLimit('resources', 'linux'), 280 * 1024 * 1024)

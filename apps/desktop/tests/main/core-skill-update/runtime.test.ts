@@ -16,6 +16,7 @@ describe('core Skill collection update runtime', () => {
     const checkForUpdate = vi.fn(async () => true)
     const window = {
       isDestroyed: () => false,
+      once: vi.fn(),
       webContents: {
         once: vi.fn((_event: string, handler: () => void) => {
           didFinishLoad = handler
@@ -42,6 +43,7 @@ describe('core Skill collection update runtime', () => {
     const runtime = createCoreSkillCollectionUpdateRuntime({ checkForUpdate })
     runtime.attachWindow({
       isDestroyed: () => false,
+      once: vi.fn(),
       webContents: {
         once: (_event: string, handler: () => void) => {
           didFinishLoad = handler
@@ -53,5 +55,32 @@ describe('core Skill collection update runtime', () => {
     runtime.dispose()
     await vi.runAllTimersAsync()
     expect(checkForUpdate).not.toHaveBeenCalled()
+  })
+
+  test('a window closed before loading does not suppress the next startup check', async () => {
+    vi.useFakeTimers()
+    let closeFirst = (): void => undefined
+    let loadSecond = (): void => undefined
+    const checkForUpdate = vi.fn(async () => true)
+    const runtime = createCoreSkillCollectionUpdateRuntime({ checkForUpdate })
+    runtime.attachWindow({
+      isDestroyed: () => true,
+      once: (_event: string, handler: () => void) => { closeFirst = handler },
+      webContents: { once: vi.fn() }
+    } as unknown as BrowserWindow)
+
+    closeFirst()
+    runtime.attachWindow({
+      isDestroyed: () => false,
+      once: vi.fn(),
+      webContents: {
+        once: (_event: string, handler: () => void) => { loadSecond = handler }
+      }
+    } as unknown as BrowserWindow)
+    loadSecond()
+    await vi.runAllTimersAsync()
+
+    expect(checkForUpdate).toHaveBeenCalledOnce()
+    runtime.dispose()
   })
 })

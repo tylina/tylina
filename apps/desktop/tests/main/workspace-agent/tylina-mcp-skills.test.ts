@@ -30,8 +30,13 @@ describe('Tylina MCP packaged Skill resources', () => {
       'Use MiTeX only when the user supplies LaTeX'
     )
     expect(instructions).toContain('## Package Discovery')
-    expect(instructions).toContain('Use `package.list`')
-    expect(instructions).toContain('_shared/packages/index.json')
+    expect(instructions).toContain(
+      '`package.list` for the official Typst Universe catalog'
+    )
+    expect(instructions).not.toContain('_shared/packages/index.json')
+    expect(instructions).toMatch(
+      /`skillPaths`, `recipePath`, and `demoPath` values/u
+    )
     expect(instructions).toContain(
       '$ "Attention"(Q, K, V) = op("softmax")((Q K^T) / sqrt(d_k)) V $'
     )

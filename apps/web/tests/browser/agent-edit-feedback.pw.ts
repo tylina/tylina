@@ -7,9 +7,25 @@ import { observeDocumentNavigation } from './fixtures/navigation-observer'
 for (const slides of [false, true]) test(`Aurora Agent edit reveals its actual feedback in ${slides ? 'Slides' : 'Document'}`, async ({ page }, info) => {
   test.setTimeout(180_000)
   const observations = await observeDocumentNavigation(page, 700, ['sourceRangeToRenderedSelectionBoxes'], 400)
-  const api = await startAgentApi((round) => round === 0
-    ? { tool: { name: 'edit', arguments: JSON.stringify({ file_path: 'demo.typ', old_string: 'Thank You', new_string: 'See You' }) } }
-    : { text: 'The ending slide was updated.' })
+  const api = await startAgentApi((round) => {
+    if (round === 0) return {
+      tool: {
+        name: 'edit',
+        arguments: JSON.stringify({
+          file_path: 'demo.typ',
+          old_string: 'Thank You',
+          new_string: 'See You'
+        })
+      }
+    }
+    if (round === 1) return {
+      tool: {
+        name: 'tylina',
+        arguments: '{"command":"document.validate"}'
+      }
+    }
+    return { text: 'The ending slide was updated.' }
+  })
   try {
     await page.addInitScript(() => {
       localStorage.setItem('tylina.locale', 'en')
@@ -46,7 +62,12 @@ for (const slides of [false, true]) test(`Aurora Agent edit reveals its actual f
     })
     await page.getByLabel('Ask the Agent to work in this document…', { exact: true }).fill('Change Thank You on the ending slide to See You.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(page.getByText('The ending slide was updated.', { exact: true })).toBeVisible({ timeout: 60_000 })
+    const agent = page.getByRole('complementary', { name: 'Agent', exact: true })
+    await expect(agent.getByText(
+      'The ending slide was updated.',
+      { exact: true }
+    )).toHaveCount(1, { timeout: 60_000 })
+    await expect(agent.getByRole('alert')).toHaveCount(0)
     await expect.poll(() => savedMain(page)).toContain('See You')
     await expect.poll(() => page.evaluate(() => (window as any).editFeedbackProbe.visiblePages.some((index: number) => index > 10)), { timeout: 20_000 }).toBe(true)
     await expect(page.getByTestId('external-edit-transition')).toHaveCount(0, { timeout: 15_000 })
@@ -66,7 +87,8 @@ test('Pi file edits link to exact History comparisons, including after reload', 
   const api = await startAgentApi((round) => {
     const calls = [
       { name: 'edit', arguments: JSON.stringify({ file_path: 'Review.typ', old_string: 'Original sentence.', new_string: 'First edit.' }) },
-      { name: 'edit', arguments: JSON.stringify({ file_path: 'Review.typ', old_string: 'First edit.', new_string: 'Second edit.' }) }
+      { name: 'edit', arguments: JSON.stringify({ file_path: 'Review.typ', old_string: 'First edit.', new_string: 'Second edit.' }) },
+      { name: 'tylina', arguments: '{"command":"document.validate"}' }
     ]
     return round < calls.length ? { tool: calls[round] } : { text: 'Both edits are complete.' }
   })
@@ -89,17 +111,38 @@ test('Pi file edits link to exact History comparisons, including after reload', 
     const prompt = page.getByLabel('Ask the Agent to work in this document…', { exact: true })
     await prompt.fill('Make two successive edits to this sentence.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(page.getByText('Both edits are complete.', { exact: true })).toBeVisible({ timeout: 60_000 })
+    const agent = page.getByRole('complementary', { name: 'Agent', exact: true })
+    await expect(agent.getByText(
+      'Both edits are complete.',
+      { exact: true }
+    )).toHaveCount(1, { timeout: 60_000 })
+    await expect(agent.getByRole('alert')).toHaveCount(0)
     await expect.poll(() => savedMain(page)).toBe('Second edit.')
     for (const reload of [false, true]) {
       if (reload) {
         await page.reload()
         await expect(page.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
         if (!await prompt.isVisible()) await webMenuAction(page, 'Tools', 'Agent', false)
+        await expect(agent.getByText(
+          'Both edits are complete.',
+          { exact: true }
+        )).toHaveCount(1)
+        await expect(agent.getByRole('alert')).toHaveCount(0)
       }
       const activity = page.locator('details.workspaceAgentActivity').first()
-      if (await activity.count() && !await activity.evaluate((element) => (element as HTMLDetailsElement).open)) await activity.locator(':scope > summary').click()
-      const reviews = page.getByRole('button', { name: 'Review changes', exact: true })
+      await expect(activity).toHaveCount(1)
+      await expect(activity.getByRole('button', {
+        name: 'Review changes',
+        exact: true
+      })).toHaveCount(0)
+      const transcript = agent.locator('.workspaceAgentTranscriptItems')
+      const edits = transcript.locator(
+        ':scope > .workspaceAgentToolCall[data-impact="mutation"]'
+      )
+      await expect(edits).toHaveCount(2)
+      const reviews = edits.getByRole('button', {
+        name: 'Review changes', exact: true
+      })
       await expect(reviews).toHaveCount(2)
       await reviews.first().click()
       const history = page.getByRole('dialog', { name: 'Version History', exact: true })
@@ -118,11 +161,29 @@ test('Pi file edits link to exact History comparisons, including after reload', 
 
 for (const typing of [false, true]) test(`Cherry card ${typing ? 'typing animation' : 'visual History'} preserves nested content`, async ({ page }, info) => {
   test.setTimeout(120_000)
-  const api = await startAgentApi((round) => round === 0
-    ? { tool: { name: 'edit', arguments: JSON.stringify({ file_path: 'demo.typ',
-      old_string: typing ? 'brief bloom of cherry blossoms.' : 'under blooming sakura trees',
-      new_string: typing ? 'brief bloom of cherry blossoms, and the impermanence it honours.' : 'beneath the blooming trees' }) } }
-    : { text: 'The card wording was updated.' })
+  const api = await startAgentApi((round) => {
+    if (round === 0) return {
+      tool: {
+        name: 'edit',
+        arguments: JSON.stringify({
+          file_path: 'demo.typ',
+          old_string: typing
+            ? 'brief bloom of cherry blossoms.'
+            : 'under blooming sakura trees',
+          new_string: typing
+            ? 'brief bloom of cherry blossoms, and the impermanence it honours.'
+            : 'beneath the blooming trees'
+        })
+      }
+    }
+    if (round === 1) return {
+      tool: {
+        name: 'tylina',
+        arguments: '{"command":"document.validate"}'
+      }
+    }
+    return { text: 'The card wording was updated.' }
+  })
   try {
     await page.addInitScript(() => {
       localStorage.setItem('tylina.locale', 'en')
@@ -152,7 +213,12 @@ for (const typing of [false, true]) test(`Cherry card ${typing ? 'typing animati
     })
     await page.getByLabel('Ask the Agent to work in this document…', { exact: true }).fill('Reword the card paragraph.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(page.getByText('The card wording was updated.', { exact: true })).toBeVisible({ timeout: 60_000 })
+    const agent = page.getByRole('complementary', { name: 'Agent', exact: true })
+    await expect(agent.getByText(
+      'The card wording was updated.',
+      { exact: true }
+    )).toHaveCount(1, { timeout: 60_000 })
+    await expect(agent.getByRole('alert')).toHaveCount(0)
     await expect.poll(() => savedMain(page)).toContain(typing ? 'the impermanence it honours.' : 'beneath the blooming trees')
     if (typing) {
       await expect.poll(() => page.evaluate(() => (window as any).cardTypingFrames.length)).toBeGreaterThan(2)
@@ -162,8 +228,19 @@ for (const typing of [false, true]) test(`Cherry card ${typing ? 'typing animati
       return
     }
     const activity = page.locator('details.workspaceAgentActivity').first()
-    if (await activity.count() && !await activity.evaluate((element) => (element as HTMLDetailsElement).open)) await activity.locator(':scope > summary').click()
-    await page.getByRole('button', { name: 'Review changes', exact: true }).click()
+    if (await activity.count()) {
+      await expect(activity.getByRole('button', {
+        name: 'Review changes', exact: true
+      })).toHaveCount(0)
+    }
+    const externalEdit = agent.locator(
+      '.workspaceAgentTranscriptItems > ' +
+      '.workspaceAgentToolCall[data-impact="mutation"]'
+    )
+    await expect(externalEdit).toHaveCount(1)
+    await externalEdit.getByRole('button', {
+      name: 'Review changes', exact: true
+    }).click()
     const diff = page.getByTestId('history-visual-diff')
     await expect(diff).toBeVisible({ timeout: 60_000 })
     await expect(diff.locator('.workspaceHistoryVisualChangeBox')).toHaveCount(4)
@@ -180,9 +257,25 @@ for (const slides of [false, true]) test(`independent paragraph edits animate ac
     '#wrap[Second _paragraph_ has another old ending.]'
   const after = before.replace('its old ending', 'a longer, carefully revised ending')
     .replace('another old ending', 'its own independently revised ending')
-  const api = await startAgentApi((round) => round === 0
-    ? { tool: { name: 'edit', arguments: JSON.stringify({ file_path: 'Paragraphs.typ', old_string: before, new_string: after }) } }
-    : { text: 'Both paragraphs were revised.' })
+  const api = await startAgentApi((round) => {
+    if (round === 0) return {
+      tool: {
+        name: 'edit',
+        arguments: JSON.stringify({
+          file_path: 'Paragraphs.typ',
+          old_string: before,
+          new_string: after
+        })
+      }
+    }
+    if (round === 1) return {
+      tool: {
+        name: 'tylina',
+        arguments: '{"command":"document.validate"}'
+      }
+    }
+    return { text: 'Both paragraphs were revised.' }
+  })
   try {
     await page.addInitScript(() => {
       localStorage.setItem('tylina.locale', 'en')
@@ -212,7 +305,12 @@ for (const slides of [false, true]) test(`independent paragraph edits animate ac
     })
     await page.getByLabel('Ask the Agent to work in this document…', { exact: true }).fill('Revise both paragraphs together.')
     await page.getByRole('button', { name: 'Send', exact: true }).click()
-    await expect(page.getByText('Both paragraphs were revised.', { exact: true })).toBeVisible({ timeout: 60_000 })
+    const agent = page.getByRole('complementary', { name: 'Agent', exact: true })
+    await expect(agent.getByText(
+      'Both paragraphs were revised.',
+      { exact: true }
+    )).toHaveCount(1, { timeout: 60_000 })
+    await expect(agent.getByRole('alert')).toHaveCount(0)
     await expect.poll(() => page.evaluate(() => Math.min(...['0', '1'].map((index) => (window as any).paragraphFrames[index]?.length ?? 0))),
       { timeout: 15_000 }).toBeGreaterThan(1)
     await expect(page.getByTestId('external-edit-transition')).toHaveCount(0, { timeout: 15_000 })

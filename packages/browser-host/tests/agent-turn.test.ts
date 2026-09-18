@@ -42,7 +42,7 @@ test('cancelling a tool batch records the completed mutation and cancellation re
   expect(options.write).toHaveBeenCalledOnce()
   expect(options.messages.slice(2)).toEqual([
     { role: 'tool', tool_call_id: 'call-0', content: 'Saved' },
-    { role: 'tool', tool_call_id: 'call-1', content: expect.stringContaining('cancelled before execution') }
+    { role: 'tool', tool_call_id: 'call-1', content: expect.stringContaining('cancelled before execution'), isError: true }
   ])
 })
 
@@ -104,4 +104,52 @@ test('every settled API attempt reports usage once, including unavailable counts
     { input: 20, output: 8, total: 28 }, null, null, { input: 50, output: 100, total: 150 }
   ])
   expect(options.write).toHaveBeenCalledOnce()
+})
+
+test('defers a dependent Tylina call emitted in the same model response', async () => {
+  const options = setup()
+  const calls = [
+    { index: 0, id: 'skill-call', type: 'function' as const,
+      function: { name: 'tylina', arguments: JSON.stringify({ command: 'skill.read', args: { path: 'typst-slides/SKILL.md' } }) } },
+    { index: 1, id: 'template-call', type: 'function' as const,
+      function: { name: 'tylina', arguments: JSON.stringify({ command: 'template.list', args: { query: 'slides' } }) } }
+  ]
+  const registry = new ToolRegistry()
+  const executed: string[] = []
+  registry.registerTool('tylina', {
+    description: 'Tylina', inputSchema: z.object({ command: z.string(), args: z.record(z.string(), z.unknown()) }), annotations
+  }, async ({ command }) => { executed.push(command); return { content: [{ type: 'text' as const, text: command }] } })
+  const messages = options.messages
+  let request = 0
+  await runAgentTurn({ ...options, tools: registry, http: createModelHttp(async () => {
+    request++
+    return request === 1
+      ? stream([chunk({ tool_calls: calls }, 'tool_calls')])
+      : stream([chunk({ content: 'Done' }, 'stop')])
+  }) })
+  expect(executed).toEqual(['skill.read'])
+  expect(messages.filter((message) => message.role === 'tool').map((message) => message.content)).toEqual([
+    'skill.read', expect.stringContaining('Tool deferred')
+  ])
+})
+
+test('confirms AI SDK image delivery only when the following model request carries the image', async () => {
+  const options = setup()
+  options.images = true
+  const registry = new ToolRegistry()
+  registry.registerTool('render', {
+    description: 'Render a page', inputSchema: z.object({}), annotations
+  }, async () => ({ content: [{ type: 'image' as const, data: 'AA==', mimeType: 'image/png' }] }))
+  const events: AgentTurnEvent[] = []
+  let request = 0
+  await runAgentTurn({ ...options, tools: registry, emit: (event) => {
+    events.push(event)
+    options.emit(event)
+  }, http: createModelHttp(async () => {
+    request++
+    return request === 1
+      ? stream([chunk({ tool_calls: [{ ...call(), function: { name: 'render', arguments: '{}' } }] }, 'tool_calls')])
+      : stream([chunk({ content: 'I saw the page.' }, 'stop')])
+  }) })
+  expect(events).toContainEqual({ type: 'image-delivery', toolCallIds: ['call-0'] })
 })

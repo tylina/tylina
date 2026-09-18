@@ -47,17 +47,18 @@ subsequently imported transport chunks and the existing editor.
 
 ## Product integration decision
 
-Pi is an additional browser harness. AI SDK remains available for compatible endpoints and existing
-conversations. The product boundary and remaining acceptance requirements are:
+Pi is the only harness used for newly created browser conversations. The browser UI selects a
+model connection, not a harness. Older conversations that were created with the former AI SDK
+runtime retain that runtime so their history is not silently reinterpreted or discarded; this is a
+read/continue compatibility path, not a new entry point.
 
-- Select a harness per new session and make that choice durable. Existing AI SDK conversations keep
-  their original runtime; importing them into Pi is optional and does not gate new Pi conversations.
-  Never silently reinterpret an active run or discard existing conversations.
-- Carry the verified interrupted-write recovery into the actual conversation dock, with explicit
+The product boundary and acceptance requirements are:
+
+- Keep Pi lane events, branches, native compaction/overflow recovery, effort and provider model
+  identity integrated with the shared conversation dock, history and final-compilation verification.
+  Tylina must not add a second context-window or summary algorithm.
+- Keep the verified interrupted-write recovery in the actual conversation dock, with explicit
   continuation, cancellation and stale-revision rejection. The isolated probe does not prove that UI.
-- Integrate Pi lane events, branches, compaction, effort and provider model identity with the shared
-  conversation dock, history and final-compilation verification. Model context and session storage
-  compaction are separate concerns.
 - Verify live DeepSeek tool continuation, model changes, image input, failure handling and usage.
 
 The shared browser session lock now prevents concurrent writers across tabs. Pi's browser file
