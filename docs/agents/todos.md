@@ -121,8 +121,8 @@ P0 关键流程通过后可先部署，随后继续完成 P1；不能把“暂�
       保持 canonical source/resource ownership 的语义工作流，并把宿主文件操作、用户手势
       与纯 UI 状态明确留在原 owner。优先将 Content Import 暴露为可预览、报告保真警告、
       明确确认后才写入新 `.typ` 或当前选区的能力：工作区 UTF-8 plain text、Markdown、Typst、
-      HTML、TeX、MathML 与已有图像资源都须走其 parser/sidecar 路径，再用真实编译和渲染回执验收；
-      不做正则或字符替换，也不把
+      HTML、TeX、MathML 与已有图像资源都须走其 parser/sidecar 路径，
+      再用真实编译和渲染回执验收；不做正则或字符替换，也不把
       `document.import`（PDF/DOCX/PPTX/XLSX→Markdown）误称为反向转换。
 - [ ] 对照 Typst Web Playground、typst-assets、Noto CJK 与 IBM Plex 审核字体覆盖、许可和懒加载。
       字体面板已传递实际 FontInfo.axes，真实 Native LSP 与 Web/WASM 验证了 Fira Code 的 300–700；
