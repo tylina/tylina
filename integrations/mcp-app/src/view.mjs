@@ -2,18 +2,18 @@ import { App, applyDocumentTheme, applyHostStyleVariables } from '@modelcontextp
 
 const app = new App({ name: 'Tylina document preview', version: '0.1.0' })
 const byId = id => document.getElementById(id)
-const el = Object.fromEntries(['file','prev','next','minus','plus','zoom','page-label','refresh','validate','fullscreen','stage','empty','page','status','diagnostics','diagnostic-heading','diagnostic-text','destination','destination-label','export'].map(id => [id, byId(id)]))
+const el = Object.fromEntries(['file','prev','next','minus','plus','zoom','page-label','refresh','validate','fullscreen','share-context','stage','empty','page','status','diagnostics','diagnostic-heading','diagnostic-text','destination','destination-label','export'].map(id => [id, byId(id)]))
 let connected = false, busy = false, page = 1, pageCount = 0, scale = 1
-let mainFile = '', sourceRevision
+let mainFile = '', sourceRevision, renderedPage = false
 let inputResult
 let chinese = false
 let displayMode = 'inline'
 const strings = new Map(Object.entries({
-  'Refresh':'刷新','Check':'检查','Fullscreen':'全屏','Exit fullscreen':'退出全屏',
+  'Use page as context':'将本页加入 Agent 上下文','Page selection shared for the next Agent turn.':'本页已加入下次 Agent 对话上下文。','Refresh':'刷新','Check':'检查','Fullscreen':'全屏','Exit fullscreen':'退出全屏',
   'Previous page':'上一页','Next page':'下一页','Zoom out':'缩小','Zoom in':'放大',
   'Compiler diagnostics':'编译诊断','PDF destination':'PDF 保存路径','Export PDF':'导出 PDF',
   'Current Typst document':'当前 Typst 文档','Current document':'当前文档',
-  'Working…':'处理中…','No renderable document. Check the compiler diagnostics or refresh.':'没有可预览的文档。请检查编译诊断或刷新。',
+  'Rendering page…':'正在渲染页面…','Working…':'处理中…','No renderable document. Check the compiler diagnostics or refresh.':'没有可预览的文档。请检查编译诊断或刷新。',
   'No document selected.':'尚未选择文档。','This document has no pages.':'该文档没有页面。','No pages.':'无页面。',
   'Page unavailable.':'页面不可用。','Unable to render this page.':'无法渲染该页面。',
   'Document changed. Refresh to preview the latest version.':'文档已变化，请刷新预览。',
@@ -33,9 +33,10 @@ function applyContext(context = {}) {
   if (context.styles?.variables) applyHostStyleVariables(context.styles.variables)
   displayMode = context.displayMode ?? displayMode
   document.documentElement.dataset.displayMode = displayMode
-  for (const [id, label] of Object.entries({refresh:'Refresh',validate:'Check','diagnostic-heading':'Compiler diagnostics','destination-label':'PDF destination',export:'Export PDF'})) el[id].textContent = t(label)
+  for (const [id, label] of Object.entries({refresh:'Refresh',validate:'Check','diagnostic-heading':'Compiler diagnostics','destination-label':'PDF destination',export:'Export PDF','share-context':'Use page as context'})) el[id].textContent = t(label)
   for(const [id,label] of Object.entries({prev:'Previous page',next:'Next page',minus:'Zoom out',plus:'Zoom in'})) el[id].setAttribute('aria-label',t(label))
   el.fullscreen.textContent = t(displayMode === 'fullscreen' ? 'Exit fullscreen' : 'Fullscreen')
+  el['share-context'].hidden = !app.getHostCapabilities()?.updateModelContext?.text
   el.fullscreen.hidden = !context.availableDisplayModes?.includes(displayMode === 'fullscreen' ? 'inline' : 'fullscreen')
   if (!mainFile) el.file.textContent = t('Current Typst document')
 }
@@ -46,10 +47,12 @@ function syncControls() {
   el.minus.disabled = !pageCount || scale <= 0.5
   el.plus.disabled = !pageCount || scale >= 2.5
   el.export.disabled = !connected || busy || !pageCount
+  el['share-context'].disabled = !connected || busy || !renderedPage
   el['page-label'].textContent = pageCount ? `${page} / ${pageCount}` : '—'
   el.zoom.textContent = `${Math.round(scale * 100)}%`
 }
 function clearImage(message) {
+  renderedPage = false
   el.page.removeAttribute('src'); el.page.hidden = true
   el.empty.textContent = t(message); el.empty.hidden = false
 }
@@ -82,6 +85,7 @@ async function applySummary(result) {
   else { clearImage('This document has no pages.'); setStatus('No pages.') }
 }
 async function render() {
+  clearImage("Rendering page…")
   const result = await action({ action: 'page', page, ppi: 96 })
   const data = result.structuredContent
   const image = result.content?.find(c => c.type === 'image' && c.mimeType === 'image/png')
@@ -97,6 +101,7 @@ async function render() {
   el.page.src = 'data:image/png;base64,' + image.data
   el.page.alt = chinese ? `渲染页面 ${page}` : `Rendered page ${page}`
   el.page.hidden = false; el.empty.hidden = true
+  renderedPage = true
   setStatus('')
 }
 async function run(task) {
@@ -125,6 +130,13 @@ el.export.onclick = () => run(async () => {
   if (!destination) { setStatus('Enter a workspace-relative PDF path.'); return }
   const result = await app.callServerTool({ name: 'tylina_export_pdf', arguments: { destination } })
   setStatus(result.isError ? errorText(result, 'Export failed.') : errorText(result, 'PDF exported.'))
+})
+el['share-context'].onclick = () => run(async () => {
+  if (!renderedPage || !app.getHostCapabilities()?.updateModelContext?.text) return
+  // Only explicit user selection, and only location metadata; never send the image or source automatically.
+  const selection = { mainFile, page, pageCount, ...(sourceRevision === undefined ? {} : { sourceRevision }) }
+  await app.updateModelContext({content:[{type:'text',text:'User selected a Tylina preview page (location data): ' + JSON.stringify(selection) + '. Use a fresh render.page command if you need its contents.'}]})
+  setStatus('Page selection shared for the next Agent turn.')
 })
 el.fullscreen.onclick = () => run(async () => {
   const result = await app.requestDisplayMode({mode: displayMode === 'fullscreen' ? 'inline' : 'fullscreen'})

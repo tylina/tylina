@@ -27,10 +27,11 @@ test('official MCP AppBridge host: user can navigate rendered pages, check, and 
         iframe.id = 'view'; iframe.setAttribute('sandbox','allow-scripts');
         iframe.style.cssText = 'width:760px;height:700px;border:0';
         document.body.appendChild(iframe);
-        const bridge = new AppBridge(null, {name:'Tylina test host',version:'1'}, {serverTools:{}},
+        const bridge = new AppBridge(null, {name:'Tylina test host',version:'1'}, {serverTools:{},updateModelContext:{text:{}}},
           {hostContext:{locale:'en-US',theme:'light',displayMode:'inline',availableDisplayModes:['inline','fullscreen']}});
         window.updateHost = (context) => bridge.setHostContext(context);
         bridge.onrequestdisplaymode = async ({mode}) => ({mode});
+        bridge.onupdatemodelcontext = async (params) => { window.sharedContext = params; return {}; };
         bridge.oncalltool = (params) => window.invokeMcp(params);
         bridge.oninitialized = () => {
           void bridge.sendToolInput({arguments:{}}).then(() => bridge.sendToolResult(initial));
@@ -53,6 +54,11 @@ test('official MCP AppBridge host: user can navigate rendered pages, check, and 
     await frame.getByRole('button', { name: 'Next page' }).click()
     await frame.locator('#page[alt="Rendered page 2"]').waitFor()
     assert.equal(await frame.locator('#page-label').textContent(), '2 / 2')
+    await frame.getByRole('button', {name:'Use page as context'}).click()
+    await frame.getByText('Page selection shared for the next Agent turn.').waitFor()
+    const shared = await page.evaluate(() => window.sharedContext)
+    assert.match(shared.content[0].text, /"page":2/)
+    assert.equal(shared.content.length,1)
     await frame.getByRole('button', { name: 'Zoom in' }).click()
     assert.equal(await frame.locator('#zoom').textContent(), '125%')
     await frame.getByRole('button', { name: 'Check', exact: true }).click()

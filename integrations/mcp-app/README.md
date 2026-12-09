@@ -2,7 +2,7 @@
 
 Use Tylina's existing document runtime inside a standards-compatible MCP Apps host. This integration is a single self-contained HTML resource built with the official [MCP Apps SDK](https://github.com/modelcontextprotocol/ext-apps), with no nested iframe, external UI assets or separate document engine.
 
-The first release candidate provides a real rendered-page preview, page navigation, zoom, compiler diagnostics, optional fullscreen (host-dependent) and user-initiated PDF export. The original `tylina` command gateway is still available to agents that do not support UI. The preview supports English and Simplified Chinese and adopts the host theme.
+The first release candidate provides a real rendered-page preview, page navigation, zoom, compiler diagnostics, optional fullscreen (host-dependent), explicit page-context sharing with the agent, and user-initiated PDF export. The original `tylina` command gateway is still available to agents that do not support UI. The preview supports English and Simplified Chinese and adopts the host theme.
 
 This is a source-checkout preview, not yet an npm release. It uses the published Tylina SDK and matching native platform packages (currently 0.15.2). The next stable SDK built from the MIT-licensed [source](https://github.com/tylina/tylina) will be used for public packaging.
 
@@ -65,7 +65,7 @@ npm test
 npm pack
 ```
 
-The stdio tests cover explicit connection-file forwarding and run a real stdio session with the native Typst runtime and checks tool/resource discovery, actual page images, diagnostics, PDF export, workspace-relative paths, and no-overwrite behavior. The browser test connects a sandboxed browser View to the official MCP AppBridge and the same real MCP server; it checks interaction, localization, theme and fullscreen.
+The stdio tests cover explicit connection-file forwarding and run a real stdio session with the native Typst runtime and checks tool/resource discovery, actual page images, diagnostics, PDF export, workspace-relative paths, and no-overwrite behavior. The browser test connects a sandboxed browser View to the official MCP AppBridge and the same real MCP server; it checks interaction, localization, theme, fullscreen and explicit model-context sharing.
 
 Verified locally: macOS arm64, Codex CLI 0.164.0 (the tool call, not embedded Desktop UI), official AppBridge browser host. Other desktop hosts and platform CI require evidence before claiming support.
 
