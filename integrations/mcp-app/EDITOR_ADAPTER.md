@@ -82,13 +82,13 @@ CSP and asset/response size budget before calling it supported.
 The first packaging probe is intentionally **test-only**. It mounts
 `createEmbeddedEditor` directly in an opaque reference AppBridge sandbox, with
 the real native compiler and shared visual Document input. It admits exactly
-one fixed, small plain-text fixture and the test's visual insertion; there is
-no selected workspace, arbitrary source, model inference, filesystem access
+one fixed, small plain-text fixture and the test's exact visual/source edits;
+there is no selected workspace, arbitrary source, model inference, filesystem access
 or write/Apply command. The draft save is a versioned in-memory callback.
 Both ordinary MCP stdio and an isolated actual Codex AppServer use
 `resources/read` / tool calls to the separate synthetic server, then route the
-same visual edit through the official browser bridge. The test checks exact
-resource identity, single iframe, updated native render, updated source draft,
+same visual and plain-source edits through the official browser bridge. The
+test checks exact resource identity, single iframe, updated native render, updated source draft,
 no external requests, and rejection of non-fixture source/disk-mode requests.
 
 The ordinary Web assets are not a deployable MCP App: the full distribution is
@@ -97,7 +97,7 @@ exceeded the pinned MCP SDK's default 10 MiB stdio read buffer. The probe
 compresses fixed bundled JS and CSS with gzip/base64, decompresses them in the
 View using `DecompressionStream`, and mounts the module inline. This keeps the
 test HTML below its 9 MiB budget without raising the client buffer. On the
-verified macOS arm64 build, the resource is approximately 8.85 MB (8.44 MiB).
+verified macOS arm64 build, the resource is approximately 8.84 MB (8.43 MiB).
 A blob module import was unsuitable because its non-hierarchical
 `import.meta.url` broke relative URL resolution.
 
@@ -106,9 +106,19 @@ omits the local compiler/help fallback and stubs MathLive: inline dynamic
 imports otherwise eagerly initialize the optional visual-math implementation,
 which tries to post to the invalid origin `null` in an opaque sandbox. A source
 pane trial mounted Monaco but its worker fallback produced a page error.
-Accordingly the successful probe covers **plain-text visual editing only**.
-It does not claim source editing/LSP, math, advanced document tools, worker
-assets, arbitrary workspaces, or any persistence. The real, non-probe editor
+The probe therefore explicitly substitutes a labeled native textarea for the
+Monaco source pane in its dedicated Vite configuration. It uses the *same*
+shared repository's Monaco text model and its public edit operation API, with
+no worker, CSP relaxation or nested iframe. The integration test opens Split
+after a visual edit, verifies the textarea sees the very same source, makes
+one exact source edit and verifies the native visual render and in-memory draft.
+The fallback is a deliberately limited synthetic test component, not a new
+production editor or a claim that Monaco's view works in the host. A small
+pure edit-range unit test runs in ordinary CI; the browser/native regression
+is still opt-in. No LSP, semantic highlighting, source tooling, selection
+synchronization, advanced undo/IME or keyboard accessibility acceptance is
+claimed. Math, advanced document tools, worker assets, arbitrary workspaces,
+and durable persistence remain outside the probe. The real, non-probe editor
 and normal preview server are unchanged. The probe CSP blocks JavaScript
 eval without granting unsafe-eval; optional Zod JIT and protobuf Node module
 capability checks attempt eval and are blocked, while rendering and editing
@@ -133,8 +143,8 @@ MCP stdio path. Playwright Chromium must be installed as for the ordinary tests.
 The fixture uses the published SDK/native package, and the temporary browser
 and Codex configurations do not touch the user's settings. The experimental
 output and server are excluded from `npm pack` and are not registered in the
-normal MCP endpoint. Existing CI remains lightweight (preview integration
-only); an independent Web test job would need the pinned submodules and large
+normal MCP endpoint. Existing CI remains lightweight (preview integration and pure edit-range
+unit test); an independent Web test job would need the pinned submodules and large
 generated native/WASM assets, so the packaged probe remains explicitly opt-in.
 
 Before shipping actual editor UI, establish the feature-specific asset/license

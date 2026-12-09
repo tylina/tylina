@@ -61,12 +61,13 @@ const factory = () => {
       assert.deepEqual(workspace.resources, [])
       assert.equal(workspace.files.length, 1)
       assert.equal(workspace.files[0].path, mainFilePath)
-      // Only the fixed plain-text fixture with the test's exact visual insert
-      // can reach the native engine. No imports, URLs or arbitrary Typst source.
+      // Only the fixed plain-text fixture with the test's exact visual and
+      // source edits can reach the native engine. No imports, URLs or arbitrary Typst source.
       const contents = workspace.files[0].contents
       assert.ok(contents === 'Packaged Tylina document.' ||
         contents.length === 'Packaged Tylina document.'.length + ' Visual'.length &&
-        contents.replace(' Visual', '') === 'Packaged Tylina document.')
+        contents.replace(' Visual', '') === 'Packaged Tylina document.' ||
+        contents === 'Packaged Tylina source draft.')
       assert.ok(Number.isSafeInteger(workspace.sourceRevision) && workspace.sourceRevision >= 0)
       assert.ok(allowedQueries.has(query.kind))
       if (query.filePath !== undefined) assert.equal(query.filePath, mainFilePath)

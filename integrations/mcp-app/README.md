@@ -77,7 +77,7 @@ TYLINA_TEST_CODEX_APP_SERVER=1 npm test
 
 The test creates an isolated HOME/CODEX_HOME, an ephemeral AppServer thread, and a synthetic two-page document, then disposes them. Set `TYLINA_CODEX_PATH` if the Codex executable is not on PATH. The separate AppServer test is opt-in; the normal MCP and reference-bridge tests run regardless.
 
-See [the shared editor adapter plan](EDITOR_ADAPTER.md) for the direct-mount, runtime, versioned persistence and host acceptance gates, including a separate opt-in synthetic visual-editor packaging probe. That larger probe is not registered or shipped by this package. Other graphical desktop hosts require their own evidence before claiming support.
+See [the shared editor adapter plan](EDITOR_ADAPTER.md) for the direct-mount, runtime, versioned persistence and host acceptance gates, including a separate opt-in synthetic visual/plain-source editor packaging probe. That larger probe is not registered or shipped by this package. Other graphical desktop hosts require their own evidence before claiming support.
 
 | Host | Current status |
 | --- | --- |

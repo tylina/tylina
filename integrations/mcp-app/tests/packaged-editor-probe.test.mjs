@@ -89,6 +89,19 @@ for (const mode of ['MCP stdio', 'Codex AppServer']) test(`single-resource share
     })
     const source = await frame.locator('html').evaluate(() => window.savedDraft.files['main.typ'])
     assert.equal(source.replace(' Visual', ''), 'Packaged Tylina document.')
+    await frame.getByRole('button', { name: 'Show plain source' }).click()
+    const plain = frame.getByRole('textbox', { name: 'Draft source (plain text)' })
+    await plain.waitFor()
+    assert.equal(await plain.inputValue(), source)
+    await plain.fill('Packaged Tylina source draft.')
+    await frame.locator('.typst-text').filter({ hasText: 'source draft' }).waitFor()
+    await frame.locator('html').evaluate(async () => {
+      for (let i = 0; i < 100; i++) {
+        if (window.savedDraft?.files?.['main.typ'] === 'Packaged Tylina source draft.') return
+        await new Promise(resolve => setTimeout(resolve, 20))
+      }
+      throw Error('The source edit draft was not updated')
+    })
     assert.ok(calls.includes('compileToIncrementalSvgFrame'))
     assert.ok(calls.includes('documentTargetForHit'))
     assert.deepEqual(errors, [])
