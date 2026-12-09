@@ -16,4 +16,4 @@
 	url = https://github.com/tylina/tinymist-tylina.git
 [submodule "integrations/typ2pptx"]
 	path = integrations/typ2pptx
-	url = https://github.com/tylina/typ2pptx.git
+	url = https://github.com/touying-typ/typ2pptx.git
