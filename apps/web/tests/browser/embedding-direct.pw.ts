@@ -1,0 +1,86 @@
+import { expect, test } from '@playwright/test'
+import { fileURLToPath } from 'node:url'
+
+const fixture = '/tests/browser/fixtures/direct-embedding.html'
+const driver = `/@fs/${fileURLToPath(new URL('./fixtures/direct-embedding.ts', import.meta.url))}`
+
+test('carrier-neutral editor mounts the real document and source in one DOM with shared history', async ({ page }) => {
+  test.skip(process.env.TYLINA_WEB_PRODUCTION === '1', 'Internal source fixture')
+  const errors: string[] = []
+  const workers = new Set<import('@playwright/test').Worker>()
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('worker', worker => { workers.add(worker); worker.on('close', () => workers.delete(worker)) })
+  await page.addInitScript(() => { indexedDB.open = () => { throw new DOMException('Storage denied', 'SecurityError') } })
+  await page.goto(fixture)
+  await page.evaluate(async url => (await import(/* @vite-ignore */ url)).mount(), driver)
+  await expect(page.locator('.typst-doc')).toBeVisible()
+  await expect(page.locator('iframe')).toHaveCount(0)
+  await expect(page.getByTestId('monaco-source-editor')).toHaveCount(0)
+  const source = () => page.evaluate(async url => (await import(/* @vite-ignore */ url)).source(), driver)
+  const savedSource = () => page.evaluate(async url => (await import(/* @vite-ignore */ url)).savedSource(), driver)
+  const text = page.locator('.typst-text').first()
+  await text.scrollIntoViewIfNeeded()
+  const bounds = (await text.boundingBox())!
+  await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+  await page.getByTestId('document-input-bridge').focus()
+  await page.keyboard.insertText(' Visual')
+  await expect.poll(source).toContain('Visual')
+  const visual = await source()
+  await expect.poll(savedSource).toBe(visual)
+
+  await page.evaluate(async url => (await import(/* @vite-ignore */ url)).split(), driver)
+  await page.getByTestId('monaco-source-editor').click({ position: { x: 90, y: 12 } })
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+  await page.keyboard.insertText(' Source')
+  await expect.poll(source).toBe(visual + ' Source')
+  const edit = async (name: string) => {
+    await page.getByRole('navigation', { name: 'Main menu' }).getByRole('button', { name: 'Edit', exact: true }).click()
+    await page.getByRole('menuitem', { name, exact: true }).click()
+  }
+  await edit('Undo')
+  await expect.poll(source).toBe(visual)
+  await edit('Undo')
+  await expect.poll(source).toBe('Direct document.')
+  await edit('Redo')
+  await expect.poll(source).toBe(visual)
+
+  await page.getByRole('button', { name: 'Agent', exact: true }).click()
+  await expect.poll(() => page.evaluate(async url => (await import(/* @vite-ignore */ url)).getAgentOpens(), driver)).toBe(1)
+  await expect(page.locator('.workspaceAgentDock')).toHaveCount(0)
+  await page.evaluate(async url => (await import(/* @vite-ignore */ url)).setRejectSaves(true), driver)
+  await page.getByTestId('monaco-source-editor').click({ position: { x: 90, y: 12 } })
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+  await page.keyboard.insertText(' Unsaved')
+  await expect(page.locator('#web-notice')).toHaveText('Host storage revision conflict')
+  expect(await source()).toBe(visual + ' Unsaved')
+  expect(await page.evaluate(async url => (await import(/* @vite-ignore */ url)).save(), driver)).toBe(false)
+  expect(await source()).toBe(visual + ' Unsaved')
+  await page.evaluate(async url => (await import(/* @vite-ignore */ url)).setRejectSaves(false), driver)
+  expect(await page.evaluate(async url => (await import(/* @vite-ignore */ url)).save(), driver)).toBe(true)
+  await expect.poll(savedSource).toBe(visual + ' Unsaved')
+  await page.evaluate(async url => (await import(/* @vite-ignore */ url)).dispose(), driver)
+  await expect(page.locator('.typst-doc')).toHaveCount(0)
+  await expect.poll(() => workers.size).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test('disposing a direct mount aborts its pending host save and releases the editor', async ({ page }) => {
+  const workers = new Set<import('@playwright/test').Worker>()
+  page.on('worker', worker => { workers.add(worker); worker.on('close', () => workers.delete(worker)) })
+  await page.goto(fixture)
+  await page.evaluate(async url => {
+    const api = await import(/* @vite-ignore */ url)
+    await api.mount()
+    api.setHoldSaves()
+    await api.split()
+  }, driver)
+  await page.getByTestId('monaco-source-editor').click({ position: { x: 90, y: 12 } })
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End')
+  await page.keyboard.insertText(' Pending')
+  const state = () => page.evaluate(async url => (await import(/* @vite-ignore */ url)).saveState(), driver)
+  await expect.poll(state).toEqual({ pendingSave: true, saveAborted: false })
+  await page.evaluate(async url => (await import(/* @vite-ignore */ url)).dispose(), driver)
+  await expect.poll(state).toEqual({ pendingSave: false, saveAborted: true })
+  await expect(page.locator('.typst-doc')).toHaveCount(0)
+  await expect.poll(() => workers.size).toBe(0)
+})
