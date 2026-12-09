@@ -77,6 +77,76 @@ Tests cover resource sizing, non-admitted paths, cancellation, stale sessions,
 LSP reset/ordering, dependency resolution and cleanup. Verify the actual host
 CSP and asset/response size budget before calling it supported.
 
+### Reproducible synthetic packaging probe
+
+The first packaging probe is intentionally **test-only**. It mounts
+`createEmbeddedEditor` directly in an opaque reference AppBridge sandbox, with
+the real native compiler and shared visual Document input. It admits exactly
+one fixed, small plain-text fixture and the test's visual insertion; there is
+no selected workspace, arbitrary source, model inference, filesystem access
+or write/Apply command. The draft save is a versioned in-memory callback.
+Both ordinary MCP stdio and an isolated actual Codex AppServer use
+`resources/read` / tool calls to the separate synthetic server, then route the
+same visual edit through the official browser bridge. The test checks exact
+resource identity, single iframe, updated native render, updated source draft,
+no external requests, and rejection of non-fixture source/disk-mode requests.
+
+The ordinary Web assets are not a deployable MCP App: the full distribution is
+about 500 MiB, and a naive one-file JS/CSS resource was about 22 MB, which
+exceeded the pinned MCP SDK's default 10 MiB stdio read buffer. The probe
+compresses fixed bundled JS and CSS with gzip/base64, decompresses them in the
+View using `DecompressionStream`, and mounts the module inline. This keeps the
+test HTML below its 9 MiB budget without raising the client buffer. On the
+verified macOS arm64 build, the resource is approximately 8.85 MB (8.44 MiB).
+A blob module import was unsuitable because its non-hierarchical
+`import.meta.url` broke relative URL resolution.
+
+The dedicated Vite configuration (`apps/web/vite.mcp-editor-probe.config.ts`)
+omits the local compiler/help fallback and stubs MathLive: inline dynamic
+imports otherwise eagerly initialize the optional visual-math implementation,
+which tries to post to the invalid origin `null` in an opaque sandbox. A source
+pane trial mounted Monaco but its worker fallback produced a page error.
+Accordingly the successful probe covers **plain-text visual editing only**.
+It does not claim source editing/LSP, math, advanced document tools, worker
+assets, arbitrary workspaces, or any persistence. The real, non-probe editor
+and normal preview server are unchanged. The probe CSP blocks JavaScript
+eval without granting unsafe-eval; optional Zod JIT and protobuf Node module
+capability checks attempt eval and are blocked, while rendering and editing
+still succeed. The test permits only those blocked eval events, not any other
+CSP violations. Eliminating these optional dependency probes is a production
+acceptance gate.
+
+Run from a source checkout with the pinned submodules, root pnpm dependencies,
+and the existing Web WASM/generated runtime prerequisites prepared:
+
+```sh
+(cd integrations/mcp-app && npm ci)
+pnpm --filter @tylina/web exec tsc -p tsconfig.mcp-editor-probe.json
+pnpm --filter @tylina/web exec vite build --config vite.mcp-editor-probe.config.ts
+node integrations/mcp-app/experimental/pack-editor-probe.mjs
+cd integrations/mcp-app
+TYLINA_TEST_SHARED_EDITOR_PROBE=1 TYLINA_TEST_CODEX_APP_SERVER=1 npm test
+```
+
+Codex is optional: omit `TYLINA_TEST_CODEX_APP_SERVER` to run only the regular
+MCP stdio path. Playwright Chromium must be installed as for the ordinary tests.
+The fixture uses the published SDK/native package, and the temporary browser
+and Codex configurations do not touch the user's settings. The experimental
+output and server are excluded from `npm pack` and are not registered in the
+normal MCP endpoint. Existing CI remains lightweight (preview integration
+only); an independent Web test job would need the pinned submodules and large
+generated native/WASM assets, so the packaged probe remains explicitly opt-in.
+
+Before shipping actual editor UI, establish the feature-specific asset/license
+manifest and size budget, eliminate optional dependency side effects without
+test stubs, verify strict host CSP support for the compressed inline module,
+local font/render assets and worker lifecycle, implement bounded typed native
+runtime calls and LSP notification delivery, and establish the write authority
+below. The actual Codex graphical Desktop client was not opened in this test;
+the Codex AppServer transport and official reference browser are separate
+pieces of evidence. Other MCP hosts' resource size and CSP support remain
+unknown.
+
 ## 3. Establish a single edit authority before allowing writes
 
 `openTylinaWorkspace` currently exposes selected read/compile/export commands,

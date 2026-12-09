@@ -3,7 +3,7 @@ import { chromium } from 'playwright'
 
 // Same official AppBridge for both direct MCP and Codex AppServer acceptance.
 // The iframe is the host-owned MCP Apps sandbox; there is no iframe inside the View.
-export async function createReferenceHost(html, initial, invokeMcp) {
+export async function createReferenceHost(html, initial, invokeMcp, { secureOrigin = false } = {}) {
   let browser
   try {
     const adapter = await build({ stdin: { contents: `
@@ -29,13 +29,23 @@ export async function createReferenceHost(html, initial, invokeMcp) {
     browser = await chromium.launch({ headless: true })
     const page = await browser.newPage({ viewport: { width: 800, height: 760 } })
     const errors = []
+    const blockedRequests = []
     page.on('pageerror', error => errors.push(String(error)))
     await page.exposeFunction('invokeMcp', invokeMcp)
-    await page.setContent('<!doctype html><html><body></body></html>')
+    if (secureOrigin) {
+      const origin = 'http://127.0.0.1:4198/'
+      await page.route('**/*', route => {
+        if (route.request().url() === origin) return route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><body></body></html>' })
+        // No separate HTTP assets or network services are available to the View.
+        if (route.request().frame().parentFrame()) blockedRequests.push(route.request().url())
+        return route.abort('blockedbyclient')
+      })
+      await page.goto(origin)
+    } else await page.setContent('<!doctype html><html><body></body></html>')
     await page.addScriptTag({ content: adapter.outputFiles[0].text })
     await page.evaluate(async ({ html, initial }) => window.startHost(html, initial), { html, initial })
     const frame = page.frameLocator('#view')
-    return { browser, page, frame, errors }
+    return { browser, page, frame, errors, blockedRequests }
   } catch (error) {
     await browser?.close()
     throw error
