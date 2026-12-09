@@ -28,6 +28,8 @@ test('real stdio workspace: discover standard App, preview, validate and export 
     assert.equal(resource.contents[0].mimeType, 'text/html;profile=mcp-app')
     assert.match(resource.contents[0].text, /Tylina document preview/)
     assert.doesNotMatch(resource.contents[0].text, /TYLINA_APP_SCRIPT/)
+    assert.match(resource.contents[0].text, /Tylina MCP View third-party notices/)
+    assert.match(resource.contents[0].text, /@modelcontextprotocol\/ext-apps@2\.0\.4/)
     const call = (name, args = {}) => client.callTool({ name, arguments: args })
     const summary = await call('tylina_open_document')
     assert.equal(summary.structuredContent.valid, true)
@@ -57,4 +59,20 @@ test('real stdio workspace: discover standard App, preview, validate and export 
     const invalid = await call('tylina_preview_action', { action: 'validate' })
     assert.equal(invalid.structuredContent.valid, false)
   } finally { await client.close(); await rm(workspace, { recursive: true, force: true }) }
+})
+
+test('explicit connection config forwards to an existing Tylina command endpoint', { timeout: 60000 }, async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'tylina-mcp-connection-'))
+  const cli = fileURLToPath(new URL('../src/cli.mjs', import.meta.url))
+  const client = new Client({ name: 'tylina-connected-test', version: '1' })
+  try {
+    await writeFile(join(workspace, 'main.typ'), '= Existing endpoint')
+    const config = join(workspace, 'private-mcp.json')
+    await writeFile(config, JSON.stringify({mcpServers:{tylina:{command:process.execPath,args:[cli,'--workspace',workspace,'--main','main.typ']}}}))
+    await client.connect(new StdioClientTransport({command:process.execPath,args:[cli,'--connection',config],stderr:'inherit'}))
+    const preview = await client.callTool({name:'tylina_open_document',arguments:{}})
+    assert.equal(preview.structuredContent.pageCount,1)
+    const check = await client.callTool({name:'tylina_preview_action',arguments:{action:'validate'}})
+    assert.equal(check.structuredContent.valid,true)
+  } finally { await client.close(); await rm(workspace,{recursive:true,force:true}) }
 })

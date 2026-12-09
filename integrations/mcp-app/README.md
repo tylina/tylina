@@ -55,7 +55,7 @@ Use the editor's **Connect external Agent** control to export its MCP configurat
 node /absolute/path/to/tylina/integrations/mcp-app/src/cli.mjs --connection /private/path/to/mcp.json
 ```
 
-This reuses the editor's current workspace and its authorization boundary. Do not share the connection file. Live-editor UI end-to-end validation is still pending.
+This reuses the editor's current workspace and its authorization boundary. Do not share the connection file. The explicit connection-file forwarding path is covered by an acceptance test. Live-editor UI end-to-end validation with unsaved changes is still pending.
 
 ### Packaging and testing
 
@@ -65,7 +65,7 @@ npm test
 npm pack
 ```
 
-The first test runs a real stdio session with the native Typst runtime and checks tool/resource discovery, actual page images, diagnostics, PDF export, workspace-relative paths, and no-overwrite behavior. The second connects a sandboxed browser View to the official MCP AppBridge and the same real MCP server; it checks interaction, localization, theme and fullscreen.
+The stdio tests cover explicit connection-file forwarding and run a real stdio session with the native Typst runtime and checks tool/resource discovery, actual page images, diagnostics, PDF export, workspace-relative paths, and no-overwrite behavior. The browser test connects a sandboxed browser View to the official MCP AppBridge and the same real MCP server; it checks interaction, localization, theme and fullscreen.
 
 Verified locally: macOS arm64, Codex CLI 0.164.0 (the tool call, not embedded Desktop UI), official AppBridge browser host. Other desktop hosts and platform CI require evidence before claiming support.
 

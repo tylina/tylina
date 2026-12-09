@@ -50,6 +50,7 @@
     "src/server.mjs",
     "dist/view.html",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "dist/THIRD_PARTY_NOTICES.txt"
   ]
 }
