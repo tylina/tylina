@@ -1447,9 +1447,10 @@ archive pass 把 PptxGenJS 按 run 重复生成的 paragraph properties 归一�
 无法证明等价的 clip、filter、marker、paint 或 element
 按原 SVG 绘制顺序保留为具名 residual layer。Web Worker 用 Rust/WASM `resvg` 从每个 residual SVG
 生成旧版 Office 的透明 PNG；Node/DSH 使用 Rust-backed canvas。
-当前只有单一、无自定义 filter region 的 `feDropShadow`，以及具有明确 viewBox、endpoint anchor、
-自动方向和 `context-stroke` 的三角 line marker 可以转成 native effect/arrow；
-普通 blur、未锚定 marker 和其它 filter composition 必须保留 residual，不能近似冒充 glow 或 arrow。
+当前 SVG filter（包括 drop shadow）与 line marker 全部保留 residual SVG/PNG；
+原生 effect/arrow 的 clipping、geometry 与 paint 等语义不能保证等价，不能近似冒充 glow 或 arrow。
+依赖 backdrop 的 blend 必须保留整个 SVG；若 compiler 已将 backdrop 分离为较早 paint layer 或 page background，
+Editable 导出明确报出限制并引导使用 Visual 导出，不能悄悄改变 compositing。
 Frame 中的 URL link 转成受控外链 overlay；Position 或可由 introspector 解析的 Location
 转成以物理页为目标的 PowerPoint slide link。
 包含链接的 line 被提取或其它 text 保留为 residual vector 时，

@@ -1075,8 +1075,9 @@ Complex math 作为 grouped glyph curves；
 portable core 把支持的 SVG geometry/paint 转成 DrawingML；
 编译器把其它内容按 frame paint order 分段，与可编辑对象交错排列，
 段内继续保留原 SVG paint order，并提供不重复原生 shape 的 PNG 兼容 fallback。
-Native filter/marker 只覆盖可证明的 direct drop shadow 与 endpoint-anchored `context-stroke` triangle；
-plain blur、未锚定 marker 和其它 effect composition 保留为 residual SVG/PNG。
+SVG filter（包括 drop shadow）、line marker 均保留为 residual SVG/PNG，
+不以不等价的原生 effect/arrow 替换；依赖 backdrop 的 blend 保留完整 SVG，
+若 backdrop 已被 compiler 分离为前序 paint layer 或 page background，Editable 导出明确报错并引导使用 Visual。
 面板在导出前分别显示可编辑文本、形状、链接与文本／形状 fallback 数量及具体警告，
 不能把未转换内容宣称为可编辑。
 Editable 文本 run 把编译器选择的 font family、bold 与 italic 写入 DrawingML，

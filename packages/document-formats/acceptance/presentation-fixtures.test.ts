@@ -1,7 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 
-import { createEditablePptx } from '@typ2pptx/core'
+import { createEditablePptx, createResvgWasmRasterizer } from '@typ2pptx/core'
 import {
   createWorkspaceState,
   type PresentationExportModel,
@@ -215,8 +216,12 @@ describe.sequential('real compiler to portable editable PPTX acceptance', () => 
       .toBeGreaterThanOrEqual(2)
   }, 120_000)
 
-  test('writes proven SVG effects and arrow ends without claiming plain blur', async () => {
+  test('retains SVG effects and markers faithfully while ordinary shapes remain editable', async () => {
     let rasterizations = 0
+    let rasterizedSvg = ''
+    let rasterizedPng = ''
+    const wasm = await readFile(createRequire(import.meta.url).resolve('@resvg/resvg-wasm/index_bg.wasm'))
+    const rasterize = createResvgWasmRasterizer(wasm)
     const model: PresentationExportModel = {
       pages: [{
         pageIndex: 0,
@@ -240,39 +245,52 @@ describe.sequential('real compiler to portable editable PPTX acceptance', () => 
             <circle cx="160" cy="40" r="20" fill="#fedcba" filter="url(#glow)"/>
             <line x1="40" y1="120" x2="260" y2="120" stroke="#123456"
               stroke-width="2" marker-end="url(#arrow)"/>
+            <rect x="280" y="150" width="20" height="20" fill="#00ff00"/>
           </svg>`
         }],
         elements: [],
         fallbackTextCount: 0,
-        fallbackShapeCount: 3
+        fallbackShapeCount: 4
       }],
       fonts: [],
       editableTextCount: 0,
       editableShapeCount: 0,
       fallbackTextCount: 0,
-      fallbackShapeCount: 3,
+      fallbackShapeCount: 4,
       warnings: []
     }
     const artifact = await createEditablePptx({
-      title: 'Native effects',
+      title: 'Residual effects',
       model,
-      residualSvgRasterizer: async () => {
+      residualSvgRasterizer: async (request) => {
         rasterizations += 1
-        return transparentPng
+        rasterizedSvg = request.svg
+        rasterizedPng = await rasterize(request)
+        return rasterizedPng
       }
     })
-    await writeAcceptancePptx('native-effects', artifact.bytes)
+    await writeAcceptancePptx('residual-effects', artifact.bytes)
     const files = unzipSync(artifact.bytes)
     const xml = slideXml(files, 1)
 
-    expect(artifact.nativeVectorShapeCount).toBe(2)
-    expect(artifact.fallbackShapeCount).toBe(3)
+    expect(artifact.nativeVectorShapeCount).toBe(1)
+    expect(artifact.fallbackShapeCount).toBe(4)
     expect(rasterizations).toBe(1)
-    expect(xml).toContain('<a:outerShdw')
+    expect(xml).toContain('<a:srgbClr val="00FF00"/>')
+    expect(xml).not.toContain('<a:outerShdw')
     expect(xml).not.toContain('<a:glow')
-    expect(xml).toContain('<a:tailEnd type="triangle"')
+    expect(xml).not.toContain('<a:tailEnd type="triangle"')
+    expect(rasterizedSvg).toContain('filter="url(#shadow)"')
+    expect(rasterizedSvg).toContain('filter="url(#glow)"')
+    expect(rasterizedSvg).toContain('marker-end="url(#arrow)"')
+    expect(rasterizedSvg).not.toContain('fill="#00ff00"')
+    const png = Buffer.from(rasterizedPng, 'base64')
+    expect(png.byteLength).toBeGreaterThan(Buffer.from(transparentPng, 'base64').byteLength)
+    expect(png.readUInt32BE(16)).toBe(427)
+    expect(png.readUInt32BE(20)).toBe(240)
     expect(Object.entries(files).some(([name, bytes]) =>
-      name.endsWith('.svg') && strFromU8(bytes).includes('filter="url(#glow)"'))).toBe(true)
+      name.endsWith('.svg') && strFromU8(bytes) === rasterizedSvg)).toBe(true)
+
   })
 })
 

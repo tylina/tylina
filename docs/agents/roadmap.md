@@ -47,8 +47,8 @@ Tylina 要成为“Typst 版本的 Typora”: 用户主要编辑排版后的文�
   editable run 保留 compiler-selected font family、bold 与 italic，并显式写入 East Asian typeface，
   但不伪装支持字体嵌入或绕过编译器的导出末端字体替换；
   compiled frame 的提取对象和 residual SVG segment 也保留交错绘制顺序；
-  direct drop shadow 与严格锚定的 `context-stroke` triangle marker 可以原生化，
-  plain blur、未锚定 marker 和其它 effect composition 保留 residual；
+  SVG filter（包括 drop shadow）与 line marker 保留 residual，以避免原生 effect/arrow 的近似误差；
+  blend-dependent artwork 保留完整 backdrop，跨 compiler paint layer 的 blend 使用 Visual 导出；
   其余内容保留有独立兼容 PNG 的 residual SVG layer，两者均保留 provider-backed speaker notes；
 - Import Content 已在 Worker 中接入 PDF text layer、显式本机扫描页 OCR
   与 DOCX/PPTX/XLSX semantic extraction；
