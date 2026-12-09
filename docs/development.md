@@ -50,6 +50,7 @@ packages/repository/            Git objects, state and remote providers
 packages/embed/                 Embedding protocol and client
 packages/sdk/                   Public SDK and CLI implementation
 integrations/npm-sdk/           Compiled npm distribution assembly
+integrations/mcp-app/           Standards-based MCP Apps preview and export adapter
 integrations/github-pages/      Web artifact packaging
 integrations/dsh-tylina/         Independent DSH submodule
 integrations/tylina-skill/       Independent Skills, authoring and template content

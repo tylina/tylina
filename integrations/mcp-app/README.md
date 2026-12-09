@@ -1,0 +1,90 @@
+# Tylina MCP Apps (experimental)
+
+Use Tylina's existing document runtime inside a standards-compatible MCP Apps host. This integration is a single self-contained HTML resource built with the official [MCP Apps SDK](https://github.com/modelcontextprotocol/ext-apps), with no nested iframe, external UI assets or separate document engine.
+
+The first release candidate provides a real rendered-page preview, page navigation, zoom, compiler diagnostics, optional fullscreen (host-dependent), explicit page-context sharing with the agent, and user-initiated PDF export. The original `tylina` command gateway is still available to agents that do not support UI. The preview supports English and Simplified Chinese and adopts the host theme.
+
+This is a source-checkout preview, not yet an npm release. It uses the published Tylina SDK and matching native platform packages (currently 0.15.2). The next stable SDK built from the MIT-licensed [source](https://github.com/tylina/tylina) will be used for public packaging.
+
+## Install from source
+
+Node.js 22.19+ or 24, macOS/Windows/Linux on x64 or arm64 with a matching native SDK runtime.
+
+```sh
+git clone https://github.com/tylina/tylina.git
+cd tylina/integrations/mcp-app
+npm ci
+npm run build
+```
+
+Use an absolute path to this checkout's `src/cli.mjs` and your document directory. Workspace mode reads the chosen local directory; it does not automatically scan or select another project.
+
+### Codex local MCP
+
+```sh
+codex mcp add tylina -- node /absolute/path/to/tylina/integrations/mcp-app/src/cli.mjs \
+  --workspace /absolute/path/to/document-project --main main.typ
+```
+
+Ask the agent: **Open the current document in Tylina.**
+
+Alternatively, use the common MCP server configuration:
+
+```json
+{
+  "mcpServers": {
+    "tylina": {
+      "command": "node",
+      "args": [
+        "/absolute/path/to/tylina/integrations/mcp-app/src/cli.mjs",
+        "--workspace", "/absolute/path/to/document-project",
+        "--main", "main.typ"
+      ]
+    }
+  }
+}
+```
+
+A client with MCP Apps should mount the resource associated with `tylina_open_document`. Clients without visual support can use the tool's structured page summary and the existing `tylina` gateway.
+
+### Connect the current Tylina Desktop editor
+
+Use the editor's **Connect external Agent** control to export its MCP configuration to a private location. Replace the workspace arguments with:
+
+```sh
+node /absolute/path/to/tylina/integrations/mcp-app/src/cli.mjs --connection /private/path/to/mcp.json
+```
+
+This reuses the editor's current workspace and its authorization boundary. Do not share the connection file. The explicit connection-file forwarding path is covered by an acceptance test. Live-editor UI end-to-end validation with unsaved changes is still pending.
+
+### Packaging and testing
+
+```sh
+npx playwright install chromium
+npm test
+npm pack
+```
+
+The stdio tests cover explicit connection-file forwarding and run a real stdio session with the native Typst runtime and checks tool/resource discovery, actual page images, diagnostics, PDF export, workspace-relative paths, and no-overwrite behavior. The browser test connects a sandboxed browser View to the official MCP AppBridge and the same real MCP server; it checks interaction, localization, theme, fullscreen and explicit model-context sharing.
+
+Verified locally: macOS arm64, Codex CLI 0.164.0 (the tool call, not embedded Desktop UI), official AppBridge browser host. Other desktop hosts and platform CI require evidence before claiming support.
+
+| Host | Current status |
+| --- | --- |
+| Standard MCP clients | Text command gateway and preview summary verified |
+| MCP Apps reference bridge | Interactive preview verified |
+| Codex CLI | Actual preview tool invocation verified; no embedded UI |
+| Codex Desktop | UI resource support exists in the [App Server](https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md#mcp-app-ui); real Desktop UI acceptance pending |
+| ChatGPT, Claude, VS Code/Copilot, Cursor | Target hosts; transport and UI support vary by version and platform |
+
+A cloud-hosted agent cannot access your local filesystem just because it recognizes MCP Apps. Remote HTTPS support requires a separate authenticated transport and isolated per-user workspaces.
+
+## 中文
+
+本实验集成复用 Tylina 已有的 SDK 和原生编译器，通过标准 MCP Apps UI 资源提供真实文档预览、翻页、缩放、诊断和 PDF 导出。支持 UI 的客户端可以打开交互面板；不支持 UI 的客户端仍可使用原有 `tylina` MCP 命令。当前可从源码安装，尚未发布独立 npm 包。
+
+完整 WYSIWYG 编辑、云端 HTTPS MCP、多工作区授权和各客户端的真实交互验证属于后续阶段。DSH、Tinymist 集成保持独立，避免复制编辑器或编译器。
+
+## License
+
+[MIT](LICENSE). Third-party dependencies and assets retain their own licenses.

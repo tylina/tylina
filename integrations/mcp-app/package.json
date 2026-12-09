@@ -1,0 +1,56 @@
+{
+  "name": "tylina-mcp",
+  "version": "0.1.0-alpha.1",
+  "private": true,
+  "description": "Tylina document preview and export for MCP Apps hosts, with the existing MCP command gateway",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "tylina-mcp": "./src/cli.mjs"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.0.0",
+    "@modelcontextprotocol/core": "2.0.0",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
+    "@modelcontextprotocol/server": "2.0.0",
+    "tylina-sdk": "0.15.2",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1",
+    "playwright": "1.63.0"
+  },
+  "optionalDependencies": {
+    "@orangex4/tylina-native-win32-x64": "0.15.2",
+    "tylina-native-darwin-arm64": "0.15.2",
+    "tylina-native-darwin-x64": "0.15.2",
+    "tylina-native-linux-arm64": "0.15.2",
+    "tylina-native-linux-x64": "0.15.2",
+    "tylina-native-win32-arm64": "0.15.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tylina/tylina.git",
+    "directory": "integrations/mcp-app"
+  },
+  "homepage": "https://tylina.github.io/",
+  "bugs": {
+    "url": "https://github.com/tylina/tylina/issues"
+  },
+  "files": [
+    "src/cli.mjs",
+    "src/server.mjs",
+    "dist/view.html",
+    "README.md",
+    "LICENSE",
+    "dist/THIRD_PARTY_NOTICES.txt"
+  ]
+}

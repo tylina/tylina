@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tylina document preview</title>
+<style>
+:root{color-scheme:light dark;font:14px/1.5 system-ui,sans-serif;background:var(--color-background-primary,white);color:var(--color-text-primary,#18222d)}
+*{box-sizing:border-box}body{margin:0;padding:14px}button,input{font:inherit;color:inherit}button{border:1px solid var(--color-border-primary,#bac4d0);background:var(--color-background-secondary,#f5f7f9);border-radius:7px;padding:7px 12px;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}header,.bar,.export{display:flex;align-items:center;flex-wrap:wrap;gap:8px}header{justify-content:space-between;margin-bottom:10px}.brand{font-weight:700;font-size:15px}.muted,#status{color:var(--color-text-secondary,#657487);overflow-wrap:anywhere}.bar{margin-bottom:10px}#page-label{min-width:75px;text-align:center}#stage{display:flex;justify-content:center;align-items:flex-start;overflow:auto;background:var(--color-background-secondary,#e9edf1);min-height:160px;max-height:65vh;padding:14px;border-radius:9px}img{display:block;max-width:none;height:auto;background:white;box-shadow:0 1px 7px #0003}#empty{align-self:center;text-align:center}section{margin-top:12px}.export input{border:1px solid var(--color-border-primary,#bac4d0);border-radius:7px;background:var(--color-background-primary,white);padding:7px 9px;min-width:0;flex:1}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 ui-monospace,monospace;max-height:200px;overflow:auto}#status{margin:8px 0 0;min-height:1.5em}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}[hidden]{display:none!important}:root[data-theme="dark"]{background:var(--color-background-primary,#17202a);color:var(--color-text-primary,#f0f3f6)}[data-theme="dark"] button{background:var(--color-background-secondary,#253343);border-color:var(--color-border-primary,#455567)}[data-theme="dark"] #stage{background:var(--color-background-secondary,#243140)}[data-theme="dark"] .muted,[data-theme="dark"] #status{color:var(--color-text-secondary,#a1afbd)}[data-theme="dark"] .export input{background:var(--color-background-primary,#17202a);border-color:var(--color-border-primary,#455567)}[data-display-mode="fullscreen"] #stage{max-height:calc(100vh - 180px);min-height:260px}
+</style></head>
+<body>
+<header><span class="brand">Tylina</span><span class="muted" id="file">Current Typst document</span></header>
+<div class="bar">
+<button id="prev" disabled aria-label="Previous page">‹</button><span id="page-label">—</span><button id="next" disabled aria-label="Next page">›</button>
+<button id="minus" disabled aria-label="Zoom out">−</button><span id="zoom">100%</span><button id="plus" disabled aria-label="Zoom in">+</button>
+<button id="refresh" disabled>Refresh</button><button id="validate" disabled>Check</button><button id="fullscreen" hidden>Fullscreen</button><button id="share-context" hidden disabled>Use page as context</button>
+</div>
+<div id="stage" aria-label="Document page preview"><div id="empty">Connecting…</div><img id="page" alt="Rendered document page" hidden></div>
+<div id="status" role="status" aria-live="polite"></div>
+<section id="diagnostics" hidden><strong id="diagnostic-heading">Compiler diagnostics</strong><pre id="diagnostic-text"></pre></section>
+<section class="export"><label id="destination-label" for="destination">PDF destination</label><input id="destination" value="exports/tylina-document.pdf" autocomplete="off" spellcheck="false"><button id="export" disabled>Export PDF</button></section>
+<script type="module">/* TYLINA_APP_SCRIPT */</script>
+</body></html>
