@@ -29,6 +29,7 @@ Tylina 是一款以文档为中心的 [Typst](https://typst.app/) 编辑器，�
 | **Web** | [打开 Tylina](https://tylina.github.io/app/) | 浏览器内的 WASM Worker，无需 Tylina 服务器或本地安装 |
 | **桌面版** | [下载 macOS、Windows 或 Linux 版本](https://tylina.github.io/download/) | 电脑上的原生 Typst/Tinymist 进程 |
 | **DeepSeek Harness** | [dsh-tylina](https://github.com/tylina/dsh-tylina) | 浏览器 WASM 或 Harness 主机上的原生进程，与当前会话共享工作区 |
+| **MCP Apps（实验）** | [Tylina MCP App](integrations/mcp-app/) | 在兼容宿主中使用原生编译和交互文档预览 |
 | **编程 Agent** | [Tylina Skill](https://github.com/tylina/tylina-skill) | 使用已连接编辑器的运行时，或通过 CLI/SDK 使用匹配的原生运行时 |
 
 Web 工作区保存在当前浏览器中，可以下载工作区 ZIP 留存副本。

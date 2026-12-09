@@ -29,6 +29,7 @@ Browse the template library, bring your own Typst project, or ask your AI assist
 | **Web** | [Open Tylina](https://tylina.github.io/app/) | WASM Workers in your browser; no Tylina server or local installation |
 | **Desktop** | [Download for macOS, Windows, or Linux](https://tylina.github.io/download/) | Native Typst/Tinymist processes on your computer |
 | **DeepSeek Harness** | [dsh-tylina](https://github.com/tylina/dsh-tylina) | Browser WASM or native processes on the Harness host, sharing the conversation's workspace |
+| **MCP Apps (experimental)** | [Tylina MCP App](integrations/mcp-app/) | Native compilation and interactive previews in compatible Agent hosts |
 | **Coding Agent** | [Tylina Skill](https://github.com/tylina/tylina-skill) | Use the connected editor's runtime, or a matching native runtime through the CLI/SDK |
 
 Web workspaces are stored in this browser. Download a workspace ZIP to keep a portable copy.
