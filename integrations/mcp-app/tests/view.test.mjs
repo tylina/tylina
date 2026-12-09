@@ -4,8 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { build } from 'esbuild'
-import { chromium } from 'playwright'
+import { createReferenceHost } from './reference-host.mjs'
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { VIEW_URI } from '../src/server.mjs'
@@ -20,35 +19,9 @@ test('official MCP AppBridge host: user can navigate rendered pages, check, and 
       args: [fileURLToPath(new URL('../src/cli.mjs', import.meta.url)), '--workspace', workspace, '--main', 'main.typ'], stderr: 'inherit' }))
     const document = await client.readResource({ uri: VIEW_URI })
     const initial = await client.callTool({ name: 'tylina_open_document', arguments: {} })
-    const adapter = await build({ stdin: { contents: `
-      import { AppBridge, PostMessageTransport } from '@modelcontextprotocol/ext-apps/app-bridge';
-      window.startHost = async (html, initial) => {
-        const iframe = document.createElement('iframe');
-        iframe.id = 'view'; iframe.setAttribute('sandbox','allow-scripts');
-        iframe.style.cssText = 'width:760px;height:700px;border:0';
-        document.body.appendChild(iframe);
-        const bridge = new AppBridge(null, {name:'Tylina test host',version:'1'}, {serverTools:{},updateModelContext:{text:{}}},
-          {hostContext:{locale:'en-US',theme:'light',displayMode:'inline',availableDisplayModes:['inline','fullscreen']}});
-        window.updateHost = (context) => bridge.setHostContext(context);
-        bridge.onrequestdisplaymode = async ({mode}) => ({mode});
-        bridge.onupdatemodelcontext = async (params) => { window.sharedContext = params; return {}; };
-        bridge.oncalltool = (params) => window.invokeMcp(params);
-        bridge.oninitialized = () => {
-          void bridge.sendToolInput({arguments:{}}).then(() => bridge.sendToolResult(initial));
-        };
-        await bridge.connect(new PostMessageTransport(iframe.contentWindow,iframe.contentWindow));
-        iframe.srcdoc = html;
-      };
-    `, resolveDir: process.cwd() }, bundle: true, write: false, format:'iife', platform:'browser', minify:true })
-    browser = await chromium.launch({ headless: true })
-    const page = await browser.newPage({ viewport: { width: 800, height: 760 } })
-    const errors = []
-    page.on('pageerror', error => errors.push(String(error)))
-    await page.exposeFunction('invokeMcp', params => client.callTool(params))
-    await page.setContent('<!doctype html><html><body></body></html>')
-    await page.addScriptTag({ content: adapter.outputFiles[0].text })
-    await page.evaluate(async ({ html, initial }) => window.startHost(html, initial), { html: document.contents[0].text, initial })
-    const frame = page.frameLocator('#view')
+    const host = await createReferenceHost(document.contents[0].text, initial, params => client.callTool(params))
+    browser = host.browser
+    const { page, frame, errors } = host
     await frame.locator('#page:not([hidden])').waitFor()
     assert.equal(await frame.locator('#page-label').textContent(), '1 / 2')
     await frame.getByRole('button', { name: 'Next page' }).click()

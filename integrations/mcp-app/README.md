@@ -67,14 +67,25 @@ npm pack
 
 The stdio tests cover explicit connection-file forwarding and run a real stdio session with the native Typst runtime and checks tool/resource discovery, actual page images, diagnostics, PDF export, workspace-relative paths, and no-overwrite behavior. The browser test connects a sandboxed browser View to the official MCP AppBridge and the same real MCP server; it checks interaction, localization, theme, fullscreen and explicit model-context sharing.
 
-Verified locally: macOS arm64, Codex CLI 0.164.0 (the tool call, not embedded Desktop UI), official AppBridge browser host. Other desktop hosts and platform CI require evidence before claiming support.
+Verified locally: macOS arm64, Codex CLI 0.164.0 (the tool call), and the official AppBridge browser host. The optional acceptance path also verifies a real Codex AppServer 0.164.0 process against the same reference browser host: UI resource discovery/read, mounted preview, page navigation, validation and explicit page-context selection through AppServer tool calls. This is not graphical Codex Desktop UI acceptance.
+
+With Codex CLI installed, reproduce this path without changing its installed configuration or using a model account:
+
+```sh
+TYLINA_TEST_CODEX_APP_SERVER=1 npm test
+```
+
+The test creates an isolated HOME/CODEX_HOME, an ephemeral AppServer thread, and a synthetic two-page document, then disposes them. Set `TYLINA_CODEX_PATH` if the Codex executable is not on PATH. The separate AppServer test is opt-in; the normal MCP and reference-bridge tests run regardless.
+
+See [the shared editor adapter plan](EDITOR_ADAPTER.md) for the direct-mount, runtime, versioned persistence and host acceptance gates. Other graphical desktop hosts require their own evidence before claiming support.
 
 | Host | Current status |
 | --- | --- |
 | Standard MCP clients | Text command gateway and preview summary verified |
 | MCP Apps reference bridge | Interactive preview verified |
 | Codex CLI | Actual preview tool invocation verified; no embedded UI |
-| Codex Desktop | UI resource support exists in the [App Server](https://github.com/openai/codex/blob/main/codex-rs/app-server/README.md#mcp-app-ui); real Desktop UI acceptance pending |
+| Codex AppServer | Actual resource discovery/read and in-view tool calls through reference AppBridge verified (0.164.0) |
+| Codex Desktop | Graphical host mounting/interaction acceptance pending |
 | ChatGPT, Claude, VS Code/Copilot, Cursor | Target hosts; transport and UI support vary by version and platform |
 
 A cloud-hosted agent cannot access your local filesystem just because it recognizes MCP Apps. Remote HTTPS support requires a separate authenticated transport and isolated per-user workspaces.
