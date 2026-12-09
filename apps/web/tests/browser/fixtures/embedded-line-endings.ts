@@ -10,7 +10,8 @@ export async function verifyEmbeddedLineEndings(page: Page, editor: FrameLocator
     return embedding.callTool('write', { file_path: 'main.typ', content: contents })
   }, { contents: mixed, binding })
   expect(receipt.isError).not.toBe(true)
-  expect(receipt.structuredContent).toEqual({ path: 'main.typ', applied: true, saved: true })
+  // The same fixture targets older deployed SDKs and new builds with compile-check receipts.
+  expect(receipt.structuredContent).toMatchObject({ path: 'main.typ', applied: true, saved: true })
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('host-source'))).toBe(canonical)
   await expect(editor.getByTestId('tylina-root')).toHaveAttribute('data-compile-status', 'success')
   await editor.getByTestId('monaco-source-editor').click({ position: { x: 180, y: 12 } })

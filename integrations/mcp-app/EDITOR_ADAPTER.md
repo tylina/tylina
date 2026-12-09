@@ -7,25 +7,29 @@ iframe. This is a staged design, not a claim that the remaining steps work.
 
 ## 1. Make the shared embedding controller independent of its carrier
 
-Current code has a clear boundary:
+The carrier-neutral controller is now extracted. The code has a clear boundary:
 
 - `packages/embed/src/index.ts` creates an HTTP(S) iframe and a MessageChannel.
-- `apps/web/src/embed.ts` owns the editor session: it decodes
-  `EmbeddedWorkspace`, creates `createCallbackWorkspaceDatabase` and
-  `createBrowserHost`, uses `mountEditorWindow` and the shared toolbar, and
-  serializes workspace replacement/refresh.
+- `apps/web/src/embed.ts` retains the parent-origin/MessagePort handshake and
+  translates RPC messages into typed editor operations.
+- `apps/web/src/embedded-editor.ts` owns the editor session independently of
+  its carrier: it decodes `EmbeddedWorkspace`, creates
+  `createCallbackWorkspaceDatabase` and `createBrowserHost`, uses
+  `mountEditorWindow` and the shared toolbar, and serializes workspace
+  replacement/refresh.
 - `packages/browser-host/src/remote-runtime.ts` adapts an `EmbeddedRuntime`
   to compiler, semantic edit and LSP contracts.
 - `packages/node-runtime/src/embedding.ts` implements
   `createNativeEmbeddingRuntime`. Its compiler/command channels forcibly
   disable workspace disk reads; the caller supplies the virtual bytes.
 
-Extract the session owner (not its MessageChannel handshake or origin checks)
-from `apps/web/src/embed.ts` into an internal mountable controller. Pass actual
-elements and typed callbacks rather than `window.parent` or a peer. Keep the
-existing iframe wrapper as one carrier and implement the MCP App View as
-another carrier mounting directly in the host-owned App sandbox. Do not change
-the public `createTylinaEditor` / SDK types or the DSH integration initially.
+The internal `createEmbeddedEditor` owner takes actual DOM elements, a
+keyboard target, and typed carrier callbacks instead of `window.parent` or
+a peer. The existing iframe wrapper remains its production carrier. An
+ordinary browser fixture mounts it directly with versioned, in-memory host
+persistence and the real WASM runtime. The MCP App View is the next carrier
+to implement, mounting in the host-owned App sandbox. The public
+`createTylinaEditor` / SDK types and the DSH integration are unchanged.
 
 Use the existing callback workspace database, editor lifecycle, and Undo/Redo
 rather than a new state machine for source editing. Configure
@@ -34,11 +38,13 @@ inferred by the View. Disable the built-in Agent conversation and unexpected
 network-backed features; the MCP host owns the conversation. An Agent button
 must not send a prompt or disclose content automatically.
 
-**Acceptance:** original iframe embedding, DSH adapters and current MCP preview
-continue to pass their existing tests. Mounting the controller in an ordinary
-test DOM renders the shared Document/Source surfaces without an internal
-iframe; visual edit, source edit and Undo act on the same editor history.
-Closing a mount cancels pending work and cleans up every runtime.
+**Acceptance:** the direct-mount browser fixture
+(`apps/web/tests/browser/embedding-direct.pw.ts`) checks the shared
+Document/Source surfaces without an internal iframe, visual and source edits
+with shared Undo/Redo, host-owned Agent navigation, versioned save failure
+retaining local text, retry, pending-save cancellation, and worker cleanup. Preserve the original iframe
+embedding, DSH adapter, and current MCP preview regressions. A direct ordinary
+browser mount is not yet a packaged MCP View or proof of host CSP support.
 
 ## 2. Prove the carrier and runtime separately
 
