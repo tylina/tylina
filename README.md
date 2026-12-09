@@ -4,7 +4,7 @@
 <p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
 <p align="center"><a href="https://tylina.github.io/app/">Open the Web editor</a> · <a href="https://tylina.github.io/download/">Download for desktop</a> · <a href="https://tylina.github.io/demo/">Watch the demo</a></p>
 
-Tylina is a document-first editor for [Typst](https://typst.app/), available in your browser and on your desktop.
+Tylina is an open-source, document-first editor for [Typst](https://typst.app/), available in your browser and on your desktop.
 Write directly on the typeset page, then open the source beside it whenever you need more control.
 
 [![Editing a Typst document in Tylina](https://tylina.github.io/demo.gif)](https://tylina.github.io/demo/)
@@ -41,6 +41,8 @@ The embedding SDK lets other Web platforms host the same editor.
 
 [Development guide](docs/development.md) · [Web development](docs/web-development.md) · [Embedding API](packages/embed/README.md) · [Releases](docs/releasing.md)
 
-Tylina is under active development. [Report a problem](https://github.com/tylina/tylina-issues/issues) with the steps to reproduce it and a sample document when possible.
+Tylina is under active development. [Report a problem](https://github.com/tylina/tylina/issues) with the steps to reproduce it and a sample document when possible.
 
-<sub>Tylina is proprietary software. Public source visibility does not grant an open-source license. Third-party components, templates, and fonts retain their own licenses.</sub>
+## License and contributions
+
+Tylina is released under the [MIT License](LICENSE). Third-party components, templates, fonts, and assets retain their respective licenses and notices. Contributions are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md) and the [development guide](docs/development.md).

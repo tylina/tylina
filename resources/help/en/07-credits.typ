@@ -9,7 +9,7 @@
 
 = Credits
 
-#link("https://tylina.github.io/")[Tylina] is developed by #link("https://github.com/OrangeX4")[OrangeX4]. All rights reserved.
+#link("https://tylina.github.io/")[Tylina] is developed by #link("https://github.com/OrangeX4")[OrangeX4]. Released under the MIT License. #link("https://github.com/tylina/tylina")[Source code].
 
 The following software is used in Tylina. Thank you to its authors and contributors.
 

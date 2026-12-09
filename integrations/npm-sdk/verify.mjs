@@ -15,7 +15,11 @@ for (const name of ['sdk', 'web-assets', ...native, ...(await readdir(root)).fil
   assert.equal(manifest.version, expectedVersion, `Version drift: ${manifest.name}`)
   assert.equal(manifest.publishConfig.tag, expectedVersion.includes('-alpha.') ? 'alpha' : 'latest')
   let count = 0
-  const roots = new Set([...manifest.files, 'package.json', 'README.md'])
+  const roots = new Set([...manifest.files, 'package.json', 'README.md', 'LICENSE'])
+  if (!name.startsWith('font-assets-')) {
+    assert.equal(manifest.license, 'MIT')
+    assert.match(await readFile(join(directory, 'LICENSE'), 'utf8'), /MIT License/)
+  }
   async function inspect(path) {
     for (const entry of await readdir(path, { withFileTypes: true })) {
       const file = join(path, entry.name), local = relative(directory, file)

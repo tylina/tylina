@@ -10,7 +10,7 @@
 
 _Applies to Tylina 0.4.1._
 
-Tylina is proprietary software developed by OrangeX4. This document describes the Desktop application and standalone Web editor. Embedded editors also use the storage and services supplied by their containing application; those applications and external services have their own privacy policies.
+Tylina is open-source software developed by OrangeX4 and contributors. This document describes the Desktop application and standalone Web editor. Embedded editors also use the storage and services supplied by their containing application; those applications and external services have their own privacy policies.
 
 == Documents and application data
 
@@ -65,4 +65,4 @@ Clearing Tylina site data removes browser workspaces, local history, settings an
 
 == Changes and contact
 
-This policy may be updated when Tylina changes. Privacy questions can be submitted through the #link("https://github.com/tylina/tylina-issues")[Tylina feedback page].
+This policy may be updated when Tylina changes. Privacy questions can be submitted through the #link("https://github.com/tylina/tylina/issues")[Tylina feedback page].

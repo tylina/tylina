@@ -46,7 +46,7 @@ export const DOCUMENT_TOOLS_EN = {
   'about.description': 'Write and typeset with Typst',
   'about.version': 'Version {version} · Development Preview',
   'about.typstVersion': 'Typst {version}',
-  'about.copyright': '© 2026 OrangeX4. All rights reserved.',
+  'about.copyright': '© 2026 OrangeX4. MIT License.',
   'update.availableTitle': 'A new Tylina version is available',
   'update.availableDescription': 'Version {version} is ready to download.',
   'update.releaseNotes': 'What\'s new',

@@ -410,7 +410,7 @@ export const zh: Record<TranslationKey, string> = {
   'about.description': '使用 Typst 写作与排版',
   'about.version': '版本 {version} · 开发预览版',
   'about.typstVersion': 'Typst {version}',
-  'about.copyright': '© 2026 OrangeX4。保留所有权利。',
+  'about.copyright': '© 2026 OrangeX4。MIT 许可证。',
   'update.availableTitle': '发现新版 Tylina',
   'update.availableDescription': '版本 {version} 已可下载。',
   'update.releaseNotes': '更新内容',

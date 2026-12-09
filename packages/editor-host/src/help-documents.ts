@@ -77,7 +77,7 @@ export const HELP_DOCUMENTS = [
 
 export const HELP_EXTERNAL_URLS = {
   website: 'https://tylina.github.io/',
-  feedback: 'https://github.com/tylina/tylina-issues',
+  feedback: 'https://github.com/tylina/tylina/issues',
   acpSetup: 'https://tylina.github.io/docs/acp/'
 } as const
 

@@ -41,6 +41,8 @@ Web 与 Electron 共用编辑器，通过独立的宿主适配层处理存储、
 
 [开发指南](docs/development.md) · [Web 开发](docs/web-development.md) · [嵌入 API](packages/embed/README.md) · [版本发布](docs/releasing.md)
 
-Tylina 仍在持续开发中。欢迎[反馈问题](https://github.com/tylina/tylina-issues/issues)，尽可能附上复现步骤和示例文档。
+Tylina 仍在持续开发中。欢迎[反馈问题](https://github.com/tylina/tylina/issues)，尽可能附上复现步骤和示例文档。
 
-<sub>Tylina 是专有软件。源码公开不代表授予开源许可；第三方组件、模板和字体保留各自的许可证。</sub>
+## 许可证与贡献
+
+Tylina 采用 [MIT 许可证](LICENSE) 开源。第三方组件、模板、字体和素材保留各自的许可证及声明。欢迎贡献，详见 [贡献指南](CONTRIBUTING.md) 和[开发指南](docs/development.md)。

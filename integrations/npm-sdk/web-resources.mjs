@@ -7,9 +7,9 @@ export const FONT_ASSET_VERSION = '0.15.0'
 export async function packageWebResources() {
   const root = fileURLToPath(new URL('../../', import.meta.url)), output = join(root, 'release/npm')
   const { version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
-  const metadata = { version, type: 'module', license: 'UNLICENSED',
+  const metadata = { version, type: 'module', license: 'MIT',
     publishConfig: { access: 'public', tag: version.includes('-alpha.') ? 'alpha' : 'latest' },
-    homepage: 'https://tylina.github.io/', bugs: { url: 'https://github.com/tylina/tylina-issues/issues' } }
+    homepage: 'https://tylina.github.io/', bugs: { url: 'https://github.com/tylina/tylina/issues' } }
   const fontMetadata = { ...metadata, version: FONT_ASSET_VERSION,
     publishConfig: { access: 'public', tag: FONT_ASSET_VERSION.includes('-alpha.') ? 'alpha' : 'latest' } }
   for (const name of await readdir(output)) if (name.startsWith('font-assets-')) await rm(join(output, name), { recursive: true, force: true })
@@ -19,6 +19,7 @@ export async function packageWebResources() {
   await cp(join(root, 'integrations/tylina-skill/skills'), join(web, 'skills'), { recursive: true })
   await cp(join(root, 'packages/editor/assets/brand/app.svg'), join(web, 'web/favicon.svg'))
   await cp(join(root, 'vendor/tinymist/LICENSE'), join(web, 'licenses/tinymist.txt'))
+  await cp(join(root, 'LICENSE'), join(web, 'LICENSE'))
   const groups = []; let current = [], bytes = 0
   const notices = (await readdir(join(web, 'web/assets'))).filter((name) => name.includes('-LICENSE-') || name.includes('-NOTICE-'))
   for (const file of (await readdir(join(web, 'web/assets'))).sort()) {

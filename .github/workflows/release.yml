@@ -475,9 +475,9 @@ jobs:
             "- Linux arm64 and x64 (AppImage and DEB)" \
             "Verify downloads with SHA256SUMS.txt." \
             "Website: https://tylina.github.io/" \
-            "Feedback: https://github.com/tylina/tylina-issues/issues/new/choose")"
+            "Feedback: https://github.com/tylina/tylina/issues/new/choose")"
 
-          notes="$notes"$'\n\n'"Tylina is proprietary software. GitHub's automatically attached Source code archives contain only"$'\n'"this public feedback repository, not the Tylina desktop application source code."
+          notes="$notes"$'\n\n'"The Tylina application is open source under MIT. GitHub's automatically attached Source code archives here contain only"$'\n'"this release mirror. Application source: https://github.com/tylina/tylina."
 
           if gh release view "$RELEASE_TAG" --repo "$PUBLIC_REPOSITORY" > /dev/null 2>&1; then
             gh release edit "$RELEASE_TAG" \

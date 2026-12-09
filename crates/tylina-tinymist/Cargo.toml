@@ -2,6 +2,7 @@
 name = "tylina-tinymist"
 version = "0.15.3-alpha.1"
 edition = "2024"
+license = "MIT"
 
 [lib]
 name = "tylina_tinymist"

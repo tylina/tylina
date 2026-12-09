@@ -10,7 +10,7 @@
 
 _适用于 Tylina 0.4.1。_
 
-Tylina 是 OrangeX4 开发的专有软件。本文说明桌面应用与独立 Web 编辑器的数据处理。嵌入式编辑器还使用所在应用提供的存储和服务；这些应用及外部服务适用各自的隐私政策。
+Tylina 是 OrangeX4 与贡献者开发的开源软件。本文说明桌面应用与独立 Web 编辑器的数据处理。嵌入式编辑器还使用所在应用提供的存储和服务；这些应用及外部服务适用各自的隐私政策。
 
 == 文档与应用数据
 
@@ -65,4 +65,4 @@ Tylina 会读取你选择打开或导入的文件与文件夹。桌面版导出�
 
 == 变更与联系
 
-Tylina 发生变化时，本条款可能随之更新。隐私相关问题可以通过 #link("https://github.com/tylina/tylina-issues")[Tylina 反馈页面]提交。
+Tylina 发生变化时，本条款可能随之更新。隐私相关问题可以通过 #link("https://github.com/tylina/tylina/issues")[Tylina 反馈页面]提交。

@@ -9,7 +9,7 @@
 
 = 鸣谢
 
-#link("https://tylina.github.io/")[Tylina] 由 #link("https://github.com/OrangeX4")[OrangeX4] 开发。保留所有权利。
+#link("https://tylina.github.io/")[Tylina] 由 #link("https://github.com/OrangeX4")[OrangeX4] 开发。采用 MIT 许可证开源。#link("https://github.com/tylina/tylina")[源代码]。
 
 Tylina 使用了以下软件。感谢它们的作者与贡献者。
 

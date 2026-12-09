@@ -1,6 +1,6 @@
 # Compiled npm integration boundary
 
-This private build directory publishes only the SDK API and compiled product artifacts:
+This build directory publishes only the SDK API and compiled product artifacts:
 
 - `tylina-sdk`: minified client/Node adapters and bundled public `.d.ts` declarations.
 - `tylina-web-assets`: built Web editor, WASM, templates and authoring Skills.
@@ -41,9 +41,8 @@ directories retain their independent content version and must not be republished
 The build uses an explicit list of public adapter entry points. Declaration bundling includes only
 reachable API types; it does not require consumers to resolve private workspace packages.
 The verifier rejects original TS/Rust, source maps, private metadata, credentials and files outside
-the package allowlists. The original proprietary license is retained; compiled browser JavaScript
-remains inspectable. Fonts, templates and Skill scripts are intentionally distributable resources.
+the package allowlists. MIT license and third-party notices are included. Application source is available in the public repository; compiled browser JavaScript remains inspectable. Fonts, templates and Skill scripts are intentionally distributable resources.
 
 `dsh-tylina` consumes exact npm versions and owns its own lockfile, build, tests and CI. It must never
-clone the private core, use a core deploy key or depend on a parent workspace checkout.
+clone the core at build time, use a core deploy key or depend on a parent workspace checkout.
 Validate packed installs in the actual Harness before publishing the corresponding immutable versions.

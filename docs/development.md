@@ -3,7 +3,8 @@
 Development requires pnpm (the repository pins `pnpm@11.9.0`) and a Rust/Cargo toolchain. The first development or package run prepares the pinned Tinymist LSP and builds the native Tylina sidecar.
 
 ```bash
-git submodule update --init --recursive
+git clone --recurse-submodules https://github.com/tylina/tylina.git
+cd tylina
 pnpm install --frozen-lockfile
 pnpm dev
 ```
@@ -70,7 +71,7 @@ Tylina npm dependencies; it does not clone or compile the core repository. From 
 Submodules are for independently maintained repositories: our Tinymist fork, Skills, DSH and website.
 Shared editor/runtime code stays in the pnpm/Rust workspaces so changes can be verified together.
 The parent pins exact submodule commits; publish child commits before advancing parent pointers.
-The website consumes pinned compiled Web artifacts, not private editor source, and keeps its own lockfile.
+The website consumes pinned compiled Web artifacts, not a source checkout of the editor, and keeps its own lockfile.
 
 The bundled Help menu documents live in `resources/help/`. They are ordinary localized `.typ` workspaces and are packaged beside the native runtime resources.
 

@@ -144,6 +144,6 @@ notarization still require the corresponding Apple or Windows credentials.
 
 Tagged publishing also requires `TYLINA_ISSUES_RELEASE_TOKEN` in the source repository's Actions
 secrets. Use a fine-grained personal access token limited to `tylina/tylina-issues`, with repository
-`Contents: Read and write`; it does not need access to the private source repository. The workflow
+`Contents: Read and write`; it does not need access to the main source repository. The workflow
 checks this secret before starting the native build matrix. Manual rehearsal runs never read it and
 never create or change either Release.
