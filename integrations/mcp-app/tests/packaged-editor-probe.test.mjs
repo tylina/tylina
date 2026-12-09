@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { fileURLToPath } from 'node:url'
+import { mkdtemp, realpath, mkdir, rm, readdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { createHash } from 'node:crypto'
+import { openIsolatedAppServer } from './codex-app-server-host.mjs'
+import { createReferenceHost } from './reference-host.mjs'
+import { Client } from '@modelcontextprotocol/client'
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
+
+const enabled = process.env.TYLINA_TEST_SHARED_EDITOR_PROBE === '1'
+const URI = 'ui://tylina/synthetic-editor-probe.html'
+
+test('the synthetic editor is excluded from the production package allowlist', async () => {
+  const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
+  assert.ok(manifest.files.includes('dist/view.html'))
+  // Fail closed if the explicit files allowlist expands to the entire
+  // generated dist, the experimental source, or test fixtures.
+  assert.ok(manifest.files.every(path =>
+    !/[?*]/.test(path) && !['dist', 'dist/', 'src', 'src/', '.'].includes(path)
+      && !/(?:experimental|tests|editor-probe)/.test(path)))
+})
+
+for (const mode of ['MCP stdio', 'Codex AppServer']) test(`single-resource shared Document draft via ${mode} in an opaque official AppBridge sandbox`, {
+  skip: !enabled || (mode === 'Codex AppServer' && process.env.TYLINA_TEST_CODEX_APP_SERVER !== '1'), timeout: 90000
+}, async () => {
+  let browser, connection, client, root
+  const cli = fileURLToPath(new URL('./fixtures/editor-probe-server.mjs', import.meta.url))
+  try {
+    let resource, invoke
+    if (mode === 'Codex AppServer') {
+      root = await realpath(await mkdtemp(join(tmpdir(), 'tylina-codex-editor-probe-')))
+      const fixture = join(root, 'fixture')
+      await mkdir(fixture)
+      const opened = await openIsolatedAppServer(root, fixture, [cli])
+      connection = opened.connection
+      const threadId = opened.threadId
+      const server = 'tylina'
+      const inventory = await connection.request('mcpServerStatus/list', { threadId, serverName: server, detail: 'full' })
+      const entry = inventory.data.find(item => item.name === server)
+      assert.equal(entry.runtimeStatus, 'connected')
+      assert.equal(entry.tools.tylina_open_synthetic_draft._meta.ui.resourceUri, URI)
+      resource = await connection.request('mcpServer/resource/read', { threadId, server, uri: URI })
+      invoke = ({ name, arguments: args }) => connection.request('mcpServer/tool/call', { threadId, server, tool: name, arguments: args })
+    } else {
+      client = new Client({ name: 'tylina-editor-probe-test-host', version: '1' })
+      await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli], stderr: 'inherit' }))
+      const inventory = await client.listTools()
+      assert.equal(inventory.tools.find(t => t.name === 'tylina_open_synthetic_draft')._meta.ui.resourceUri, URI)
+      resource = await client.readResource({ uri: URI })
+      invoke = params => client.callTool(params)
+    }
+    assert.equal(resource.contents[0].mimeType, 'text/html;profile=mcp-app')
+    const html = resource.contents[0].text
+    assert.ok(Buffer.byteLength(html) < 9 * 1024 * 1024)
+    const digest = bytes => createHash('sha256').update(bytes).digest('hex')
+    assert.equal(digest(html), digest(await readFile(new URL('../dist/editor-probe.html', import.meta.url))))
+    const initial = await invoke({ name: 'tylina_open_synthetic_draft', arguments: {} })
+    const calls = []
+    let firstRequest
+    const host = await createReferenceHost(html, initial, async params => {
+      firstRequest ??= structuredClone(params)
+      calls.push(params.arguments.payload.payload.query.kind)
+      return invoke(params)
+    }, { secureOrigin: true })
+    browser = host.browser
+    const { page, frame, errors, blockedRequests } = host
+    await frame.locator('html[data-ready="true"]').waitFor()
+    await frame.locator('.typst-doc').waitFor()
+    assert.equal(await frame.locator('iframe').count(), 0)
+    assert.match(await frame.locator('.typst-text').first().textContent(), /Packaged Tylina document/)
+    assert.equal(await frame.locator('html').evaluate(() => location.origin), 'null')
+    const text = frame.locator('.typst-text').first()
+    await text.scrollIntoViewIfNeeded()
+    const bounds = await text.boundingBox()
+    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+    await frame.getByTestId('document-input-bridge').focus()
+    await page.keyboard.insertText(' Visual')
+    // The rendered document and source snapshot come from the actual shared editor.
+    await frame.locator('.typst-text').filter({ hasText: 'Visual' }).waitFor()
+    await frame.locator('html').evaluate(async () => {
+      for (let i = 0; i < 100; i++) {
+        if (window.savedDraft?.files?.['main.typ']?.includes(' Visual')) return
+        await new Promise(resolve => setTimeout(resolve, 20))
+      }
+      throw Error('The in-memory draft was not updated')
+    })
+    const source = await frame.locator('html').evaluate(() => window.savedDraft.files['main.typ'])
+    assert.equal(source.replace(' Visual', ''), 'Packaged Tylina document.')
+    assert.ok(calls.includes('compileToIncrementalSvgFrame'))
+    assert.ok(calls.includes('documentTargetForHit'))
+    assert.deepEqual(errors, [])
+    assert.deepEqual(blockedRequests, [])
+    // Optional dependency capability probes attempt eval, which CSP blocks.
+    // Do not grant unsafe-eval; other blocked operations are regressions.
+    const violations = await frame.locator('html').evaluate(() => window.probeCspViolations)
+    assert.ok(violations.every(v => v.directive === 'script-src' && v.blocked === 'eval'),
+      JSON.stringify(violations))
+    // This fixture is not a general compiler or a file-edit tool.
+    const unsupported = structuredClone(firstRequest)
+    unsupported.arguments.payload.payload.workspace.files[0].contents = 'Different synthetic fixture.'
+    assert.equal((await invoke(unsupported)).isError, true)
+    const disk = structuredClone(firstRequest)
+    disk.arguments.payload.payload.workspace.allowWorkspaceDisk = true
+    assert.equal((await invoke(disk)).isError, true)
+    if (root) assert.deepEqual(await readdir(join(root, 'fixture')), [])
+  } finally {
+    await browser?.close()
+    await connection?.close()
+    await client?.close()
+    if (root) await rm(root, { recursive: true, force: true })
+  }
+})

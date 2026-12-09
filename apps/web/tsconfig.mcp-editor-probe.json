@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src", "vite.mcp-editor-probe.config.ts", "../../integrations/mcp-app/experimental/editor-probe.ts"]
+}
