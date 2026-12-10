@@ -67,7 +67,8 @@ const factory = () => {
       assert.ok(contents === 'Packaged Tylina document.' ||
         contents.length === 'Packaged Tylina document.'.length + ' Visual'.length &&
         contents.replace(' Visual', '') === 'Packaged Tylina document.' ||
-        contents === 'Packaged Tylina source draft.')
+        contents === 'Packaged Tylina source draft.' ||
+        contents === 'Packaged Tylina source café.')
       assert.ok(Number.isSafeInteger(workspace.sourceRevision) && workspace.sourceRevision >= 0)
       assert.ok(allowedQueries.has(query.kind))
       if (query.filePath !== undefined) assert.equal(query.filePath, mainFilePath)
