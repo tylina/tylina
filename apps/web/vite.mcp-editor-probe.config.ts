@@ -16,6 +16,9 @@ export default defineConfig({
     resolveId(source, importer) {
       if (source === '@tylina/wasm-runtime') return '\0mcp-no-local-runtime'
       if (source === 'virtual:tylina-help') return '\0mcp-no-help'
+      // Use the native plain-source control only in this synthetic probe.
+      if (source === './monaco/ui' && importer?.endsWith('/source-editor/pane-ui.tsx'))
+        return fileURLToPath(new URL('./experimental/plain-source-editor.tsx', import.meta.url))
       if (source === 'mathlive') return '\0mcp-no-mathlive'
       if (source.endsWith('?worker')) return this.resolve(source + '&inline', importer, {skipSelf:true})
     },

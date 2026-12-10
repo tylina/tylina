@@ -42,6 +42,7 @@ const editor = createEmbeddedEditor({
 void app.connect().then(async () => {
   await editor.initialize({ runtime: 'remote', toolbar: false, locale: 'en', theme: 'light', agent: 'host',
     workspaceRevision: revision, workspace: draft })
+  document.getElementById('probe-split')!.addEventListener('click', () => { void editor.setMode('split') })
   document.documentElement.dataset.ready = 'true'
 }).catch(error => {
   const notice = document.getElementById('web-notice')!
