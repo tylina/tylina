@@ -1,6 +1,7 @@
 import { McpServer, fromJsonSchema } from '@modelcontextprotocol/server'
 import { registerAppTool, registerAppResource, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { z } from 'zod'
+import packageMetadata from '../package.json' with { type: 'json' }
 
 export const VIEW_URI = 'ui://tylina/document-preview-v1.html'
 const readOnly = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
@@ -24,7 +25,7 @@ export function createServerFactory(commands, html, endpoint, lifetime) {
   }
   const inputSchema = fromJsonSchema(endpoint.tool.inputSchema)
   return () => {
-    const server = new McpServer({ name: 'tylina-mcp', version: '0.1.0-alpha.1' }, {
+    const server = new McpServer({ name: 'tylina-mcp', version: packageMetadata.version }, {
       instructions: (endpoint.instructions ?? '') + '\nFor hosts with MCP Apps, call tylina_open_document to display the current document. The existing tylina command gateway remains available.'
     })
     server.registerTool('tylina', {

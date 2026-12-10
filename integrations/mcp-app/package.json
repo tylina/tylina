@@ -14,7 +14,10 @@
   "scripts": {
     "build": "node build.mjs",
     "test": "npm run build && node --test tests/*.test.mjs",
-    "prepack": "npm run build"
+    "test:packed-install": "node tests/packed-install.mjs",
+    "prepack": "npm run build",
+    "verify:release": "node verify-release-deps.mjs",
+    "prepublishOnly": "npm run verify:release"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.0.0",

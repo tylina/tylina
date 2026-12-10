@@ -7,14 +7,26 @@ import { serveStdio, StdioServerTransport } from '@modelcontextprotocol/server/s
 import { openTylinaWorkspace } from 'tylina-sdk/local'
 import { connectTylinaFromConfigFile } from 'tylina-sdk/commands'
 import { createServerFactory } from './server.mjs'
+import packageMetadata from '../package.json' with { type: 'json' }
 
-const help = 'Usage: tylina-mcp --workspace /path/to/project --main main.typ\n       tylina-mcp --connection /path/to/mcp.json\n'
+const help = 'Usage: tylina-mcp --workspace /path/to/project --main main.typ\n       tylina-mcp --connection /path/to/mcp.json\n       tylina-mcp --version\n'
 const lifetime = new AbortController()
 const stop = () => lifetime.abort(new Error('Connection closed'))
+class RuntimeUnavailableError extends Error {}
 function installedRuntime() {
   const name = process.platform === 'win32' && process.arch === 'x64'
     ? '@orangex4/tylina-native-win32-x64' : `tylina-native-${process.platform}-${process.arch}`
-  const root = dirname(createRequire(import.meta.url).resolve(`${name}/package.json`))
+  const require = createRequire(import.meta.url)
+  const expected = packageMetadata.dependencies['tylina-sdk']
+  let root
+  try {
+    const sdk = require('tylina-sdk/package.json')
+    const native = require(`${name}/package.json`)
+    if (sdk.version !== expected || native.version !== sdk.version) throw new Error('version mismatch')
+    root = dirname(require.resolve(`${name}/package.json`))
+  } catch {
+    throw new RuntimeUnavailableError(`The matching native runtime (${name}@${expected}) is unavailable. Install optional dependencies for your supported platform.`)
+  }
   const ext = process.platform === 'win32' ? '.exe' : ''
   return { sidecar: { command: join(root, 'runtime', `tylina-tinymist${ext}`), args: ['--serve'] },
     lsp: { command: join(root, 'runtime', `tinymist${ext}`), args: ['lsp'] } }
@@ -22,9 +34,10 @@ function installedRuntime() {
 
 async function main() {
   const { values } = parseArgs({ options: {
-    help: { type: 'boolean', short: 'h' }, workspace: { type: 'string' },
+    help: { type: 'boolean', short: 'h' }, version: { type: 'boolean' }, workspace: { type: 'string' },
     main: { type: 'string' }, connection: { type: 'string' }
   } })
+  if (values.version) { process.stdout.write(packageMetadata.version + '\n'); return }
   if (values.help) { process.stdout.write(help); return }
   if (Boolean(values.workspace) === Boolean(values.connection) || (values.main && !values.workspace)) {
     process.stderr.write(help); process.exitCode = 2; return
@@ -54,4 +67,8 @@ async function main() {
     await commands?.close()
   }
 }
-main().catch(() => { process.exitCode = 1; process.stderr.write('Tylina MCP App failed. Check the build, installed runtime, and workspace or connection configuration.\n') })
+main().catch(error => {
+  process.exitCode = 1
+  process.stderr.write(error instanceof RuntimeUnavailableError ? error.message + '\n'
+    : 'Tylina MCP App failed. Check the build, installed runtime, and workspace or connection configuration.\n')
+})
