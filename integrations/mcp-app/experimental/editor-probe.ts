@@ -2,11 +2,23 @@ import { App } from '@modelcontextprotocol/ext-apps'
 import { createEmbeddedEditor } from '../../../apps/web/src/embedded-editor'
 import type { EmbeddedRuntime, EmbeddedWorkspace } from '../../../packages/embed/src/types'
 import '../../../apps/web/src/web.css'
+import { initialNote, proposeNote } from './research-note.mjs'
 
 // A fixed synthetic fixture, not an admitted real workspace. This module is
 // built only by the opt-in experimental test, never by the normal MCP package.
 const app = new App({ name: 'Tylina visual draft probe', version: '0.1.0' })
-const draft = { name: 'Synthetic draft', mainFile: 'main.typ', files: { 'main.typ': 'Packaged Tylina document.' } }
+const draft: EmbeddedWorkspace = { name: 'Synthetic draft', mainFile: 'main.typ', files: { 'main.typ': 'Packaged Tylina document.' } }
+const initial = new Promise<{ fixture: string; source?: string }>((resolve, reject) => {
+  const timer = setTimeout(() => reject(Error('Synthetic host did not supply a fixture')), 15000)
+  app.ontoolresult = result => {
+    clearTimeout(timer)
+    const data = result.structuredContent as Record<string, unknown> | undefined
+    if (result.isError) { reject(Error('Synthetic host fixture failed')); return }
+    if (data?.fixture === 'synthetic') resolve({ fixture: 'synthetic' })
+    else if (data?.fixture === 'research-note' && data.source === initialNote) resolve({ fixture: 'research-note', source: data.source })
+    else reject(Error('Unsupported synthetic host fixture'))
+  }
+})
 let revision = 'draft-0'
 let counter = 0
 const runtime: EmbeddedRuntime = {
@@ -39,10 +51,64 @@ const editor = createEmbeddedEditor({
     createRuntime: () => runtime
   }
 })
-void app.connect().then(async () => {
+function mountRevisionControls() {
+  const section = document.getElementById('probe-note-revision')!
+  const preview = document.getElementById('probe-note-preview') as HTMLButtonElement
+  const apply = document.getElementById('probe-note-apply') as HTMLButtonElement
+  const status = document.getElementById('probe-note-status')!
+  const rendered = document.getElementById('probe-note-proposal')!
+  let pending: { source: string; expectedRevision: string; base: string } | undefined
+  const clear = () => { pending = undefined; apply.disabled = true; rendered.hidden = true }
+  const run = async (action: () => Promise<void>) => {
+    preview.disabled = true
+    apply.disabled = true
+    try { await action() }
+    catch (error) { clear(); status.textContent = error instanceof Error ? error.message : 'Revision failed' }
+    finally { preview.disabled = false; apply.disabled = !pending }
+  }
+  preview.onclick = () => { void run(async () => {
+    clear()
+    if (!await editor.flush()) throw Error('Wait for the current draft to save')
+    const base = editor.snapshot().files['main.typ']
+    const expectedRevision = revision
+    const result = await app.callServerTool({
+      name: 'tylina_test_note_revision', arguments: { source: base, expectedRevision }
+    })
+    const data = result.structuredContent as Record<string, unknown> | undefined
+    if (result.isError || data?.expectedRevision !== expectedRevision ||
+      typeof data?.source !== 'string' || data.source !== proposeNote(base)) throw Error('Unsupported simulated proposal')
+    pending = { source: data.source, expectedRevision, base }
+    rendered.textContent = data.source
+    rendered.hidden = false
+    status.textContent = 'Simulated revision ready. No changes applied.'
+  }) }
+  apply.onclick = () => { void run(async () => {
+    if (!pending) return
+    const root = document.getElementById('root')!
+    root.inert = true
+    try {
+      if (!await editor.flush()) throw Error('Wait for the current draft to save')
+      const snapshot = editor.snapshot()
+      if (pending.expectedRevision !== revision || snapshot.files['main.typ'] !== pending.base)
+        throw Error('Draft changed. Preview a new revision.')
+      const next = { ...snapshot, files: { ...snapshot.files, 'main.typ': pending.source } }
+      const nextRevision = `draft-${++counter}`
+      await editor.refreshWorkspace(next, { expectedRevision: revision, revision: nextRevision })
+      revision = nextRevision
+      Object.assign(window, { savedDraft: next })
+      clear()
+      status.textContent = 'Revision applied to in-memory draft only.'
+    } finally { root.inert = false }
+  }) }
+  section.hidden = false
+}
+
+void Promise.all([app.connect(), initial]).then(async ([, fixture]) => {
+  if (fixture.source !== undefined) { draft.name = 'Synthetic research note'; draft.files['main.typ'] = fixture.source }
   await editor.initialize({ runtime: 'remote', toolbar: false, locale: 'en', theme: 'light', agent: 'host',
     workspaceRevision: revision, workspace: draft })
   document.getElementById('probe-split')!.addEventListener('click', () => { void editor.setMode('split') })
+  if (fixture.fixture === 'research-note') mountRevisionControls()
   document.documentElement.dataset.ready = 'true'
 }).catch(error => {
   const notice = document.getElementById('web-notice')!

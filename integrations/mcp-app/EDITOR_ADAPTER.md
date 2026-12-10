@@ -82,7 +82,7 @@ CSP and asset/response size budget before calling it supported.
 The first packaging probe is intentionally **test-only**. It mounts
 `createEmbeddedEditor` directly in an opaque reference AppBridge sandbox, with
 the real native compiler and shared visual Document input. It admits exactly
-one fixed, small plain-text fixture and the test's exact visual/source edits;
+two fixed synthetic fixtures and their exact permitted source edits;
 there is no selected workspace, arbitrary source, model inference, filesystem access
 or write/Apply command. The draft save is a versioned in-memory callback.
 Both ordinary MCP stdio and an isolated actual Codex AppServer use
@@ -97,7 +97,7 @@ exceeded the pinned MCP SDK's default 10 MiB stdio read buffer. The probe
 compresses fixed bundled JS and CSS with gzip/base64, decompresses them in the
 View using `DecompressionStream`, and mounts the module inline. This keeps the
 test HTML below its 9 MiB budget without raising the client buffer. On the
-verified macOS arm64 build, the resource is approximately 8.84 MB (8.43 MiB).
+verified macOS arm64 build, the resource is approximately 8.85 MB (8.44 MiB).
 A blob module import was unsuitable because its non-hierarchical
 `import.meta.url` broke relative URL resolution.
 
@@ -133,6 +133,24 @@ capability checks attempt eval and are blocked, while rendering and editing
 still succeed. The test permits only those blocked eval events, not any other
 CSP violations. Eliminating these optional dependency probes is a production
 acceptance gate.
+
+The second, user-centered acceptance fixture is a synthetic research note. The
+test host supplies its exact initial Typst source as the tool argument and
+the result delivers it through the official AppBridge. The note contains
+a constant-velocity formula and a clearly synthetic `example.org` citation;
+there is no web retrieval or model inference. A user edits an observation
+manually, requests a deterministic simulated revision and sees its full
+source before applying. The stale-proposal case makes a second manual change
+before Apply: the opaque draft revision and exact source must still match,
+otherwise the proposal is rejected. A fresh proposal preserves the latest
+manual observation, formula and citation, and its explicit Apply uses the
+shared versioned refresh API to update only the in-memory draft. Tests verify
+the updated source and native SVG rendering, both via regular MCP stdio and
+actual isolated Codex AppServer transport. All fixture variants are
+allowlisted; the additional tool is registered only by the test server.
+This is simulated host behavior, not live agent retrieval or a production
+write endpoint. Real hosts must own retrieval and proposal generation;
+Tylina should not independently fetch cited pages.
 
 Run from a source checkout with the pinned submodules, root pnpm dependencies,
 and the existing Web WASM/generated runtime prerequisites prepared:
