@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, readdir, writeFile, lstat, realpath } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { applyNativeNoticeEvidence } from './native-notice-evidence.mjs'
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const within = (root, path) => {
@@ -81,15 +82,15 @@ async function crateNotices(pkg, source) {
     found.set(path, kind)
   }
   // Include nested notice files from the crate itself; do not traverse symlinks.
-  async function scan(directory, deep, noticeDirectory = false) {
+  async function scan(directory, deep, noticeDirectory = false, ancestor = false) {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const file = join(directory, entry.name)
-      if (entry.isFile() && (noticeDirectory || noticeFile(entry.name))) add(file, deep ? 'notice' : 'ancestor-notice')
+      if (entry.isFile() && (noticeDirectory || noticeFile(entry.name))) add(file, ancestor ? 'ancestor-notice' : directory === crate || noticeDirectory ? 'notice' : 'nested-notice')
       else if (deep && entry.isDirectory() && !['.git', 'target', 'node_modules'].includes(entry.name))
-        await scan(file, true, noticeDirectory || noticeName(entry.name))
+        await scan(file, true, noticeDirectory || (directory === crate && noticeName(entry.name)), ancestor)
       else if (!deep && entry.isDirectory() && noticeName(entry.name)) {
         // Ancestor notices may live in a LICENSES directory.
-        await scan(file, true, true)
+        await scan(file, true, true, true)
       }
     }
   }
@@ -97,7 +98,7 @@ async function crateNotices(pkg, source) {
   // Workspace and git crates may inherit the repository license. Keep actual
   // ancestor notices and their source-relative paths; no generic substitution.
   for (let parent = dirname(crate); within(source.root, parent); parent = dirname(parent)) {
-    await scan(parent, false)
+    await scan(parent, false, false, true)
     if (parent === source.root) break
   }
   if (pkg.license_file) {
@@ -123,10 +124,11 @@ async function crateNotices(pkg, source) {
 export function nativeReviewReasons(pkg) {
   const reasons = []
   if (!pkg.license) reasons.push('Cargo license metadata absent; review source terms')
-  if (!pkg.notices.some(notice => notice.kind !== 'readme-evidence')) reasons.push('No standalone source notice found; review upstream notice')
+  if (!pkg.notices.some(notice => ['notice', 'declared-license', 'ancestor-notice', 'upstream-notice'].includes(notice.kind))) reasons.push('No standalone source notice found; review upstream notice')
   if (pkg.notices.some(notice => notice.kind === 'ancestor-notice') &&
-      !pkg.notices.some(notice => notice.kind === 'notice' || notice.kind === 'declared-license'))
+      !pkg.inheritedEvidence && !pkg.notices.some(notice => ['notice', 'declared-license', 'upstream-notice'].includes(notice.kind)))
     reasons.push('Only inherited notices found; confirm crate-specific terms')
+  if (pkg.upstreamAudit?.review) reasons.push('Upstream review: ' + pkg.upstreamAudit.review)
   if (/\b(?:MPL|LGPL|AGPL|GPL|EUPL)[-\d]/i.test(pkg.license ?? ''))
     reasons.push('Review applicable source and combined-work distribution obligations')
   return reasons
@@ -181,6 +183,7 @@ export async function buildNativeNoticeInventory(repoRoot, destination) {
           ...(pkg.repository ? { repository: pkg.repository } : {}),
           executables: [], notices
         }
+        await applyNativeNoticeEvidence(pkg, source, item, destination)
         item.reviewReasons = nativeReviewReasons(item)
         packages.set(key, item)
       } else if ((entry.checksum ?? null) !== (item.crateChecksum ?? null)) {

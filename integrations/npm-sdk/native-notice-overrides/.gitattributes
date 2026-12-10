@@ -1,0 +1,2 @@
+# Exact upstream notice bytes: keep EOL and original whitespace.
+notices/* -text -whitespace

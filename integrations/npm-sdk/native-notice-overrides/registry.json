@@ -1,0 +1,914 @@
+[
+  {
+    "name": "alloc-stdlib",
+    "version": "0.2.4",
+    "license": "BSD-3-Clause",
+    "crateChecksum": "0e76a019e91224d279006ff972f1e984179a6e9feb050adba6ce8274aef23195",
+    "repository": "https://github.com/dropbox/rust-alloc-no-stdlib",
+    "revision": "ae42d22078b98549e987d2f03d12df7b984fde47",
+    "pathInVcs": "alloc-stdlib",
+    "manifestBlob": "b4d83ae7b6473ea017a91800f995d5b095463cd0",
+    "normalizedManifestBlob": "b4d83ae7b6473ea017a91800f995d5b095463cd0",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/dropbox/rust-alloc-no-stdlib",
+    "manifestPath": "alloc-stdlib/Cargo.toml",
+    "upstreamManifestBlob": "b4d83ae7b6473ea017a91800f995d5b095463cd0",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "cd496ba72eb37e83a44958358d1f89a8a28cbc15",
+        "sha256": "c0c56f26d9c051cac4d200c34c84e7ae9aaa853e01a982a1df08b09931e518ae"
+      }
+    ]
+  },
+  {
+    "name": "codespan-reporting",
+    "version": "0.11.1",
+    "license": "Apache-2.0",
+    "crateChecksum": "3538270d33cc669650c4b093848450d380def10c331d38c768e34cac80576e6e",
+    "repository": "https://github.com/brendanzab/codespan",
+    "revision": "fd389a13f5bb6d625b71e2e4694b26e127f393f9",
+    "pathInVcs": null,
+    "manifestBlob": "50ad3d8d5315db2c1bf2ac7ee3057e5417723691",
+    "normalizedManifestBlob": "50ad3d8d5315db2c1bf2ac7ee3057e5417723691",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/brendanzab/codespan",
+    "manifestPath": "codespan-reporting/Cargo.toml",
+    "upstreamManifestBlob": "50ad3d8d5315db2c1bf2ac7ee3057e5417723691",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+      }
+    ]
+  },
+  {
+    "name": "comemo-macros",
+    "version": "0.5.1",
+    "license": "MIT OR Apache-2.0",
+    "crateChecksum": "a3c400139ba1389ef9e20ad2d87cda68b437a66483aa0da616bdf2cea7413853",
+    "repository": "https://github.com/typst/comemo",
+    "revision": "0eaf0707f37032ad936d6d63bb60755fdd1d2cda",
+    "pathInVcs": "macros",
+    "manifestBlob": "49a3916f60a3328ffdb1d35ce08c81d743dcdc78",
+    "normalizedManifestBlob": "49a3916f60a3328ffdb1d35ce08c81d743dcdc78",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/typst/comemo",
+    "manifestPath": "macros/Cargo.toml",
+    "upstreamManifestBlob": "49a3916f60a3328ffdb1d35ce08c81d743dcdc78",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE-APACHE",
+        "blob": "1b5ec8b78e237b5c3b3d812a7c0a6589d0f7161d",
+        "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+      },
+      {
+        "path": "LICENSE-MIT",
+        "blob": "9cf106272ac3b56b0c4c80218e8fc10a664ca5f4",
+        "sha256": "508a77d2e7b51d98adeed32648ad124b7b30241a8e70b2e72c99f92d8e5874d1"
+      }
+    ]
+  },
+  {
+    "name": "convert_case",
+    "version": "0.4.0",
+    "license": "MIT",
+    "crateChecksum": "6245d59a3e82a7fc217c5828a6692dbc6dfb63a0c8c90495621f7b9d79704a0e",
+    "repository": "https://github.com/rutrum/convert-case",
+    "revision": "300d9eef9e8c970e15f324afbc3df8b6a4ebbf71",
+    "pathInVcs": null,
+    "manifestBlob": "b33270638eaaf309ae4947fb4fa1f87c960823c9",
+    "normalizedManifestBlob": "b33270638eaaf309ae4947fb4fa1f87c960823c9",
+    "status": "unresolved",
+    "review": "no upstream root or crate notice file at pinned commit"
+  },
+  {
+    "name": "dapts",
+    "version": "0.0.6",
+    "license": "MIT",
+    "crateChecksum": "6335ace9c51e8a262e9c45e574a6b16b6ee9c20108760902cc26abd405dbdf93",
+    "repository": "https://github.com/Myriad-Dreamin/dapts",
+    "revision": "60251a7ba899074fd9714ca162378894d79fc4a3",
+    "pathInVcs": "dapts",
+    "manifestBlob": "7c14abfe36ab44656747eb9baf783cad8e91996b",
+    "normalizedManifestBlob": "7c14abfe36ab44656747eb9baf783cad8e91996b",
+    "status": "ambiguous",
+    "upstreamRepository": "https://github.com/Myriad-Dreamin/dapts",
+    "manifestPath": "dapts/Cargo.toml",
+    "upstreamManifestBlob": "7c14abfe36ab44656747eb9baf783cad8e91996b",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "cd829861c3af800f33db6d95922ca07620142c42",
+        "sha256": "9d626102b3f43d24b6307e57503361dbf13fefad12a8725f0f073fe341d26059"
+      }
+    ],
+    "review": "The declared MIT crate differs from the exact upstream Apache-2.0 LICENSE; confirm applicable terms."
+  },
+  {
+    "name": "defmt-parser",
+    "version": "1.0.0",
+    "license": "MIT OR Apache-2.0",
+    "crateChecksum": "10d60334b3b2e7c9d91ef8150abfb6fa4c1c39ebbcf4a81c2e346aad939fee3e",
+    "repository": "https://github.com/knurling-rs/defmt",
+    "revision": "4a8cdb44891ed57b8ff5a023b6bec7137c48708f",
+    "pathInVcs": "parser",
+    "manifestBlob": "2a81dfdfd684883fc918f44384da77b23b9c478f",
+    "normalizedManifestBlob": "2a81dfdfd684883fc918f44384da77b23b9c478f",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/knurling-rs/defmt",
+    "manifestPath": "parser/Cargo.toml",
+    "upstreamManifestBlob": "2a81dfdfd684883fc918f44384da77b23b9c478f",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE-APACHE",
+        "blob": "11069edd79019f7dafbe3138841cf289209270dd",
+        "sha256": "8173d5c29b4f956d532781d2b86e4e30f83e6b7878dce18c919451d6ba707c90"
+      },
+      {
+        "path": "LICENSE-MIT",
+        "blob": "e68a7ab37c8accca023db5f1505d48e4375d4324",
+        "sha256": "2710a622a896bba67356913d4d0492cab5465f61b2ecce6d880aeb483834fb50"
+      }
+    ]
+  },
+  {
+    "name": "fxhash",
+    "version": "0.2.1",
+    "license": "Apache-2.0/MIT",
+    "crateChecksum": "c31b6d751ae2c7f11320402d34e41349dd1016f8d5d45e48c4312bc8625af50c",
+    "repository": "https://github.com/cbreeden/fxhash",
+    "revision": null,
+    "pathInVcs": null,
+    "manifestBlob": "397710281d2e7dd624b97d54b1093e85505401b9",
+    "normalizedManifestBlob": "397710281d2e7dd624b97d54b1093e85505401b9",
+    "status": "unresolved",
+    "review": "The locked crate has no VCS revision; no exact version tag was found."
+  },
+  {
+    "name": "glidesort",
+    "version": "0.1.2",
+    "license": "MIT OR Apache-2.0",
+    "crateChecksum": "f2e102e6eb644d3e0b186fc161e4460417880a0a0b87d235f2e5b8fb30f2e9e0",
+    "repository": "https://github.com/orlp/glidesort",
+    "revision": "c4df9518ec23a424a867b3d50967f0aaafe3c0fd",
+    "pathInVcs": "",
+    "manifestBlob": "eb9dce9626befd6d075dbdc077524f97daebf122",
+    "normalizedManifestBlob": "eb9dce9626befd6d075dbdc077524f97daebf122",
+    "status": "unresolved",
+    "review": "The exact upstream tree and packaged README identify terms but no standalone full license text was found."
+  },
+  {
+    "name": "krilla",
+    "version": "0.8.2",
+    "license": "MIT OR Apache-2.0",
+    "crateChecksum": "27da593198b20eeba65caeb73c2bbeec3e53ab08fa549898312ce81c4fce5e33",
+    "repository": "https://github.com/LaurenzV/krilla",
+    "revision": "3ffdf0588cf98050aad6edba51ca70162e1fb5b5",
+    "pathInVcs": "crates/krilla",
+    "manifestBlob": "263d910b70ee70e6f50a18df6e98b20a94af32f4",
+    "normalizedManifestBlob": "263d910b70ee70e6f50a18df6e98b20a94af32f4",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/LaurenzV/krilla",
+    "manifestPath": "crates/krilla/Cargo.toml",
+    "upstreamManifestBlob": "263d910b70ee70e6f50a18df6e98b20a94af32f4",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE_APACHE",
+        "blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "path": "LICENSE_MIT",
+        "blob": "63b1625f14ba62fb45f803b3d5d643f62bed7b31",
+        "sha256": "9d1eb142840c7acfd5511b4dd298cece3f0053f5809228906445cd8a3365592f"
+      },
+      {
+        "path": "NOTICE.md",
+        "blob": "b4e73a7ca16b3eeb9edf4e4d06f8372d761c9382",
+        "sha256": "7aa87a70e18c9c160b5a14e24b46a8e407858b21fed635920c701657b4bd7976"
+      }
+    ],
+    "review": "The exact upstream NOTICE identifies code adapted from MPL-licensed resvg; review affected source files and distribution obligations."
+  },
+  {
+    "name": "krilla-svg",
+    "version": "0.8.1",
+    "license": "MIT OR Apache-2.0",
+    "crateChecksum": "1237d7c37b16ca9fbc2e72dde13a10d321f9a44aceee35c062bc0a43bfc7ce16",
+    "repository": "https://github.com/LaurenzV/krilla",
+    "revision": "3ffdf0588cf98050aad6edba51ca70162e1fb5b5",
+    "pathInVcs": "crates/krilla-svg",
+    "manifestBlob": "46e865328d174b78fc778b845b026f8ca67f89cd",
+    "normalizedManifestBlob": "46e865328d174b78fc778b845b026f8ca67f89cd",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/LaurenzV/krilla",
+    "manifestPath": "crates/krilla-svg/Cargo.toml",
+    "upstreamManifestBlob": "46e865328d174b78fc778b845b026f8ca67f89cd",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE_APACHE",
+        "blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "path": "LICENSE_MIT",
+        "blob": "63b1625f14ba62fb45f803b3d5d643f62bed7b31",
+        "sha256": "9d1eb142840c7acfd5511b4dd298cece3f0053f5809228906445cd8a3365592f"
+      },
+      {
+        "path": "NOTICE.md",
+        "blob": "b4e73a7ca16b3eeb9edf4e4d06f8372d761c9382",
+        "sha256": "7aa87a70e18c9c160b5a14e24b46a8e407858b21fed635920c701657b4bd7976"
+      }
+    ],
+    "review": "The exact upstream NOTICE identifies code adapted from MPL-licensed resvg; review affected source files and distribution obligations."
+  },
+  {
+    "name": "logos",
+    "version": "0.13.0",
+    "license": "MIT OR Apache-2.0",
+    "crateChecksum": "c000ca4d908ff18ac99b93a062cb8958d331c3220719c52e77cb19cc6ac5d2c1",
+    "repository": "https://github.com/maciejhirsz/logos",
+    "revision": "cd6d40a79a23a3d88250cefd4600f78f1a2ab465",
+    "pathInVcs": "logos",
+    "manifestBlob": "a873b95fac4a81734a1bee9dd342b1922081b4d8",
+    "normalizedManifestBlob": "a873b95fac4a81734a1bee9dd342b1922081b4d8",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/maciejhirsz/logos",
+    "manifestPath": "logos/Cargo.toml",
+    "upstreamManifestBlob": "a873b95fac4a81734a1bee9dd342b1922081b4d8",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE-APACHE",
+        "blob": "c6592a3fb245993cda639645abdaf40dea46be6e",
+        "sha256": "f30735c11407534952947e1c7b7457ddf28847000bb038402495ad66f3d020a4"
+      },
+      {
+        "path": "LICENSE-MIT",
+        "blob": "e22f027158b53ef9006f0efdd8185b4a97d74312",
+        "sha256": "112fcdb9f4935988cc2313e4cc38faaeccfff53eb1296499e618932d472908e0"
+      }
+    ]
+  },
+  {
+    "name": "logos-codegen",
+    "version": "0.13.0",
+    "license": "MIT OR Apache-2.0",
+    "crateChecksum": "dc487311295e0002e452025d6b580b77bb17286de87b57138f3b5db711cded68",
+    "repository": "https://github.com/maciejhirsz/logos",
+    "revision": "cd6d40a79a23a3d88250cefd4600f78f1a2ab465",
+    "pathInVcs": "logos-codegen",
+    "manifestBlob": "80cca8a20a3d2d2b35f2c511012803da4bd7691f",
+    "normalizedManifestBlob": "80cca8a20a3d2d2b35f2c511012803da4bd7691f",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/maciejhirsz/logos",
+    "manifestPath": "logos-codegen/Cargo.toml",
+    "upstreamManifestBlob": "80cca8a20a3d2d2b35f2c511012803da4bd7691f",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE-APACHE",
+        "blob": "c6592a3fb245993cda639645abdaf40dea46be6e",
+        "sha256": "f30735c11407534952947e1c7b7457ddf28847000bb038402495ad66f3d020a4"
+      },
+      {
+        "path": "LICENSE-MIT",
+        "blob": "e22f027158b53ef9006f0efdd8185b4a97d74312",
+        "sha256": "112fcdb9f4935988cc2313e4cc38faaeccfff53eb1296499e618932d472908e0"
+      }
+    ]
+  },
+  {
+    "name": "logos-derive",
+    "version": "0.13.0",
+    "license": "MIT OR Apache-2.0",
+    "crateChecksum": "dbfc0d229f1f42d790440136d941afd806bc9e949e2bcb8faa813b0f00d1267e",
+    "repository": "https://github.com/maciejhirsz/logos",
+    "revision": "cd6d40a79a23a3d88250cefd4600f78f1a2ab465",
+    "pathInVcs": "logos-derive",
+    "manifestBlob": "39b0258d19098156952325837fc030783fee8ae3",
+    "normalizedManifestBlob": "39b0258d19098156952325837fc030783fee8ae3",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/maciejhirsz/logos",
+    "manifestPath": "logos-derive/Cargo.toml",
+    "upstreamManifestBlob": "39b0258d19098156952325837fc030783fee8ae3",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE-APACHE",
+        "blob": "c6592a3fb245993cda639645abdaf40dea46be6e",
+        "sha256": "f30735c11407534952947e1c7b7457ddf28847000bb038402495ad66f3d020a4"
+      },
+      {
+        "path": "LICENSE-MIT",
+        "blob": "e22f027158b53ef9006f0efdd8185b4a97d74312",
+        "sha256": "112fcdb9f4935988cc2313e4cc38faaeccfff53eb1296499e618932d472908e0"
+      }
+    ]
+  },
+  {
+    "name": "mitex",
+    "version": "0.2.4",
+    "license": "Apache-2.0",
+    "crateChecksum": "81f1eb466efdd212fe624f8bf24083f21d582f2d08e3b879bc4a059b25969d6c",
+    "repository": "https://github.com/mitex-rs/mitex",
+    "revision": "f69eb43b52372e141b35661c049ce522567adbf0",
+    "pathInVcs": "crates/mitex",
+    "manifestBlob": "940da13b07b9e825c5e2272a924ba619d8c0f93a",
+    "normalizedManifestBlob": "62e984b93b5837dd2cbc37c8d0ace8c09fb1bfa6",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/mitex-rs/mitex",
+    "manifestPath": "crates/mitex/Cargo.toml",
+    "upstreamManifestBlob": "62e984b93b5837dd2cbc37c8d0ace8c09fb1bfa6",
+    "manifestMatch": "crlf-normalized",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "a7e77cb28d386ec6eddeaabf441f91473ddefa1e",
+        "sha256": "95bd3988beee069fa2848f648dab43cc6e0b2add2ad6bcb17360caf749802bcc"
+      }
+    ]
+  },
+  {
+    "name": "mitex-glob",
+    "version": "0.2.4",
+    "license": "Apache-2.0",
+    "crateChecksum": "c3074187856f137e3392e906daefa2fdc993175d1c7d55ff1348e3bb9321d415",
+    "repository": "https://github.com/mitex-rs/mitex",
+    "revision": "f69eb43b52372e141b35661c049ce522567adbf0",
+    "pathInVcs": "crates/mitex-glob",
+    "manifestBlob": "2f0af17228bab7caa3c26b6a48fe2ec415403eb8",
+    "normalizedManifestBlob": "a87100556172099c9a35c1342cde10efd3e71b5c",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/mitex-rs/mitex",
+    "manifestPath": "crates/mitex-glob/Cargo.toml",
+    "upstreamManifestBlob": "a87100556172099c9a35c1342cde10efd3e71b5c",
+    "manifestMatch": "crlf-normalized",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "a7e77cb28d386ec6eddeaabf441f91473ddefa1e",
+        "sha256": "95bd3988beee069fa2848f648dab43cc6e0b2add2ad6bcb17360caf749802bcc"
+      }
+    ]
+  },
+  {
+    "name": "mitex-lexer",
+    "version": "0.2.4",
+    "license": "Apache-2.0",
+    "crateChecksum": "0fd0a245774eed6cbf0df25bc3a9c6cc64445a5ea2c3a241f1c9691d83ae214b",
+    "repository": "https://github.com/mitex-rs/mitex",
+    "revision": "f69eb43b52372e141b35661c049ce522567adbf0",
+    "pathInVcs": "crates/mitex-lexer",
+    "manifestBlob": "2a0a35f52c73f22b431c98de80dc3192225b8e1e",
+    "normalizedManifestBlob": "c77e65ffdf4a700d9d81de03c7cfde68534a0035",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/mitex-rs/mitex",
+    "manifestPath": "crates/mitex-lexer/Cargo.toml",
+    "upstreamManifestBlob": "c77e65ffdf4a700d9d81de03c7cfde68534a0035",
+    "manifestMatch": "crlf-normalized",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "a7e77cb28d386ec6eddeaabf441f91473ddefa1e",
+        "sha256": "95bd3988beee069fa2848f648dab43cc6e0b2add2ad6bcb17360caf749802bcc"
+      }
+    ]
+  },
+  {
+    "name": "mitex-parser",
+    "version": "0.2.4",
+    "license": "Apache-2.0",
+    "crateChecksum": "1a42a2f86c46d250802262387dfb1d6bb18affd2d99328bbe4dbd12ce294c3a4",
+    "repository": "https://github.com/mitex-rs/mitex",
+    "revision": "f69eb43b52372e141b35661c049ce522567adbf0",
+    "pathInVcs": "crates/mitex-parser",
+    "manifestBlob": "7c1c667a758e61f0013717c60e7e062b919ac6a3",
+    "normalizedManifestBlob": "d3272ac24433f573986d1e2bdef0eb12f20837c7",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/mitex-rs/mitex",
+    "manifestPath": "crates/mitex-parser/Cargo.toml",
+    "upstreamManifestBlob": "d3272ac24433f573986d1e2bdef0eb12f20837c7",
+    "manifestMatch": "crlf-normalized",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "a7e77cb28d386ec6eddeaabf441f91473ddefa1e",
+        "sha256": "95bd3988beee069fa2848f648dab43cc6e0b2add2ad6bcb17360caf749802bcc"
+      }
+    ]
+  },
+  {
+    "name": "mitex-spec",
+    "version": "0.2.4",
+    "license": "Apache-2.0",
+    "crateChecksum": "12ecaa5f36d60e2d64ea5508d1be44b1c19daa50518f5b8425f36697fdc60509",
+    "repository": "https://github.com/mitex-rs/mitex",
+    "revision": "f69eb43b52372e141b35661c049ce522567adbf0",
+    "pathInVcs": "crates/mitex-spec",
+    "manifestBlob": "71a08f4ffeb7cfaca584f5dc7a5062653252c77f",
+    "normalizedManifestBlob": "6825457333d0404b8c566e3143bd206c8a841b37",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/mitex-rs/mitex",
+    "manifestPath": "crates/mitex-spec/Cargo.toml",
+    "upstreamManifestBlob": "6825457333d0404b8c566e3143bd206c8a841b37",
+    "manifestMatch": "crlf-normalized",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "a7e77cb28d386ec6eddeaabf441f91473ddefa1e",
+        "sha256": "95bd3988beee069fa2848f648dab43cc6e0b2add2ad6bcb17360caf749802bcc"
+      }
+    ]
+  },
+  {
+    "name": "mitex-spec-gen",
+    "version": "0.2.4",
+    "license": "Apache-2.0",
+    "crateChecksum": "a1e9ef918ec9c2a14e60ebb20275684b483d23afb5c3314127c9eb46ce74ae68",
+    "repository": "https://github.com/mitex-rs/mitex",
+    "revision": "f69eb43b52372e141b35661c049ce522567adbf0",
+    "pathInVcs": "crates/mitex-spec-gen",
+    "manifestBlob": "95dc350469dfb893d830fb1ef4eef72c25af58bc",
+    "normalizedManifestBlob": "324babd9ab8614ed9dd7cee0719abbb15b566662",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/mitex-rs/mitex",
+    "manifestPath": "crates/mitex-spec-gen/Cargo.toml",
+    "upstreamManifestBlob": "324babd9ab8614ed9dd7cee0719abbb15b566662",
+    "manifestMatch": "crlf-normalized",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "a7e77cb28d386ec6eddeaabf441f91473ddefa1e",
+        "sha256": "95bd3988beee069fa2848f648dab43cc6e0b2add2ad6bcb17360caf749802bcc"
+      }
+    ]
+  },
+  {
+    "name": "reflexo",
+    "version": "0.8.0-rc3",
+    "license": "Apache-2.0",
+    "crateChecksum": "2b95f4f301964673cc454985f793c5ce8177ec9dc6f134d76d8751c30d23af61",
+    "repository": "https://github.com/Myriad-Dreamin/typst.ts",
+    "revision": "e1974e566ba63dcf8ecdd6730cff25de26c7dbd2",
+    "pathInVcs": "crates/reflexo",
+    "manifestBlob": "0ed5abaf4fe90f03b7b4ecf01bb04c51480b5897",
+    "normalizedManifestBlob": "0ed5abaf4fe90f03b7b4ecf01bb04c51480b5897",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/Myriad-Dreamin/typst.ts",
+    "manifestPath": "crates/reflexo/Cargo.toml",
+    "upstreamManifestBlob": "0ed5abaf4fe90f03b7b4ecf01bb04c51480b5897",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "b15fd19b80ab9b45d1d7d2a33af9db578a1545e3",
+        "sha256": "06292ffcdd7d313747999255a8411e14933df33e24427a46d169cc5ff845227c"
+      }
+    ]
+  },
+  {
+    "name": "reflexo-typst2vec",
+    "version": "0.8.0-rc3",
+    "license": "Apache-2.0",
+    "crateChecksum": "8c09d4ea8296270cee0e90c735760ce1cba0aef1dbb46a3f60e0177678c333cb",
+    "repository": "https://github.com/Myriad-Dreamin/typst.ts",
+    "revision": "e1974e566ba63dcf8ecdd6730cff25de26c7dbd2",
+    "pathInVcs": "crates/conversion/typst2vec",
+    "manifestBlob": "289a6970551961f9be148f1bf69bfc137bddca43",
+    "normalizedManifestBlob": "289a6970551961f9be148f1bf69bfc137bddca43",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/Myriad-Dreamin/typst.ts",
+    "manifestPath": "crates/conversion/typst2vec/Cargo.toml",
+    "upstreamManifestBlob": "289a6970551961f9be148f1bf69bfc137bddca43",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "b15fd19b80ab9b45d1d7d2a33af9db578a1545e3",
+        "sha256": "06292ffcdd7d313747999255a8411e14933df33e24427a46d169cc5ff845227c"
+      }
+    ]
+  },
+  {
+    "name": "reflexo-vec2svg",
+    "version": "0.8.0-rc3",
+    "license": "Apache-2.0",
+    "crateChecksum": "2153dbe9eac42142cada8529ea42b26337962c8760164622a48b726b7f9849c5",
+    "repository": "https://github.com/Myriad-Dreamin/typst.ts",
+    "revision": "e1974e566ba63dcf8ecdd6730cff25de26c7dbd2",
+    "pathInVcs": "crates/conversion/vec2svg",
+    "manifestBlob": "bb1f9b8bce7ebfcc19557306af63644943d5a69d",
+    "normalizedManifestBlob": "bb1f9b8bce7ebfcc19557306af63644943d5a69d",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/Myriad-Dreamin/typst.ts",
+    "manifestPath": "crates/conversion/vec2svg/Cargo.toml",
+    "upstreamManifestBlob": "bb1f9b8bce7ebfcc19557306af63644943d5a69d",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "b15fd19b80ab9b45d1d7d2a33af9db578a1545e3",
+        "sha256": "06292ffcdd7d313747999255a8411e14933df33e24427a46d169cc5ff845227c"
+      }
+    ]
+  },
+  {
+    "name": "roman-numerals-rs",
+    "version": "3.1.0",
+    "license": "0BSD OR CC0-1.0",
+    "crateChecksum": "c85cd47a33a4510b1424fe796498e174c6a9cf94e606460ef022a19f3e4ff85e",
+    "repository": "https://github.com/AA-Turner/roman-numerals/",
+    "revision": "ec81337f99d8b557a6fce10f674c054050551444",
+    "pathInVcs": "rust",
+    "manifestBlob": "d01e27df70750d8a17eedde08896120ad0ba81ae",
+    "normalizedManifestBlob": "d01e27df70750d8a17eedde08896120ad0ba81ae",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/AA-Turner/roman-numerals",
+    "manifestPath": "rust/Cargo.toml",
+    "upstreamManifestBlob": "d01e27df70750d8a17eedde08896120ad0ba81ae",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENCE.rst",
+        "blob": "f320f922f74e2dea6d7dfb7dcea3c22990a68f77",
+        "sha256": "c744ffc7e120b22e6620b613298dc003a2613c0ae489ee414fb1d473f24f916f"
+      }
+    ]
+  },
+  {
+    "name": "rust_iso3166",
+    "version": "0.1.14",
+    "license": "Apache-2.0",
+    "crateChecksum": "df0d3a0089ee08071ea1baaba83f2265c97f7646c53c3f92b205eb2cdaab72b1",
+    "repository": "https://github.com/rust-iso/rust_iso3166",
+    "revision": "c4566c8564dc88775f4b4767a872d0e816fcb098",
+    "pathInVcs": "",
+    "manifestBlob": "d012a47b7bfb8ae86905de8ba72e09c890f3dde8",
+    "normalizedManifestBlob": "d012a47b7bfb8ae86905de8ba72e09c890f3dde8",
+    "status": "unresolved",
+    "review": "The exact upstream tree and packaged README identify terms but no standalone full license text was found."
+  },
+  {
+    "name": "rust_iso639",
+    "version": "0.0.3",
+    "license": "Apache-2.0",
+    "crateChecksum": "86006eb012189081418b24936165bccee931c293004d78a9814e5c6bfa69d61d",
+    "repository": "https://github.com/rust-iso/rust_iso639",
+    "revision": "147697004036812d3f8bfa5111d38fa5b00524c0",
+    "pathInVcs": "",
+    "manifestBlob": "cf3f9589abd0d33788f3209f98693cf97dfff433",
+    "normalizedManifestBlob": "cf3f9589abd0d33788f3209f98693cf97dfff433",
+    "status": "unresolved",
+    "review": "The exact upstream tree and packaged README identify terms but no standalone full license text was found."
+  },
+  {
+    "name": "seahash",
+    "version": "4.1.0",
+    "license": "MIT",
+    "crateChecksum": "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b",
+    "repository": "https://gitlab.redox-os.org/redox-os/seahash",
+    "revision": "94b632aeac099031c373599313d5b5f0acbbaec0",
+    "pathInVcs": null,
+    "manifestBlob": "70505b2e1801019eb6068204091fc526ce5db3ac",
+    "normalizedManifestBlob": "70505b2e1801019eb6068204091fc526ce5db3ac",
+    "status": "unresolved",
+    "review": "The locked crate identifies GitLab commit 94b632a; the exact upstream source host was unreachable."
+  },
+  {
+    "name": "tinymist-assets",
+    "version": "0.15.6-rc1",
+    "license": "Apache-2.0",
+    "crateChecksum": "8505c5ffb28397ca948a0317648b544c954aaf2f8a61ef424413a3a70354c620",
+    "repository": "https://github.com/Myriad-Dreamin/tinymist",
+    "revision": "8232e3e8c7261b40181e497ad09ba4b52d0108e6",
+    "pathInVcs": "crates/tinymist-assets",
+    "manifestBlob": "9f19449655bd646c6554dc23ea2ba8a6076e2546",
+    "normalizedManifestBlob": "9f19449655bd646c6554dc23ea2ba8a6076e2546",
+    "status": "unresolved",
+    "review": "The locked crate VCS metadata marks the published source as dirty; exact covered asset/source terms remain unverified."
+  },
+  {
+    "name": "typst-syntax",
+    "version": "0.13.1",
+    "license": "Apache-2.0",
+    "crateChecksum": "5ba949ac75a374ea6b2f61d32e6c63acb818e6179d16f78b2cba988fbb5e23a8",
+    "repository": "https://github.com/typst/typst",
+    "revision": "8ace67d942a4b8c6b9d95b73b3a39f5d0259c7b2",
+    "pathInVcs": "crates/typst-syntax",
+    "manifestBlob": "263595bd461ed29061356ed48cc561e457206a20",
+    "normalizedManifestBlob": "263595bd461ed29061356ed48cc561e457206a20",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/typst/typst",
+    "manifestPath": "crates/typst-syntax/Cargo.toml",
+    "upstreamManifestBlob": "263595bd461ed29061356ed48cc561e457206a20",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "1b5ec8b78e237b5c3b3d812a7c0a6589d0f7161d",
+        "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+      },
+      {
+        "path": "NOTICE",
+        "blob": "4b40cba18f67761fe61029d9fe4b5a950bd47c73",
+        "sha256": "c7d2272e134313f6fe5de032243dd06b2e33b66a9110f7e3c25c9badd8c516ac"
+      }
+    ]
+  },
+  {
+    "name": "typst-syntax",
+    "version": "0.14.2",
+    "license": "Apache-2.0",
+    "crateChecksum": "a95d9192060e23b1e491b0b94dff676acddc92a4d672aeb8ca3890a5a734e879",
+    "repository": "https://github.com/typst/typst",
+    "revision": "b33de9de113c91c184214b299bd7a8eb3070c3ab",
+    "pathInVcs": "crates/typst-syntax",
+    "manifestBlob": "8194684b2e389c9421a212f8334a50353f47a71c",
+    "normalizedManifestBlob": "8194684b2e389c9421a212f8334a50353f47a71c",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/typst/typst",
+    "manifestPath": "crates/typst-syntax/Cargo.toml",
+    "upstreamManifestBlob": "8194684b2e389c9421a212f8334a50353f47a71c",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "1b5ec8b78e237b5c3b3d812a7c0a6589d0f7161d",
+        "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+      },
+      {
+        "path": "NOTICE",
+        "blob": "1a90b96978e8d653b6aeeb40f4480b9791bb5baa",
+        "sha256": "43c0daf3d23f533d45c869f21126716c23aaf2c111dc0f1ee7c95f8ca7ea43f8"
+      }
+    ]
+  },
+  {
+    "name": "typst-timing",
+    "version": "0.13.1",
+    "license": "Apache-2.0",
+    "crateChecksum": "8ba4541664e98be2023db2267d92af206190eb903063a0229c668e1ab9dca976",
+    "repository": "https://github.com/typst/typst",
+    "revision": "8ace67d942a4b8c6b9d95b73b3a39f5d0259c7b2",
+    "pathInVcs": "crates/typst-timing",
+    "manifestBlob": "dbc2813c74a3728978c8a7ca16d8ab70ec0ef806",
+    "normalizedManifestBlob": "dbc2813c74a3728978c8a7ca16d8ab70ec0ef806",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/typst/typst",
+    "manifestPath": "crates/typst-timing/Cargo.toml",
+    "upstreamManifestBlob": "dbc2813c74a3728978c8a7ca16d8ab70ec0ef806",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "1b5ec8b78e237b5c3b3d812a7c0a6589d0f7161d",
+        "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+      },
+      {
+        "path": "NOTICE",
+        "blob": "4b40cba18f67761fe61029d9fe4b5a950bd47c73",
+        "sha256": "c7d2272e134313f6fe5de032243dd06b2e33b66a9110f7e3c25c9badd8c516ac"
+      }
+    ]
+  },
+  {
+    "name": "typst-timing",
+    "version": "0.14.2",
+    "license": "Apache-2.0",
+    "crateChecksum": "7be94f8faf19841b49574ef5c7fd7a12e2deb7c3d8deba5a596f35d2222024cd",
+    "repository": "https://github.com/typst/typst",
+    "revision": "b33de9de113c91c184214b299bd7a8eb3070c3ab",
+    "pathInVcs": "crates/typst-timing",
+    "manifestBlob": "dbc2813c74a3728978c8a7ca16d8ab70ec0ef806",
+    "normalizedManifestBlob": "dbc2813c74a3728978c8a7ca16d8ab70ec0ef806",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/typst/typst",
+    "manifestPath": "crates/typst-timing/Cargo.toml",
+    "upstreamManifestBlob": "dbc2813c74a3728978c8a7ca16d8ab70ec0ef806",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "1b5ec8b78e237b5c3b3d812a7c0a6589d0f7161d",
+        "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+      },
+      {
+        "path": "NOTICE",
+        "blob": "1a90b96978e8d653b6aeeb40f4480b9791bb5baa",
+        "sha256": "43c0daf3d23f533d45c869f21126716c23aaf2c111dc0f1ee7c95f8ca7ea43f8"
+      }
+    ]
+  },
+  {
+    "name": "typst-utils",
+    "version": "0.13.1",
+    "license": "Apache-2.0",
+    "crateChecksum": "0eb71d59967e0fb32341f8a94f41ced8da520c63705cca2686ae653c9408fd96",
+    "repository": "https://github.com/typst/typst",
+    "revision": "8ace67d942a4b8c6b9d95b73b3a39f5d0259c7b2",
+    "pathInVcs": "crates/typst-utils",
+    "manifestBlob": "360e07d8904a7e5aa925a56bc169bf916edf4ab8",
+    "normalizedManifestBlob": "360e07d8904a7e5aa925a56bc169bf916edf4ab8",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/typst/typst",
+    "manifestPath": "crates/typst-utils/Cargo.toml",
+    "upstreamManifestBlob": "360e07d8904a7e5aa925a56bc169bf916edf4ab8",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "1b5ec8b78e237b5c3b3d812a7c0a6589d0f7161d",
+        "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+      },
+      {
+        "path": "NOTICE",
+        "blob": "4b40cba18f67761fe61029d9fe4b5a950bd47c73",
+        "sha256": "c7d2272e134313f6fe5de032243dd06b2e33b66a9110f7e3c25c9badd8c516ac"
+      }
+    ]
+  },
+  {
+    "name": "typst-utils",
+    "version": "0.14.2",
+    "license": "Apache-2.0",
+    "crateChecksum": "a3966c92e8fa48c7ce898130d07000d985f18206d92b250f0f939287fbccdee3",
+    "repository": "https://github.com/typst/typst",
+    "revision": "b33de9de113c91c184214b299bd7a8eb3070c3ab",
+    "pathInVcs": "crates/typst-utils",
+    "manifestBlob": "f96eaef435fdc559912630f46e8aeb79a1c0445e",
+    "normalizedManifestBlob": "f96eaef435fdc559912630f46e8aeb79a1c0445e",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/typst/typst",
+    "manifestPath": "crates/typst-utils/Cargo.toml",
+    "upstreamManifestBlob": "f96eaef435fdc559912630f46e8aeb79a1c0445e",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE",
+        "blob": "1b5ec8b78e237b5c3b3d812a7c0a6589d0f7161d",
+        "sha256": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a"
+      },
+      {
+        "path": "NOTICE",
+        "blob": "1a90b96978e8d653b6aeeb40f4480b9791bb5baa",
+        "sha256": "43c0daf3d23f533d45c869f21126716c23aaf2c111dc0f1ee7c95f8ca7ea43f8"
+      }
+    ]
+  },
+  {
+    "name": "wasmi",
+    "version": "1.1.0",
+    "license": "MIT/Apache-2.0",
+    "crateChecksum": "2300d0f78cba12f14e29e8dd157ea64050c0a688179aefdb2050105805594a0c",
+    "repository": "https://github.com/wasmi-labs/wasmi",
+    "revision": "8273dfb09d493971b7bb12fe614d740cdc857175",
+    "pathInVcs": "crates/wasmi",
+    "manifestBlob": "47c5adf5b4f360a9601e1cdaede5214d3856ce2f",
+    "normalizedManifestBlob": "47c5adf5b4f360a9601e1cdaede5214d3856ce2f",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/wasmi-labs/wasmi",
+    "manifestPath": "crates/wasmi/Cargo.toml",
+    "upstreamManifestBlob": "47c5adf5b4f360a9601e1cdaede5214d3856ce2f",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE-APACHE",
+        "blob": "b35f96d23531d1d9108fdbfe418eba812d3f3fb7",
+        "sha256": "f031c1608e4a19e8cbcc3394cdba838067e79189610227459e8ffcd669e6f52d"
+      },
+      {
+        "path": "LICENSE-MIT",
+        "blob": "1399b075915d94e530b1aa7de1938139d713ab31",
+        "sha256": "172bc1497507c1c363496bc23b0f16de8fa8e94befa85db6c8d9fa790e0a8657"
+      }
+    ]
+  },
+  {
+    "name": "wasmi_collections",
+    "version": "1.1.0",
+    "license": "MIT/Apache-2.0",
+    "crateChecksum": "f8a8c42a2a76148d43097b1d7cc2a5bf33d5c23bd4dd69015fc887e311767884",
+    "repository": "https://github.com/wasmi-labs/wasmi",
+    "revision": "8273dfb09d493971b7bb12fe614d740cdc857175",
+    "pathInVcs": "crates/collections",
+    "manifestBlob": "87f3018289e44ecc41d3f34998d059c28e6a3d7a",
+    "normalizedManifestBlob": "87f3018289e44ecc41d3f34998d059c28e6a3d7a",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/wasmi-labs/wasmi",
+    "manifestPath": "crates/collections/Cargo.toml",
+    "upstreamManifestBlob": "87f3018289e44ecc41d3f34998d059c28e6a3d7a",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE-APACHE",
+        "blob": "b35f96d23531d1d9108fdbfe418eba812d3f3fb7",
+        "sha256": "f031c1608e4a19e8cbcc3394cdba838067e79189610227459e8ffcd669e6f52d"
+      },
+      {
+        "path": "LICENSE-MIT",
+        "blob": "1399b075915d94e530b1aa7de1938139d713ab31",
+        "sha256": "172bc1497507c1c363496bc23b0f16de8fa8e94befa85db6c8d9fa790e0a8657"
+      }
+    ]
+  },
+  {
+    "name": "wasmi_core",
+    "version": "1.1.0",
+    "license": "MIT/Apache-2.0",
+    "crateChecksum": "9013136083d988725953390bf668b64b7a218fabf26f8b913bbc59546b97ee27",
+    "repository": "https://github.com/wasmi-labs/wasmi",
+    "revision": "8273dfb09d493971b7bb12fe614d740cdc857175",
+    "pathInVcs": "crates/core",
+    "manifestBlob": "16936ea6d1f3f87ed9e7bd1d0238266b936ce06a",
+    "normalizedManifestBlob": "16936ea6d1f3f87ed9e7bd1d0238266b936ce06a",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/wasmi-labs/wasmi",
+    "manifestPath": "crates/core/Cargo.toml",
+    "upstreamManifestBlob": "16936ea6d1f3f87ed9e7bd1d0238266b936ce06a",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE-APACHE",
+        "blob": "b35f96d23531d1d9108fdbfe418eba812d3f3fb7",
+        "sha256": "f031c1608e4a19e8cbcc3394cdba838067e79189610227459e8ffcd669e6f52d"
+      },
+      {
+        "path": "LICENSE-MIT",
+        "blob": "1399b075915d94e530b1aa7de1938139d713ab31",
+        "sha256": "172bc1497507c1c363496bc23b0f16de8fa8e94befa85db6c8d9fa790e0a8657"
+      }
+    ]
+  },
+  {
+    "name": "wasmi_ir",
+    "version": "1.1.0",
+    "license": "MIT/Apache-2.0",
+    "crateChecksum": "ba1fa003f79156f406d62ef0e1464dc03e11ace37170e9fa7524299a75ad8f68",
+    "repository": "https://github.com/wasmi-labs/wasmi",
+    "revision": "8273dfb09d493971b7bb12fe614d740cdc857175",
+    "pathInVcs": "crates/ir",
+    "manifestBlob": "82cf659c8879e2b2df9f921dd44bb953d15fedf8",
+    "normalizedManifestBlob": "82cf659c8879e2b2df9f921dd44bb953d15fedf8",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/wasmi-labs/wasmi",
+    "manifestPath": "crates/ir/Cargo.toml",
+    "upstreamManifestBlob": "82cf659c8879e2b2df9f921dd44bb953d15fedf8",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE-APACHE",
+        "blob": "b35f96d23531d1d9108fdbfe418eba812d3f3fb7",
+        "sha256": "f031c1608e4a19e8cbcc3394cdba838067e79189610227459e8ffcd669e6f52d"
+      },
+      {
+        "path": "LICENSE-MIT",
+        "blob": "1399b075915d94e530b1aa7de1938139d713ab31",
+        "sha256": "172bc1497507c1c363496bc23b0f16de8fa8e94befa85db6c8d9fa790e0a8657"
+      }
+    ]
+  },
+  {
+    "name": "wasmparser",
+    "version": "0.239.0",
+    "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
+    "crateChecksum": "8c9d90bb93e764f6beabf1d02028c70a2156a6583e63ac4218dd07ef733368b0",
+    "repository": "https://github.com/bytecodealliance/wasm-tools/tree/main/crates/wasmparser",
+    "revision": "35f8671bce74190ef0b00ce36c399b053b490374",
+    "pathInVcs": "crates/wasmparser",
+    "manifestBlob": "275b6e2878a4dd44d327077705415f91b2c55cf9",
+    "normalizedManifestBlob": "275b6e2878a4dd44d327077705415f91b2c55cf9",
+    "status": "confirmed-notice",
+    "upstreamRepository": "https://github.com/bytecodealliance/wasm-tools",
+    "manifestPath": "crates/wasmparser/Cargo.toml",
+    "upstreamManifestBlob": "275b6e2878a4dd44d327077705415f91b2c55cf9",
+    "manifestMatch": "exact",
+    "notices": [
+      {
+        "path": "LICENSE-APACHE",
+        "blob": "16fe87b06e802f094b3fbb0894b137bca2b16ef1",
+        "sha256": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2"
+      },
+      {
+        "path": "LICENSE-Apache-2.0_WITH_LLVM-exception",
+        "blob": "f9d81955f4bcb8f96a025e2ecc46f39ec536d465",
+        "sha256": "268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5"
+      },
+      {
+        "path": "LICENSE-MIT",
+        "blob": "31aa79387f27e730e33d871925e152e35e428031",
+        "sha256": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+      }
+    ]
+  }
+]

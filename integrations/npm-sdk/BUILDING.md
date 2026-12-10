@@ -52,7 +52,8 @@ Native packaging generates a target-filtered Cargo source inventory for the
 sidecar and Tinymist CLI under `licenses/dependencies.json`, preserving
 available upstream notice bytes and source provenance. Structural verification
 is part of native smoke tests. The separate formal release guard rejects
-unresolved notice/source-review items; see
+unresolved notice/source-review items. Exact-version registry and inherited
+notice evidence is documented in [native-notice-overrides](native-notice-overrides/README.md); see
 [NATIVE_NOTICE_REVIEW.md](NATIVE_NOTICE_REVIEW.md).
 The artifact-only native workflow also builds the SDK once and installs the
 exact same SDK/native candidate on each of its six target runners, without
