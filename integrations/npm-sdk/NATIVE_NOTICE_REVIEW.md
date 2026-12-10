@@ -34,11 +34,26 @@ that evidence.
 ## Current evidence (macOS arm64, pinned source 0.15.3-alpha.1)
 
 The two locked graphs contained 555 and 549 records respectively, or 662
-distinct source packages. The generated inventory preserved 373 distinct
-notice files. 85 packages triggered at least one review reason, including 37
-without a standalone source notice, 46 with only inherited notices, one with
-missing Cargo license metadata, and three source/combined-work license review
-flags (categories overlap). Other targets can differ; read their own inventory.
+distinct source packages. The original inventory preserved 373 distinct notice files and flagged 85
+packages. The subsequent [exact upstream notice audit](native-notice-overrides/README.md)
+recovered version-specific license/NOTICE evidence for 30 routine registry
+entries (including Krilla, whose only packaged notice covered an ICC asset),
+preserved conflicting Dapts evidence, and documented the 7 unrecovered
+registry notices. It also confirmed 44 inherited MIT/Apache notice
+associations. The refreshed inventory preserves 383 distinct notice files
+and leaves 15 packages requiring review. Other targets can differ; read
+their own inventory. This reduces routine notice gaps only; no actual
+source/combined-work distribution obligations have been approved.
+
+The remaining macOS review items are:
+
+- Missing/full-text or conflicting notice evidence: convert_case, dapts,
+  fxhash, glidesort, rust_iso3166, rust_iso639, seahash, tinymist-assets.
+- Inherited or metadata ambiguity: cmarker-typst, tinymist-preview,
+  typst-ansi-hl.
+- Source/combined-work review: ansi_colours, option-ext, typst-ansi-hl,
+  krilla, krilla-svg (the last two have upstream notices identifying
+  copied/adapted MPL-licensed resvg code). The categories overlap.
 
 Notable packages confirmed by target-filtered `cargo tree --locked` as well
 as metadata (not a legal conclusion about the final binaries):

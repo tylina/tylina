@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { nativeReviewReasons } from './native-notices.mjs'
+import { verifyNativeNoticeEvidence } from './native-notice-evidence.mjs'
 
 export async function verifyNativeNoticeInventory(directory, { release = false } = {}) {
   const inventory = JSON.parse(await readFile(join(directory, 'licenses/dependencies.json'), 'utf8'))
@@ -22,6 +23,7 @@ export async function verifyNativeNoticeInventory(directory, { release = false }
       assert.match(pkg.crateChecksum, /^[0-9a-f]{64}$/)
       assert.ok(pkg.sourceArchive.startsWith('https://static.crates.io/crates/'))
     }
+    await verifyNativeNoticeEvidence(pkg, directory)
     assert.deepEqual(pkg.reviewReasons, nativeReviewReasons(pkg))
     if (pkg.reviewReasons.length) incomplete.push(pkg)
     for (const notice of pkg.notices) {
