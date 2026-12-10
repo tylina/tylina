@@ -112,12 +112,20 @@ shared repository's Monaco text model and its public edit operation API, with
 no worker, CSP relaxation or nested iframe. The integration test opens Split
 after a visual edit, verifies the textarea sees the very same source, makes
 one exact source edit and verifies the native visual render and in-memory draft.
+It also selects a word using the browser's native keyboard selection, sends a
+Chromium IME composition/update/commit sequence, checks that the intermediate
+composition stays local, and verifies one shared undo and redo roundtrip in
+both the source control and native render. The native textarea uses
+composition events and grouped model undo stops, without replacing text
+while its model is current; inactive source follows the visual range without
+taking focus.
 The fallback is a deliberately limited synthetic test component, not a new
 production editor or a claim that Monaco's view works in the host. A small
 pure edit-range unit test runs in ordinary CI; the browser/native regression
 is still opt-in. No LSP, semantic highlighting, source tooling, selection
-synchronization, advanced undo/IME or keyboard accessibility acceptance is
-claimed. Math, advanced document tools, worker assets, arbitrary workspaces,
+synchronization beyond the tested range replacement, OS-native IME coverage,
+advanced history selection restoration, or full keyboard accessibility
+acceptance is claimed. Math, advanced document tools, worker assets, arbitrary workspaces,
 and durable persistence remain outside the probe. The real, non-probe editor
 and normal preview server are unchanged. The probe CSP blocks JavaScript
 eval without granting unsafe-eval; optional Zod JIT and protobuf Node module

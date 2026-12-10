@@ -59,10 +59,12 @@ for (const mode of ['MCP stdio', 'Codex AppServer']) test(`single-resource share
     assert.equal(digest(html), digest(await readFile(new URL('../dist/editor-probe.html', import.meta.url))))
     const initial = await invoke({ name: 'tylina_open_synthetic_draft', arguments: {} })
     const calls = []
+    const requestedSources = []
     let firstRequest
     const host = await createReferenceHost(html, initial, async params => {
       firstRequest ??= structuredClone(params)
       calls.push(params.arguments.payload.payload.query.kind)
+      requestedSources.push(params.arguments.payload.payload.workspace.files[0].contents)
       return invoke(params)
     }, { secureOrigin: true })
     browser = host.browser
@@ -102,6 +104,39 @@ for (const mode of ['MCP stdio', 'Codex AppServer']) test(`single-resource share
       }
       throw Error('The source edit draft was not updated')
     })
+    // Native range selection and composition events use normal Chromium input.
+    const originalSource = 'Packaged Tylina source draft.'
+    const composedSource = 'Packaged Tylina source café.'
+    await plain.focus()
+    await plain.press('End')
+    await plain.press('ArrowLeft')
+    for (let i = 0; i < 'draft'.length; i++) await plain.press('Shift+ArrowLeft')
+    assert.equal(await plain.evaluate(input => input.value.slice(input.selectionStart, input.selectionEnd)), 'draft')
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Input.imeSetComposition', { text: 'caf', selectionStart: 3, selectionEnd: 3 })
+    assert.equal(await plain.inputValue(), 'Packaged Tylina source caf.')
+    assert.equal(await frame.locator('html').evaluate(() => window.savedDraft.files['main.typ']), originalSource)
+    await cdp.send('Input.insertText', { text: 'café' })
+    await cdp.detach()
+    await frame.locator('.typst-text').filter({ hasText: 'café' }).waitFor()
+    const waitDraft = value => frame.locator('html').evaluate(async (_, source) => {
+      for (let i = 0; i < 100; i++) {
+        if (window.savedDraft?.files?.['main.typ'] === source) return
+        await new Promise(resolve => setTimeout(resolve, 20))
+      }
+      throw Error('Expected source draft: ' + source)
+    }, value)
+    await waitDraft(composedSource)
+    const primary = await frame.locator('html').evaluate(() => /Mac/i.test(navigator.platform)) ? 'Meta' : 'Control'
+    await plain.press(primary + '+z')
+    await waitDraft(originalSource)
+    assert.equal(await plain.inputValue(), originalSource)
+    await frame.locator('.typst-text').filter({ hasText: 'source draft' }).waitFor()
+    await plain.press(primary + '+Shift+z')
+    await waitDraft(composedSource)
+    assert.equal(await plain.inputValue(), composedSource)
+    await frame.locator('.typst-text').filter({ hasText: 'café' }).waitFor()
+    assert.ok(!requestedSources.includes('Packaged Tylina source caf.'), 'uncommitted composition must stay local')
     assert.ok(calls.includes('compileToIncrementalSvgFrame'))
     assert.ok(calls.includes('documentTargetForHit'))
     assert.deepEqual(errors, [])
