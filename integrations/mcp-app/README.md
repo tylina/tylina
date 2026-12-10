@@ -137,9 +137,12 @@ not sufficient:
   dependency lacks a notice. See the
   [pinned supplements](https://github.com/tylina/tylina/tree/main/integrations/npm-sdk/license-overrides)
   and review source obligations for the actual distribution, in particular
-  MPL-2.0. The native package copies Tylina's MIT and Tinymist's Apache
-  license files; review the full bundled Rust dependency inventory and
-  notices as well. MIT metadata is not a complete distribution audit.
+  MPL-2.0. Native packages now preserve Tylina's MIT and Tinymist's Apache
+  license files plus a target-filtered Rust dependency/notice inventory.
+  [Native review details](https://github.com/tylina/tylina/blob/main/integrations/npm-sdk/NATIVE_NOTICE_REVIEW.md)
+  record unresolved upstream notices and source/combined-work obligations.
+  The formal native release gate refuses unresolved review items; MIT
+  metadata is not a complete distribution audit.
 - Replace all compatibility pins with the exact reviewed registry artifacts,
   regenerate the lockfile, and rerun clean-install and preview acceptance on
   the supported platforms. Confirm real graphical host support separately

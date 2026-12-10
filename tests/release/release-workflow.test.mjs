@@ -47,3 +47,16 @@ test('the repository has one publishing workflow for a tagged release', async ()
     'manual finalize workflow would create a duplicate publish path'
   )
 })
+
+
+test('native artifact-only matrix installs matching source-built preview and formal release requires notice review', async () => {
+  const workflow = await readFile(new URL('.github/workflows/native-npm.yml', root), 'utf8')
+  assert.match(workflow, /^  sdk:\n/mu)
+  assert.match(workflow, /pnpm build:npm-sdk --sdk-only/u)
+  assert.match(workflow, /pnpm verify:npm-sdk --sdk-only/u)
+  assert.match(workflow, /^      - sdk$/mu)
+  assert.match(workflow, /npm run test:packed-install -- --native-ci-artifacts/u)
+  assert.doesNotMatch(workflow, /(?:npm|pnpm) publish/u)
+  const formal = await readFile(new URL('.github/workflows/release.yml', root), 'utf8')
+  assert.match(formal, /node integrations\/npm-sdk\/verify-native-notices\.mjs --release/u)
+})

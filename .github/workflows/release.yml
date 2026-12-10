@@ -237,6 +237,9 @@ jobs:
       - name: Verify npm runtime compilation and LSP startup
         run: node integrations/npm-sdk/smoke-native.mjs
 
+      - name: Require completed native notice and source review
+        run: node integrations/npm-sdk/verify-native-notices.mjs --release
+
       - name: Pack npm runtime
         run: pnpm --dir release/npm/native-${{ matrix.runtime }} pack --pack-destination ..
 

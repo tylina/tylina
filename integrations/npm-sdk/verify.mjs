@@ -4,6 +4,7 @@ import { dirname, join, relative, extname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { FONT_ASSET_VERSION } from './web-resources.mjs'
+import { verifyNativeNoticeInventory } from './verify-native-notices.mjs'
 const root = fileURLToPath(new URL('../../release/npm/', import.meta.url))
 const { version } = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'))
 const native = process.argv.includes('--web-only') ? [] : [`native-${process.platform}-${process.arch}`]
@@ -48,6 +49,7 @@ for (const name of packages) {
     }
   }
   await inspect(directory)
+  if (name.startsWith('native-')) await verifyNativeNoticeInventory(directory)
   if (name === 'sdk') {
     const notices = JSON.parse(await readFile(join(directory, 'licenses/dependencies.json'), 'utf8'))
     assert.ok(Array.isArray(notices) && notices.length > 0, 'SDK bundled dependency notices missing')

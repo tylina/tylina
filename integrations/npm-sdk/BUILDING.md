@@ -48,6 +48,16 @@ pnpm --dir release/npm/sdk pack --pack-destination ..
 pnpm --dir release/npm/web-assets pack --pack-destination ..
 ```
 
+Native packaging generates a target-filtered Cargo source inventory for the
+sidecar and Tinymist CLI under `licenses/dependencies.json`, preserving
+available upstream notice bytes and source provenance. Structural verification
+is part of native smoke tests. The separate formal release guard rejects
+unresolved notice/source-review items; see
+[NATIVE_NOTICE_REVIEW.md](NATIVE_NOTICE_REVIEW.md).
+The artifact-only native workflow also builds the SDK once and installs the
+exact same SDK/native candidate on each of its six target runners, without
+publishing; graphical host acceptance remains separate.
+
 This prepares and checks the SDK, Web resources and font packages without reading or
 rebuilding platform binaries. Existing native output is untouched and is not verified by
 this command; it must not be treated as a newly validated native release. Generated font
