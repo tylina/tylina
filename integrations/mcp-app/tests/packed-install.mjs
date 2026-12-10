@@ -14,7 +14,17 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 const integration = fileURLToPath(new URL('../', import.meta.url))
 const npmCli = process.env.npm_execpath
 assert.ok(npmCli, 'Run via npm run test:packed-install')
-const localTarballs = process.argv.slice(2).map(path => resolve(path))
+const args = process.argv.slice(2)
+let localTarballs
+if (args.length === 1 && args[0] === '--native-ci-artifacts') {
+  const output = fileURLToPath(new URL('../../../release/npm/', import.meta.url))
+  const one = async directory => {
+    const files = (await readdir(directory)).filter(name => name.endsWith('.tgz'))
+    assert.equal(files.length, 1, 'Expected exactly one trusted CI tarball')
+    return join(directory, files[0])
+  }
+  localTarballs = [await one(join(output, 'sdk-candidate')), await one(output)]
+} else localTarballs = args.map(path => resolve(path))
 assert.ok(localTarballs.length === 0 || localTarballs.length === 2,
   'Supply both a trusted SDK tarball and a matching native runtime tarball, or neither')
 const root = await mkdtemp(join(tmpdir(), 'tylina-mcp-packed-'))
@@ -96,6 +106,9 @@ try {
     assert.equal(runtime.platform, process.platform)
     assert.equal(runtime.arch, process.arch)
     assert.ok(runtime.revision)
+    const { verifyNativeNoticeInventory } = await import('../../npm-sdk/verify-native-notices.mjs')
+    const { inventory } = await verifyNativeNoticeInventory(join(consumer, 'node_modules', nativeName))
+    assert.ok(runtime.revision.startsWith(inventory.sourceRevisions.tinymist + ':'))
     const notices = JSON.parse(await readFile(join(consumer,'node_modules','tylina-sdk','licenses','dependencies.json'), 'utf8'))
     assert.ok(notices.length > 0 && notices.every(item => item.notices.length > 0),
       'Source-built SDK must include a notice for every inventoried bundled dependency')

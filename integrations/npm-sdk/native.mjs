@@ -1,6 +1,7 @@
 import { cp, mkdir, readFile, writeFile, rm } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { buildNativeNoticeInventory } from './native-notices.mjs'
 
 export async function packageNativeRuntime() {
   const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -16,10 +17,11 @@ const revision = (await readFile(join(root, 'artifacts/native/tinymist-revision.
 await writeFile(join(native, 'runtime/manifest.json'), JSON.stringify({ platform: process.platform, arch: process.arch, revision }) + '\n')
 await cp(join(root, 'vendor/tinymist/LICENSE'), join(native, 'LICENSE-tinymist'))
 await cp(join(root, 'LICENSE'), join(native, 'LICENSE'))
+await buildNativeNoticeInventory(root, join(native, 'licenses'))
 await writeFile(join(native, 'package.json'), JSON.stringify({ ...metadata, name: nativePackageName(process.platform, process.arch),
   description: `Tylina native document runtime for ${process.platform}-${process.arch}`, os: [process.platform], cpu: [process.arch],
   ...(process.platform === 'linux' ? { libc: ['glibc'] } : {}),
-  exports: { './package.json': './package.json' }, files: ['runtime', 'LICENSE-tinymist'],
+  exports: { './package.json': './package.json' }, files: ['runtime', 'LICENSE-tinymist', 'licenses'],
   publishConfig: { tag: version.includes('-alpha.') ? 'alpha' : 'latest', access: 'public', executableFiles: executables.map((name) => `runtime/${name}`) } }, null, 2) + '\n')
   return native
 }
