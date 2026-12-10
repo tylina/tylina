@@ -23,6 +23,21 @@ pnpm --dir release/npm/web-assets pack --pack-destination ..
 pnpm --dir release/npm/native-darwin-arm64 pack --pack-destination ..
 ```
 
+To generate and verify only the SDK (without building Web assets or native runtime):
+
+```sh
+pnpm build:npm-sdk --sdk-only
+pnpm verify:npm-sdk --sdk-only
+pnpm --dir release/npm/sdk pack --pack-destination ..
+```
+
+The SDK verifier checks its bundled-dependency notice inventory as well as
+compiled artifact boundaries. Exact version-specific supplements for packages
+that lack standalone notices are documented in
+[license-overrides](license-overrides/README.md). Missing notices now fail
+packaging rather than silently omitting them. This is a notice preservation
+gate, not a complete distribution/license audit.
+
 For SDK and Web updates with an unchanged native runtime, build the Web editor first,
 then use the same scope for both packaging and verification:
 

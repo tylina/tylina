@@ -79,6 +79,25 @@ synthetic research note, and removes the temporary directory. It does not
 alter your MCP settings or global npm configuration. This is a compatibility
 check of the currently locked packages, not release approval.
 
+After building the source SDK and matching platform native tarball, the same
+test can verify the private, locally staged candidate without publishing
+either package or changing the checkout's compatibility pins:
+
+```sh
+npm run test:packed-install -- /absolute/path/to/tylina-sdk.tgz /absolute/path/to/matching-native.tgz
+```
+
+Use only trusted artifacts built from the same source revision. The test
+checks exact local tarball integrity in the temporary consumer lockfile,
+matching versions/platform, MIT metadata and core license files, the SDK's
+bundled-dependency notice inventory, and the same installed preview workflow.
+The staged package stays private. This verifies one local platform, not a
+public release or a comprehensive legal audit. With Chromium installed
+(`npx playwright install chromium`), set `TYLINA_TEST_PACKED_VIEW=1` to
+also mount the installed resource in the reference AppBridge and exercise its
+page navigation, diagnostics and explicit PDF export. Ordinary CI enables
+this for the current registry compatibility package.
+
 For a manual local tarball trial, run `npm pack`, then in a separate local npm
 project run `npm install /absolute/path/to/tylina-mcp-0.1.0-alpha.1.tgz`.
 Use `npm exec --no -- tylina-mcp --help` or `--version` from that project.
@@ -110,15 +129,17 @@ not sufficient:
   public source release; verify matching immutable versions, smoke tests,
   MIT first-party license metadata and bundled license files.
 - Complete third-party notice/source review for the new artifacts. The
-  source-built SDK `0.15.3-alpha.1` packaging audit found that its manifest
-  collects dependency notices, but the npm packages for
-  `@resvg/resvg-wasm@2.6.2` (MPL-2.0), `isarray@1.0.0` (MIT), and
-  `tr46@0.0.3` (MIT) had no standalone license copied into that SDK build.
-  The first two have license information in their README; review/preserve
-  upstream license notices and any applicable source obligations before
-  distributing the rebuilt SDK. The native packaging copies the Tylina and
-  Tinymist license files; review the full bundled Rust dependency inventory
-  and notices as well. MIT metadata is not a complete distribution audit.
+  source-built SDK `0.15.3-alpha.1` packaging audit identified three npm
+  packages without standalone notices: `@resvg/resvg-wasm@2.6.2` (MPL-2.0),
+  `isarray@1.0.0` (MIT), and `tr46@0.0.3` (MIT). The SDK bundler now copies
+  the packaged README or pinned upstream license text (with exact upstream
+  provenance in its notice manifest), and fails if any inventoried bundled
+  dependency lacks a notice. See the
+  [pinned supplements](https://github.com/tylina/tylina/tree/main/integrations/npm-sdk/license-overrides)
+  and review source obligations for the actual distribution, in particular
+  MPL-2.0. The native package copies Tylina's MIT and Tinymist's Apache
+  license files; review the full bundled Rust dependency inventory and
+  notices as well. MIT metadata is not a complete distribution audit.
 - Replace all compatibility pins with the exact reviewed registry artifacts,
   regenerate the lockfile, and rerun clean-install and preview acceptance on
   the supported platforms. Confirm real graphical host support separately

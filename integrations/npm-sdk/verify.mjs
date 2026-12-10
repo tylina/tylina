@@ -7,7 +7,9 @@ import { FONT_ASSET_VERSION } from './web-resources.mjs'
 const root = fileURLToPath(new URL('../../release/npm/', import.meta.url))
 const { version } = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'))
 const native = process.argv.includes('--web-only') ? [] : [`native-${process.platform}-${process.arch}`]
-for (const name of ['sdk', 'web-assets', ...native, ...(await readdir(root)).filter((name) => name.startsWith('font-assets-'))]) {
+const packages = process.argv.includes('--sdk-only') ? ['sdk']
+  : ['sdk', 'web-assets', ...native, ...(await readdir(root)).filter((name) => name.startsWith('font-assets-'))]
+for (const name of packages) {
   const directory = join(root, name), manifest = JSON.parse(await readFile(join(directory, 'package.json'), 'utf8'))
   const expectedVersion = name.startsWith('font-assets-') ? FONT_ASSET_VERSION : version
   assert.ok(!manifest.private)
@@ -47,6 +49,17 @@ for (const name of ['sdk', 'web-assets', ...native, ...(await readdir(root)).fil
   }
   await inspect(directory)
   if (name === 'sdk') {
+    const notices = JSON.parse(await readFile(join(directory, 'licenses/dependencies.json'), 'utf8'))
+    assert.ok(Array.isArray(notices) && notices.length > 0, 'SDK bundled dependency notices missing')
+    for (const dependency of notices) {
+      assert.ok(Array.isArray(dependency.notices) && dependency.notices.length > 0,
+        `Missing SDK notice: ${dependency.name}@${dependency.version}`)
+      for (const file of dependency.notices) {
+        assert.equal(file.split(/[\\/]/).length, 1, 'Expected a notice filename')
+        assert.ok((await readFile(join(directory, 'licenses', file), 'utf8')).trim(),
+          `Empty SDK notice: ${dependency.name}@${dependency.version}`)
+      }
+    }
     const pending = [join(directory, 'dist/tools.js')]
     const visited = new Set()
     let toolsGraph = ''

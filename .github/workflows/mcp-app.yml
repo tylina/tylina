@@ -4,10 +4,18 @@ on:
     branches: [main]
     paths:
       - 'integrations/mcp-app/**'
+      - 'integrations/npm-sdk/licenses.mjs'
+      - 'integrations/npm-sdk/license-overrides/**'
+      - 'integrations/npm-sdk/verify.mjs'
+      - 'tests/release/npm-sdk-licenses.test.mjs'
       - '.github/workflows/mcp-app.yml'
   pull_request:
     paths:
       - 'integrations/mcp-app/**'
+      - 'integrations/npm-sdk/licenses.mjs'
+      - 'integrations/npm-sdk/license-overrides/**'
+      - 'integrations/npm-sdk/verify.mjs'
+      - 'tests/release/npm-sdk-licenses.test.mjs'
       - '.github/workflows/mcp-app.yml'
   workflow_dispatch:
 permissions:
@@ -31,6 +39,9 @@ jobs:
           cache-dependency-path: integrations/mcp-app/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npx playwright install chromium --with-deps
+      - run: node --test ../../tests/release/npm-sdk-licenses.test.mjs
       - run: npm test
       - run: npm run test:packed-install
+        env:
+          TYLINA_TEST_PACKED_VIEW: '1'
       - run: npm pack --dry-run
