@@ -9,6 +9,7 @@ import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@model
 import { serveStdio, StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 import { createNativeEmbeddingRuntime } from 'tylina-sdk/node'
 import { z } from 'zod'
+import { allowedNotes, initialNote, proposeNote } from '../../experimental/research-note.mjs'
 
 const URI = 'ui://tylina/synthetic-editor-probe.html'
 const runtimeName = process.platform === 'win32' && process.arch === 'x64'
@@ -39,9 +40,20 @@ const factory = () => {
     async () => ({ contents: [{ uri: URI, mimeType: RESOURCE_MIME_TYPE, text: html,
       _meta: { ui: { csp: { connectDomains: [], resourceDomains: [], frameDomains: [] } } } }] }))
   registerAppTool(server, 'tylina_open_synthetic_draft', {
-    description: 'Open the synthetic visual-only test draft', inputSchema: z.object({}).strict(),
+    description: 'Open a fixed synthetic test draft', inputSchema: z.object({
+      source: z.literal(initialNote).optional()
+    }).strict(),
     annotations, _meta: { ui: { resourceUri: URI, visibility: ['model'] } }
-  }, async () => ({ content: [], structuredContent: { fixture: 'synthetic' } }))
+  }, async ({ source }) => ({ content: [], structuredContent: source === undefined
+    ? { fixture: 'synthetic' } : { fixture: 'research-note', source } }))
+  registerAppTool(server, 'tylina_test_note_revision', {
+    description: 'Simulate a deterministic host revision proposal for the fixed research note',
+    inputSchema: z.object({ source: z.string().max(2048), expectedRevision: z.string().regex(/^draft-[0-9]+$/) }).strict(),
+    annotations, _meta: { ui: { resourceUri: URI, visibility: ['app'] } }
+  }, async ({ source, expectedRevision }) => {
+    const revised = proposeNote(source)
+    return revised === null ? failed : { content: [], structuredContent: { expectedRevision, source: revised } }
+  })
   registerAppTool(server, 'tylina_test_draft_runtime', {
     description: 'Synthetic test draft render and visual mapping', annotations,
     inputSchema: z.object({ payload: z.json() }).strict(),
@@ -62,13 +74,14 @@ const factory = () => {
       assert.equal(workspace.files.length, 1)
       assert.equal(workspace.files[0].path, mainFilePath)
       // Only the fixed plain-text fixture with the test's exact visual and
-      // source edits can reach the native engine. No imports, URLs or arbitrary Typst source.
+      // source edits, or exact research note variants, can reach the native engine.
+      // The citation is inert Typst link text; no imports or arbitrary Typst source.
       const contents = workspace.files[0].contents
       assert.ok(contents === 'Packaged Tylina document.' ||
         contents.length === 'Packaged Tylina document.'.length + ' Visual'.length &&
         contents.replace(' Visual', '') === 'Packaged Tylina document.' ||
         contents === 'Packaged Tylina source draft.' ||
-        contents === 'Packaged Tylina source café.')
+        contents === 'Packaged Tylina source café.' || allowedNotes.includes(contents))
       assert.ok(Number.isSafeInteger(workspace.sourceRevision) && workspace.sourceRevision >= 0)
       assert.ok(allowedQueries.has(query.kind))
       if (query.filePath !== undefined) assert.equal(query.filePath, mainFilePath)

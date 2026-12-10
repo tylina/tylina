@@ -1,5 +1,9 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tylina visual draft probe</title></head><body>
 <header id="probe-label" style="font:14px system-ui;padding:6px">Synthetic visual and plain-source draft only · not saved to disk · advanced tools are outside this probe</header>
-<button id="probe-split" type="button">Show plain source</button><div id="web-toolbar" hidden></div><div id="web-notice" role="status" hidden></div><div id="root"></div>
+<button id="probe-split" type="button">Show plain source</button><section id="probe-note-revision" hidden>
+<button id="probe-note-preview" type="button">Preview simulated revision</button>
+<button id="probe-note-apply" type="button" disabled>Apply to in-memory draft</button>
+<p id="probe-note-status" role="status"></p><pre id="probe-note-proposal" hidden></pre>
+</section><div id="web-toolbar" hidden></div><div id="web-notice" role="status" hidden></div><div id="root"></div>
 <script type="module" src="../../integrations/mcp-app/experimental/editor-probe.ts"></script>
 </body></html>
