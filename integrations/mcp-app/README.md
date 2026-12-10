@@ -4,7 +4,12 @@ Use Tylina's existing document runtime inside a standards-compatible MCP Apps ho
 
 The first release candidate provides a real rendered-page preview, page navigation, zoom, compiler diagnostics, optional fullscreen (host-dependent), explicit page-context sharing with the agent, and user-initiated PDF export. The original `tylina` command gateway is still available to agents that do not support UI. The preview supports English and Simplified Chinese and adopts the host theme.
 
-This is a source-checkout preview, not yet an npm release. It uses the published Tylina SDK and matching native platform packages (currently 0.15.2). The next stable SDK built from the MIT-licensed [source](https://github.com/tylina/tylina) will be used for public packaging.
+This is a source-checkout preview, not yet an npm release. It uses the published Tylina SDK and matching native platform packages (currently 0.15.2). These published 0.15.2 dependencies are locked compatibility artifacts with
+`UNLICENSED` metadata, not the MIT source-built release candidate. Public
+npm packaging remains blocked until matching SDK/native artifacts built from
+the MIT-licensed [source](https://github.com/tylina/tylina) are available and
+their bundled third-party notices are reviewed. The preview package is
+currently marked private to prevent publication.
 
 ## Install from source
 
@@ -59,13 +64,67 @@ This reuses the editor's current workspace and its authorization boundary. Do no
 
 ### Packaging and testing
 
+For a disposable local install of the actual packed preview, not relying on
+the source directory at runtime, run:
+
+```sh
+npm run test:packed-install
+```
+
+This builds and packs the private package, installs its tarball and matching
+optional native runtime into a temporary consumer directory using the public
+npm registry, invokes the installed `tylina-mcp` binary through npm, checks
+resource discovery, rendering/validation, text fallback and PDF export on a
+synthetic research note, and removes the temporary directory. It does not
+alter your MCP settings or global npm configuration. This is a compatibility
+check of the currently locked packages, not release approval.
+
+For a manual local tarball trial, run `npm pack`, then in a separate local npm
+project run `npm install /absolute/path/to/tylina-mcp-0.1.0-alpha.1.tgz`.
+Use `npm exec --no -- tylina-mcp --help` or `--version` from that project.
+For a persistent MCP client configuration, use the absolute path to
+`node_modules/tylina-mcp/src/cli.mjs` in that project with Node and the same
+workspace arguments above. Do not omit optional dependencies in workspace
+mode. The interactive preview reads the selected workspace; explicit PDF
+export creates a new file. The separately exposed original command gateway
+retains the SDK or connected editor's own command and authorization boundary.
+
+
 ```sh
 npx playwright install chromium
 npm test
+npm run test:packed-install
 npm pack
 ```
 
 The stdio tests cover explicit connection-file forwarding and run a real stdio session with the native Typst runtime and checks tool/resource discovery, actual page images, diagnostics, PDF export, workspace-relative paths, and no-overwrite behavior. The browser test connects a sandboxed browser View to the official MCP AppBridge and the same real MCP server; it checks interaction, localization, theme, fullscreen and explicit model-context sharing.
+
+### Publication gates
+
+The package is not ready for public release. Use `npm run verify:release` to
+check the release dependency metadata. It intentionally fails today and is
+also the checkout's `prepublishOnly` guard. Clearing that gate is necessary,
+not sufficient:
+
+- Build the SDK and six OS/architecture native runtime packages from the exact
+  public source release; verify matching immutable versions, smoke tests,
+  MIT first-party license metadata and bundled license files.
+- Complete third-party notice/source review for the new artifacts. The
+  source-built SDK `0.15.3-alpha.1` packaging audit found that its manifest
+  collects dependency notices, but the npm packages for
+  `@resvg/resvg-wasm@2.6.2` (MPL-2.0), `isarray@1.0.0` (MIT), and
+  `tr46@0.0.3` (MIT) had no standalone license copied into that SDK build.
+  The first two have license information in their README; review/preserve
+  upstream license notices and any applicable source obligations before
+  distributing the rebuilt SDK. The native packaging copies the Tylina and
+  Tinymist license files; review the full bundled Rust dependency inventory
+  and notices as well. MIT metadata is not a complete distribution audit.
+- Replace all compatibility pins with the exact reviewed registry artifacts,
+  regenerate the lockfile, and rerun clean-install and preview acceptance on
+  the supported platforms. Confirm real graphical host support separately
+  before advertising it. Keep the full editor probe excluded.
+
+### Host verification
 
 Verified locally: macOS arm64, Codex CLI 0.164.0 (the tool call), and the official AppBridge browser host. The optional acceptance path also verifies a real Codex AppServer 0.164.0 process against the same reference browser host: UI resource discovery/read, mounted preview, page navigation, validation and explicit page-context selection through AppServer tool calls. This is not graphical Codex Desktop UI acceptance.
 

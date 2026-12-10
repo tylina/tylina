@@ -32,4 +32,5 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx playwright install chromium --with-deps
       - run: npm test
+      - run: npm run test:packed-install
       - run: npm pack --dry-run
