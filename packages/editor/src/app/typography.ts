@@ -167,6 +167,7 @@ function sameTypographyPreferences(
 ): boolean {
   return left.uiScale === right.uiScale &&
     left.sourceFontFamily === right.sourceFontFamily &&
+    left.terminalFontFamily === right.terminalFontFamily &&
     left.sourceFontSize === right.sourceFontSize &&
     left.aiFontSize === right.aiFontSize
 }

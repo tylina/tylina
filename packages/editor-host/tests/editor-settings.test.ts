@@ -30,10 +30,12 @@ describe('editor typography preferences', () => {
   test('accepts a custom family and rounds bounded text sizes', () => {
     expect(normalizeEditorTypographyPreferences({
       sourceFontFamily: ' Cascadia Mono, monospace ',
+      terminalFontFamily: ' MesloLGS Nerd Font Mono, monospace ',
       sourceFontSize: 16.4,
       aiFontSize: 15.6
     })).toEqual({
       sourceFontFamily: 'Cascadia Mono, monospace',
+      terminalFontFamily: 'MesloLGS Nerd Font Mono, monospace',
       sourceFontSize: 16,
       aiFontSize: 16,
       uiScale: 1
@@ -47,6 +49,7 @@ describe('editor typography preferences', () => {
       aiFontSize: 17
     })).toEqual({
       sourceFontFamily: 'Cascadia Mono, monospace',
+      terminalFontFamily: '"SFMono-Regular", "SF Mono", Menlo, Monaco, Consolas, monospace',
       sourceFontSize: 18,
       aiFontSize: 17,
       uiScale: 1
@@ -62,6 +65,14 @@ describe('editor typography preferences', () => {
     expect(normalizeEditorTypographyPreferences({
       ...valid,
       sourceFontFamily: 'a'.repeat(257)
+    })).toBeNull()
+    expect(normalizeEditorTypographyPreferences({
+      ...valid,
+      terminalFontFamily: '  '
+    })).toBeNull()
+    expect(normalizeEditorTypographyPreferences({
+      ...valid,
+      terminalFontFamily: 'a'.repeat(257)
     })).toBeNull()
     expect(normalizeEditorTypographyPreferences({
       ...valid,

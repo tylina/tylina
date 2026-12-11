@@ -24,6 +24,7 @@ describe('desktop editor typography IPC', () => {
     expect(update).toBeDefined()
     const next: EditorTypographyPreferences = {
       sourceFontFamily: 'Cascadia Mono, monospace',
+      terminalFontFamily: 'MesloLGS Nerd Font Mono, monospace',
       sourceFontSize: 18,
       aiFontSize: 17,
       uiScale: 1.25

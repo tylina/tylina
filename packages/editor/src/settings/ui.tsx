@@ -27,6 +27,7 @@ import {
 import type { JSX, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 
 import {
+  DEFAULT_TERMINAL_FONT_FAMILY,
   MAX_EDITOR_TYPOGRAPHY_FONT_SIZE,
   MIN_EDITOR_TYPOGRAPHY_FONT_SIZE
 } from '@tylina/editor-host/editor-settings'
@@ -71,6 +72,7 @@ export interface AppSettingsValues {
   externalEditAnimationMode: ExternalEditAnimationMode
   mathConversion: MathConversionPreference
   sourceFontFamily: string
+  terminalFontFamily: string
   sourceFontSize: number
   aiFontSize: number
 }
@@ -85,7 +87,7 @@ export type AppSettingsUpdate =
   | { id: 'automatic-preamble-entry'; value: boolean }
   | { id: 'external-edits'; value: ExternalEditAnimationMode }
   | { id: 'math-conversion'; value: MathConversionPreference }
-  | { id: 'source-font-family'; value: string }
+  | { id: 'source-font-family' | 'terminal-font-family'; value: string }
   | { id: 'source-font-size' | 'ai-font-size' | 'ui-scale'; value: number }
 
 export function AppSettingsModal({
@@ -427,6 +429,15 @@ function createSettingControl({
       onChange={(value) => onUpdate({ id: 'enter-behavior', value })}
     />
   }
+  if (id === 'terminal-font-family') {
+    return <SettingsTextInput
+      value={values.terminalFontFamily}
+      label={t('settings.terminalFontFamily')}
+      disabled={disabled}
+      resetValue={DEFAULT_TERMINAL_FONT_FAMILY}
+      onChange={(value) => onUpdate({ id: 'terminal-font-family', value })}
+    />
+  }
   if (id === 'source-font-family') {
     return <SettingsTextInput
       value={values.sourceFontFamily}
@@ -572,11 +583,13 @@ function SettingsTextInput({
   value,
   label,
   disabled,
+  resetValue,
   onChange
 }: {
   value: string
   label: string
   disabled: boolean
+  resetValue?: string
   onChange(value: string): Promise<void>
 }): JSX.Element {
   const [draft, setDraft] = useState(value)
@@ -608,7 +621,8 @@ function SettingsTextInput({
         isEditingRef.current = false
         const trimmed = draft.trim()
         if (!trimmed) {
-          setDraft(value)
+          setDraft(resetValue ?? value)
+          if (resetValue !== undefined) void onChange(resetValue)
         } else if (trimmed.length <= 256 && !/[\u0000-\u001f\u007f]/u.test(trimmed)) {
           setDraft(trimmed)
           void onChange(trimmed)
@@ -726,6 +740,7 @@ function getItemIcon(item: SettingsItemId): JSX.Element {
     case 'math-conversion': return <IconCode {...props} />
     case 'external-edits': return <IconClockEdit {...props} />
     case 'files-summary': return <IconHistory {...props} />
+    case 'terminal-font-family':
     case 'terminal-summary': return <IconTerminal2 {...props} />
     case 'agent-summary': return <IconRobot {...props} />
     case 'mcp-servers': return <IconBrain {...props} />

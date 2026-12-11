@@ -69,24 +69,28 @@ describe('editor typography preference store', () => {
     expect(calls).toEqual([
       {
         sourceFontFamily: 'Cascadia Mono, monospace',
+        terminalFontFamily: '"SFMono-Regular", "SF Mono", Menlo, Monaco, Consolas, monospace',
         sourceFontSize: 13,
         aiFontSize: 11,
         uiScale: 1
       },
       {
         sourceFontFamily: 'Cascadia Mono, monospace',
+        terminalFontFamily: '"SFMono-Regular", "SF Mono", Menlo, Monaco, Consolas, monospace',
         sourceFontSize: 13,
         aiFontSize: 11,
         uiScale: 1.25
       },
       {
         sourceFontFamily: 'Cascadia Mono, monospace',
+        terminalFontFamily: '"SFMono-Regular", "SF Mono", Menlo, Monaco, Consolas, monospace',
         sourceFontSize: 18,
         aiFontSize: 11,
         uiScale: 1.25
       },
       {
         sourceFontFamily: 'Cascadia Mono, monospace',
+        terminalFontFamily: '"SFMono-Regular", "SF Mono", Menlo, Monaco, Consolas, monospace',
         sourceFontSize: 18,
         aiFontSize: 17,
         uiScale: 1.25
@@ -100,6 +104,7 @@ describe('editor typography preference store', () => {
   test('shares current preferences and never echoes host events back as updates', async () => {
     const initial: EditorTypographyPreferences = {
       sourceFontFamily: 'Cascadia Mono, monospace',
+      terminalFontFamily: '"SFMono-Regular", "SF Mono", Menlo, Monaco, Consolas, monospace',
       sourceFontSize: 18,
       aiFontSize: 15,
       uiScale: 1.25

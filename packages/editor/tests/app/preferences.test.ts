@@ -57,6 +57,7 @@ describe('app preferences', () => {
     )
     const preferences = {
       sourceFontFamily: 'Cascadia Mono, monospace',
+      terminalFontFamily: 'MesloLGS Nerd Font Mono, monospace',
       sourceFontSize: 18,
       aiFontSize: 16,
       uiScale: 1
@@ -81,7 +82,7 @@ describe('app preferences', () => {
     window.localStorage.setItem(EDITOR_TYPOGRAPHY_STORAGE_KEY, JSON.stringify(legacy))
 
     const loaded = createInitialEditorTypographyPreferences()
-    expect(loaded).toEqual({ ...legacy, uiScale: 1 })
+    expect(loaded).toEqual({ ...legacy, uiScale: 1, terminalFontFamily: DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES.terminalFontFamily })
 
     const scaled = { ...loaded, uiScale: 1.25 }
     persistEditorTypographyPreferences(scaled)

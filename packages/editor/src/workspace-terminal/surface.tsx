@@ -29,6 +29,9 @@ export function WorkspaceTerminalSurface({
   onTitleChange: (sessionId: string, title: string) => void
 }): JSX.Element {
   const { preferences: typography } = useEditorTypographyPreferences(useEditorHost()?.editorSettings)
+  const fontFamily = typography.terminalFontFamily
+  const initialFontFamily = useRef(fontFamily)
+  initialFontFamily.current = fontFamily
   const fontSize = 13 * typography.uiScale
   const initialFontSize = useRef(fontSize)
   initialFontSize.current = fontSize
@@ -46,8 +49,7 @@ export function WorkspaceTerminalSurface({
     const terminal = new Terminal({
       cursorBlink: true,
       cursorStyle: 'bar',
-      fontFamily:
-        '"SFMono-Regular", "SF Mono", Menlo, Monaco, Consolas, monospace',
+      fontFamily: initialFontFamily.current,
       fontSize: initialFontSize.current,
       lineHeight: 1.24,
       macOptionIsMeta: true,
@@ -115,9 +117,10 @@ export function WorkspaceTerminalSurface({
     const terminal = terminalRef.current
     const fitAddon = fitAddonRef.current
     if (!terminal || !fitAddon) return
+    terminal.options.fontFamily = fontFamily
     terminal.options.fontSize = fontSize
     if (isActive && isVisible) fitTerminal(terminal, fitAddon)
-  }, [fontSize, isActive, isVisible])
+  }, [fontFamily, fontSize, isActive, isVisible])
 
   useEffect(() => {
     const terminal = terminalRef.current

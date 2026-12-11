@@ -28,6 +28,7 @@ export type SettingsItemId =
   | 'external-edits'
   | 'files-summary'
   | 'terminal-summary'
+  | 'terminal-font-family'
   | 'agent-summary'
   | 'mcp-servers'
   | 'built-in-skills'
@@ -146,6 +147,12 @@ export const SETTINGS_SEARCH_ITEMS: SettingsSearchItem[] = [
     category: 'terminal',
     labelKey: 'settings.terminalTitle',
     descriptionKey: 'settings.terminalDescription'
+  },
+  {
+    id: 'terminal-font-family',
+    category: 'terminal',
+    labelKey: 'settings.terminalFontFamily',
+    descriptionKey: 'settings.terminalFontFamilyDescription'
   },
   {
     id: 'agent-summary',
