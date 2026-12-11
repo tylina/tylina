@@ -81,6 +81,8 @@ export const SETTINGS_EN = {
   'settings.filesDescription':
     'Version History, external file recovery, and Save behavior stay available from the File menu.',
   'settings.terminalTitle': 'Independent terminal sessions',
+  'settings.terminalFontFamily': 'Terminal font family',
+  'settings.terminalFontFamilyDescription': 'Use an installed monospace font or font stack, such as a Nerd Font for prompt icons. Clear the field to reset to the default.',
   'settings.terminalDescription':
     'Terminal layout and size are changed from its dock; sessions survive workspace switches.',
   'settings.agentTitle': 'Available Agents',
@@ -230,6 +232,8 @@ export const SETTINGS_ZH: Record<SettingsTranslationKey, string> = {
   'settings.filesTitle': '历史与恢复',
   'settings.filesDescription': '版本历史、外部文件恢复与保存操作仍可从“文件”菜单进入。',
   'settings.terminalTitle': '独立终端会话',
+  'settings.terminalFontFamily': '终端字体',
+  'settings.terminalFontFamilyDescription': '使用已安装的等宽字体或字体列表，例如用于显示命令提示符图标的 Nerd Font。清空输入框可恢复默认字体。',
   'settings.terminalDescription': '终端的位置和尺寸在 Dock 中调整；切换工作区不会销毁会话。',
   'settings.agentTitle': '可用 Agent',
   'settings.agentDescription': '发现或配置 ACP 连接，并选择新会话默认使用的 Agent。',

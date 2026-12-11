@@ -105,6 +105,7 @@ describe('AppSettingsSurface', () => {
     await act(async () => setSelectValue(scale, '1.25'))
     expect(fixture.api.updateTypographyPreferences).toHaveBeenCalledWith({
       sourceFontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
+      terminalFontFamily: '"SFMono-Regular", "SF Mono", Menlo, Monaco, Consolas, monospace',
       sourceFontSize: 13,
       aiFontSize: 11,
       uiScale: 1.25

@@ -11,13 +11,18 @@ export type ExternalEditAnimationMode = 'adaptive' | 'nodes' | 'off'
 export interface EditorTypographyPreferences {
   uiScale: number
   sourceFontFamily: string
+  terminalFontFamily: string
   sourceFontSize: number
   aiFontSize: number
 }
 
+export const DEFAULT_TERMINAL_FONT_FAMILY =
+  '"SFMono-Regular", "SF Mono", Menlo, Monaco, Consolas, monospace'
+
 export const DEFAULT_EDITOR_TYPOGRAPHY_PREFERENCES: EditorTypographyPreferences = {
   uiScale: 1,
   sourceFontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
+  terminalFontFamily: DEFAULT_TERMINAL_FONT_FAMILY,
   sourceFontSize: 13,
   aiFontSize: 11
 }
@@ -164,16 +169,19 @@ export function normalizeEditorTypographyPreferences(
   const preferences = value as Record<string, unknown>
   const uiScale = preferences.uiScale === undefined ? 1 : preferences.uiScale
   if (typeof uiScale !== 'number' || !Number.isFinite(uiScale) || uiScale < 1 || uiScale > 1.5) return null
-  const sourceFontFamily = normalizeSourceFontFamily(preferences.sourceFontFamily)
+  const sourceFontFamily = normalizeFontFamily(preferences.sourceFontFamily)
+  const terminalFontFamily = preferences.terminalFontFamily === undefined
+    ? DEFAULT_TERMINAL_FONT_FAMILY
+    : normalizeFontFamily(preferences.terminalFontFamily)
   const sourceFontSize = normalizeTypographyFontSize(preferences.sourceFontSize)
   const aiFontSize = normalizeTypographyFontSize(preferences.aiFontSize)
-  if (sourceFontFamily === null || sourceFontSize === null || aiFontSize === null) {
+  if (sourceFontFamily === null || terminalFontFamily === null || sourceFontSize === null || aiFontSize === null) {
     return null
   }
-  return { uiScale, sourceFontFamily, sourceFontSize, aiFontSize }
+  return { uiScale, sourceFontFamily, terminalFontFamily, sourceFontSize, aiFontSize }
 }
 
-function normalizeSourceFontFamily(value: unknown): string | null {
+function normalizeFontFamily(value: unknown): string | null {
   if (typeof value !== 'string') return null
   const family = value.trim()
   if (

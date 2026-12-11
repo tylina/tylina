@@ -12,6 +12,7 @@ describe('browser editor settings', () => {
     settings.subscribe(onSnapshotChange)
     const preferences = {
       sourceFontFamily: 'Cascadia Mono, monospace',
+      terminalFontFamily: 'MesloLGS Nerd Font Mono, monospace',
       sourceFontSize: 17,
       aiFontSize: 15,
       uiScale: 1.25

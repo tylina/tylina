@@ -5,6 +5,11 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
 import type { WorkspaceAgentApi } from '@tylina/editor-host/workspace-agent'
+import {
+  DEFAULT_TERMINAL_FONT_FAMILY,
+  type EditorSettingsApi
+} from '@tylina/editor-host/editor-settings'
+import { updateEditorTypographyPreferences } from '../../src/app/typography'
 import type { WorkspaceTerminalApi } from '@tylina/editor-host/workspace-terminal'
 import { ConnectedWorkspaceTerminalLayout } from '../../src/workspace-terminal/runtime'
 import {
@@ -17,12 +22,15 @@ vi.mock('@xterm/addon-fit', () => ({
   }
 }))
 
+const terminalInstances = vi.hoisted(() => [] as Record<string, unknown>[])
+
 vi.mock('@xterm/xterm', () => ({
   Terminal: class {
     element: HTMLElement | undefined
     options: Record<string, unknown>
     constructor(options: Record<string, unknown>) {
       this.options = options
+      terminalInstances.push(this.options)
     }
     loadAddon(): void {}
     open(element: HTMLElement): void { this.element = element }
@@ -54,11 +62,57 @@ const roots: Array<ReturnType<typeof createRoot>> = []
 
 afterEach(() => {
   act(() => roots.splice(0).forEach((root) => root.unmount()))
+  terminalInstances.length = 0
   document.body.replaceChildren()
   window.localStorage.clear()
 })
 
 describe('workspace terminal runtime', () => {
+  test('updates the active terminal font without recreating its session', async () => {
+    const fixture = createTerminalApiFixture()
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    const settings = { updateTypographyPreferences: vi.fn(async () => undefined) } as unknown as EditorSettingsApi
+
+    await act(async () => {
+      root.render(
+        <ConnectedWorkspaceTerminalLayout
+          api={fixture.api}
+          workspaceRootPath="/workspace/synthetic"
+          resolvedTheme="light"
+        >
+          <div>Editor</div>
+        </ConnectedWorkspaceTerminalLayout>
+      )
+      await flushPromises()
+    })
+    await act(async () => {
+      fixture.commands.setPanelOpen?.(true)
+      await flushPromises()
+    })
+    await vi.waitFor(() => expect(terminalInstances).toHaveLength(1))
+    expect(terminalInstances[0].fontFamily).toBe(DEFAULT_TERMINAL_FONT_FAMILY)
+
+    await act(async () => {
+      await updateEditorTypographyPreferences(settings, {
+        terminalFontFamily: 'MesloLGS Nerd Font Mono, monospace'
+      })
+    })
+    expect(terminalInstances).toHaveLength(1)
+    expect(terminalInstances[0].fontFamily).toBe('MesloLGS Nerd Font Mono, monospace')
+    expect(fixture.api.create).toHaveBeenCalledTimes(1)
+    expect(fixture.api.close).not.toHaveBeenCalled()
+
+    await act(async () => {
+      await updateEditorTypographyPreferences(settings, {
+        terminalFontFamily: DEFAULT_TERMINAL_FONT_FAMILY
+      })
+    })
+    expect(terminalInstances[0].fontFamily).toBe(DEFAULT_TERMINAL_FONT_FAMILY)
+  })
+
   test('keeps existing PTYs across workspace changes and uses the new root for later sessions', async () => {
     const fixture = createTerminalApiFixture()
     const onOpenChange = vi.fn()

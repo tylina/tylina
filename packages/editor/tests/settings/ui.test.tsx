@@ -85,6 +85,31 @@ describe('AppSettingsModal', () => {
     expect(onUpdate).toHaveBeenCalledWith({ id: 'ai-font-size', value: 15 })
   })
 
+  test('configures a terminal font independently and restores its default when cleared', async () => {
+    const { container, onUpdate } = renderSettings()
+    await act(async () => findButton(container, 'Terminal').click())
+    const family = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Terminal font family"]'
+    )
+    expect(family?.value).toBe(values.terminalFontFamily)
+    await act(async () => {
+      family?.focus()
+      setInputValue(family, 'MesloLGS Nerd Font Mono, monospace')
+    })
+    expect(onUpdate).toHaveBeenCalledWith({
+      id: 'terminal-font-family',
+      value: 'MesloLGS Nerd Font Mono, monospace'
+    })
+    await act(async () => {
+      setInputValue(family, '')
+      family?.blur()
+    })
+    expect(onUpdate).toHaveBeenLastCalledWith({
+      id: 'terminal-font-family',
+      value: values.terminalFontFamily
+    })
+  })
+
   test('updates interface text scale from the General settings category', async () => {
     const { container, onUpdate } = renderSettings()
     const select = container.querySelector<HTMLSelectElement>(
@@ -545,6 +570,7 @@ const values: AppSettingsValues = {
   externalEditAnimationMode: 'adaptive',
   mathConversion: 'native-typst',
   sourceFontFamily: '"SFMono-Regular", "Cascadia Code", "Fira Code", Menlo, monospace',
+  terminalFontFamily: '"SFMono-Regular", "SF Mono", Menlo, Monaco, Consolas, monospace',
   sourceFontSize: 13,
   aiFontSize: 11
 }
