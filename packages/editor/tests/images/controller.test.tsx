@@ -120,26 +120,49 @@ describe('image paste controller', () => {
     expect(readSource()).toBe('Hello')
   })
 
-  test('intercepts an image and publishes its resource with one source edit', async () => {
+  test.each(['before paste', 'during preparation'])('pastes atomically after a mode-only refresh %s', async (timing) => {
     const initial = createCaretState('Hello', 5)
     const image = new File([new Uint8Array([1, 2, 3])], 'diagram.png', { type: 'image/png' })
-    const preparePastedWorkspaceImage = vi.fn(async () => ({
+    const imageResource = {
       resource: {
         path: '/untitled/assets/diagram.png',
         kind: 'image' as const,
         contentsBase64: 'AQID'
       },
       relativePath: 'assets/diagram.png'
-    }))
+    }
+    const prepared = createDeferred<typeof imageResource>()
+    const preparePastedWorkspaceImage = vi.fn(() => prepared.promise)
     await renderHarness(initial, {
       languageServiceSession: createLanguageSession([{ mode: 'markup' }]),
       workspacePersistence: createWorkspacePersistence({ preparePastedWorkspaceImage })
     })
+    const repository = runtime!.repository
+    const before = repository.getSnapshot()
+    const filePath = requireMainFile(before)
+    const selection = harness?.state.selectedSourceRange
+    const refreshFileMode = () => {
+      runtime!.syncWorkspace({
+        ...initial.workspace,
+        entryModes: { ...initial.workspace.entryModes, [filePath]: 0o600 }
+      })
+      const refreshed = repository.getSnapshot()
+      expect(refreshed.revision).toBe(before.revision + 1)
+      expect(refreshed.sourceRevision).toBe(before.sourceRevision)
+      expect(refreshed.id).toBe(before.id)
+      expect(refreshed.rootPath).toBe(before.rootPath)
+      expect(refreshed.mainFilePath).toBe(filePath)
+      expect(refreshed.files.get(filePath)?.version).toBe(before.files.get(filePath)?.version)
+      expect(harness?.state.selectedSourceRange).toEqual(selection)
+    }
+    if (timing === 'before paste') refreshFileMode()
     const event = createPasteEvent(image)
 
     await act(async () => {
       harness?.controller.handlePasteCapture(event)
       await vi.waitFor(() => expect(preparePastedWorkspaceImage).toHaveBeenCalledOnce())
+      if (timing === 'during preparation') refreshFileMode()
+      prepared.resolve(imageResource)
       await vi.waitFor(() => expect(readSource()).toBe('Hello#image("assets/diagram.png")'))
     })
 
@@ -155,6 +178,10 @@ describe('image paste controller', () => {
     expect(harness?.state.selectedSourceRange?.end.offset).toBe(
       'Hello#image("assets/diagram.png")'.length
     )
+
+    await act(async () => { await repository.undo(filePath) })
+    expect(readSource()).toBe('Hello')
+    expect(repository.getSnapshot().resources.has('/untitled/assets/diagram.png')).toBe(false)
   })
 
   test('does not intercept ordinary text paste', async () => {
@@ -210,6 +237,48 @@ describe('image paste controller', () => {
 
     expect(event.preventDefault).not.toHaveBeenCalled()
     expect(preparePastedWorkspaceImage).not.toHaveBeenCalled()
+  })
+
+  test('does not leave a resource when source changes during image preparation', async () => {
+    const resource = {
+      path: '/untitled/assets/diagram.png',
+      kind: 'image' as const,
+      contentsBase64: 'AQID'
+    }
+    const prepared = createDeferred<{ resource: typeof resource; relativePath: string }>()
+    const preparePastedWorkspaceImage = vi.fn(() => prepared.promise)
+    await renderHarness(createCaretState('Hello', 5), {
+      languageServiceSession: createLanguageSession([{ mode: 'markup' }]),
+      workspacePersistence: createWorkspacePersistence({ preparePastedWorkspaceImage })
+    })
+    const event = createPasteEvent(
+      new File([new Uint8Array([1, 2, 3])], 'diagram.png', { type: 'image/png' })
+    )
+    await act(async () => {
+      harness?.controller.handlePasteCapture(event)
+      await vi.waitFor(() => expect(preparePastedWorkspaceImage).toHaveBeenCalledOnce())
+    })
+
+    const repository = runtime!.repository
+    const snapshot = repository.getSnapshot()
+    const filePath = requireMainFile(snapshot)
+    const result = repository.applyDocumentTextEdit({
+      workspaceId: snapshot.id,
+      workspaceRevision: snapshot.revision,
+      filePath,
+      fileVersion: snapshot.files.get(filePath)!.version,
+      edits: [{ start: 5, end: 5, insert: '!' }],
+      operation: { kind: 'typing', text: '!' },
+      beforeSelection: { anchor: 5, head: 5 },
+      afterSelection: { anchor: 6, head: 6 }
+    })
+    expect(result.status).toBe('applied')
+    await act(async () => {
+      prepared.resolve({ resource, relativePath: 'assets/diagram.png' })
+    })
+    expect(harness?.controller.notice).toEqual({ kind: 'error', message: 'image.stale' })
+    expect(readSource()).toBe('Hello!')
+    expect(repository.getSnapshot().resources.has(resource.path)).toBe(false)
   })
 
   test('rejects a delayed mode response after canonical source changes without writing a file', async () => {

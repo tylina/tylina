@@ -212,11 +212,12 @@ async function applyImagePaste({
     })
     const replacement = createTypstImageInsertion({ mode, relativePath: prepared.relativePath })
     if (replacement === null) throw new Error('unsupported-context')
-    assertCurrentImagePasteSession({ session, state: editorStateRef.current, repository })
+    const current = assertCurrentImagePasteSession({ session, state: editorStateRef.current, repository })
 
     const result = repository.applyWorkspaceTextEdit({
       workspaceId: session.workspaceId,
-      workspaceRevision: session.sourceRevision,
+      // Commit against the just-validated workspace revision, not the source counter.
+      workspaceRevision: current.revision,
       label: 'Insert image',
       code: 'tylina.image.insert',
       files: [{
@@ -343,7 +344,7 @@ function assertCurrentImagePasteSession({
   session: ImagePasteSession
   state: EditorState
   repository: MonacoWorkspaceSourceRepository
-}): void {
+}): ReturnType<MonacoWorkspaceSourceRepository['getSnapshot']> {
   const snapshot = repository.getSnapshot()
   if (
     snapshot.id !== session.workspaceId ||
@@ -361,7 +362,7 @@ function assertCurrentImagePasteSession({
       active.start !== session.startOffset ||
       active.end !== session.endOffset
     ) throw new Error('stale')
-    return
+    return snapshot
   }
   const range = state.selectedSourceRange
   if (
@@ -369,6 +370,7 @@ function assertCurrentImagePasteSession({
     range.start.offset !== session.startOffset ||
     range.end.offset !== session.endOffset
   ) throw new Error('stale')
+  return snapshot
 }
 
 function restoreImagePasteFocus(
