@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { verifyEmbeddedLineEndings } from './fixtures/embedded-line-endings'
 
 test('a plain host page loads the distributed SDK and production editor assets', async ({ page }) => {
@@ -69,4 +72,83 @@ test('rapid Source navigation in an embedded document does not exhaust React upd
   })
   expect(selection).toMatchObject({ selection: { text: selected } })
   expect(errors).toEqual([])
+})
+
+test('visual edits and undo survive reopening a host-owned Typst file', async ({ page }) => {
+  test.skip(process.env.TYLINA_WEB_PRODUCTION !== '1', 'Checks the static distribution')
+  const directory = await mkdtemp(join(tmpdir(), 'tylina-editor-roundtrip-'))
+  const file = join(directory, 'main.typ')
+  const initial = 'Original paragraph.\n\n$ d = v t $\n'
+  const read = () => readFile(file, 'utf8')
+  const pageErrors: string[] = []
+  page.on('pageerror', error => pageErrors.push(error.message))
+
+  try {
+    await writeFile(file, initial, 'utf8')
+    await page.route('**/roundtrip-host', route => route.fulfill({
+      contentType: 'text/html', body: '<!doctype html><div id="editor" style="height:100vh"></div>'
+    }))
+    // This host owns a single disposable file. No route accepts a path or touches a real workspace.
+    await page.route('**/roundtrip-document', async route => {
+      const request = route.request()
+      if (request.method() === 'GET') {
+        await route.fulfill({ contentType: 'text/plain; charset=utf-8', body: await read() })
+      } else if (request.method() === 'PUT') {
+        await writeFile(file, request.postData() ?? '', 'utf8')
+        await route.fulfill({ status: 204 })
+      } else {
+        await route.fulfill({ status: 405 })
+      }
+    })
+    const open = async () => {
+      await page.goto('/roundtrip-host')
+      await page.evaluate(async () => {
+        const url = '/tylina-embed.js'
+        const { createTylinaEditor } = await import(/* @vite-ignore */ url) as typeof import('../../../../packages/embed/src')
+        const documentResponse = await fetch('/roundtrip-document')
+        if (!documentResponse.ok) throw new Error('Cannot reopen fixture')
+        const embedding = await createTylinaEditor(document.getElementById('editor')!, {
+          editorUrl: '/embed.html', locale: 'en', tools: true,
+          workspace: { name: 'Host document', mainFile: 'main.typ', files: { 'main.typ': await documentResponse.text() } },
+          async onSave(workspace) {
+            const saved = await fetch('/roundtrip-document', { method: 'PUT', body: workspace.files['main.typ'] })
+            if (!saved.ok) throw new Error('Cannot save fixture')
+          }
+        })
+        Object.assign(window, { embedding })
+      })
+    }
+    const editor = page.frameLocator('#editor iframe')
+    await open()
+    const paragraph = editor.locator('.typst-text').first()
+    await paragraph.scrollIntoViewIfNeeded()
+    const bounds = (await paragraph.boundingBox())!
+    await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2)
+    await editor.getByTestId('document-input-bridge').focus()
+    await page.keyboard.insertText(' visual edit ')
+    await expect.poll(read).toContain('visual edit')
+    const edited = await read()
+    expect(edited).toContain('$ d = v t $')
+    const history = async (label: string) => {
+      await editor.getByRole('navigation', { name: 'Main menu' }).getByRole('button', { name: 'Edit', exact: true }).click()
+      await editor.getByRole('menuitem', { name: label, exact: true }).click()
+    }
+    await history('Undo')
+    await expect.poll(read).toBe(initial)
+    await history('Redo')
+    await expect.poll(read).toBe(edited)
+    await open()
+    await expect(editor.locator('.typst-doc')).toBeVisible()
+    const reopened = await page.evaluate(async () => {
+      const { embedding } = window as unknown as { embedding: import('../../../../packages/embed/src').TylinaEditor }
+      await embedding.setMode('split')
+      return (await embedding.getWorkspace()).files['main.typ']
+    })
+    expect(reopened).toBe(edited)
+    await expect(editor.getByTestId('monaco-source-editor')).toContainText('visual edit')
+    expect(pageErrors).toEqual([])
+  } finally {
+    await page.close()
+    await rm(directory, { recursive: true, force: true })
+  }
 })
