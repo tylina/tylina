@@ -30,7 +30,6 @@ interface ImagePasteSession {
   activeSurface: Exclude<EditorState['activeEditingSurface'], 'preamble'>
   workspaceId: string
   rootPath: string
-  workspaceRevision: number
   sourceRevision: number
   filePath: string
   fileVersion: number
@@ -213,11 +212,12 @@ async function applyImagePaste({
     })
     const replacement = createTypstImageInsertion({ mode, relativePath: prepared.relativePath })
     if (replacement === null) throw new Error('unsupported-context')
-    assertCurrentImagePasteSession({ session, state: editorStateRef.current, repository })
+    const current = assertCurrentImagePasteSession({ session, state: editorStateRef.current, repository })
 
     const result = repository.applyWorkspaceTextEdit({
       workspaceId: session.workspaceId,
-      workspaceRevision: session.workspaceRevision,
+      // Commit against the just-validated workspace revision, not the source counter.
+      workspaceRevision: current.revision,
       label: 'Insert image',
       code: 'tylina.image.insert',
       files: [{
@@ -328,8 +328,6 @@ function captureImagePasteSession({
     activeSurface,
     workspaceId: snapshot.id,
     rootPath: snapshot.rootPath,
-    // Workspace transactions use revision, which also counts metadata-only changes.
-    workspaceRevision: snapshot.revision,
     sourceRevision: snapshot.sourceRevision,
     filePath,
     fileVersion: file.version,
@@ -346,12 +344,11 @@ function assertCurrentImagePasteSession({
   session: ImagePasteSession
   state: EditorState
   repository: MonacoWorkspaceSourceRepository
-}): void {
+}): ReturnType<MonacoWorkspaceSourceRepository['getSnapshot']> {
   const snapshot = repository.getSnapshot()
   if (
     snapshot.id !== session.workspaceId ||
     snapshot.rootPath !== session.rootPath ||
-    snapshot.revision !== session.workspaceRevision ||
     snapshot.sourceRevision !== session.sourceRevision ||
     snapshot.files.get(session.filePath)?.version !== session.fileVersion ||
     state.activeEditingSurface !== session.activeSurface
@@ -365,7 +362,7 @@ function assertCurrentImagePasteSession({
       active.start !== session.startOffset ||
       active.end !== session.endOffset
     ) throw new Error('stale')
-    return
+    return snapshot
   }
   const range = state.selectedSourceRange
   if (
@@ -373,6 +370,7 @@ function assertCurrentImagePasteSession({
     range.start.offset !== session.startOffset ||
     range.end.offset !== session.endOffset
   ) throw new Error('stale')
+  return snapshot
 }
 
 function restoreImagePasteFocus(
