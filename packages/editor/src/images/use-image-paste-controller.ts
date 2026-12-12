@@ -30,6 +30,7 @@ interface ImagePasteSession {
   activeSurface: Exclude<EditorState['activeEditingSurface'], 'preamble'>
   workspaceId: string
   rootPath: string
+  workspaceRevision: number
   sourceRevision: number
   filePath: string
   fileVersion: number
@@ -216,7 +217,7 @@ async function applyImagePaste({
 
     const result = repository.applyWorkspaceTextEdit({
       workspaceId: session.workspaceId,
-      workspaceRevision: session.sourceRevision,
+      workspaceRevision: session.workspaceRevision,
       label: 'Insert image',
       code: 'tylina.image.insert',
       files: [{
@@ -327,6 +328,8 @@ function captureImagePasteSession({
     activeSurface,
     workspaceId: snapshot.id,
     rootPath: snapshot.rootPath,
+    // Workspace transactions use revision, which also counts metadata-only changes.
+    workspaceRevision: snapshot.revision,
     sourceRevision: snapshot.sourceRevision,
     filePath,
     fileVersion: file.version,
@@ -348,6 +351,7 @@ function assertCurrentImagePasteSession({
   if (
     snapshot.id !== session.workspaceId ||
     snapshot.rootPath !== session.rootPath ||
+    snapshot.revision !== session.workspaceRevision ||
     snapshot.sourceRevision !== session.sourceRevision ||
     snapshot.files.get(session.filePath)?.version !== session.fileVersion ||
     state.activeEditingSurface !== session.activeSurface
