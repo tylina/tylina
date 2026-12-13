@@ -288,5 +288,11 @@ apps/desktop/tests/integrations/electron-external-connection.mjs` with the norma
 local Tinymist runtime prepared. The fixture uses a real Electron editor, an
 exported isolated grant, and a synthetic workspace; it covers idle revocation,
 a fresh connection, explicit approval, CRLF, Undo, and stale-review rejection.
-The review request/status are still private Desktop control operations: this
-does not advertise them through public MCP tools or verify native Codex GUI.
+The Desktop gateway exposes `review.source`, `review.propose` and
+`review.status`. The production `--connection` wrapper advertises the additive
+`tylina_review_source`, `tylina_propose_edit`, and `tylina_review_status` MCP
+tools only if the downstream gateway advertises all three commands. A local
+disk or legacy endpoint retains preview and does not gain these tools. The
+Electron integration harness runs these reviewed operations through both stdio
+hops, while the user decision remains in the real Tylina editor. This does
+not verify the graphical Codex host or ship the editable MCP App View.

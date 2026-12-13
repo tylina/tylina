@@ -52,6 +52,7 @@ const handle = serveStdio(() => {
   activeTools.add(tools)
   return createTylinaMcpServer({
     tools,
+    reviewedEdits: control,
     version: SERVER_VERSION,
     coreSkillInstructions,
     listBundledSkills: () => listCoreSkillResources(bundledSkillReader),

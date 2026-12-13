@@ -115,6 +115,8 @@ export interface TylinaMcpAppControlServer {
 }
 
 export interface TylinaMcpAppControlClient {
+  requestEditReview(request: Omit<Extract<ReviewedEditRequest, { kind: 'request-edit-review' }>, 'kind'>, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'request-edit-review' }>>
+  getEditReview(proposalId: string, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-edit-review' }>>
   getWorkspaceSnapshot: WorkspaceInspectionHandler
   fileCommand: WorkspaceFileCommandHandler
   presenterControl(command: PresenterControlRequest, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'presenter-control' }>>
@@ -577,6 +579,16 @@ export function createTylinaMcpAppControlClient({
   }
 
   return {
+    async requestEditReview(request, signal) {
+      const result = await execute({ ...request, kind: 'request-edit-review' }, signal)
+      if (result.kind !== 'request-edit-review') throw new Error('Tylina did not return a proposal ID')
+      return result
+    },
+    async getEditReview(proposalId, signal) {
+      const result = await execute({ kind: 'get-edit-review', proposalId }, signal)
+      if (result.kind !== 'get-edit-review') throw new Error('Tylina did not return review status')
+      return result
+    },
     async getWorkspaceSnapshot(request, signal) {
       const result = await execute(request, signal)
       if (result.kind !== 'get-workspace-snapshot') throw new Error('Tylina returned the wrong workspace snapshot result')
