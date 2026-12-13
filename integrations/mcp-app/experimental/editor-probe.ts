@@ -41,6 +41,7 @@ const editor = createEmbeddedEditor({
   carrier: {
     async onSave(workspace: EmbeddedWorkspace, { signal, revision: expected }) {
       signal.throwIfAborted()
+      if ((window as Window & { probeRejectSaves?: boolean }).probeRejectSaves) throw Error('Synthetic draft storage paused')
       if (expected !== revision) throw Error('Draft revision changed')
       revision = `draft-${++counter}`
       // This is test-only in-memory persistence and never a remote write receipt.
@@ -68,7 +69,7 @@ function mountRevisionControls() {
   }
   preview.onclick = () => { void run(async () => {
     clear()
-    if (!await editor.flush()) throw Error('Wait for the current draft to save')
+    // Preview reads the live draft without asking the workspace owner to save it.
     const base = editor.snapshot().files['main.typ']
     const expectedRevision = revision
     const result = await app.callServerTool({
@@ -87,10 +88,11 @@ function mountRevisionControls() {
     const root = document.getElementById('root')!
     root.inert = true
     try {
+      const matches = () => pending?.expectedRevision === revision && editor.snapshot().files['main.typ'] === pending.base
+      if (!matches()) throw Error('Draft changed. Preview a new revision.')
       if (!await editor.flush()) throw Error('Wait for the current draft to save')
+      if (!matches()) throw Error('Draft changed. Preview a new revision.')
       const snapshot = editor.snapshot()
-      if (pending.expectedRevision !== revision || snapshot.files['main.typ'] !== pending.base)
-        throw Error('Draft changed. Preview a new revision.')
       const next = { ...snapshot, files: { ...snapshot.files, 'main.typ': pending.source } }
       const nextRevision = `draft-${++counter}`
       await editor.refreshWorkspace(next, { expectedRevision: revision, revision: nextRevision })

@@ -140,7 +140,9 @@ the result delivers it through the official AppBridge. The note contains
 a constant-velocity formula and a clearly synthetic `example.org` citation;
 there is no web retrieval or model inference. A user edits an observation
 manually, requests a deterministic simulated revision and sees its full
-source before applying. The stale-proposal case makes a second manual change
+source before applying. Preview reads the live editor snapshot and does not
+flush it to storage; the test pauses the draft store and verifies Preview still
+works without persisting the human edit. The stale-proposal case makes a second manual change
 before Apply: the opaque draft revision and exact source must still match,
 otherwise the proposal is rejected. A fresh proposal preserves the latest
 manual observation, formula and citation, and its explicit Apply uses the
@@ -205,6 +207,10 @@ explicit removals (never assume that omitted files were deleted), and the
 original authoritative revision to a version-aware workspace owner. The
 owner checks the session and revision within the same write transaction and
 returns an acknowledged new revision only after the write actually succeeds.
+Only then reconcile the editor using the owner's acknowledged snapshot.
+`refreshWorkspace()` does not persist the snapshot and calling it is not a write
+receipt. `flush()` calls the configured save owner, so do not invoke it from
+Preview on any disk-backed carrier.
 No direct file write path is exposed merely because the app tool is marked
 `visibility: ['app']`; visibility is a presentation hint, not authentication
 or user consent.

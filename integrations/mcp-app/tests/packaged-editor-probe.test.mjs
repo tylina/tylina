@@ -213,4 +213,13 @@ async function verifyResearchNote(frame) {
   assert.match(revised, /Manual observation: verified\./)
   assert.ok(revised.includes('$d = v t$'))
   assert.ok(revised.includes('https://example.org/research-note'))
+  // Preview works while the human draft is dirty and the store refuses saves.
+  await frame.locator('html').evaluate(() => { window.probeRejectSaves = true })
+  await source.fill(manualNote)
+  await frame.locator('#web-notice').filter({ hasText: 'Synthetic draft storage paused' }).waitFor()
+  await preview.click()
+  await proposal.waitFor()
+  assert.equal(await proposal.textContent(), proposeNote(manualNote))
+  assert.equal(await source.inputValue(), manualNote)
+  assert.equal(await frame.locator('html').evaluate(() => window.savedDraft?.files?.['main.typ']), revised)
 }
