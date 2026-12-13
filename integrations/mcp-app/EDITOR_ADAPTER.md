@@ -256,3 +256,19 @@ separate test with an opted-in synthetic project and explicit user actions;
 other hosts need their own tests. In particular, verify the host's resource
 origin scoping, app-only visibility, cancellation, style/locale changes and
 display modes, and any user-mediated download and model-context facilities.
+
+### Owner-side reviews do not hold an MCP request open
+
+The internal `createTypstReviewSession` prototype separates the submission/status
+surface from the trusted editor review surface. On enqueue the caller gets a
+pending ID, not a save receipt. The editor retains the immutable preview and the
+versioned owner transaction. A cancelled submission transport after enqueue does
+not cancel that review; revoking the authenticated connection generation does.
+The trusted editor can approve or decline once, and status polling never applies
+an edit. Reviews expire after ten minutes; an applied-but-unsaved receipt is not
+a signal to replay Apply.
+
+Editor-owner tests advance the clock past the renderer and loopback deadlines
+and verify exact temporary-file bytes, one Apply with Undo, and no writes for
+stale, expired, declined or revoked reviews. This queue is not wired into the
+Desktop renderer or MCP transport and is not a graphical-host acceptance test.

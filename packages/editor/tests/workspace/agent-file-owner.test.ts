@@ -9,6 +9,7 @@ import { createWorkspaceState } from '@tylina/document-intelligence'
 import type { PersistedWorkspaceRecord, WorkspacePersistenceApi } from '@tylina/editor-host/workspace-persistence'
 import { createEditorFileOwner } from '../../src/workspace/agent-file-owner'
 import { createEditorFileCommandHandler, prepareReviewedTypstReplacement } from '../../src/document-tools/file-commands'
+import { createTypstReviewSession } from '../../src/document-tools/review-session'
 import { createInitialEditorStateFromWorkspace } from '../../src/editor/state'
 import { EditorSourceRuntime, type WorkspaceRefreshOptions } from '../../src/editor/source-repository/editor-source-runtime'
 import { projectWorkspaceSourceSnapshot, projectWorkspaceSourceChange } from '../../src/editor/source-repository/editor-state-projection'
@@ -282,5 +283,68 @@ test('changing the main document invalidates a reviewed edit of the old workspac
   expect(owner.snapshot().mainFilePath).toBe('/workspace/chapter.typ')
   await expect(review.apply(signal)).rejects.toThrow('no longer open')
   expect(owner.snapshot().files['/workspace/chapter.typ'].contents).toBe('Chapter.')
+  expect(persist).not.toHaveBeenCalled()
+})
+
+test('owner review survives both RPC deadlines and applies precisely once to disk', async () => {
+  const { owner, run, persist, runtime } = setup()
+  const connection = new AbortController(), request = new AbortController()
+  let now = 0
+  const session = createTypstReviewSession(connection.signal, () => now)
+  const directory = await mkdtemp(join(tmpdir(), 'tylina-review-session-'))
+  const target = join(directory, 'chapter.typ')
+  try {
+    await writeFile(target, 'Before.\r\n')
+    owner.commit([{ path: '/workspace/chapter.typ', contents: 'Before.\r\n' }])
+    persist.mockImplementation(async () => {
+      await writeFile(target, owner.snapshot().files['/workspace/chapter.typ'].contents)
+      return true
+    })
+    const read = await run('read', { file: 'chapter.typ' })
+    const prepared = await prepareReviewedTypstReplacement(owner, () => false, {
+      file: 'chapter.typ', source: 'After.\n',
+      expectedVersion: String(read.version), expectedSourceRevision: owner.sourceRevision!()
+    }, request.signal)
+    const result = session.remote.enqueue('chapter.typ', prepared)
+    const unrelatedSession = createTypstReviewSession(new AbortController().signal, () => now)
+    expect(unrelatedSession.remote.status(result.id)).toBeNull()
+    request.abort()
+    now = 121_000
+    expect(session.remote.status(result.id)).toEqual({ state: 'pending' })
+    expect(session.owner.review()).toEqual({ id: result.id, file: 'chapter.typ', before: 'Before.\r\n', after: 'After.\r\n' })
+    expect(await readFile(target, 'utf8')).toBe('Before.\r\n')
+    expect(persist).not.toHaveBeenCalled()
+    const approving = session.owner.resolve(result.id, true)
+    expect(session.remote.status(result.id)).toEqual({ state: 'applying' })
+    await expect(session.owner.resolve(result.id, true)).resolves.toBe(false)
+    await expect(approving).resolves.toBe(true)
+    expect(session.remote.status(result.id)).toMatchObject({ state: 'applied', receipt: { applied: true, saved: true } })
+    expect(await readFile(target, 'utf8')).toBe('After.\r\n')
+    expect(persist).toHaveBeenCalledOnce()
+    expect((await runtime.repository.undo('/workspace/main.typ')).status).toBe('applied')
+    expect(owner.snapshot().files['/workspace/chapter.typ'].contents).toBe('Before.\r\n')
+  } finally { await rm(directory, { recursive: true, force: true }) }
+})
+
+test.each(['expired', 'declined', 'revoked', 'stale'] as const)('%s reviews never write', async (reason) => {
+  const { owner, run, persist } = setup()
+  const connection = new AbortController()
+  let now = 0
+  const session = createTypstReviewSession(connection.signal, () => now)
+  const read = await run('read', { file: 'chapter.typ' })
+  const prepared = await prepareReviewedTypstReplacement(owner, () => false, {
+    file: 'chapter.typ', source: 'Agent suggestion.',
+    expectedVersion: String(read.version), expectedSourceRevision: owner.sourceRevision!()
+  }, new AbortController().signal)
+  const { id } = session.remote.enqueue('chapter.typ', prepared)
+  if (reason === 'expired') now = 600_000
+  if (reason === 'revoked') connection.abort()
+  if (reason === 'stale') owner.commit([{ path: '/workspace/chapter.typ', contents: 'Human revision.' }])
+  await expect(session.owner.resolve(id, reason !== 'declined')).resolves.toBe(reason === 'declined' || reason === 'stale')
+  const state = reason === 'stale' ? 'failed' : reason
+  expect(session.remote.status(id)).toEqual(reason === 'revoked' ? null : { state })
+  expect(session.owner.review()).toBeNull()
+  expect(owner.snapshot().files['/workspace/chapter.typ'].contents)
+    .toBe(reason === 'stale' ? 'Human revision.' : 'Original chapter')
   expect(persist).not.toHaveBeenCalled()
 })
