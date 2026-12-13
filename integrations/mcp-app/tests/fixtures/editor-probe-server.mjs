@@ -11,6 +11,8 @@ import { McpServer } from '@modelcontextprotocol/server'
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { serveStdio, StdioServerTransport } from '@modelcontextprotocol/server/stdio'
 import { createNativeEmbeddingRuntime } from 'tylina-sdk/node'
+import { connectTylinaFromConfigFile } from 'tylina-sdk/commands'
+import { connectedFile, connectedUnsaved, connectedVariant } from '../../experimental/connected-fixture.mjs'
 import { z } from 'zod'
 import { allowedNotes, initialNote, proposeNote } from '../../experimental/research-note.mjs'
 
@@ -22,6 +24,9 @@ const runtime = createNativeEmbeddingRuntime({
   sidecar: { command: join(root, 'runtime', 'tylina-tinymist' + ext), args: ['--serve'] },
   languageServer: { command: join(root, 'runtime', 'tinymist' + ext), args: ['lsp'] }
 })
+const connectionFile = process.argv[2]
+const connected = connectionFile ? await connectTylinaFromConfigFile(connectionFile) : undefined
+let connectedBaseline
 const html = await readFile(new URL('../../dist/editor-probe.html', import.meta.url), 'utf8')
 const URI = `ui://tylina/editor-probe-v1-${createHash('sha256').update(html).digest('hex')}.html`
 const allowedQueries = new Set([
@@ -52,6 +57,32 @@ const factory = () => {
   registerAppResource(server, 'Synthetic visual draft', URI, { mimeType: RESOURCE_MIME_TYPE },
     async () => ({ contents: [{ uri: URI, mimeType: RESOURCE_MIME_TYPE, text: html,
       _meta: { ui: { csp: { connectDomains: [], resourceDomains: [], frameDomains: [] } } } }] }))
+  if (connected) {
+    registerAppTool(server, 'tylina_open_connected_fixture', {
+      description: 'Open the isolated connected editor fixture', inputSchema: z.object({}).strict(),
+      annotations, _meta: { ui: { resourceUri: URI, visibility: ['model'] } }
+    }, async () => ({ content: [], structuredContent: { fixture: 'connected-editor' } }))
+    registerAppTool(server, 'tylina_hydrate_connected_fixture', {
+      description: 'Hydrate the isolated editor from its live Desktop owner', inputSchema: z.object({}).strict(),
+      annotations, _meta: { ui: { resourceUri: URI, visibility: ['app'] } }
+    }, async (_, context) => {
+      const source = await connected.query('review.source', { file: connectedFile }, { signal: context.mcpReq.signal })
+      if (source.source !== connectedUnsaved || source.file !== connectedFile) return failed
+      connectedBaseline = source
+      return { content: [], _meta: { editorFixture: { source: source.source } } }
+    })
+    registerAppTool(server, 'tylina_queue_connected_fixture', {
+      description: 'Queue the isolated visual draft for native Tylina review; not a save',
+      inputSchema: z.object({ source: z.string().max(120) }).strict(),
+      annotations: { ...annotations, readOnlyHint: false, idempotentHint: false },
+      _meta: { ui: { resourceUri: URI, visibility: ['app'] } }
+    }, async ({ source }, context) => {
+      if (!connectedBaseline || source.length !== connectedUnsaved.length + connectedVariant.length ||
+        source.replace(connectedVariant, '') !== connectedUnsaved) return failed
+      const reply = await connected.query('review.propose', { ...connectedBaseline, source }, { signal: context.mcpReq.signal })
+      return { content: [], structuredContent: { proposalId: reply.proposalId, state: reply.state } }
+    })
+  }
   registerAppTool(server, 'tylina_open_synthetic_draft', {
     description: 'Open a fixed synthetic test draft', inputSchema: z.object({
       source: z.literal(initialNote).optional()
@@ -115,7 +146,9 @@ const factory = () => {
         contents.length === 'Packaged Tylina document.'.length + ' Visual'.length &&
         contents.replace(' Visual', '') === 'Packaged Tylina document.' ||
         contents === 'Packaged Tylina source draft.' ||
-        contents === 'Packaged Tylina source café.' || allowedNotes.includes(contents))
+        contents === 'Packaged Tylina source café.' || allowedNotes.includes(contents) ||
+        Boolean(connected && connectedBaseline && (contents === connectedUnsaved ||
+          contents.length === connectedUnsaved.length + connectedVariant.length && contents.replace(connectedVariant, '') === connectedUnsaved)))
       assert.ok(Number.isSafeInteger(workspace.sourceRevision) && workspace.sourceRevision >= 0)
       assert.ok(allowedQueries.has(query.kind))
       if (query.filePath !== undefined) assert.equal(query.filePath, mainFilePath)
@@ -140,4 +173,4 @@ const closed = new Promise(resolve => life.signal.addEventListener('abort', reso
 const handle = serveStdio(factory, { transport: new StdioServerTransport(process.stdin, process.stdout,
   { maxBufferSize: 64 * 1024 }), maxSubscriptions: 0, onerror: stop })
 try { if (process.stdin.readableEnded || process.stdin.destroyed) stop(); if (!life.signal.aborted) await closed }
-finally { await handle.close(); await ownerQueue; runtime.dispose(); await rm(scratch, { recursive: true, force: true }) }
+finally { await handle.close(); await ownerQueue; runtime.dispose(); await connected?.close(); await rm(scratch, { recursive: true, force: true }) }

@@ -296,3 +296,22 @@ disk or legacy endpoint retains preview and does not gain these tools. The
 Electron integration harness runs these reviewed operations through both stdio
 hops, while the user decision remains in the real Tylina editor. This does
 not verify the graphical Codex host or ship the editable MCP App View.
+
+### Connected editor View acceptance, synthetic-only
+
+The opt-in connected fixture exercises the real embedded Tylina visual editor
+and the real Desktop document owner together. The opener returns only the
+fixture identity and no source. An app-routed, bounded hydration operation reads
+the unsaved owner snapshot and returns the admitted synthetic text in tool-result
+`_meta`, not in `content` or `structuredContent`. This is a result-envelope check
+in the tested host, not a claim that every MCP host treats metadata identically
+or that metadata is hidden from the host. The View does not update model context.
+The compiler still admits fixed synthetic variants only; arbitrary documents,
+imports, and production assets are not enabled by this test.
+
+Build the dedicated experimental editor resource first, then run the Desktop
+acceptance with both `TYLINA_TEST_REVIEWED_EDIT=1` and
+`TYLINA_TEST_CONNECTED_VIEW=1`. Optionally use
+`TYLINA_TEST_CONNECTED_VIEW_CODEX=1` for isolated Codex AppServer transport with
+the same reference AppBridge sandbox. Neither mode operates the Codex Desktop
+GUI or modifies an existing user project.

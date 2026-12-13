@@ -31,6 +31,7 @@ const env = { ...process.env, TYLINA_USER_DATA_DIR: join(directory, 'app-data'),
   TYLINA_TINYMIST_SIDECAR: join(root, 'target/release/tylina-tinymist') }
 const packaged = process.env.TYLINA_PACKAGED_EXECUTABLE
 const testReviewedEdit = process.env.TYLINA_TEST_REVIEWED_EDIT === '1'
+const testConnectedView = process.env.TYLINA_TEST_CONNECTED_VIEW === '1'
 if (packaged) delete env.TYLINA_TINYMIST_SIDECAR
 delete env.ELECTRON_RUN_AS_NODE
 let application, client, oldOuter, freshOuter, mcpStderr = ''
@@ -208,6 +209,40 @@ try {
     await expect.poll(async () => (await reviewStatus(freshOuter, stale.proposalId)).status)
       .toEqual({ state: 'failed' })
     assert.equal(await readFile(join(project, 'main.typ'), 'utf8'), human)
+    if (testConnectedView) {
+      const { openConnectedEditorFixture } = await import('../../../../integrations/mcp-app/tests/connected-editor-acceptance.mjs')
+      const { connectedBaseline, connectedUnsaved } = await import('../../../../integrations/mcp-app/experimental/connected-fixture.mjs')
+      await writeFile(join(project, 'main.typ'), connectedBaseline)
+      await expect.poll(async () => (await sourceForReview(freshOuter)).source).toBe(connectedBaseline)
+      await reviewedCall(freshOuter, 'tylina', { command: 'view.set', args: { target: 'mode', value: 'split' } })
+      const desktopSource = page.getByTestId('monaco-source-editor')
+      await expect(desktopSource).toContainText(connectedBaseline)
+      await desktopSource.click({ position: { x: 100, y: 12 } })
+      // Freeze the real Desktop renderer's debounce while making a normal edit.
+      // Only the test clock is virtual; the renderer, owner, input and disk are real.
+      await page.clock.install()
+      await page.clock.pauseAt(new Date(Date.now() + 1000))
+      try {
+        await page.keyboard.press('End')
+        await page.keyboard.insertText(' TYLINA-LIVE-ONLY')
+        await page.clock.runFor(125)
+        await expect.poll(async () => (await sourceForReview(freshOuter)).source).toBe(connectedUnsaved)
+        assert.equal(await readFile(join(project, 'main.typ'), 'utf8'), connectedBaseline)
+        const embedded = await openConnectedEditorFixture(configPath)
+        const status = await reviewStatus(freshOuter, embedded.proposal)
+        assert.deepEqual(status.status, { state: 'pending' })
+        assert.equal(await readFile(join(project, 'main.typ'), 'utf8'), connectedBaseline)
+        await reviewButton.click({ force: true })
+        await review.getByRole('button', { name: /^(Apply edit|应用修改)$/ }).click({ force: true })
+        await expect.poll(async () => (await reviewStatus(freshOuter, embedded.proposal)).status)
+          .toEqual({ state: 'applied', saved: true })
+        assert.equal(await readFile(join(project, 'main.typ'), 'utf8'), embedded.candidate)
+      } finally { await page.clock.resume() }
+      await bridge.focus()
+      await page.keyboard.press('ControlOrMeta+Z')
+      await expect.poll(() => readFile(join(project, 'main.typ'), 'utf8')).toBe(connectedUnsaved)
+      console.log('PASS: actual Desktop unsaved text hydrated the real editor AppBridge View via UI-only metadata, and a visual edit was approved and undone in Desktop.')
+    }
     console.log('PASS: Standard MCP through the production wrapper into real Desktop review survives request completion, disappears on idle revoke, applies once with exact CRLF and Undo, and preserves a later human edit.')
   }
   assert.deepEqual(errors, [])
