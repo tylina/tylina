@@ -272,3 +272,21 @@ Editor-owner tests advance the clock past the renderer and loopback deadlines
 and verify exact temporary-file bytes, one Apply with Undo, and no writes for
 stale, expired, declined or revoked reviews. This queue is not wired into the
 Desktop renderer or MCP transport and is not a graphical-host acceptance test.
+
+The source-built Desktop host connects this review to the existing authenticated
+loopback connection through the narrow `request-edit-review` and `get-edit-review`
+control operations. The renderer receives an opaque generation ID, not the
+connection's bearer token. Main emits an independent generation revocation after
+a returned request; the editor drops that generation's pending item and receipt
+state. A replacement connection cannot access the previous proposal. An incoming
+proposal shows a notice without taking editor focus; the person opens the exact
+source diff and can decline or apply it in Tylina. An apply uses the editor's
+ordinary workspace persistence and history, not a direct remote file writer.
+
+In a built source checkout, run `TYLINA_TEST_REVIEWED_EDIT=1 node
+apps/desktop/tests/integrations/electron-external-connection.mjs` with the normal
+local Tinymist runtime prepared. The fixture uses a real Electron editor, an
+exported isolated grant, and a synthetic workspace; it covers idle revocation,
+a fresh connection, explicit approval, CRLF, Undo, and stale-review rejection.
+The review request/status are still private Desktop control operations: this
+does not advertise them through public MCP tools or verify native Codex GUI.

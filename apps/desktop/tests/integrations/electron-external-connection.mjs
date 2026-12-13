@@ -1,5 +1,6 @@
 import { verifyEditAnimation } from '../../../../integrations/dsh-tylina/tests/edit-animation.mjs'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -30,6 +31,7 @@ if (process.env.TYLINA_PACKAGED_EXECUTABLE) {
 const env = { ...process.env, TYLINA_USER_DATA_DIR: join(directory, 'app-data'),
   TYLINA_TINYMIST_SIDECAR: join(root, 'target/release/tylina-tinymist') }
 const packaged = process.env.TYLINA_PACKAGED_EXECUTABLE
+const testReviewedEdit = process.env.TYLINA_TEST_REVIEWED_EDIT === '1'
 if (packaged) delete env.TYLINA_TINYMIST_SIDECAR
 delete env.ELECTRON_RUN_AS_NODE
 let application, client, mcpStderr = ''
@@ -121,6 +123,29 @@ try {
   await call('view.set', { target: 'mode', value: 'split' })
   await expect(page.getByTestId('monaco-source-editor')).toContainText('People and Agent write together.')
   await call('view.set', { target: 'mode', value: 'document' })
+  const reviewButton = page.getByRole('button', { name: /^(Review proposed edit|审阅修改)$/ })
+  const control = async (config, payload) => {
+    const response = await fetch(config.env.TYLINA_MCP_CONTROL_ENDPOINT, { method: 'POST',
+      headers: { authorization: `Bearer ${config.env.TYLINA_MCP_CONTROL_TOKEN}` }, body: JSON.stringify(payload) })
+    const envelope = await response.json()
+    assert.equal(envelope.ok, true, envelope.error)
+    return envelope.result
+  }
+  const queueReview = async (config, source) => {
+    const { snapshot } = await control(config, { kind: 'get-workspace-snapshot', mainFile: 'main.typ', sourceFile: 'main.typ' })
+    assert.equal(typeof snapshot.sourceRevision, 'number')
+    return control(config, { kind: 'request-edit-review', file: 'main.typ', source,
+      expectedVersion: createHash('sha256').update(snapshot.files['main.typ']).digest('hex'),
+      expectedSourceRevision: snapshot.sourceRevision })
+  }
+  let oldProposal
+  if (testReviewedEdit) {
+    oldProposal = await queueReview(definition, 'This suggestion must be revoked.')
+    assert.equal((await control(definition, { kind: 'get-edit-review', proposalId: oldProposal.proposalId })).status.state, 'pending')
+    await expect(reviewButton).toBeVisible()
+    assert.equal(await readFile(join(project, 'main.typ'), 'utf8'), 'People and Agent write together.')
+    // At this point no review request or status request remains open.
+  }
   await application.evaluate(() => { globalThis.connectionAction = 'revoke' })
   await connect.click()
   await expect.poll(async () => (await application.evaluate(() => globalThis.connectionDialogs)).length).toBe(2)
@@ -133,6 +158,45 @@ try {
   } })
   assert.equal(revokedEdit.isError, true)
   assert.equal(await readFile(join(project, 'main.typ'), 'utf8'), 'People and Agent write together.')
+  if (testReviewedEdit) {
+    await expect(reviewButton).toBeHidden()
+    await rm(configPath)
+    await application.evaluate(() => { globalThis.connectionAction = 'export' })
+    await connect.click()
+    await expect.poll(async () => { try { return JSON.parse(await readFile(configPath, 'utf8')).mcpServers.tylina.type } catch { return null } }).toBe('stdio')
+    const fresh = JSON.parse(await readFile(configPath, 'utf8')).mcpServers.tylina
+    assert.notEqual(fresh.env.TYLINA_MCP_CONTROL_TOKEN, definition.env.TYLINA_MCP_CONTROL_TOKEN)
+    assert.equal((await control(fresh, { kind: 'get-edit-review', proposalId: oldProposal.proposalId })).status, null)
+    const baseline = 'People and Agent write together.\r\n'
+    await writeFile(join(project, 'main.typ'), baseline)
+    await expect.poll(async () => (await control(fresh, { kind: 'get-workspace-snapshot', mainFile: 'main.typ', sourceFile: 'main.typ' })).snapshot.files['main.typ']).toBe(baseline)
+    const proposal = await queueReview(fresh, 'People and Agent reviewed this together.\n')
+    await expect(reviewButton).toBeVisible()
+    await reviewButton.click()
+    const review = page.getByRole('dialog', { name: /^(Review external agent edit|审阅外部 Agent 的修改)$/ })
+    await expect(review.getByRole('heading')).toBeFocused()
+    await expect(review.locator('[data-kind="removed"]')).toContainText('People and Agent write together.')
+    await expect(review.locator('[data-kind="added"]')).toContainText('People and Agent reviewed this together.')
+    await expect(review.locator('[data-kind="added"] small')).toHaveText('CRLF')
+    assert.equal(await readFile(join(project, 'main.typ'), 'utf8'), baseline)
+    await review.getByRole('button', { name: /^(Apply edit|应用修改)$/ }).click()
+    await expect.poll(async () => (await control(fresh, { kind: 'get-edit-review', proposalId: proposal.proposalId })).status)
+      .toEqual({ state: 'applied', saved: true })
+    await expect.poll(() => readFile(join(project, 'main.typ'), 'utf8')).toBe('People and Agent reviewed this together.\r\n')
+    await bridge.focus()
+    await page.keyboard.press('ControlOrMeta+Z')
+    await expect.poll(() => readFile(join(project, 'main.typ'), 'utf8')).toBe(baseline)
+    const stale = await queueReview(fresh, 'The stale agent version.\n')
+    const human = 'Human revised the document first.\r\n'
+    await writeFile(join(project, 'main.typ'), human)
+    await expect.poll(async () => (await control(fresh, { kind: 'get-workspace-snapshot', mainFile: 'main.typ', sourceFile: 'main.typ' })).snapshot.files['main.typ']).toBe(human)
+    await reviewButton.click()
+    await review.getByRole('button', { name: /^(Apply edit|应用修改)$/ }).click()
+    await expect.poll(async () => (await control(fresh, { kind: 'get-edit-review', proposalId: stale.proposalId })).status)
+      .toEqual({ state: 'failed' })
+    assert.equal(await readFile(join(project, 'main.typ'), 'utf8'), human)
+    console.log('PASS: Desktop review survives request completion, disappears on idle revoke, applies once with exact CRLF and Undo, and preserves a later human edit.')
+  }
   assert.deepEqual(errors, [])
   await page.screenshot({ path: join(directory, 'revoked-and-undone.png') })
   console.log(`PASS: real Electron button exported a usable MCP grant, observed native editing without an AI session, revoked document queries/mutations and preserved Undo; ${directory}`)
