@@ -152,7 +152,11 @@ draft with the shared versioned refresh API. Tests independently read exact
 bytes before and after Apply and verify the updated source, formula, citation
 and native SVG, via both regular MCP stdio and isolated Codex AppServer. All
 fixture variants are allowlisted; these tools are registered only by the test
-server. These are not authorization controls for an actual user workspace.
+server. The probe uses a versioned, content-addressed UI URI separate from the
+preview; the tests check the descriptor, served HTML and mounted editor. An
+AppServer test also drops the successful Apply reply and checks that the View
+reads the owner and reconciles the same commit without sending a second write.
+These are not authorization controls for an actual user workspace.
 This is simulated host behavior, not live agent retrieval or a production
 write endpoint. Real hosts must own retrieval and proposal generation;
 Tylina should not independently fetch cited pages.

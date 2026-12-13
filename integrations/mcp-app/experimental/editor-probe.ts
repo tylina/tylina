@@ -95,9 +95,20 @@ function mountRevisionControls(ownerRevision: number) {
       if (!matches()) throw Error('Draft changed. Preview a new revision.')
       const snapshot = editor.snapshot()
       // The synthetic owner commits first. Reconciliation below does not write files.
-      const committed = await app.callServerTool({
-        name: 'tylina_test_note_commit', arguments: { base: pending.base, source: pending.source, expectedOwner: ownerRevision }
-      })
+      let committed
+      try {
+        committed = await app.callServerTool({
+          name: 'tylina_test_note_commit', arguments: { base: pending.base, source: pending.source, expectedOwner: ownerRevision }
+        })
+      } catch {
+        // A lost response is not evidence that the write failed. Read the owner,
+        // never replay the write automatically. This owner admits one fixture only.
+        const observed = await app.callServerTool({ name: 'tylina_test_note_read_owner', arguments: {} })
+        const data = observed.structuredContent as { source?: string; ownerRevision?: number } | undefined
+        if (observed.isError || data?.ownerRevision !== ownerRevision + 1 || data.source !== pending.source)
+          throw Error('Could not confirm that the test owner applied this proposal.')
+        committed = observed
+      }
       if (committed.isError || (committed.structuredContent as { ownerRevision?: number } | undefined)?.ownerRevision !== ownerRevision + 1)
         throw Error('Test owner rejected the proposal.')
       ownerRevision++

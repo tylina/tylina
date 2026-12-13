@@ -2,6 +2,7 @@
 // a chosen filesystem workspace, user data or model inference. The optional
 // note writes go only to a disposable file created by this process.
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
@@ -13,7 +14,6 @@ import { createNativeEmbeddingRuntime } from 'tylina-sdk/node'
 import { z } from 'zod'
 import { allowedNotes, initialNote, proposeNote } from '../../experimental/research-note.mjs'
 
-const URI = 'ui://tylina/synthetic-editor-probe.html'
 const runtimeName = process.platform === 'win32' && process.arch === 'x64'
   ? '@orangex4/tylina-native-win32-x64' : `tylina-native-${process.platform}-${process.arch}`
 const root = dirname(createRequire(import.meta.url).resolve(runtimeName + '/package.json'))
@@ -23,6 +23,7 @@ const runtime = createNativeEmbeddingRuntime({
   languageServer: { command: join(root, 'runtime', 'tinymist' + ext), args: ['lsp'] }
 })
 const html = await readFile(new URL('../../dist/editor-probe.html', import.meta.url), 'utf8')
+const URI = `ui://tylina/editor-probe-v1-${createHash('sha256').update(html).digest('hex')}.html`
 const allowedQueries = new Set([
   'compileToIncrementalSvgFrame', 'documentPrefixRange',
   'documentTargetForHit', 'sourceOffsetToRenderedPositions',
