@@ -12,7 +12,9 @@ import { connectedUnsaved, connectedVariant } from '../experimental/connected-fi
 export async function openConnectedEditorFixture(configPath) {
   const client = new Client({ name: 'connected-editor-view-acceptance', version: '1' })
   let host, codex, scratch
-  const args = [fileURLToPath(new URL('./fixtures/editor-probe-server.mjs', import.meta.url)), configPath]
+  const pilot = process.env.TYLINA_TEST_EDITOR_PILOT === '1'
+  const args = pilot ? [fileURLToPath(new URL('../src/cli.mjs', import.meta.url)), '--connection', configPath, '--editor-pilot', 'main.typ']
+    : [fileURLToPath(new URL('./fixtures/editor-probe-server.mjs', import.meta.url)), configPath]
   try {
     let invoke, readResource, tools
     if (process.env.TYLINA_TEST_CONNECTED_VIEW_CODEX === '1') {
@@ -34,13 +36,13 @@ export async function openConnectedEditorFixture(configPath) {
       invoke = params => client.callTool(params)
       readResource = uri => client.readResource({ uri })
     }
-    const open = tools.find(tool => tool.name === 'tylina_open_connected_fixture')
-    const hydration = tools.find(tool => tool.name === 'tylina_hydrate_connected_fixture')
+    const open = tools.find(tool => tool.name === (pilot ? 'tylina_open_editor_pilot' : 'tylina_open_connected_fixture'))
+    const hydration = tools.find(tool => tool.name === (pilot ? 'tylina_editor_pilot_source' : 'tylina_hydrate_connected_fixture'))
     assert.deepEqual(open._meta.ui.visibility, ['model'])
     assert.deepEqual(hydration._meta.ui.visibility, ['app'])
     const opener = { name: open.name, arguments: {} }
     const initial = await invoke(opener)
-    assert.deepEqual(initial.structuredContent, { fixture: 'connected-editor' })
+    assert.deepEqual(initial.structuredContent, { fixture: pilot ? 'connected-pilot' : 'connected-editor' })
     assert.deepEqual(initial.content, [])
     assert.ok(!JSON.stringify({ opener, initial }).includes(connectedUnsaved))
     const resource = await readResource(open._meta.ui.resourceUri)
@@ -56,7 +58,7 @@ export async function openConnectedEditorFixture(configPath) {
         assert.deepEqual(result.content, [])
         assert.equal(result.structuredContent, undefined)
         assert.equal(result._meta.editorFixture.source, connectedUnsaved)
-      } else if (params.name === 'tylina_queue_connected_fixture') {
+      } else if (params.name === (pilot ? 'tylina_editor_pilot_propose' : 'tylina_queue_connected_fixture')) {
         candidate = params.arguments.source
         proposal = result.structuredContent?.proposalId
       }

@@ -14,7 +14,7 @@ const initial = new Promise<{ fixture: string; source?: string; ownerRevision?: 
     clearTimeout(timer)
     const data = result.structuredContent as Record<string, unknown> | undefined
     if (result.isError) { reject(Error('Synthetic host fixture failed')); return }
-    if (data?.fixture === 'synthetic' || data?.fixture === 'connected-editor') resolve({ fixture: data.fixture })
+    if (data?.fixture === 'synthetic' || data?.fixture === 'connected-editor' || data?.fixture === 'connected-pilot') resolve({ fixture: data.fixture })
     else if (data?.fixture === 'research-note' && data.source === initialNote && typeof data.ownerRevision === 'number')
       resolve({ fixture: 'research-note', source: data.source, ownerRevision: data.ownerRevision })
     else reject(Error('Unsupported synthetic host fixture'))
@@ -22,12 +22,13 @@ const initial = new Promise<{ fixture: string; source?: string; ownerRevision?: 
 })
 let revision = 'draft-0'
 let counter = 0
+let pilot = false
 const runtime: EmbeddedRuntime = {
   async request(payload, signal) {
     signal?.throwIfAborted()
     if (payload.channel === 'language') throw Error('Source language service is out of scope for this visual probe')
-    const result = await app.callServerTool({ name: 'tylina_test_draft_runtime', arguments: { payload } }, { signal })
-    const data = result.structuredContent
+    const result = await app.callServerTool({ name: pilot ? 'tylina_editor_pilot_runtime' : 'tylina_test_draft_runtime', arguments: { payload } }, { signal })
+    const data = pilot ? result._meta?.editorRuntime : result.structuredContent
     if (result.isError || !data || typeof data !== 'object' || !Object.hasOwn(data, 'value')) {
       throw Error('Synthetic draft runtime failed')
     }
@@ -125,16 +126,17 @@ function mountRevisionControls(ownerRevision: number) {
 }
 
 void Promise.all([app.connect(), initial]).then(async ([, fixture]) => {
-  if (fixture.fixture === 'connected-editor') {
-    const result = await app.callServerTool({ name: 'tylina_hydrate_connected_fixture', arguments: {} })
-    const metadata = result._meta as { editorFixture?: { source?: string } } | undefined
+  if (fixture.fixture === 'connected-editor' || fixture.fixture === 'connected-pilot') {
+    pilot = fixture.fixture === 'connected-pilot'
+    const result = await app.callServerTool({ name: pilot ? 'tylina_editor_pilot_source' : 'tylina_hydrate_connected_fixture', arguments: {} })
+    const metadata = result._meta as { editorFixture?: { source?: string; label?: string; maxBytes?: number } } | undefined
     const source = metadata?.editorFixture?.source
-    if (result.isError || typeof source !== 'string' || source.length > 120)
+    if (result.isError || typeof source !== 'string' || new TextEncoder().encode(source).length > (pilot ? 24 * 1024 : 120))
       throw Error('The connected fixture is not available for editing.')
     draft.files['main.typ'] = source
-    draft.name = 'Connected synthetic draft'
+    draft.name = pilot ? metadata?.editorFixture?.label || 'Tylina editor pilot' : 'Connected synthetic draft'
     const label = document.getElementById('probe-label')!
-    label.textContent = 'Connected synthetic draft · review saving in Tylina Desktop'
+    label.textContent = pilot ? 'Tylina editor pilot · one self-contained file · confirm in Tylina Desktop' : 'Connected synthetic draft · review saving in Tylina Desktop'
     const queue = document.createElement('button')
     queue.type = 'button'
     queue.textContent = 'Queue for Tylina review'
@@ -144,7 +146,7 @@ void Promise.all([app.connect(), initial]).then(async ([, fixture]) => {
     queue.onclick = async () => {
       queue.disabled = true
       try {
-        const result = await app.callServerTool({ name: 'tylina_queue_connected_fixture',
+        const result = await app.callServerTool({ name: pilot ? 'tylina_editor_pilot_propose' : 'tylina_queue_connected_fixture',
           arguments: { source: editor.snapshot().files['main.typ'] } })
         if (result.isError || result.structuredContent?.state !== 'pending') throw Error('Review was not queued')
         status.textContent = 'Waiting for approval in Tylina Desktop. Not saved.'

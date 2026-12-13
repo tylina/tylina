@@ -9,7 +9,7 @@ const ui = (visibility) => ({ ui: { resourceUri: VIEW_URI, visibility } })
 const fail = (text) => ({ isError: true, content: [{ type: 'text', text }] })
 
 /** Preserve the text gateway; the standard UI is an additive adapter over the same commands. */
-export function createServerFactory(commands, html, endpoint, lifetime) {
+export function createServerFactory(commands, html, endpoint, lifetime, editorPilot) {
   let active = 0
   async function invoke(command, args, context) {
     if (active >= 16) return fail('Too many pending Tylina commands.')
@@ -89,6 +89,7 @@ export function createServerFactory(commands, html, endpoint, lifetime) {
         inputSchema: z.object({ proposalId: z.uuid() }).strict(), annotations: readOnly
       }, (args, context) => invoke('review.status', args, context))
     }
+    editorPilot?.(server)
     return server
   }
 }
