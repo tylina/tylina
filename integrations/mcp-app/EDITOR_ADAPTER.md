@@ -83,8 +83,9 @@ The first packaging probe is intentionally **test-only**. It mounts
 `createEmbeddedEditor` directly in an opaque reference AppBridge sandbox, with
 the real native compiler and shared visual Document input. It admits exactly
 two fixed synthetic fixtures and their exact permitted source edits;
-there is no selected workspace, arbitrary source, model inference, filesystem access
-or write/Apply command. The draft save is a versioned in-memory callback.
+there is no selected workspace, arbitrary source, model inference or access to
+user files. The draft save is a versioned in-memory callback; the research-note
+fixture can explicitly commit to a disposable file owned by the test server.
 Both ordinary MCP stdio and an isolated actual Codex AppServer use
 `resources/read` / tool calls to the separate synthetic server, then route the
 same visual and plain-source edits through the official browser bridge. The
@@ -144,12 +145,14 @@ source before applying. Preview reads the live editor snapshot and does not
 flush it to storage; the test pauses the draft store and verifies Preview still
 works without persisting the human edit. The stale-proposal case makes a second manual change
 before Apply: the opaque draft revision and exact source must still match,
-otherwise the proposal is rejected. A fresh proposal preserves the latest
-manual observation, formula and citation, and its explicit Apply uses the
-shared versioned refresh API to update only the in-memory draft. Tests verify
-the updated source and native SVG rendering, both via regular MCP stdio and
-actual isolated Codex AppServer transport. All fixture variants are
-allowlisted; the additional tool is registered only by the test server.
+otherwise the proposal is rejected. A fresh explicit Apply sends the admitted
+proposal to the test owner, which serializes the revision check and publishes
+to a single scratch file before acknowledging. The editor then reconciles the
+draft with the shared versioned refresh API. Tests independently read exact
+bytes before and after Apply and verify the updated source, formula, citation
+and native SVG, via both regular MCP stdio and isolated Codex AppServer. All
+fixture variants are allowlisted; these tools are registered only by the test
+server. These are not authorization controls for an actual user workspace.
 This is simulated host behavior, not live agent retrieval or a production
 write endpoint. Real hosts must own retrieval and proposal generation;
 Tylina should not independently fetch cited pages.

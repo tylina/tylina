@@ -8,14 +8,15 @@ import { initialNote, proposeNote } from './research-note.mjs'
 // built only by the opt-in experimental test, never by the normal MCP package.
 const app = new App({ name: 'Tylina visual draft probe', version: '0.1.0' })
 const draft: EmbeddedWorkspace = { name: 'Synthetic draft', mainFile: 'main.typ', files: { 'main.typ': 'Packaged Tylina document.' } }
-const initial = new Promise<{ fixture: string; source?: string }>((resolve, reject) => {
+const initial = new Promise<{ fixture: string; source?: string; ownerRevision?: number }>((resolve, reject) => {
   const timer = setTimeout(() => reject(Error('Synthetic host did not supply a fixture')), 15000)
   app.ontoolresult = result => {
     clearTimeout(timer)
     const data = result.structuredContent as Record<string, unknown> | undefined
     if (result.isError) { reject(Error('Synthetic host fixture failed')); return }
     if (data?.fixture === 'synthetic') resolve({ fixture: 'synthetic' })
-    else if (data?.fixture === 'research-note' && data.source === initialNote) resolve({ fixture: 'research-note', source: data.source })
+    else if (data?.fixture === 'research-note' && data.source === initialNote && typeof data.ownerRevision === 'number')
+      resolve({ fixture: 'research-note', source: data.source, ownerRevision: data.ownerRevision })
     else reject(Error('Unsupported synthetic host fixture'))
   }
 })
@@ -52,7 +53,7 @@ const editor = createEmbeddedEditor({
     createRuntime: () => runtime
   }
 })
-function mountRevisionControls() {
+function mountRevisionControls(ownerRevision: number) {
   const section = document.getElementById('probe-note-revision')!
   const preview = document.getElementById('probe-note-preview') as HTMLButtonElement
   const apply = document.getElementById('probe-note-apply') as HTMLButtonElement
@@ -93,13 +94,20 @@ function mountRevisionControls() {
       if (!await editor.flush()) throw Error('Wait for the current draft to save')
       if (!matches()) throw Error('Draft changed. Preview a new revision.')
       const snapshot = editor.snapshot()
+      // The synthetic owner commits first. Reconciliation below does not write files.
+      const committed = await app.callServerTool({
+        name: 'tylina_test_note_commit', arguments: { base: pending.base, source: pending.source, expectedOwner: ownerRevision }
+      })
+      if (committed.isError || (committed.structuredContent as { ownerRevision?: number } | undefined)?.ownerRevision !== ownerRevision + 1)
+        throw Error('Test owner rejected the proposal.')
+      ownerRevision++
       const next = { ...snapshot, files: { ...snapshot.files, 'main.typ': pending.source } }
       const nextRevision = `draft-${++counter}`
       await editor.refreshWorkspace(next, { expectedRevision: revision, revision: nextRevision })
       revision = nextRevision
       Object.assign(window, { savedDraft: next })
       clear()
-      status.textContent = 'Revision applied to in-memory draft only.'
+      status.textContent = 'Revision applied to the disposable test document.'
     } finally { root.inert = false }
   }) }
   section.hidden = false
@@ -110,7 +118,7 @@ void Promise.all([app.connect(), initial]).then(async ([, fixture]) => {
   await editor.initialize({ runtime: 'remote', toolbar: false, locale: 'en', theme: 'light', agent: 'host',
     workspaceRevision: revision, workspace: draft })
   document.getElementById('probe-split')!.addEventListener('click', () => { void editor.setMode('split') })
-  if (fixture.fixture === 'research-note') mountRevisionControls()
+  if (fixture.ownerRevision !== undefined) mountRevisionControls(fixture.ownerRevision)
   document.documentElement.dataset.ready = 'true'
 }).catch(error => {
   const notice = document.getElementById('web-notice')!

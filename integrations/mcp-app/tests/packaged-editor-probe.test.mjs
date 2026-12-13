@@ -63,7 +63,7 @@ for (const mode of ['MCP stdio', 'Codex AppServer']) for (const fixtureKind of [
     const requestedSources = []
     let firstRequest
     const host = await createReferenceHost(html, initial, async params => {
-      if (params.name === 'tylina_test_note_revision') return invoke(params)
+      if (params.name !== 'tylina_test_draft_runtime') return invoke(params)
       firstRequest ??= structuredClone(params)
       calls.push(params.arguments.payload.payload.query.kind)
       requestedSources.push(params.arguments.payload.payload.workspace.files[0].contents)
@@ -76,7 +76,7 @@ for (const mode of ['MCP stdio', 'Codex AppServer']) for (const fixtureKind of [
     assert.equal(await frame.locator('iframe').count(), 0)
     assert.equal(await frame.locator('html').evaluate(() => location.origin), 'null')
     if (fixtureKind === 'research note') {
-      await verifyResearchNote(frame)
+      await verifyResearchNote(frame, async () => (await invoke({ name: 'tylina_test_note_read_owner', arguments: {} })).structuredContent)
     } else {
       assert.match(await frame.locator('.typst-text').first().textContent(), /Packaged Tylina document/)
       const text = frame.locator('.typst-text').first()
@@ -168,7 +168,7 @@ for (const mode of ['MCP stdio', 'Codex AppServer']) for (const fixtureKind of [
   }
 })
 
-async function verifyResearchNote(frame) {
+async function verifyResearchNote(frame, owner) {
   await frame.locator('.typst-text').filter({ hasText: 'Synthetic research note' }).waitFor()
   await frame.locator('.typst-text').filter({ hasText: 'Synthetic citation' }).waitFor()
   await frame.getByRole('button', { name: 'Show plain source' }).click()
@@ -176,7 +176,7 @@ async function verifyResearchNote(frame) {
   await source.waitFor()
   assert.equal(await source.inputValue(), initialNote)
   const preview = frame.getByRole('button', { name: 'Preview simulated revision' })
-  const apply = frame.getByRole('button', { name: 'Apply to in-memory draft' })
+  const apply = frame.getByRole('button', { name: 'Apply to test document' })
   const status = frame.locator('#probe-note-status')
   const proposal = frame.locator('#probe-note-proposal')
   const waitDraft = expected => frame.locator('html').evaluate(async (_, value) => {
@@ -199,14 +199,17 @@ async function verifyResearchNote(frame) {
   await apply.click()
   await status.filter({ hasText: 'Draft changed.' }).waitFor()
   assert.equal(await source.inputValue(), updatedNote)
+  assert.deepEqual(await owner(), { source: initialNote, ownerRevision: 0 })
   assert.equal(await apply.isDisabled(), true)
   await preview.click()
   await proposal.waitFor()
   assert.equal(await proposal.textContent(), proposeNote(updatedNote))
   assert.equal(await source.inputValue(), updatedNote)
+  assert.deepEqual(await owner(), { source: initialNote, ownerRevision: 0 })
   await apply.click()
-  await status.filter({ hasText: 'Revision applied to in-memory draft only.' }).waitFor()
+  await status.filter({ hasText: 'Revision applied to the disposable test document.' }).waitFor()
   const revised = proposeNote(updatedNote)
+  assert.deepEqual(await owner(), { source: revised, ownerRevision: 1 })
   await waitDraft(revised)
   await frame.locator('.typst-text').filter({ hasText: 'denotes velocity' }).first().waitFor()
   assert.equal(await source.inputValue(), revised)
@@ -222,4 +225,5 @@ async function verifyResearchNote(frame) {
   assert.equal(await proposal.textContent(), proposeNote(manualNote))
   assert.equal(await source.inputValue(), manualNote)
   assert.equal(await frame.locator('html').evaluate(() => window.savedDraft?.files?.['main.typ']), revised)
+  assert.deepEqual(await owner(), { source: revised, ownerRevision: 1 })
 }

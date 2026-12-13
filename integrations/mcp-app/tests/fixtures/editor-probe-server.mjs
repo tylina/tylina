@@ -1,7 +1,9 @@
 // Test-only MCP endpoint for exactly one synthetic visual draft. Never handles
-// a chosen filesystem workspace, user data, model inference, or writes.
+// a chosen filesystem workspace, user data or model inference. The optional
+// note writes go only to a disposable file created by this process.
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { McpServer } from '@modelcontextprotocol/server'
@@ -27,6 +29,16 @@ const allowedQueries = new Set([
   'documentTargetForSourceOffset', 'inspectLink',
   'sourceRangeToRenderedSelectionBoxes', 'sourceRangesToRenderedSelectionBoxGroups'
 ])
+const scratch = await mkdtemp(join(tmpdir(), 'tylina-probe-owner-'))
+const noteFile = join(scratch, 'main.typ')
+await writeFile(noteFile, initialNote)
+let ownerRevision = 0
+let ownerQueue = Promise.resolve()
+const withOwner = work => {
+  const next = ownerQueue.then(work)
+  ownerQueue = next.then(() => {}, () => {})
+  return next
+}
 let currentRoot
 let active = 0
 const life = new AbortController()
@@ -45,7 +57,7 @@ const factory = () => {
     }).strict(),
     annotations, _meta: { ui: { resourceUri: URI, visibility: ['model'] } }
   }, async ({ source }) => ({ content: [], structuredContent: source === undefined
-    ? { fixture: 'synthetic' } : { fixture: 'research-note', source } }))
+    ? { fixture: 'synthetic' } : { fixture: 'research-note', source, ownerRevision } }))
   registerAppTool(server, 'tylina_test_note_revision', {
     description: 'Simulate a deterministic host revision proposal for the fixed research note',
     inputSchema: z.object({ source: z.string().max(2048), expectedRevision: z.string().regex(/^draft-[0-9]+$/) }).strict(),
@@ -54,6 +66,27 @@ const factory = () => {
     const revised = proposeNote(source)
     return revised === null ? failed : { content: [], structuredContent: { expectedRevision, source: revised } }
   })
+  registerAppTool(server, 'tylina_test_note_commit', {
+    description: 'Commit an admitted fixed-fixture proposal to the isolated test owner',
+    inputSchema: z.object({
+      base: z.string().max(2048), source: z.string().max(2048),
+      expectedOwner: z.number().int().nonnegative()
+    }).strict(),
+    annotations: { ...annotations, readOnlyHint: false }, _meta: { ui: { resourceUri: URI, visibility: ['app'] } }
+  }, ({ base, source, expectedOwner }, context) => withOwner(async () => {
+    if (context.mcpReq.signal.aborted || expectedOwner !== ownerRevision || proposeNote(base) !== source) return failed
+    const staged = join(scratch, 'stage.typ')
+    await writeFile(staged, source)
+    if (context.mcpReq.signal.aborted) return failed
+    await rename(staged, noteFile)
+    return { content: [], structuredContent: { ownerRevision: ++ownerRevision } }
+  }))
+  registerAppTool(server, 'tylina_test_note_read_owner', {
+    description: 'Read the exact disposable fixture bytes for acceptance tests',
+    inputSchema: z.object({}).strict(), annotations, _meta: { ui: { resourceUri: URI, visibility: ['app'] } }
+  }, () => withOwner(async () => ({
+    content: [], structuredContent: { source: await readFile(noteFile, 'utf8'), ownerRevision }
+  })))
   registerAppTool(server, 'tylina_test_draft_runtime', {
     description: 'Synthetic test draft render and visual mapping', annotations,
     inputSchema: z.object({ payload: z.json() }).strict(),
@@ -106,4 +139,4 @@ const closed = new Promise(resolve => life.signal.addEventListener('abort', reso
 const handle = serveStdio(factory, { transport: new StdioServerTransport(process.stdin, process.stdout,
   { maxBufferSize: 64 * 1024 }), maxSubscriptions: 0, onerror: stop })
 try { if (process.stdin.readableEnded || process.stdin.destroyed) stop(); if (!life.signal.aborted) await closed }
-finally { await handle.close(); runtime.dispose() }
+finally { await handle.close(); await ownerQueue; runtime.dispose(); await rm(scratch, { recursive: true, force: true }) }
