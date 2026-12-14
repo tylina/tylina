@@ -14,7 +14,7 @@ const initial = new Promise<{ fixture: string; source?: string; ownerRevision?: 
     clearTimeout(timer)
     const data = result.structuredContent as Record<string, unknown> | undefined
     if (result.isError) { reject(Error('Synthetic host fixture failed')); return }
-    if (data?.fixture === 'synthetic' || data?.fixture === 'connected-editor' || data?.fixture === 'connected-pilot') resolve({ fixture: data.fixture })
+    if (data?.fixture === 'synthetic' || data?.fixture === 'connected-editor' || data?.fixture === 'connected-pilot' || data?.fixture === 'inline-pilot') resolve({ fixture: data.fixture })
     else if (data?.fixture === 'research-note' && data.source === initialNote && typeof data.ownerRevision === 'number')
       resolve({ fixture: 'research-note', source: data.source, ownerRevision: data.ownerRevision })
     else reject(Error('Unsupported synthetic host fixture'))
@@ -125,7 +125,86 @@ function mountRevisionControls(ownerRevision: number) {
   section.hidden = false
 }
 
+function mountInlineSave(initialSource: string, initialVersion: string) {
+  const label = document.getElementById('probe-label')!
+  label.textContent = 'Tylina · edit, review and save in this panel'
+  const review = document.createElement('button')
+  review.type = 'button'
+  review.textContent = 'Review changes'
+  const pane = document.createElement('section')
+  pane.setAttribute('aria-label', 'Save review')
+  pane.hidden = true
+  const beforeLabel = document.createElement('h2'), afterLabel = document.createElement('h2')
+  beforeLabel.textContent = 'Before'; afterLabel.textContent = 'After'
+  const before = document.createElement('pre'), after = document.createElement('pre')
+  before.style.whiteSpace = after.style.whiteSpace = 'pre-wrap'
+  const save = document.createElement('button')
+  save.type = 'button'
+  save.textContent = 'Save changes'
+  const cancel = document.createElement('button')
+  cancel.type = 'button'
+  cancel.textContent = 'Cancel review'
+  const status = document.createElement('p')
+  status.setAttribute('role', 'status')
+  pane.append(beforeLabel, before, afterLabel, after, save, cancel)
+  label.after(review, status, pane)
+  let baseline = initialSource, version = initialVersion, pending: string | undefined
+  const current = () => editor.snapshot().files['main.typ'] ?? ''
+  cancel.onclick = () => { pending = undefined; pane.hidden = true; review.focus() }
+  review.onclick = () => {
+    pending = current()
+    pane.hidden = pending === baseline
+    if (pane.hidden) { status.textContent = 'No changes to save.'; return }
+    before.textContent = baseline
+    after.textContent = pending
+    status.textContent = 'Review the change below. The file has not been saved.'
+  }
+  save.onclick = async () => {
+    const source = pending
+    if (source === undefined || current() !== source) {
+      pending = undefined
+      pane.hidden = true
+      status.textContent = 'Draft changed. Review it again before saving.'
+      return
+    }
+    const root = document.getElementById('root')!
+    root.inert = true
+    save.disabled = review.disabled = cancel.disabled = true
+    try {
+      const result = await app.callServerTool({ name: 'tylina_inline_save', arguments: { source, expectedVersion: version } })
+      const data = result.structuredContent
+      if (!result.isError && data?.state === 'saved' && typeof data.version === 'string') {
+        version = data.version
+        baseline = source
+        status.textContent = 'Saved in Codex.'
+      } else {
+        status.textContent = data?.state === 'changed' ? 'The file changed outside this panel. Nothing was overwritten.'
+          : 'Could not confirm saving. Do not retry automatically.'
+      }
+    } catch {
+      status.textContent = 'Could not confirm saving. Do not retry automatically.'
+    } finally {
+      pending = undefined
+      pane.hidden = true
+      save.disabled = cancel.disabled = false
+      // Reopen this App to get a new baseline after an unsuccessful commit.
+      review.disabled = status.textContent !== 'Saved in Codex.'
+      root.inert = false
+    }
+  }
+}
+
 void Promise.all([app.connect(), initial]).then(async ([, fixture]) => {
+  if (fixture.fixture === 'inline-pilot') {
+    pilot = true
+    const result = await app.callServerTool({ name: 'tylina_editor_pilot_source', arguments: {} })
+    const data = result._meta?.editorFixture as { source?: string; version?: string } | undefined
+    if (result.isError || typeof data?.source !== 'string' || typeof data.version !== 'string')
+      throw Error('The trial document is unavailable.')
+    draft.name = 'Tylina'
+    draft.files['main.typ'] = data.source
+    mountInlineSave(data.source, data.version)
+  }
   if (fixture.fixture === 'connected-editor' || fixture.fixture === 'connected-pilot') {
     pilot = fixture.fixture === 'connected-pilot'
     const result = await app.callServerTool({ name: pilot ? 'tylina_editor_pilot_source' : 'tylina_hydrate_connected_fixture', arguments: {} })
