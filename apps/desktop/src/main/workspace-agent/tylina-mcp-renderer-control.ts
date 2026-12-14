@@ -16,6 +16,7 @@ interface PendingRendererRequest {
 
 export interface TylinaMcpRendererControl {
   request(request: TylinaMcpRendererRequest, signal?: AbortSignal): Promise<TylinaMcpRendererResult>
+  revokeReviewSession?(generation: string): void
   dispose(): void
 }
 
@@ -89,6 +90,13 @@ export function createTylinaMcpRendererControl({
         try { sent = true; sender.send(TYLINA_MCP_CONTROL_CHANNELS.request, request) }
         catch (error) { cancel(error instanceof Error ? error : new Error('Tylina renderer request failed')) }
       })
+    },
+
+    revokeReviewSession(generation) {
+      const window = getWindow()
+      if (disposed || !window || window.isDestroyed() || window.webContents.isDestroyed()) return
+      try { window.webContents.send(TYLINA_MCP_CONTROL_CHANNELS.reviewSessionRevoked, generation) }
+      catch { /* A closed renderer has already lost its review queue. */ }
     },
 
     dispose() {

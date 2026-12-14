@@ -31,6 +31,7 @@ export interface TylinaMcpActiveWorkspace {
 }
 
 interface TylinaMcpRendererHandlerOptions {
+  reviewEdits?(request: Extract<TylinaMcpRendererRequest, { kind: 'request-edit-review' | 'get-edit-review' }>, signal?: AbortSignal): Promise<TylinaMcpRendererResult>
   workspaceInspection?: WorkspaceInspectionHandler
   fileCommand?: WorkspaceFileCommandHandler
   presenterControl?: import('@tylina/editor-host/presenter-control').PresenterControl
@@ -52,7 +53,7 @@ export function useDocumentToolControl({
   exportApi,
   languageServiceSession,
   documentIntelligence,
-  readEditorContext, viewControl, presenterControl, fileCommand, workspaceInspection
+  readEditorContext, viewControl, presenterControl, fileCommand, workspaceInspection, reviewEdits
 }: Omit<TylinaMcpRendererHandlerOptions, 'activeWorkspaceRef'> & {
   api: DocumentToolControlApi | undefined
   activeWorkspace: TylinaMcpActiveWorkspace
@@ -66,7 +67,7 @@ export function useDocumentToolControl({
     exportApi,
     languageServiceSession,
     documentIntelligence,
-    readEditorContext, viewControl, presenterControl, fileCommand, workspaceInspection
+    readEditorContext, viewControl, presenterControl, fileCommand, workspaceInspection, reviewEdits
   }))
   handlerRef.current = createTylinaMcpRendererRequestHandler({
     activeWorkspaceRef,
@@ -75,7 +76,7 @@ export function useDocumentToolControl({
     exportApi,
     languageServiceSession,
     documentIntelligence,
-    readEditorContext, viewControl, presenterControl, fileCommand, workspaceInspection
+    readEditorContext, viewControl, presenterControl, fileCommand, workspaceInspection, reviewEdits
   })
 
   useEffect(() => {
@@ -91,7 +92,7 @@ export function createTylinaMcpRendererRequestHandler({
   exportApi,
   languageServiceSession,
   documentIntelligence,
-  readEditorContext, viewControl, presenterControl, fileCommand, workspaceInspection
+  readEditorContext, viewControl, presenterControl, fileCommand, workspaceInspection, reviewEdits
 }: TylinaMcpRendererHandlerOptions): (
   request: TylinaMcpRendererRequest, signal?: AbortSignal
 ) => Promise<TylinaMcpRendererResult> {
@@ -108,6 +109,10 @@ export function createTylinaMcpRendererRequestHandler({
       })
     )
 
+    if (request.kind === 'request-edit-review' || request.kind === 'get-edit-review') {
+      if (!reviewEdits) throw new Error('Reviewed editing is unavailable in this host')
+      return reviewEdits(request, signal)
+    }
     if (request.kind === 'get-workspace-snapshot') {
       if (!workspaceInspection) throw new Error('Canonical workspace inspection is unavailable in this host')
       const snapshot = await workspaceInspection(request, signal)

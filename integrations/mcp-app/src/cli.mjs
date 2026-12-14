@@ -35,11 +35,11 @@ function installedRuntime() {
 async function main() {
   const { values } = parseArgs({ options: {
     help: { type: 'boolean', short: 'h' }, version: { type: 'boolean' }, workspace: { type: 'string' },
-    main: { type: 'string' }, connection: { type: 'string' }
+    main: { type: 'string' }, connection: { type: 'string' }, 'editor-pilot': { type: 'string' }
   } })
   if (values.version) { process.stdout.write(packageMetadata.version + '\n'); return }
   if (values.help) { process.stdout.write(help); return }
-  if (Boolean(values.workspace) === Boolean(values.connection) || (values.main && !values.workspace)) {
+  if (Boolean(values.workspace) === Boolean(values.connection) || (values.main && !values.workspace) || (values['editor-pilot'] && !values.connection)) {
     process.stderr.write(help); process.exitCode = 2; return
   }
   const html = await readFile(new URL('../dist/view.html', import.meta.url), 'utf8')
@@ -52,8 +52,10 @@ async function main() {
         signal: lifetime.signal })
       : await connectTylinaFromConfigFile(values.connection, { signal: lifetime.signal })
     const endpoint = await commands.describe()
+    const editorPilot = values['editor-pilot'] ? await (await import('../experimental/editor-pilot-server.mjs'))
+      .prepareEditorPilot(commands, endpoint, values['editor-pilot'], lifetime) : undefined
     const closed = new Promise((resolve) => lifetime.signal.addEventListener('abort', resolve, { once: true }))
-    handle = serveStdio(createServerFactory(commands, html, endpoint, lifetime), {
+    handle = serveStdio(createServerFactory(commands, html, endpoint, lifetime, editorPilot), {
       transport: new StdioServerTransport(process.stdin, process.stdout, { maxBufferSize: 576 * 1024 }),
       maxSubscriptions: 0, onerror: () => { process.exitCode = 1; stop() }
     })

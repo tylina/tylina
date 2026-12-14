@@ -1,3 +1,4 @@
+import { isReviewId, normalizeReviewedEditRequest, normalizeReviewedEditStatus, type ReviewedEditRequest, type ReviewedEditStatus } from './reviewed-edit-control'
 import { normalizePresenterControlRequest, normalizePresenterControlState, type PresenterControlRequest, type PresenterControlState } from './presenter-control'
 import { normalizeWorkspaceInspectionRequest, normalizeWorkspaceInspectionSnapshot, type WorkspaceInspectionRequest, type WorkspaceInspectionSnapshot } from './workspace-inspection'
 import { normalizeWorkspaceFileCommand, type WorkspaceFileCommand } from './workspace-file-commands'
@@ -12,11 +13,13 @@ export interface DocumentToolControlApi {
   onRequest(handler: (request: TylinaMcpRendererRequest, signal?: AbortSignal) => Promise<TylinaMcpRendererResult>): () => void
   /** IPC carries cancellation ids; AbortSignal objects cannot cross Electron's contextBridge. */
   onCancel?(handler: (requestId: string) => void): () => void
+  onReviewSessionRevoked?(handler: (generation: string) => void): () => void
 }
 
 export const TYLINA_MCP_CONTROL_CHANNELS = {
   request: 'tylina:mcp-control:request',
   cancel: 'tylina:mcp-control:cancel',
+  reviewSessionRevoked: 'tylina:mcp-control:review-session-revoked',
   response: 'tylina:mcp-control:response'
 } as const
 
@@ -51,6 +54,7 @@ interface TylinaMcpRendererMainRequestBase extends TylinaMcpRendererRequestBase 
 }
 
 export type TylinaMcpRendererRequest =
+  | (TylinaMcpRendererRequestBase & ReviewedEditRequest & { generation: string })
   | (TylinaMcpRendererRequestBase & WorkspaceInspectionRequest)
   | (TylinaMcpRendererRequestBase & WorkspaceFileCommand)
   | (TylinaMcpRendererRequestBase & { kind: 'presenter-control'; command: PresenterControlRequest })
@@ -75,6 +79,8 @@ export type TylinaMcpRendererRequest =
     })
 
 export type TylinaMcpRendererResult =
+  | { kind: 'request-edit-review'; proposalId: string }
+  | { kind: 'get-edit-review'; status: ReviewedEditStatus | null }
   | { kind: 'presenter-control'; state: PresenterControlState }
   | { kind: 'get-workspace-snapshot'; snapshot: WorkspaceInspectionSnapshot }
   | { kind: 'file-command'; data: Record<string, unknown> }
@@ -113,6 +119,10 @@ export function normalizeTylinaMcpRendererRequest(
   const workspaceIdentityPath = boundedString(candidate.workspaceIdentityPath, 8_192)
   if (!requestId || !workspaceIdentityPath) return null
   const base = { requestId, workspaceIdentityPath }
+  if (candidate.kind === 'request-edit-review' || candidate.kind === 'get-edit-review') {
+    const request = normalizeReviewedEditRequest(candidate)
+    return request && isReviewId(candidate.generation) ? { ...base, ...request, generation: candidate.generation } : null
+  }
   if (candidate.kind === 'get-workspace-snapshot') {
     const request = normalizeWorkspaceInspectionRequest(candidate)
     return request ? { ...base, ...request } : null
@@ -189,6 +199,13 @@ export function normalizeTylinaMcpRendererResponse(
 function normalizeRendererResult(value: unknown): TylinaMcpRendererResult | null {
   if (!value || typeof value !== 'object') return null
   const candidate = value as Record<string, unknown>
+  if (candidate.kind === 'request-edit-review') {
+    return isReviewId(candidate.proposalId) ? { kind: candidate.kind, proposalId: candidate.proposalId } : null
+  }
+  if (candidate.kind === 'get-edit-review') {
+    const status = normalizeReviewedEditStatus(candidate.status)
+    return status || candidate.status === null ? { kind: candidate.kind, status } : null
+  }
   if (candidate.kind === 'get-workspace-snapshot') {
     const snapshot = normalizeWorkspaceInspectionSnapshot(candidate.snapshot)
     return snapshot ? { kind: 'get-workspace-snapshot', snapshot } : null
@@ -273,3 +290,5 @@ function boundedString(value: unknown, maximumLength: number): string | null {
     ? value
     : null
 }
+
+export { isReviewId, normalizeReviewedEditRequest, type ReviewedEditRequest } from './reviewed-edit-control'

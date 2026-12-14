@@ -7,12 +7,13 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { openIsolatedAppServer } from './codex-app-server-host.mjs'
 import { createReferenceHost } from './reference-host.mjs'
+import { VIEW_URI } from '../src/server.mjs'
 import { Client } from '@modelcontextprotocol/client'
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { initialNote, manualNote, updatedNote, proposeNote } from '../experimental/research-note.mjs'
 
 const enabled = process.env.TYLINA_TEST_SHARED_EDITOR_PROBE === '1'
-const URI = 'ui://tylina/synthetic-editor-probe.html'
+const digest = bytes => createHash('sha256').update(bytes).digest('hex')
 
 test('the synthetic editor is excluded from the production package allowlist', async () => {
   const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
@@ -30,6 +31,9 @@ for (const mode of ['MCP stdio', 'Codex AppServer']) for (const fixtureKind of [
   let browser, connection, client, root
   const cli = fileURLToPath(new URL('./fixtures/editor-probe-server.mjs', import.meta.url))
   try {
+    const packaged = await readFile(new URL('../dist/editor-probe.html', import.meta.url), 'utf8')
+    const URI = `ui://tylina/editor-probe-v1-${digest(packaged)}.html`
+    assert.notEqual(URI, VIEW_URI)
     let resource, invoke
     if (mode === 'Codex AppServer') {
       root = await realpath(await mkdtemp(join(tmpdir(), 'tylina-codex-editor-probe-')))
@@ -53,17 +57,26 @@ for (const mode of ['MCP stdio', 'Codex AppServer']) for (const fixtureKind of [
       resource = await client.readResource({ uri: URI })
       invoke = params => client.callTool(params)
     }
+    assert.equal(resource.contents[0].uri, URI)
     assert.equal(resource.contents[0].mimeType, 'text/html;profile=mcp-app')
     const html = resource.contents[0].text
     assert.ok(Buffer.byteLength(html) < 9 * 1024 * 1024)
-    const digest = bytes => createHash('sha256').update(bytes).digest('hex')
-    assert.equal(digest(html), digest(await readFile(new URL('../dist/editor-probe.html', import.meta.url))))
+    assert.equal(digest(html), digest(packaged))
     const initial = await invoke({ name: 'tylina_open_synthetic_draft', arguments: fixtureKind === 'research note' ? { source: initialNote } : {} })
     const calls = []
     const requestedSources = []
     let firstRequest
+    let commitCalls = 0, recoveryReads = 0
     const host = await createReferenceHost(html, initial, async params => {
-      if (params.name === 'tylina_test_note_revision') return invoke(params)
+      if (params.name === 'tylina_test_note_commit') {
+        commitCalls++
+        const receipt = await invoke(params)
+        assert.equal(receipt.structuredContent.ownerRevision, 1)
+        if (mode === 'Codex AppServer') throw Error('Fixture host lost the successful Apply response')
+        return receipt
+      }
+      if (params.name === 'tylina_test_note_read_owner') recoveryReads++
+      if (params.name !== 'tylina_test_draft_runtime') return invoke(params)
       firstRequest ??= structuredClone(params)
       calls.push(params.arguments.payload.payload.query.kind)
       requestedSources.push(params.arguments.payload.payload.workspace.files[0].contents)
@@ -73,10 +86,13 @@ for (const mode of ['MCP stdio', 'Codex AppServer']) for (const fixtureKind of [
     const { page, frame, errors, blockedRequests } = host
     await frame.locator('html[data-ready="true"]').waitFor()
     await frame.locator('.typst-doc').waitFor()
+    assert.equal(await frame.locator('html').getAttribute('data-tylina-view'), 'editor-probe-v1')
     assert.equal(await frame.locator('iframe').count(), 0)
     assert.equal(await frame.locator('html').evaluate(() => location.origin), 'null')
     if (fixtureKind === 'research note') {
-      await verifyResearchNote(frame)
+      await verifyResearchNote(frame, async () => (await invoke({ name: 'tylina_test_note_read_owner', arguments: {} })).structuredContent)
+      assert.equal(commitCalls, 1)
+      assert.equal(recoveryReads, mode === 'Codex AppServer' ? 1 : 0)
     } else {
       assert.match(await frame.locator('.typst-text').first().textContent(), /Packaged Tylina document/)
       const text = frame.locator('.typst-text').first()
@@ -168,7 +184,7 @@ for (const mode of ['MCP stdio', 'Codex AppServer']) for (const fixtureKind of [
   }
 })
 
-async function verifyResearchNote(frame) {
+async function verifyResearchNote(frame, owner) {
   await frame.locator('.typst-text').filter({ hasText: 'Synthetic research note' }).waitFor()
   await frame.locator('.typst-text').filter({ hasText: 'Synthetic citation' }).waitFor()
   await frame.getByRole('button', { name: 'Show plain source' }).click()
@@ -176,7 +192,7 @@ async function verifyResearchNote(frame) {
   await source.waitFor()
   assert.equal(await source.inputValue(), initialNote)
   const preview = frame.getByRole('button', { name: 'Preview simulated revision' })
-  const apply = frame.getByRole('button', { name: 'Apply to in-memory draft' })
+  const apply = frame.getByRole('button', { name: 'Apply to test document' })
   const status = frame.locator('#probe-note-status')
   const proposal = frame.locator('#probe-note-proposal')
   const waitDraft = expected => frame.locator('html').evaluate(async (_, value) => {
@@ -199,18 +215,31 @@ async function verifyResearchNote(frame) {
   await apply.click()
   await status.filter({ hasText: 'Draft changed.' }).waitFor()
   assert.equal(await source.inputValue(), updatedNote)
+  assert.deepEqual(await owner(), { source: initialNote, ownerRevision: 0 })
   assert.equal(await apply.isDisabled(), true)
   await preview.click()
   await proposal.waitFor()
   assert.equal(await proposal.textContent(), proposeNote(updatedNote))
   assert.equal(await source.inputValue(), updatedNote)
+  assert.deepEqual(await owner(), { source: initialNote, ownerRevision: 0 })
   await apply.click()
-  await status.filter({ hasText: 'Revision applied to in-memory draft only.' }).waitFor()
+  await status.filter({ hasText: 'Revision applied to the disposable test document.' }).waitFor()
   const revised = proposeNote(updatedNote)
+  assert.deepEqual(await owner(), { source: revised, ownerRevision: 1 })
   await waitDraft(revised)
   await frame.locator('.typst-text').filter({ hasText: 'denotes velocity' }).first().waitFor()
   assert.equal(await source.inputValue(), revised)
   assert.match(revised, /Manual observation: verified\./)
   assert.ok(revised.includes('$d = v t$'))
   assert.ok(revised.includes('https://example.org/research-note'))
+  // Preview works while the human draft is dirty and the store refuses saves.
+  await frame.locator('html').evaluate(() => { window.probeRejectSaves = true })
+  await source.fill(manualNote)
+  await frame.locator('#web-notice').filter({ hasText: 'Synthetic draft storage paused' }).waitFor()
+  await preview.click()
+  await proposal.waitFor()
+  assert.equal(await proposal.textContent(), proposeNote(manualNote))
+  assert.equal(await source.inputValue(), manualNote)
+  assert.equal(await frame.locator('html').evaluate(() => window.savedDraft?.files?.['main.typ']), revised)
+  assert.deepEqual(await owner(), { source: revised, ownerRevision: 1 })
 }
