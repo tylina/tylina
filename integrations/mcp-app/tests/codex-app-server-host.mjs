@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { mkdir, realpath, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 // AppServer's newline-delimited JSON-RPC transport. Never sends a model turn or
 // answers an unsolicited server request; this tests only local MCP operations.
@@ -86,7 +87,12 @@ export async function openIsolatedAppServer(root, fixture, args, { projectScoped
       assert.equal(await realpath(fixture), join(await realpath(root), 'empty'))
       const dot = join(fixture, '.codex')
       await mkdir(dot)
-      await writeFile(join(dot, 'config.toml'), mcpConfig)
+      const [, connectionFlag, grant, pilotFlag, file] = args
+      assert.equal(connectionFlag, '--connection')
+      assert.equal(pilotFlag, '--editor-pilot')
+      const helper = fileURLToPath(new URL('../experimental/print-codex-config.mjs', import.meta.url))
+      const projectConfig = execFileSync(process.execPath, [helper, grant, file], { encoding: 'utf8' })
+      await writeFile(join(dot, 'config.toml'), projectConfig)
       // Trust only the brand-new disposable project in the isolated Codex home.
       await writeFile(join(codexHome, 'config.toml'),
         '[projects.' + JSON.stringify(fixture) + ']\ntrust_level="trusted"\n')

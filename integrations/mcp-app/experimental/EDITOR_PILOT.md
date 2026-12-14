@@ -19,17 +19,15 @@ permissions of the Desktop grant you export.
    ```
    The source checkout must already have its normal workspace dependencies
    and generated WASM assets prepared as for the Web build.
-3. In the trusted Codex project you already use, add this server to its
-   `.codex/config.toml`. Use absolute paths to Node, the CLI and the exported
-   configuration. Restart the Codex session if it was already open:
-   ```toml
-   [mcp_servers.tylina]
-   command = "/absolute/path/to/node"
-   startup_timeout_sec = 30
-   tool_timeout_sec = 30
-   args = ["/absolute/path/to/tylina/integrations/mcp-app/src/cli.mjs", "--connection", "/private/path/to/exported-connection.json", "--editor-pilot", "main.typ"]
+3. Print the Codex configuration with the actual paths filled in:
+   ```sh
+   node integrations/mcp-app/experimental/print-codex-config.mjs "/path/to/exported-connection.json" "main.typ"
    ```
-   Replace `main.typ` with the exact path relative to the project in Tylina.
+   Replace `main.typ` with the exact path relative to the open Tylina project.
+   The helper reads no grant contents and writes no settings. Paste its output
+   into the trusted Codex project's `.codex/config.toml`, replacing only an
+   existing `[mcp_servers.tylina]` section if present. Keep the rest of the
+   configuration, and start a new Codex session in the same project.
    In a Codex chat, ask it to open the selected Typst draft for editing
    (explicit fallback: `tylina_open_editor_pilot`). Make a small edit and select
    **Queue for Tylina review**. In Tylina, open **Review proposed edit** and
