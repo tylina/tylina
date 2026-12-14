@@ -21,7 +21,7 @@ export async function openConnectedEditorFixture(configPath, applyInDesktop) {
       scratch = await realpath(await mkdtemp(join(tmpdir(), 'tylina-desktop-view-codex-')))
       const fixture = join(scratch, 'empty')
       await mkdir(fixture)
-      const { connection, threadId } = await openIsolatedAppServer(scratch, fixture, args)
+      const { connection, threadId } = await openIsolatedAppServer(scratch, fixture, args, { projectScoped: pilot })
       codex = connection
       const server = 'tylina'
       const inventory = await codex.request('mcpServerStatus/list', { threadId, serverName: server, detail: 'full' })

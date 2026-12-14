@@ -19,11 +19,14 @@ permissions of the Desktop grant you export.
    ```
    The source checkout must already have its normal workspace dependencies
    and generated WASM assets prepared as for the Web build.
-3. In the Codex project you already use, add an MCP server using your Node
-   executable and absolute paths to the CLI and exported configuration:
+3. In the trusted Codex project you already use, add this server to its
+   `.codex/config.toml`. Use absolute paths to Node, the CLI and the exported
+   configuration. Restart the Codex session if it was already open:
    ```toml
    [mcp_servers.tylina]
    command = "/absolute/path/to/node"
+   startup_timeout_sec = 30
+   tool_timeout_sec = 30
    args = ["/absolute/path/to/tylina/integrations/mcp-app/src/cli.mjs", "--connection", "/private/path/to/exported-connection.json", "--editor-pilot", "main.typ"]
    ```
    Replace `main.typ` with the exact path relative to the project in Tylina.
