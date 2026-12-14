@@ -30,7 +30,8 @@ export function createServerFactory(commands, html, endpoint, lifetime, editorPi
   return () => {
     const server = new McpServer({ name: 'tylina-mcp', version: packageMetadata.version }, {
       instructions: (endpoint.instructions ?? '') + '\nFor hosts with MCP Apps, tylina_open_document opens a read-only preview. The existing tylina command gateway remains available.'
-        + (canReview ? ' To propose a live edit, read current source with tylina_review_source, then call tylina_propose_edit. The user decides in Tylina Desktop; poll tylina_review_status for the outcome. Do not use another action to apply a pending proposal.' : '')
+        + (editorPilot ? ' For an ordinary request to edit the connected draft in a host with MCP Apps, open tylina_open_editor_pilot first when the request concerns the selected self-contained file. This opens the actual visual and source editor, not a rendered preview. Use tylina_open_document only for a requested read-only preview. For text-only hosts, other files, or a direct request for an exact text edit, use the versioned text review tools.' : '')
+        + (canReview ? ' To propose a live text edit, read current source with tylina_review_source, then call tylina_propose_edit. The user decides in Tylina Desktop; poll tylina_review_status for the outcome. Do not use another action to apply a pending proposal.' : '')
     })
     server.registerTool('tylina', {
       description: endpoint.tool.description, annotations: endpoint.tool.annotations, inputSchema

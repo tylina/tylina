@@ -27,15 +27,17 @@ permissions of the Desktop grant you export.
    args = ["/absolute/path/to/tylina/integrations/mcp-app/src/cli.mjs", "--connection", "/private/path/to/exported-connection.json", "--editor-pilot", "main.typ"]
    ```
    Replace `main.typ` with the exact path relative to the project in Tylina.
-   In a Codex chat, call `tylina_open_editor_pilot`. Make a small edit and select
+   In a Codex chat, ask it to open the selected Typst draft for editing
+   (explicit fallback: `tylina_open_editor_pilot`). Make a small edit and select
    **Queue for Tylina review**. In Tylina, open **Review proposed edit** and
-   confirm the exact change. Only the desktop owner saves. The model can
-   separately check status with the standard MCP review tools. Reconnect before
+   confirm the exact change. Only the desktop owner saves. Back in the visual
+   editor, select **Check review status** to see whether the edit was saved.
+   The model can also read status with the standard MCP review tools. Reconnect before
    starting another visual review from a new baseline.
 
 Closing or revoking the Desktop connection invalidates its pending reviews.
 If a proposal status is unknown, do not resubmit it automatically. The pilot
-does not post source into model context to open; Other host rendering
+does not post source into model context to open. Other host rendering
 and native Codex Desktop behavior need host-specific verification. A client
 without MCP Apps can use the narrow standard MCP tools to submit a review and
 check its status, still approving the change only in Tylina.

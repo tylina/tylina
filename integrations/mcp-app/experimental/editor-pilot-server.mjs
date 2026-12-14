@@ -63,7 +63,7 @@ export async function prepareEditorPilot(commands, endpoint, file, lifetime) {
   }
 
   return server => {
-    let owner, virtualRoot, queuing = false, attempted = false
+    let owner, virtualRoot, proposalId, queuing = false, attempted = false
     const meta = visibility => ({ ui: { resourceUri: uri, visibility } })
     const signalFor = context => AbortSignal.any([context.mcpReq.signal, lifetime.signal])
     registerAppResource(server, 'Tylina visual editor pilot', uri, { mimeType: RESOURCE_MIME_TYPE },
@@ -102,9 +102,27 @@ export async function prepareEditorPilot(commands, endpoint, file, lifetime) {
         // Mark attempted immediately before sending the mutation, even if its receipt is lost.
         attempted = true
         const receipt = await commands.query('review.propose', { ...owner, source }, { signal: signalFor(context) })
-        return { content: [], structuredContent: { proposalId: receipt.proposalId, state: receipt.state } }
+        if (receipt.state !== 'pending' || !z.uuid().safeParse(receipt.proposalId).success)
+          throw Error('Invalid proposal receipt')
+        proposalId = receipt.proposalId
+        return { content: [], structuredContent: { proposalId, state: receipt.state } }
       } catch { return fail('Could not confirm the review request. Do not retry automatically.') }
       finally { queuing = false }
+    })
+    registerAppTool(server, 'tylina_editor_pilot_status', {
+      description: 'Read the outcome of this editor’s own review request; never writes or retries.',
+      inputSchema: z.object({ proposalId: z.uuid() }).strict(), annotations: readOnly, _meta: meta(['app'])
+    }, async ({ proposalId: id }, context) => {
+      if (id !== proposalId) return fail('Review status is unavailable.')
+      try {
+        const { status } = await commands.query('review.status', { proposalId: id }, { signal: signalFor(context) })
+        const state = status?.state
+        if (state === 'applied' && typeof status.saved === 'boolean')
+          return { content: [], structuredContent: { state, saved: status.saved } }
+        if (['pending', 'applying', 'declined', 'expired', 'failed'].includes(state))
+          return { content: [], structuredContent: { state } }
+      } catch { /* A disconnect or missed receipt is not proof of failure. */ }
+      return { content: [], structuredContent: { state: 'unknown' } }
     })
     registerAppTool(server, 'tylina_editor_pilot_runtime', {
       description: 'Render and map a single in-memory Typst document. No packages or filesystem.',

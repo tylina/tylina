@@ -9,7 +9,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio'
 import { createReferenceHost } from './reference-host.mjs'
 import { connectedUnsaved, connectedVariant } from '../experimental/connected-fixture.mjs'
 
-export async function openConnectedEditorFixture(configPath) {
+export async function openConnectedEditorFixture(configPath, applyInDesktop) {
   const client = new Client({ name: 'connected-editor-view-acceptance', version: '1' })
   let host, codex, scratch
   const pilot = process.env.TYLINA_TEST_EDITOR_PILOT === '1'
@@ -33,6 +33,9 @@ export async function openConnectedEditorFixture(configPath) {
     } else {
       await client.connect(new StdioClientTransport({ command: process.execPath, args, stderr: 'inherit' }))
       tools = (await client.listTools()).tools
+      const instructions = client.getInstructions()
+      if (pilot) assert.match(instructions, /ordinary request to edit.*open tylina_open_editor_pilot first/)
+      else assert.doesNotMatch(instructions ?? '', /open tylina_open_editor_pilot first/)
       invoke = params => client.callTool(params)
       readResource = uri => client.readResource({ uri })
     }
@@ -50,6 +53,8 @@ export async function openConnectedEditorFixture(configPath) {
     let hydrationCalls = 0
     let proposal
     let candidate
+    let proposalCalls = 0
+    let panelStatusCalls = 0
     host = await createReferenceHost(resource.contents[0].text, initial, async params => {
       const result = await invoke(params)
       if (params.name === hydration.name) {
@@ -59,8 +64,13 @@ export async function openConnectedEditorFixture(configPath) {
         assert.equal(result.structuredContent, undefined)
         assert.equal(result._meta.editorFixture.source, connectedUnsaved)
       } else if (params.name === (pilot ? 'tylina_editor_pilot_propose' : 'tylina_queue_connected_fixture')) {
+        proposalCalls++
         candidate = params.arguments.source
         proposal = result.structuredContent?.proposalId
+      } else if (params.name === 'tylina_editor_pilot_status') {
+        assert.equal(params.arguments.proposalId, proposal)
+        assert.deepEqual(result.content, [])
+        panelStatusCalls++
       }
       return result
     }, { secureOrigin: true })
@@ -83,6 +93,23 @@ export async function openConnectedEditorFixture(configPath) {
     assert.equal(typeof proposal, 'string')
     assert.equal(candidate.replace(connectedVariant, ''), connectedUnsaved)
     assert.equal(await page.evaluate(() => window.sharedContext), undefined)
+    if (pilot) {
+      const status = tools.find(tool => tool.name === 'tylina_editor_pilot_status')
+      assert.deepEqual(status._meta.ui.visibility, ['app'])
+      assert.equal(status.annotations.readOnlyHint, true)
+      const foreign = await invoke({ name: status.name, arguments: { proposalId: '11111111-1111-4111-8111-111111111111' } })
+      assert.equal(foreign.isError, true)
+      await frame.getByRole('button', { name: 'Check review status' }).click()
+      await frame.locator('button:not([disabled])').filter({ hasText: 'Check review status' }).waitFor()
+      assert.equal(panelStatusCalls, 1)
+    }
+    await applyInDesktop({ proposal, candidate })
+    if (pilot) {
+      await frame.getByRole('button', { name: 'Check review status' }).click()
+      await frame.getByRole('status').filter({ hasText: 'Applied and saved in Tylina Desktop.' }).waitFor()
+      assert.equal(proposalCalls, 1)
+      assert.equal(panelStatusCalls, 2)
+    }
     assert.deepEqual(host.errors, [])
     assert.deepEqual(host.blockedRequests, [])
     return { proposal, candidate }

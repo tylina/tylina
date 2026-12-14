@@ -142,14 +142,51 @@ void Promise.all([app.connect(), initial]).then(async ([, fixture]) => {
     queue.textContent = 'Queue for Tylina review'
     const status = document.createElement('p')
     status.setAttribute('role', 'status')
-    label.after(queue, status)
+    const check = document.createElement('button')
+    check.type = 'button'
+    check.textContent = 'Check review status'
+    check.hidden = true
+    let proposalId: string | undefined
+    const reviewMessage = (state: unknown, saved: unknown) => {
+      switch (state) {
+        case 'pending': return 'Waiting for approval in Tylina Desktop. Not saved.'
+        case 'applying': return 'Tylina Desktop is applying the edit.'
+        case 'applied':
+          if (saved === true) return 'Applied and saved in Tylina Desktop.'
+          if (saved === false) return 'Applied in Tylina Desktop, but saving was not confirmed. Check the document in Tylina.'
+          break
+        case 'declined': return 'Declined in Tylina Desktop.'
+        case 'expired': return 'This review request expired.'
+        case 'failed': return 'Tylina Desktop could not apply the edit.'
+      }
+      return 'Review outcome unknown. Check Tylina Desktop; do not resubmit.'
+    }
+    label.after(queue, check, status)
+    check.onclick = async () => {
+      if (!proposalId) return
+      check.disabled = true
+      try {
+        const result = await app.callServerTool({ name: 'tylina_editor_pilot_status', arguments: { proposalId } })
+        const data = result.isError ? undefined : result.structuredContent
+        status.textContent = reviewMessage(data?.state, data?.saved)
+      } catch {
+        status.textContent = reviewMessage('unknown', undefined)
+      } finally {
+        check.disabled = false
+      }
+    }
     queue.onclick = async () => {
       queue.disabled = true
       try {
         const result = await app.callServerTool({ name: pilot ? 'tylina_editor_pilot_propose' : 'tylina_queue_connected_fixture',
           arguments: { source: editor.snapshot().files['main.typ'] } })
         if (result.isError || result.structuredContent?.state !== 'pending') throw Error('Review was not queued')
-        status.textContent = 'Waiting for approval in Tylina Desktop. Not saved.'
+        if (pilot) {
+          if (typeof result.structuredContent.proposalId !== 'string') throw Error('Missing review receipt')
+          proposalId = result.structuredContent.proposalId
+          check.hidden = false
+        }
+        status.textContent = reviewMessage('pending', undefined)
       } catch {
         status.textContent = 'Could not confirm that review was queued. Do not retry automatically.'
       }
