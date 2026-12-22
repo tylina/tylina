@@ -46,6 +46,10 @@ jobs:
           if ((node -p 'process.arch') -ne '${{ matrix.arch }}') { throw 'Unexpected Node architecture' }
           if ((rustc -vV) -notcontains 'host: ${{ matrix.rust_host }}') { throw 'Unexpected Rust architecture' }
       - run: pnpm install --frozen-lockfile
+      - name: Verify desktop Skill archive selection and IPC tests
+        run: pnpm --filter @tylina/desktop exec vitest run tests/main/workspace-agent/skill-archive-selection.test.ts tests/main/workspace-agent/ipc.test.ts
+      - name: Verify editor Settings browser and desktop selection flows
+        run: pnpm --filter @tylina/editor exec vitest run tests/settings/ui.test.tsx
       - run: pnpm --filter @tylina/desktop exec tsc --noEmit -p tsconfig.build.json
       - run: pnpm --filter @tylina/desktop exec electron-vite build
       - run: pnpm prepare:desktop-runtime

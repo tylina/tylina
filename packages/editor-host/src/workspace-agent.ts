@@ -27,6 +27,7 @@ export const WORKSPACE_AGENT_CHANNELS = {
   mcpServersChanged: 'tylina:workspace-agent:mcp-servers-changed',
   managedSkillsList: 'tylina:workspace-agent:managed-skills:list',
   managedSkillsReview: 'tylina:workspace-agent:managed-skills:review',
+  managedSkillsChoose: 'tylina:workspace-agent:managed-skills:choose',
   managedSkillsPrepare: 'tylina:workspace-agent:managed-skills:prepare',
   managedSkillsCommit: 'tylina:workspace-agent:managed-skills:commit',
   managedSkillsSetEnabled: 'tylina:workspace-agent:managed-skills:set-enabled',

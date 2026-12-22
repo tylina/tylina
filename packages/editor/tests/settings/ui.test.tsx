@@ -265,6 +265,45 @@ describe('AppSettingsModal', () => {
     expect(container.textContent).toContain('Enabled')
   })
 
+  test('uses an owned desktop chooser, allows cancellation and requires review before installation', async () => {
+    const review = managedSkillReview()
+    const selection = createDeferred<ManagedSkillInstallReview | null>()
+    const managedSkills: ManagedSkillsApi = {
+      list: vi.fn(async () => []),
+      review: vi.fn(),
+      chooseArchive: vi.fn()
+        .mockReturnValueOnce(selection.promise)
+        .mockResolvedValueOnce(review),
+      prepareArchive: vi.fn(),
+      commitArchive: vi.fn(),
+      setEnabled: vi.fn(),
+      setTrust: vi.fn(),
+      remove: vi.fn()
+    }
+    const { container } = renderSettings({ managedSkills })
+    await act(async () => findButton(container, 'MCP & Skills').click())
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    await act(async () => findButton(container, 'Choose ZIP…').click())
+    expect(managedSkills.chooseArchive).toHaveBeenCalledWith({
+      scope: 'user', workspaceRootPath: '/workspace/paper'
+    })
+    const button = container.querySelector<HTMLButtonElement>('.appSettingsManagedSkillInstall button')
+    expect(button?.disabled).toBe(true)
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    await act(async () => selection.resolve(null))
+    expect(button?.disabled).toBe(false)
+    expect(container.querySelector('.appSettingsSkillReview')).toBeNull()
+    await act(async () => findButton(container, 'Choose ZIP…').click())
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    expect(container.textContent).toContain('# Lab Policy')
+    expect(container.textContent).toContain('references/policy.md')
+    expect(managedSkills.prepareArchive).not.toHaveBeenCalled()
+    expect(managedSkills.commitArchive).not.toHaveBeenCalled()
+    await act(async () => findButton(container, 'Cancel').click())
+    expect(container.querySelector('.appSettingsSkillReview')).toBeNull()
+    expect(managedSkills.commitArchive).not.toHaveBeenCalled()
+  })
+
   test('rejects an oversized Skill ZIP before reading or sending its bytes', async () => {
     const managedSkills: ManagedSkillsApi = {
       list: vi.fn(async () => []),

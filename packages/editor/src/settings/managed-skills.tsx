@@ -126,6 +126,13 @@ export function ManagedSkillSettingsItem({
               type="button"
               disabled={Boolean(pending || review || trustReview)}
               onClick={() => {
+                // The desktop owns its native picker and bounded file read.
+                // Only the browser fallback uses a transient HTML file input.
+                if (api.chooseArchive) {
+                  void run('prepare', () => api.chooseArchive!({ scope, workspaceRootPath }))
+                    .then((result) => { if (result) setReview(result) })
+                  return
+                }
                 // Do not create an archive picker just by visiting Settings.
                 // Mount it within the user's click before opening the chooser.
                 flushSync(() => setArchivePickerOpen(true))

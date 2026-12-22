@@ -25,6 +25,7 @@ import type { WorkspaceAgentService } from './service'
 import type { WorkspaceAgentMcpService } from './mcp-service'
 import type { ManagedSkillService } from '@tylina/agent-tools/managed-skills'
 import type {
+  ManagedSkillChooseArchiveRequest,
   ManagedSkillCommitArchiveRequest,
   ManagedSkillListRequest,
   ManagedSkillMutationRequest,
@@ -32,13 +33,15 @@ import type {
   ManagedSkillSetEnabledRequest,
   ManagedSkillSetTrustRequest
 } from '@tylina/editor-host/managed-skills'
+import { chooseAndPrepareSkillArchive } from './skill-archive-selection'
 
 export function registerWorkspaceAgentIpc(
   ipcMain: Pick<IpcMain, 'handle'>,
   service: WorkspaceAgentService,
   catalogService: WorkspaceAgentCatalogService,
   mcpService: WorkspaceAgentMcpService,
-  managedSkills: ManagedSkillService
+  managedSkills: ManagedSkillService,
+  selectArchive: (sender: WebContents) => Promise<string | null>
 ): void {
   ipcMain.handle(
     WORKSPACE_AGENT_CHANNELS.managedSkillsList,
@@ -47,6 +50,11 @@ export function registerWorkspaceAgentIpc(
   ipcMain.handle(
     WORKSPACE_AGENT_CHANNELS.managedSkillsReview,
     (_event, request: ManagedSkillMutationRequest) => managedSkills.review(request)
+  )
+  ipcMain.handle(
+    WORKSPACE_AGENT_CHANNELS.managedSkillsChoose,
+    (event, request: ManagedSkillChooseArchiveRequest) =>
+      chooseAndPrepareSkillArchive(request, () => selectArchive(event.sender), managedSkills)
   )
   ipcMain.handle(
     WORKSPACE_AGENT_CHANNELS.managedSkillsPrepare,
