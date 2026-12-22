@@ -5,8 +5,9 @@ import IconLoader2 from '@tabler/icons-react/dist/esm/icons/IconLoader2.mjs'
 import IconShieldCheck from '@tabler/icons-react/dist/esm/icons/IconShieldCheck.mjs'
 import IconShieldX from '@tabler/icons-react/dist/esm/icons/IconShieldX.mjs'
 import IconTrash from '@tabler/icons-react/dist/esm/icons/IconTrash.mjs'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { JSX } from 'react'
+import { flushSync } from 'react-dom'
 
 import {
   createManagedSkillKey,
@@ -31,6 +32,15 @@ export function ManagedSkillSettingsItem({
   const { t } = useI18n()
   const state = useManagedSkillSettings({ api, workspaceRootPath })
   const fileRef = useRef<HTMLInputElement>(null)
+  const [archivePickerOpen, setArchivePickerOpen] = useState(false)
+  useEffect(() => {
+    if (!archivePickerOpen) return
+    const input = fileRef.current
+    if (!input) return
+    const closePicker = (): void => setArchivePickerOpen(false)
+    input.addEventListener('cancel', closePicker)
+    return () => input.removeEventListener('cancel', closePicker)
+  }, [archivePickerOpen])
   const [scope, setScope] = useState<ManagedSkillScope>('user')
   const [review, setReview] = useState<ManagedSkillInstallReview | null>(null)
   const [trustReview, setTrustReview] = useState<ManagedSkillContentReview | null>(null)
@@ -115,7 +125,12 @@ export function ManagedSkillSettingsItem({
             <button
               type="button"
               disabled={Boolean(pending || review || trustReview)}
-              onClick={() => fileRef.current?.click()}
+              onClick={() => {
+                // Do not create an archive picker just by visiting Settings.
+                // Mount it within the user's click before opening the chooser.
+                flushSync(() => setArchivePickerOpen(true))
+                fileRef.current?.click()
+              }}
             >
               {pending === 'prepare' ? (
                 <IconLoader2 size={14} aria-hidden="true" />
@@ -124,17 +139,19 @@ export function ManagedSkillSettingsItem({
               )}
               {t('settings.skillChooseZip')}
             </button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".zip,application/zip"
-              hidden
-              onChange={(event) => {
-                const file = event.currentTarget.files?.[0]
-                event.currentTarget.value = ''
-                if (file) void selectArchive(file)
-              }}
-            />
+            {archivePickerOpen ? (
+              <input
+                ref={fileRef}
+                type="file"
+                accept=".zip,application/zip"
+                hidden
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0]
+                  setArchivePickerOpen(false)
+                  if (file) void selectArchive(file)
+                }}
+              />
+            ) : null}
           </span>
         ) : null}
       </header>

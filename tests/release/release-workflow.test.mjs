@@ -67,3 +67,29 @@ test('Windows release jobs exercise Settings in the packaged desktop app', async
   assert.match(workflow,
     /Verify Windows packaged Settings and configured Agent\n\s+if: matrix.platform == 'Windows'\n\s+run: node benchmarks\/electron\/agent-settings-smoke\.mjs --packaged/u)
 })
+
+test('desktop release ships the reviewed native notices and verifies them before upload', async () => {
+  const workflow = await readWorkflow('.github/workflows/release.yml')
+  const stage = workflow.indexOf('node scripts/desktop-native-notices.mjs stage')
+  const verify = workflow.indexOf('node scripts/desktop-native-notices.mjs verify')
+  assert.ok(stage > workflow.indexOf('node integrations/npm-sdk/verify-native-notices.mjs --release'))
+  assert.ok(stage < workflow.indexOf('Build signed macOS installers'))
+  assert.ok(verify > workflow.indexOf('Build Linux packages'))
+  assert.ok(verify < workflow.indexOf('name: Tylina-${{ matrix.name }}'))
+  const packaging = await readWorkflow('apps/desktop/electron-builder.yml')
+  assert.match(packaging, /from: \.\.\/\.\.\/artifacts\/native\n\s+to: runtime\n\s+filter:\n\s+- "\*\*\/\*"/u)
+})
+
+test('Windows x64 and ARM64 exercise the actual same-build installer before artifact upload', async () => {
+  const workflow = await readWorkflow('.github/workflows/release.yml')
+  const step = workflow.indexOf('name: Verify exact Windows installer and installed application')
+  assert.ok(step > workflow.indexOf('Verify Windows packaged Settings and configured Agent'))
+  assert.ok(step < workflow.indexOf('name: Tylina-${{ matrix.name }}'))
+  assert.match(workflow, /name: Verify exact Windows installer and installed application\n\s+if: matrix.platform == 'Windows'\n\s+shell: pwsh\n\s+timeout-minutes: 12\n\s+run: \.\/scripts\/verify-windows-install\.ps1 -Runtime '\$\{\{ matrix.runtime \}\}'/u)
+  const installer = await readWorkflow('scripts/verify-windows-install.ps1')
+  assert.match(installer, /RUNNER_ENVIRONMENT -ne 'github-hosted'/u)
+  assert.match(installer, /'win32-x64', 'win32-arm64'/u)
+  assert.match(installer, /'-?\/S', '\/currentuser'/u)
+  assert.match(installer, /Get-FileHash/u)
+  assert.match(installer, /TYLINA_PACKAGED_EXECUTABLE = \$target/u)
+})

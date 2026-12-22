@@ -37,6 +37,60 @@ copyright, asset, combined-work or other distribution obligations are met.
   host could not be accessed; `tinymist-assets@0.15.6-rc1` marks its
   published source dirty in VCS metadata. Retain the existing flags.
 
+## Corroborating evidence for unresolved crates
+
+The following evidence does not remove the existing review flags. We downloaded
+the official archives and matched their SHA-256 checksums to the candidate
+Cargo.lock. None contains a standalone notice.
+
+- **fxhash 0.2.1.** The locked registry archive's original manifest, library
+  source, benchmark and README match the bytes at the
+  [identified Android import](https://android.googlesource.com/platform/external/rust/crates/fxhash/+/9894bf9e4f2ab90f91ab39649f425d3c527e38fa/).
+  [Android's later notice commit](https://android.googlesource.com/platform/external/rust/crates/fxhash/+/c49a8a5fee0eb3e95af3e792733aa782c047d3eb)
+  is downstream Apache notice evidence, not a change to the crate's terms.
+  The Rust-derived source notice has corroborating
+  [historical Rust Project attribution](https://github.com/rust-lang/rust/blob/1.15.0/COPYRIGHT).
+  The published fxhash archive still does not identify its VCS revision.
+- **glidesort 0.1.2.** The archive identifies c4df9518ec23a424a867b3d50967f0aaafe3c0fd.
+  Track the existing [upstream notice request](https://github.com/orlp/glidesort/issues/13),
+  and verify that any notice recovered applies to the locked source.
+- **seahash 4.1.0.** [Debian's original archive](https://deb.debian.org/debian/pool/main/r/rust-seahash/rust-seahash_4.1.0.orig.tar.gz)
+  is byte-for-byte identical to the published, locked crate archive (SHA-256
+  `1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b`).
+  [Debian's version-specific copyright record](https://metadata.ftp-master.debian.org/changelogs/main/r/rust-seahash/rust-seahash_4.1.0-1_copyright)
+  distinguishes the upstream source from Debian packaging and provides MIT
+  text. Treat it as downstream attribution for the exact source, not as
+  evidence of recovery from the GitLab revision named in the archive.
+
+## Tinymist generated browser assets (unresolved)
+
+The locked registry tinymist-assets 0.15.6-rc1 archive matches SHA-256
+`8505c5ffb28397ca948a0317648b544c954aaf2f8a61ef424413a3a70354c620`.
+It has nine files, no standalone notice, and identifies a dirty checkout at
+[8232e3e8](https://github.com/Myriad-Dreamin/tinymist/tree/8232e3e8c7261b40181e497ad09ba4b52d0108e6).
+
+- `src/typst-preview.html`: 2,046,840 bytes, SHA-256
+  `f93f3fdd222375ad6bff70a4b349cdb866bbb58282994e6df138994057d7db6a`.
+  It has one inline base64 WASM asset, whose decoded 1,278,260 bytes match
+  the renderer npm archive's `pkg/typst_ts_renderer_bg.wasm` exactly
+  (SHA-256 `b6947e0293db377ada7b8e74f8ac756552a248c8d86c85927df1eff58ecd3f62`).
+- `src/tinymist-rt.toml`: 3,178 bytes, SHA-256
+  `4d6b1e52fe099d9a9c3aee5a7da26999cdeb0035608132a70180fd1076e6ce12`.
+  The generated localization source remains to be reviewed.
+
+Verified renderer and typst.ts 0.8.0-rc3 and RxJS 7.8.2 tarballs against
+the exact Tinymist Yarn lock integrities. The renderer and typst.ts registry
+metadata identify [typst.ts e1974e56](https://github.com/Myriad-Dreamin/typst.ts/tree/e1974e566ba63dcf8ecdd6730cff25de26c7dbd2).
+The renderer archive declares Apache-2.0 but contains no standalone notice.
+The typst.ts package LICENSE matches the exact upstream root license bytes
+(SHA-256 `06292ffcdd7d313747999255a8411e14933df33e24427a46d169cc5ff845227c`).
+The renderer [build script](https://github.com/Myriad-Dreamin/typst.ts/blob/e1974e566ba63dcf8ecdd6730cff25de26c7dbd2/packages/renderer/package.json)
+specifies wasm-pack target web, no default features, feature web. These
+source and artifact links are established, but the WASM dependency graph,
+the inlined JS module membership, the localization inputs, and their
+distribution notices still require review. The Rust CLI's host-target Cargo
+inventory is not a substitute for this browser-target source graph.
+
 ## Inherited notices
 
 `inherited.json` records matching MIT/Apache crate declarations or explicit

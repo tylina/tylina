@@ -44,6 +44,7 @@ AI 是可选功能，使用你配置的服务和 API key；模型请求直接发
 
 Web 与 Electron 共用编辑器，通过独立的宿主适配层处理存储、菜单和运行时能力。
 其他 Web 平台也可以通过嵌入 SDK 接入同一个编辑器。
+共用的原生/WASM Rust 引擎 [tylina-tinymist](crates/tylina-tinymist/) 就在本仓库中，基于我们固定版本的 [Tinymist 分支](vendor/tinymist) 构建。[Tinymist Tylina VS Code 集成](https://github.com/tylina/tinymist-tylina) 则是独立的适配层。
 
 [开发指南](docs/development.md) · [Web 开发](docs/web-development.md) · [嵌入 API](packages/embed/README.md) · [版本发布](docs/releasing.md)
 

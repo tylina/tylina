@@ -44,6 +44,7 @@ AI is optional and uses your configured provider and API key; model requests go 
 
 The Web and Electron apps share the editor, with separate host adapters for storage, menus, and runtime capabilities.
 The embedding SDK lets other Web platforms host the same editor.
+The shared native/WASM Rust engine, [tylina-tinymist](crates/tylina-tinymist/), is part of this repository and builds against our [pinned Tinymist fork](vendor/tinymist). The [Tinymist Tylina VS Code integration](https://github.com/tylina/tinymist-tylina) is a separate adapter.
 
 [Development guide](docs/development.md) · [Web development](docs/web-development.md) · [Embedding API](packages/embed/README.md) · [Releases](docs/releasing.md)
 

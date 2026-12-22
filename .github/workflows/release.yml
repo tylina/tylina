@@ -261,6 +261,9 @@ jobs:
             target/tinymist-lsp
           key: ${{ steps.native-runtime.outputs.cache-primary-key }}
 
+      - name: Stage reviewed native notices for desktop packaging
+        run: node scripts/desktop-native-notices.mjs stage
+
       - name: Build signed macOS installers
         if: matrix.platform == 'macOS' && env.MAC_RELEASE_CREDENTIALS == 'true'
         run: pnpm --filter @tylina/desktop exec electron-builder --config electron-builder.yml ${{ matrix.builderArgs }} --publish never
@@ -312,6 +315,9 @@ jobs:
           ELECTRON_CACHE: ${{ runner.temp }}/electron
           ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
 
+      - name: Verify reviewed native notices in packaged desktop resources
+        run: node scripts/desktop-native-notices.mjs verify
+
       - name: Audit packaged size
         run: pnpm audit:desktop-package -- --require-artifact
 
@@ -344,6 +350,12 @@ jobs:
           codesign -d --verbose=4 "$app_path" 2>&1 \
             | grep -q '^Identifier=orangex4.tylina$'
           hdiutil verify "$(find release -maxdepth 1 -type f -name '*.dmg' -print -quit)"
+
+      - name: Verify exact Windows installer and installed application
+        if: matrix.platform == 'Windows'
+        shell: pwsh
+        timeout-minutes: 12
+        run: ./scripts/verify-windows-install.ps1 -Runtime '${{ matrix.runtime }}'
 
       - name: Save Electron and packaging downloads
         if: always() && steps.desktop-downloads.outputs.cache-hit != 'true'

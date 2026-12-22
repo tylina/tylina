@@ -26,6 +26,7 @@ import { createElectronViteCommand } from './preview-command.mjs'
 import { stopChildProcess } from './process-lifecycle.mjs'
 
 const repoRootPath = getBenchmarkRepoRootPath()
+const agentOnly = process.argv.includes('--agent-only')
 const packaged = process.argv.includes('--packaged')
   ? resolvePackagedRuntime({ repoRootPath })
   : null
@@ -53,9 +54,13 @@ await writeConfiguredAgents(userDataPath)
 const remoteDebuggingPort = await reserveLoopbackPort()
 const child = launchElectron({ userDataPath, remoteDebuggingPort })
 let client
+let targetId
+let stage = 'open the editor and Agent settings'
+let smokeFailed = false
 
 try {
   const target = await waitForDevtoolsTarget(remoteDebuggingPort, child)
+  targetId = target.id
   client = await connectCdp(target.webSocketDebuggerUrl)
   await client.send('Runtime.enable')
   await client.send('Page.enable')
@@ -96,10 +101,12 @@ try {
       throw new Error(`Expected the ${required} Settings section`)
     }
   }
-  for (const category of [...settingsCategories.filter((id) => id !== 'agent'), 'agent']) {
+  for (const category of agentOnly ? [] : [...settingsCategories.filter((id) => id !== 'agent'), 'agent']) {
     const buttonSelector = JSON.stringify(`[data-settings-category="${category}"]`)
     const headingSelector = JSON.stringify(`#app-settings-category-${category}`)
+    stage = `dispatch Settings navigation: ${category}`
     await evaluateCdp(client, `document.querySelector(${buttonSelector})?.click()`)
+    stage = `verify visible Settings section after navigation returned: ${category}`
     await waitForCdpValue(
       client,
       `document.querySelector(${buttonSelector})?.dataset.active === 'true' &&
@@ -107,6 +114,7 @@ try {
       { timeoutMs: 5_000, description: `the visible ${category} Settings section` }
     )
   }
+  stage = 'test the configured Agent connection'
   await waitForCdpValue(
     client,
     `document.querySelectorAll('[data-configured-agent-id]').length === 2`,
@@ -131,6 +139,7 @@ try {
     { timeoutMs: 3_000, description: 'the ACP connection editor' }
   )
 
+  stage = 'check Agent Settings layout and capture screenshot'
   const layout = await evaluateCdp(client, `(() => {
     const windowElement = document.querySelector('.appSettingsWindow')
     const content = document.querySelector('.appSettingsContent')
@@ -164,17 +173,40 @@ try {
   await captureScreenshot(client, screenshotPath)
   console.log(JSON.stringify({ layout, screenshotPath }, null, 2))
 } catch (error) {
+  smokeFailed = true
+  const message = error instanceof Error ? error.message : String(error)
+  const targetStatus = await readTargetStatus(remoteDebuggingPort, targetId)
   throw new Error(
-    `${error instanceof Error ? error.message : String(error)}\n` +
-    `Electron output:\n${formatElectronFailureOutput(child.readLog())}`
+    `Failed to ${stage}: ${message}\n` +
+    `Browser target discovery: ${targetStatus}\n` +
+    `Electron output:\n${formatElectronFailureOutput(child.readLog())}`,
+    { cause: error }
   )
 } finally {
-  if (client) {
-    await client.send('Browser.close').catch(() => undefined)
-    client.close()
+  try {
+    if (client) {
+      await client.send('Browser.close').catch(() => undefined)
+      client.close()
+    }
+    await child.dispose()
+    await removeTemporaryRoot(temporaryRootPath)
+  } catch (cleanupError) {
+    if (!smokeFailed) throw cleanupError
+    console.error('Additional error while cleaning up the Settings smoke:', cleanupError)
   }
-  await child.dispose()
-  await removeTemporaryRoot(temporaryRootPath)
+}
+
+// Query the browser's discovery endpoint rather than the potentially stalled renderer.
+async function readTargetStatus(port, targetId) {
+  try {
+    const targets = await readCdpTargets(port)
+    if (!targetId) return 'reachable; no editor target selected yet'
+    return targets.some((target) => target.id === targetId && target.type === 'page')
+      ? 'reachable; original editor target still listed'
+      : 'reachable; original editor target no longer listed'
+  } catch {
+    return 'discovery unavailable'
+  }
 }
 
 async function writeConfiguredAgents(userDataPath) {
@@ -303,5 +335,5 @@ async function removeTemporaryRoot(path) {
   if (!path.startsWith(expectedPrefix)) {
     throw new Error(`Refusing to remove unexpected smoke-test path: ${path}`)
   }
-  await rm(path, { recursive: true, force: true })
+  await rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
 }
