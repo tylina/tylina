@@ -1,0 +1,87 @@
+name: Internal native source-vendor diagnostic
+
+on:
+  push:
+    branches: [maintenance/native-source-vendor-ci]
+
+permissions:
+  contents: read
+
+jobs:
+  source-review:
+    if: github.repository == 'tylina/tylina' && github.ref == 'refs/heads/maintenance/native-source-vendor-ci'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check isolated source inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          git submodule update --init --depth 1 vendor/tinymist
+          git rev-parse HEAD
+          git -C vendor/tinymist rev-parse HEAD
+          sha256sum Cargo.lock vendor/tinymist/Cargo.lock
+          rustc -vV
+          cargo -V
+
+      - name: Collect independent locked native source trees without uploading
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/tylina-source-review"
+          mkdir -p "$output"
+          # Keep the two lockfiles independent; same-name/version entries may
+          # have different source origins in the Tylina and CLI workspaces.
+          cargo vendor --locked --versioned-dirs "$output/tylina/vendor" > "$output/tylina-config.toml"
+          (
+            cd vendor/tinymist
+            cargo vendor --locked --versioned-dirs "$output/tinymist/vendor" > "$output/tinymist-config.toml"
+          )
+          git diff --exit-code -- Cargo.lock
+          git -C vendor/tinymist diff --exit-code -- Cargo.lock
+
+      - name: Validate offline target-specific resolution against both locks
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/tylina-source-review"
+          for target in x86_64-pc-windows-msvc aarch64-pc-windows-msvc x86_64-unknown-linux-gnu; do
+            cargo --config "$output/tylina-config.toml" metadata --locked --offline --format-version 1 --filter-platform "$target" > "$output/tylina-$target.json"
+            (
+              cd vendor/tinymist
+              cargo --config "$output/tinymist-config.toml" metadata --locked --offline --format-version 1 --filter-platform "$target" > "$output/tinymist-$target.json"
+            )
+            echo "Offline locked source resolution verified: $target"
+          done
+          git diff --exit-code -- Cargo.lock
+          git -C vendor/tinymist diff --exit-code -- Cargo.lock
+
+      - name: Report internal source inventory (not release cleared)
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/tylina-source-review"
+          python3 - "$output" <<'PY'
+          import hashlib, json, pathlib, sys
+          root=pathlib.Path(sys.argv[1])
+          for workspace in ("tylina", "tinymist"):
+              vendor=root/workspace/"vendor"
+              packages=0
+              files=0
+              for check in sorted(vendor.glob("*/.cargo-checksum.json")):
+                  record=json.loads(check.read_text())
+                  packages += 1
+                  for relative, expected in record["files"].items():
+                      path=check.parent/relative
+                      if not path.resolve().is_relative_to(check.parent.resolve()):
+                          raise ValueError(f"Unexpected source path: {relative}")
+                      if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest()!=expected:
+                          raise ValueError(f"Vendored file mismatch: {path}")
+                      files += 1
+              if not packages or not files:
+                  raise ValueError("Empty source inventory")
+              print(f"{workspace}: {packages} vendored packages; {files} file hashes validated")
+          PY
+          echo 'Internal source trees and offline Cargo resolution only; no artifacts uploaded, no build/relinking or distribution clearance.'
