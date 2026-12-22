@@ -67,5 +67,9 @@ jobs:
         id: agent_smoke
         run: node benchmarks/electron/agent-settings-smoke.mjs --packaged --agent-only
       - name: Verify normal packaged Settings and configured Agent
+        id: settings_smoke
         if: success() || (failure() && steps.agent_smoke.outcome == 'failure')
+        run: node benchmarks/electron/agent-settings-smoke.mjs --packaged
+      - name: Verify native Skill ZIP dialog cancel, reopen and review
+        if: success() || (failure() && steps.settings_smoke.outcome == 'success')
         run: node benchmarks/electron/agent-settings-smoke.mjs --packaged --skill-archive
