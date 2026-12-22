@@ -75,7 +75,7 @@
     "data-uri-to-buffer": "8.0.0",
     "detypify-service": "0.2.4",
     "electron": "^43.0.0",
-    "electron-builder": "26.15.3",
+    "electron-builder": "26.15.6",
     "electron-vite": "5.0.0",
     "elkjs": "0.11.0",
     "fflate": "0.8.3",
