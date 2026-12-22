@@ -12,6 +12,7 @@ export function createPresenterFullscreen(window: FullscreenWindow, onChange: (f
   let observed = window.isFullScreen()
   let active: (Request & { target: boolean }) | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
+  let deferredObservation: ReturnType<typeof setImmediate> | undefined
   let failure: Error | undefined
   const queue: Request[] = []
   const fail = (error: Error) => {
@@ -24,7 +25,7 @@ export function createPresenterFullscreen(window: FullscreenWindow, onChange: (f
     queue.splice(0).forEach((request) => request.reject(failure!))
   }
   const drain = () => {
-    if (active || failure) return
+    if (active || failure || deferredObservation) return
     if (window.isDestroyed()) { fail(new Error('The audience window closed')); return }
     const request = queue.shift()
     if (!request) return
@@ -53,12 +54,34 @@ export function createPresenterFullscreen(window: FullscreenWindow, onChange: (f
   }
   const dispose = () => {
     fail(new Error('The audience window closed'))
-    window.removeListener('enter-full-screen', changed)
-    window.removeListener('leave-full-screen', changed)
+    clearImmediate(deferredObservation)
+    deferredObservation = undefined
+    window.removeListener('enter-full-screen', entered)
+    window.removeListener('leave-full-screen', left)
     window.removeListener('closed', dispose)
   }
-  window.on('enter-full-screen', changed)
-  window.on('leave-full-screen', changed)
+  const observeEvent = (target: boolean) => {
+    clearImmediate(deferredObservation)
+    deferredObservation = undefined
+    if (window.isDestroyed() || failure) return
+    if (window.isFullScreen() === target) {
+      changed()
+      queueMicrotask(drain)
+      return
+    }
+    // On Windows, Electron can emit the transition event before committing the
+    // native state. Re-read on the next turn; never acknowledge the event alone.
+    deferredObservation = setImmediate(() => {
+      deferredObservation = undefined
+      if (window.isDestroyed() || failure) return
+      if (window.isFullScreen() === target) changed()
+      queueMicrotask(drain)
+    })
+  }
+  const entered = () => observeEvent(true)
+  const left = () => observeEvent(false)
+  window.on('enter-full-screen', entered)
+  window.on('leave-full-screen', left)
   window.on('closed', dispose)
   return {
     request(value: Request['value']): Promise<void> {

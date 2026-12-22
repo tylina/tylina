@@ -15,6 +15,10 @@ class WindowFixture extends EventEmitter {
   isFullScreen = () => this.fullscreen
   isDestroyed = () => this.destroyed
   setFullScreen = vi.fn<(value: boolean) => void>()
+  completeAfterEvent(fullscreen: boolean) {
+    this.emit(fullscreen ? 'enter-full-screen' : 'leave-full-screen')
+    this.fullscreen = fullscreen
+  }
   destroy() { this.destroyed = true; this.emit('closed') }
   complete(fullscreen: boolean) {
     this.fullscreen = fullscreen
@@ -51,6 +55,21 @@ describe('native presenter fullscreen acknowledgements', () => {
     expect(finished).toBe(false)
     f.audience.complete(true)
     expect((await started).audienceFullscreen).toBe(true)
+  })
+
+  test('waits for native state when Windows emits its fullscreen event early', async () => {
+    const f = setup(), started = f.begin()
+    f.audience.completeAfterEvent(true)
+    expect(f.state()?.audienceFullscreen).toBe(false)
+    expect((await started).audienceFullscreen).toBe(true)
+
+    const first = f.toggle(), second = f.toggle()
+    f.audience.completeAfterEvent(false)
+    expect(f.audience.setFullScreen.mock.calls).toEqual([[true], [false]])
+    expect((await first)?.audienceFullscreen).toBe(false)
+    expect(f.audience.setFullScreen.mock.calls).toEqual([[true], [false], [true]])
+    f.audience.completeAfterEvent(true)
+    expect((await second)?.audienceFullscreen).toBe(true)
   })
 
   test('serializes repeated toggles without blocking page navigation or fabricating state', async () => {
