@@ -4,8 +4,12 @@ import test from 'node:test'
 
 const root = new URL('../../', import.meta.url)
 
+async function readWorkflow(path) {
+  return (await readFile(new URL(path, root), 'utf8')).replace(/\r\n/gu, '\n')
+}
+
 test('formal release gates the native matrix on release and Skill contracts exactly once', async () => {
-  const workflow = await readFile(new URL('.github/workflows/release.yml', root), 'utf8')
+  const workflow = await readWorkflow('.github/workflows/release.yml')
   assert.match(workflow, /^  release-contracts:\n/mu)
   assert.match(workflow, /typst-community\/setup-typst@v4[\s\S]*?typst-version: '0\.15\.0'/u)
   assert.match(workflow, /npm ci --prefix integrations\/tylina-skill/u)
@@ -19,10 +23,7 @@ test('formal release gates the native matrix on release and Skill contracts exac
 })
 
 test('independent Skill releases run the same real compile gate', async () => {
-  const workflow = await readFile(
-    new URL('integrations/tylina-skill/.github/workflows/release.yml', root),
-    'utf8'
-  )
+  const workflow = await readWorkflow('integrations/tylina-skill/.github/workflows/release.yml')
   assert.match(workflow, /typst-version: '0\.15\.0'/u)
   assert.match(workflow, /npm run verify:release/u)
   assert.match(workflow, /Download previous compatibility index/u)
@@ -31,7 +32,7 @@ test('independent Skill releases run the same real compile gate', async () => {
 })
 
 test('native-only repair builds still verify the synchronized source version', async () => {
-  const workflow = await readFile(new URL('.github/workflows/native-npm.yml', root), 'utf8')
+  const workflow = await readWorkflow('.github/workflows/native-npm.yml')
   assert.match(workflow, /^  validate:\n/mu)
   assert.match(workflow, /integrations\/website/u)
   assert.match(workflow, /node scripts\/verify-release-version\.mjs --complete/u)
@@ -39,7 +40,7 @@ test('native-only repair builds still verify the synchronized source version', a
 })
 
 test('the repository has one publishing workflow for a tagged release', async () => {
-  const release = await readFile(new URL('.github/workflows/release.yml', root), 'utf8')
+  const release = await readWorkflow('.github/workflows/release.yml')
   assert.match(release, /push:\n\s+tags:\n(?:\s+- .*\n)+/u)
   await assert.rejects(
     () => readFile(new URL('.github/workflows/finalize-release.yml', root), 'utf8'),
@@ -50,13 +51,19 @@ test('the repository has one publishing workflow for a tagged release', async ()
 
 
 test('native artifact-only matrix installs matching source-built preview and formal release requires notice review', async () => {
-  const workflow = await readFile(new URL('.github/workflows/native-npm.yml', root), 'utf8')
+  const workflow = await readWorkflow('.github/workflows/native-npm.yml')
   assert.match(workflow, /^  sdk:\n/mu)
   assert.match(workflow, /pnpm build:npm-sdk --sdk-only/u)
   assert.match(workflow, /pnpm verify:npm-sdk --sdk-only/u)
   assert.match(workflow, /^      - sdk$/mu)
   assert.match(workflow, /npm run test:packed-install -- --native-ci-artifacts/u)
   assert.doesNotMatch(workflow, /(?:npm|pnpm) publish/u)
-  const formal = await readFile(new URL('.github/workflows/release.yml', root), 'utf8')
+  const formal = await readWorkflow('.github/workflows/release.yml')
   assert.match(formal, /node integrations\/npm-sdk\/verify-native-notices\.mjs --release/u)
+})
+
+test('Windows release jobs exercise Settings in the packaged desktop app', async () => {
+  const workflow = await readWorkflow('.github/workflows/release.yml')
+  assert.match(workflow,
+    /Verify Windows packaged Settings and configured Agent\n\s+if: matrix.platform == 'Windows'\n\s+run: node benchmarks\/electron\/agent-settings-smoke\.mjs --packaged/u)
 })

@@ -67,7 +67,7 @@
 
 .appSettingsSearch {
   display: grid;
-  height: 34px;
+  min-height: calc(34px * var(--tylina-ui-scale, 1));
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 7px;
@@ -147,11 +147,11 @@
 .appSettingsNavigation > button {
   display: grid;
   width: 100%;
-  min-height: 34px;
+  min-height: calc(34px * var(--tylina-ui-scale, 1));
   grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
-  padding: 4px 7px;
+  padding: calc(4px * var(--tylina-ui-scale, 1)) 7px;
   border: 0;
   border-radius: 7px;
   color: var(--tylina-text-muted);

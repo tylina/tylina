@@ -106,6 +106,39 @@ The complete Agent interaction suite (`node benchmarks/electron/packaged-agent-s
 before release. Platform-specific PTY, MCP/sidecar, runtime-path, installer and signature failures still
 block the release on every supported target.
 
+### Windows installer acceptance
+
+Release CI opens the packaged Windows app in a temporary profile, visits each Settings section,
+and checks that a configured Agent can complete a deterministic handshake. The unpacked app can
+be checked locally, or the same smoke can be pointed at the installed executable:
+
+```powershell
+$env:TYLINA_PACKAGED_EXECUTABLE = 'C:\path\to\installed\Tylina.exe'
+node benchmarks/electron/agent-settings-smoke.mjs --packaged
+node benchmarks/electron/packaged-agent-smoke.mjs
+Remove-Item Env:TYLINA_PACKAGED_EXECUTABLE
+```
+
+After building the desktop app and native sidecar, run
+`node benchmarks/electron/monaco-locale-smoke.mjs` to verify Simplified Chinese and English
+menu labels in the real Split source pane after a renderer restart.
+
+This is not an installer, screen-reader, font-rendering, or external-model test. Before tagging,
+check each Windows architecture with the actual installer on a clean test account or VM. Record
+the candidate commit, Windows version and system type, installer filename, and result for each path.
+
+| Check | What to verify |
+| --- | --- |
+| Install and upgrade | Correct architecture, default per-user installation, Start shortcut, and launch. Upgrade from the last stable release with disposable documents; reopen them and confirm they are unchanged. |
+| Editing and storage | Create an unsaved document, edit visually and in Split, use Chinese IME, paste a screenshot, Undo, save to a path with spaces/non-ASCII text, close, and reopen. |
+| Settings and accessibility | Navigate Settings, change editor and Agent text size, and use the editor and Settings at 150%. With Narrator on, confirm controls are announced and the document stays responsive. |
+| Terminal and localization | Select an installed Nerd Font and check prompt symbols in PowerShell. In Simplified Chinese, right-click the Split source pane and verify menu text and commands. |
+| Agent | Send a harmless prompt with the current disposable document attached using a configured model. Verify the response and that failures leave the editor usable. Do not substitute a mock for this check. |
+| Preview and export | Open sample slides in Slides and Presenter modes, and open the exported PDF and PPTX rather than relying on an export success toast. |
+
+Do not change endpoint security settings to make an installer pass. Record unexplained failures and
+do not mark a workflow as verified on a platform where it did not run.
+
 The matrix follows Tinymist's multi-architecture release layout, but only includes architectures for which Electron, the Rust sidecar, the Tinymist LSP, and `node-pty` can all be built natively on GitHub-hosted runners. ARM32 has no hosted native runner and is leaving Electron's supported binary set; musl, RISC-V, and LoongArch do not have a complete official Electron runtime and native-dependency toolchain.
 
 A tag must exactly match the root package, all core workspace packages (Desktop, Web and shared modules),

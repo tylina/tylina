@@ -49,7 +49,13 @@ export function createChatAccumulator(onDelta: (delta: ChatDelta) => void) {
   return {
     push(value: unknown) {
       const parsed = chatChunkSchema.safeParse(value)
-      if (!parsed.success) throw new Error('The model returned an invalid streaming response')
+      if (!parsed.success) {
+        // Validation paths contain schema field names and array indices only.
+        // Do not expose provider values, error payloads, or Zod's raw messages.
+        const path = parsed.error.issues[0]?.path.join('.')
+        const detail = path ? `unexpected field shape at ${path}` : 'expected a Chat Completions chunk'
+        throw new Error(`The model returned an invalid streaming response (${detail}). Check that the endpoint supports Chat Completions streaming.`)
+      }
       const { choices, usage: tokens } = parsed.data
       if (tokens) usage = { input: tokens.prompt_tokens, output: tokens.completion_tokens, total: tokens.total_tokens }
       const choice = choices[0]

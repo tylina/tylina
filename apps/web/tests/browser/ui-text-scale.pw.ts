@@ -49,6 +49,9 @@ test('interface text scale reaches the whole editor and restores 100% on narrow 
   await scale.selectOption('1.5')
   await expect.poll(() => readScale(page)).toBe(1.5)
   await assertTextSizes(page, 1.5)
+  await expect(settings.locator('.appSettingsNavigation > button').first()).toHaveCSS('min-height', '51px')
+  await expect(sidebar.locator('.workspaceFileButton').filter({ hasText: 'interface-scale.typ' })).toHaveCSS('min-height', '39px')
+  await expect(page.locator('.workspaceAgentSend')).toHaveCSS('height', '42px')
   await page.screenshot({ path: '../../.benchmarks/web-ui-text-scale-150-settings.png' })
   await settings.locator('.appSettingsClose').click()
 

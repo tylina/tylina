@@ -1,3 +1,4 @@
+import { useEditorHost } from '../app/editor-host'
 import { CompilerFeatureSetting } from './compiler-settings'
 import IconAdjustments from '@tabler/icons-react/dist/esm/icons/IconAdjustments.mjs'
 import IconBrain from '@tabler/icons-react/dist/esm/icons/IconBrain.mjs'
@@ -645,21 +646,35 @@ function SettingsNumberInput({
   disabled: boolean
   onChange(value: number): Promise<void>
 }): JSX.Element {
+  const windows = useEditorHost()?.platform === 'win32'
   const [draft, setDraft] = useState(String(value))
   useEffect(() => setDraft(String(value)), [value])
+  // Avoid the native numeric widget on Windows while retaining explicit validation.
   return (
     <input
-      type="number"
-      min={MIN_EDITOR_TYPOGRAPHY_FONT_SIZE}
-      max={MAX_EDITOR_TYPOGRAPHY_FONT_SIZE}
-      step={1}
+      type={windows ? 'text' : 'number'}
+      inputMode={windows ? 'numeric' : undefined}
+      min={windows ? undefined : MIN_EDITOR_TYPOGRAPHY_FONT_SIZE}
+      max={windows ? undefined : MAX_EDITOR_TYPOGRAPHY_FONT_SIZE}
+      step={windows ? undefined : 1}
       value={draft}
       aria-label={label}
       disabled={disabled}
+      onKeyDown={(event) => {
+        if (!windows || (event.key !== 'ArrowUp' && event.key !== 'ArrowDown')) return
+        event.preventDefault()
+        const current = /^\d+$/.test(draft) ? Number(draft) : value
+        const next = Math.min(MAX_EDITOR_TYPOGRAPHY_FONT_SIZE, Math.max(
+          MIN_EDITOR_TYPOGRAPHY_FONT_SIZE,
+          current + (event.key === 'ArrowUp' ? 1 : -1)
+        ))
+        setDraft(String(next))
+        if (next !== value) void onChange(next)
+      }}
       onChange={(event) => {
         const next = event.currentTarget.value
         setDraft(next)
-        if (!next) return
+        if (!next || (windows && !/^\d+$/.test(next))) return
         const parsed = Number(next)
         if (
           Number.isInteger(parsed) &&
@@ -672,6 +687,7 @@ function SettingsNumberInput({
       onBlur={() => {
         const parsed = Number(draft)
         if (
+          (windows && !/^\d+$/.test(draft)) ||
           !Number.isInteger(parsed) ||
           parsed < MIN_EDITOR_TYPOGRAPHY_FONT_SIZE ||
           parsed > MAX_EDITOR_TYPOGRAPHY_FONT_SIZE

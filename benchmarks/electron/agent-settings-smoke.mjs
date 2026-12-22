@@ -21,17 +21,22 @@ import {
   waitForCdpValue
 } from './cdp-client.mjs'
 import { formatElectronFailureOutput } from './failure-output.mjs'
+import { resolvePackagedRuntime } from './packaged-runtime.mjs'
 import { createElectronViteCommand } from './preview-command.mjs'
 import { stopChildProcess } from './process-lifecycle.mjs'
 
 const repoRootPath = getBenchmarkRepoRootPath()
+const packaged = process.argv.includes('--packaged')
+  ? resolvePackagedRuntime({ repoRootPath })
+  : null
 const sidecarPath = process.env.TYLINA_TINYMIST_SIDECAR?.trim() || resolve(
   repoRootPath,
   'target/release',
   process.platform === 'win32' ? 'tylina-tinymist.exe' : 'tylina-tinymist'
 )
-if (!existsSync(sidecarPath)) {
-  throw new Error(`Missing release sidecar at ${sidecarPath}`)
+const runtimePath = packaged?.executablePath ?? sidecarPath
+if (!existsSync(runtimePath)) {
+  throw new Error(`Missing ${packaged ? 'packaged application' : 'release sidecar'} at ${runtimePath}`)
 }
 
 const fixturePath = resolve(
@@ -82,6 +87,26 @@ try {
     )?.getAttribute('data-active') === 'true'`,
     { timeoutMs: 3_000, description: 'the direct Agent settings category' }
   )
+  const settingsCategories = await evaluateCdp(client, `Array.from(
+    document.querySelectorAll('[data-settings-category]'),
+    (element) => element.dataset.settingsCategory
+  )`)
+  for (const required of ['editing', 'preview', 'terminal', 'integrations', 'advanced']) {
+    if (!settingsCategories.includes(required)) {
+      throw new Error(`Expected the ${required} Settings section`)
+    }
+  }
+  for (const category of [...settingsCategories.filter((id) => id !== 'agent'), 'agent']) {
+    const buttonSelector = JSON.stringify(`[data-settings-category="${category}"]`)
+    const headingSelector = JSON.stringify(`#app-settings-category-${category}`)
+    await evaluateCdp(client, `document.querySelector(${buttonSelector})?.click()`)
+    await waitForCdpValue(
+      client,
+      `document.querySelector(${buttonSelector})?.dataset.active === 'true' &&
+        Boolean(document.querySelector(${headingSelector})?.getClientRects().length)`,
+      { timeoutMs: 5_000, description: `the visible ${category} Settings section` }
+    )
+  }
   await waitForCdpValue(
     client,
     `document.querySelectorAll('[data-configured-agent-id]').length === 2`,
@@ -198,16 +223,18 @@ async function captureScreenshot(client, path) {
 }
 
 function launchElectron({ userDataPath, remoteDebuggingPort }) {
-  const command = createElectronViteCommand({
-    mode: 'preview',
-    remoteDebuggingPort
-  })
+  const command = packaged
+    ? {
+        command: packaged.executablePath,
+        args: [`--remote-debugging-port=${remoteDebuggingPort}`]
+      }
+    : createElectronViteCommand({ mode: 'preview', remoteDebuggingPort })
   const processHandle = crossSpawn(command.command, command.args, {
     cwd: repoRootPath,
     env: {
       ...process.env,
       TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT: String(remoteDebuggingPort),
-      TYLINA_TINYMIST_SIDECAR: sidecarPath,
+      ...(packaged ? {} : { TYLINA_TINYMIST_SIDECAR: sidecarPath }),
       TYLINA_USER_DATA_DIR: userDataPath
     },
     stdio: ['ignore', 'pipe', 'pipe']

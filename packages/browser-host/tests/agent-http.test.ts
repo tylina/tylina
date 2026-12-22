@@ -37,6 +37,22 @@ test('incomplete streams and ambiguous tool identifiers never become completed r
   expect(complete.message).toHaveProperty('reasoning_content', '')
 })
 
+test('malformed stream diagnostics identify the schema field without leaking upstream values', async () => {
+  const privateValue = 'synthetic confidential gateway payload'
+  for (const [event, diagnostic] of [
+    [chunk({ content: { privateValue } }), 'unexpected field shape at choices.0.delta.content'],
+    [{ type: 'response.failed', error: { message: privateValue } }, 'unexpected field shape at choices']
+  ] as const) {
+    const http = createModelHttp(async () => stream([event]))
+    const onDelta = vi.fn()
+    const pending = http.complete(connection, input, { onDelta })
+    await expect(pending).rejects.toThrow(diagnostic)
+    await expect(pending).rejects.toThrow('supports Chat Completions streaming')
+    await expect(pending).rejects.not.toThrow(privateValue)
+    expect(onDelta).not.toHaveBeenCalled()
+  }
+})
+
 test('caller cancellation and idle expiry close a stalled body without waiting for the provider', async () => {
   for (const idle of [false, true]) {
     const cancelled = vi.fn(), abort = new AbortController()

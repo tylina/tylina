@@ -39,7 +39,7 @@ body { display: flex; flex-direction: column; overflow: hidden; }
   padding: 5px; border-radius: 8px; border: 1px solid var(--tylina-border); background: var(--tylina-surface-raised); box-shadow: var(--tylina-shadow-raised); }
 .web-menu-panel > div + div { border-top: 1px solid var(--tylina-border-subtle); margin-top: 4px; padding-top: 4px; }
 #web-toolbar .web-menu-panel button { width: 100%; min-width: 0; display: flex; gap: 9px; align-items: center; text-align: left;
-  white-space: normal; padding: 8px; border-radius: 4px; }
+  white-space: normal; padding: calc(8px * var(--tylina-ui-scale, 1)) 8px; border-radius: 4px; }
 .web-menu-panel button > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .web-menu-icon { width: 16px; height: 16px; color: var(--tylina-text-muted); }
 .web-menu-panel kbd { color: var(--tylina-text-faint); font: calc(11px * var(--tylina-ui-scale, 1)) var(--tylina-font-ui);

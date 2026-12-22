@@ -19,6 +19,8 @@ import type {
   ManagedSkillsApi
 } from '@tylina/editor-host/managed-skills'
 import { MAX_MANAGED_SKILL_ARCHIVE_BYTES } from '@tylina/editor-host/managed-skills'
+import { EditorHostProvider } from '../../src/app/editor-host'
+import type { EditorHost } from '@tylina/editor-host'
 import { createDeferred } from '../test-support/deferred'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
@@ -57,7 +59,7 @@ describe('AppSettingsModal', () => {
   })
 
   test('updates source family and source/Agent text sizes from Editing settings', async () => {
-    const { container, onUpdate } = renderSettings()
+    const { container, onUpdate } = renderSettings({ platform: 'win32' })
     await act(async () => findButton(container, 'Editing & Input').click())
 
     const family = container.querySelector<HTMLInputElement>(
@@ -75,8 +77,17 @@ describe('AppSettingsModal', () => {
     const sourceSize = container.querySelector<HTMLInputElement>(
       'input[aria-label="Source font size"]'
     )
+    expect(sourceSize?.type).toBe('text')
+    expect(sourceSize?.inputMode).toBe('numeric')
+    await act(async () => setInputValue(sourceSize, '1e1'))
+    expect(onUpdate).not.toHaveBeenCalledWith({ id: 'source-font-size', value: 10 })
     await act(async () => setInputValue(sourceSize, '16'))
     expect(onUpdate).toHaveBeenCalledWith({ id: 'source-font-size', value: 16 })
+    await act(async () => {
+      sourceSize?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+    })
+    expect(onUpdate).toHaveBeenCalledWith({ id: 'source-font-size', value: 17 })
+
 
     const aiSize = container.querySelector<HTMLInputElement>(
       'input[aria-label="Agent message and prompt size"]'
@@ -451,11 +462,12 @@ describe('AppSettingsModal', () => {
 function renderSettings({
   onUpdate = vi.fn(async (_update: AppSettingsUpdate) => undefined),
   onClose = vi.fn(() => undefined),
-  managedSkills
+  managedSkills, platform
 }: {
   onUpdate?: (update: AppSettingsUpdate) => Promise<void>
   onClose?: () => void
   managedSkills?: ManagedSkillsApi
+  platform?: string
 } = {}): {
   container: HTMLDivElement
   onUpdate: (update: AppSettingsUpdate) => Promise<void>
@@ -466,6 +478,7 @@ function renderSettings({
   const root = createRoot(container)
   roots.push(root)
   const render = (workspaceRootPath: string) => root.render(
+    <EditorHostProvider host={platform ? ({ platform } as EditorHost) : undefined}>
     <AppSettingsModal
       values={values}
       managedSkills={managedSkills}
@@ -473,6 +486,7 @@ function renderSettings({
       onUpdate={onUpdate}
       onClose={onClose}
     />
+    </EditorHostProvider>
   )
   act(() => render('/workspace/paper'))
   return { container, onUpdate, rerender: render }

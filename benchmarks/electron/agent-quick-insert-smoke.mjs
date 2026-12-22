@@ -27,12 +27,13 @@ import { createElectronViteCommand } from './preview-command.mjs'
 import { stopChildProcess } from './process-lifecycle.mjs'
 
 const repoRootPath = getBenchmarkRepoRootPath()
+const packagedExecutable = process.env.TYLINA_ELECTRON_SMOKE_EXECUTABLE?.trim()
 const sidecarPath = process.env.TYLINA_TINYMIST_SIDECAR?.trim() || resolve(
   repoRootPath,
   'target/release',
   process.platform === 'win32' ? 'tylina-tinymist.exe' : 'tylina-tinymist'
 )
-if (!existsSync(sidecarPath)) {
+if (!packagedExecutable && !existsSync(sidecarPath)) {
   throw new Error(`Missing release sidecar at ${sidecarPath}`)
 }
 
@@ -1126,11 +1127,9 @@ async function captureScreenshot(client, path) {
 }
 
 function launchElectron({ userDataPath, remoteDebuggingPort }) {
-  const configuredExecutable =
-    process.env.TYLINA_ELECTRON_SMOKE_EXECUTABLE?.trim()
-  const command = configuredExecutable
+  const command = packagedExecutable
     ? {
-        command: resolve(configuredExecutable),
+        command: resolve(packagedExecutable),
         args: [`--remote-debugging-port=${remoteDebuggingPort}`]
       }
     : createElectronViteCommand({
@@ -1143,7 +1142,7 @@ function launchElectron({ userDataPath, remoteDebuggingPort }) {
       ...process.env,
       TYLINA_ELECTRON_REMOTE_DEBUGGING_PORT: String(remoteDebuggingPort),
       TYLINA_ACP_FIXTURE_EDIT: '1',
-      ...(configuredExecutable
+      ...(packagedExecutable
         ? {}
         : { TYLINA_TINYMIST_SIDECAR: sidecarPath }),
       TYLINA_USER_DATA_DIR: userDataPath

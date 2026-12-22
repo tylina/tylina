@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.tsx",
     "./theme-bootstrap": "./src/theme-bootstrap.ts",
+    "./monaco-locale-bootstrap": "./src/monaco-locale-bootstrap.ts",
     "./presenter": "./src/presenter/index.tsx"
   },
   "scripts": {

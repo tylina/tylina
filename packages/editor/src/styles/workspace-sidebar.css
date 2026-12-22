@@ -383,7 +383,7 @@
 }
 
 .workspaceCurrentHeader {
-  min-height: 26px;
+  min-height: calc(26px * var(--tylina-ui-scale, 1));
 }
 
 .workspaceGroupTitle {
@@ -448,8 +448,8 @@
   gap: 5px;
   align-items: center;
   width: 100%;
-  min-height: 26px;
-  padding: 3px 6px 3px calc(7px + var(--workspace-file-indent, 0px));
+  min-height: calc(26px * var(--tylina-ui-scale, 1));
+  padding: calc(3px * var(--tylina-ui-scale, 1)) 6px calc(3px * var(--tylina-ui-scale, 1)) calc(7px + var(--workspace-file-indent, 0px));
   border: 1px solid transparent;
   border-radius: 5px;
   color: #333333;

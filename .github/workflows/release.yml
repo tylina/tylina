@@ -318,6 +318,10 @@ jobs:
       - name: Verify packaged terminal runtime
         run: node benchmarks/electron/packaged-terminal-smoke.mjs
 
+      - name: Verify Windows packaged Settings and configured Agent
+        if: matrix.platform == 'Windows'
+        run: node benchmarks/electron/agent-settings-smoke.mjs --packaged
+
       - name: Verify packaged MCP and bundled sidecar
         if: matrix.platform != 'Linux'
         run: node benchmarks/electron/packaged-mcp-smoke.mjs
