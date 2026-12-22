@@ -58,7 +58,15 @@ try {
 
 $registrations = @(Get-TylinaRegistration)
 if ($registrations.Count -ne 1) { throw 'Missing or ambiguous current-user uninstall registration.' }
-$location = $registrations[0].InstallLocation
+# electron-builder 26.15.3 writes InstallLocation under Software\APP_GUID,
+# not under the Windows uninstall entry. The default generated app GUID
+# is also the uninstall key name (UUID.v5, no backslashes to normalize).
+$guid = $registrations[0].PSChildName
+if ($guid -notmatch '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$') {
+    throw 'Unexpected Tylina uninstall key; cannot identify the corresponding installation record.'
+}
+$installKey = Join-Path 'HKCU:\Software' $guid
+$location = (Get-ItemProperty -LiteralPath $installKey -Name InstallLocation).InstallLocation
 if (-not $location) { throw 'No registered install location.' }
 $installPath = (Resolve-Path -LiteralPath $location.Trim('"')).Path
 $local = (Resolve-Path -LiteralPath $env:LOCALAPPDATA).Path.TrimEnd('\') + '\'
