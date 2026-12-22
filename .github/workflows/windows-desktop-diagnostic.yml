@@ -68,4 +68,4 @@ jobs:
         run: node benchmarks/electron/agent-settings-smoke.mjs --packaged --agent-only
       - name: Verify normal packaged Settings and configured Agent
         if: success() || (failure() && steps.agent_smoke.outcome == 'failure')
-        run: node benchmarks/electron/agent-settings-smoke.mjs --packaged
+        run: node benchmarks/electron/agent-settings-smoke.mjs --packaged --skill-archive

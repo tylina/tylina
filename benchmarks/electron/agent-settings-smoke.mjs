@@ -172,6 +172,10 @@ try {
   assertAgentSettingsLayout(layout)
   await captureScreenshot(client, screenshotPath)
   console.log(JSON.stringify({ layout, screenshotPath }, null, 2))
+  if (process.argv.includes('--skill-archive')) {
+    stage = 'check managed Skill ZIP selection and review'
+    await verifySkillArchive(client, temporaryRootPath)
+  }
 } catch (error) {
   smokeFailed = true
   const message = error instanceof Error ? error.message : String(error)
@@ -193,6 +197,72 @@ try {
   } catch (cleanupError) {
     if (!smokeFailed) throw cleanupError
     console.error('Additional error while cleaning up the Settings smoke:', cleanupError)
+  }
+}
+
+// This exercises the packaged renderer and desktop archive preparation IPC.
+// CDP intercepts the chooser: native Windows dialog cancel/selection is a
+// separate manual acceptance check, not covered by this test.
+async function verifySkillArchive(client, temporaryRootPath) {
+  const archivePath = join(temporaryRootPath, 'lab-policy.zip')
+  // Same benign text-only fixture as apps/web/tests/browser/managed-skills.pw.ts.
+  await writeFile(archivePath, Buffer.from('UEsDBBQAAAAIAEWmll3aCzT2VwAAAGMAAAAIAAAAU0tJTEwubWQlzDEOgCAMAMCdVzRxrg9gc3fwC4CNaYItKQTD75W4Xw4RnYSbPOQQsWjmNNxJNRmXxioetlLyAKPO9NA5mVpoagMe48ZyQVLpJFPX1eEXugX2EOH4txdQSwMEFAAAAAgARaaWXR1AGk8aAAAAGAAAABQAAAByZWZlcmVuY2VzL3BvbGljeS5tZAstTlUoyUhVKEoty0wtT01RKMjPyUyu1AMAUEsBAhQDFAAAAAgARaaWXdoLNPZXAAAAYwAAAAgAAAAAAAAAAAAAAIABAAAAAFNLSUxMLm1kUEsBAhQDFAAAAAgARaaWXR1AGk8aAAAAGAAAABQAAAAAAAAAAAAAAIABfQAAAHJlZmVyZW5jZXMvcG9saWN5Lm1kUEsFBgAAAAACAAIAeAAAAMkAAAAAAA==', 'base64'))
+  const section = '[data-settings-managed-skills]'
+  const picker = section + ' input[type=file]'
+  const button = section + ' .appSettingsManagedSkillInstall button'
+  const review = section + ' .appSettingsSkillReview'
+  await evaluateCdp(client, `document.querySelector('[data-settings-category="integrations"]')?.click()`)
+  await waitForCdpValue(client, `Boolean(document.querySelector(${JSON.stringify(button)})?.getClientRects().length)`, {
+    timeoutMs: 5_000, description: 'the Skill archive button'
+  })
+  if (await evaluateCdp(client, `Boolean(document.querySelector(${JSON.stringify(picker)}))`)) {
+    throw new Error('The file input must not be mounted before choosing an archive')
+  }
+  await client.send('Page.setInterceptFileChooserDialog', { enabled: true })
+  let removeListener
+  let timeout
+  try {
+    // Use a real pointer event rather than invoking the hidden input directly.
+    const point = await evaluateCdp(client, `(() => {
+      const element = document.querySelector(${JSON.stringify(button)})
+      element.scrollIntoView({ block: 'center' })
+      const rect = element.getBoundingClientRect()
+      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }
+    })()`)
+    const click = async () => {
+      await client.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 })
+      await client.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 })
+    }
+    const opened = new Promise((resolve, reject) => {
+      removeListener = client.on('Page.fileChooserOpened', resolve)
+      timeout = setTimeout(() => reject(new Error('Skill file chooser did not open')), 5_000)
+    })
+    const [{ backendNodeId }] = await Promise.all([opened, click()])
+    if (!backendNodeId) throw new Error('File chooser did not identify the mounted archive input')
+    await client.send('DOM.setFileInputFiles', { backendNodeId, files: [archivePath] })
+    await waitForCdpValue(client, `(() => {
+      const review = document.querySelector(${JSON.stringify(review)})
+      return Boolean(review?.getClientRects().length &&
+        review.querySelector('pre')?.textContent?.includes('# Lab Policy') &&
+        review.textContent?.includes('lab-policy.zip') &&
+        !document.querySelector(${JSON.stringify(picker)}))
+    })()`, { timeoutMs: 10_000, description: 'the prepared archive review and unmounted picker' })
+    await evaluateCdp(client, `document.querySelector(${JSON.stringify(review + ' details summary')})?.click()`)
+    await waitForCdpValue(client, `Array.from(document.querySelectorAll(${JSON.stringify(review + ' details[open] code')}))
+      .some(node => node.textContent === 'references/policy.md' && node.getClientRects().length > 0)`, {
+      timeoutMs: 5_000, description: 'the reviewed archive file list'
+    })
+    // Deliberately do not install/trust even this synthetic archive.
+    await evaluateCdp(client, `document.querySelector(${JSON.stringify(review + ' footer button:first-child')})?.click()`)
+    await waitForCdpValue(client, `!document.querySelector(${JSON.stringify(review)}) &&
+      !document.querySelector('[data-managed-skill="user/lab-policy"]')`, {
+      timeoutMs: 5_000, description: 'dismissed review without installing'
+    })
+    console.log('Packaged Skill archive: pointer click, intercepted chooser selection, review and dismissal passed')
+  } finally {
+    clearTimeout(timeout)
+    removeListener?.()
+    await client.send('Page.setInterceptFileChooserDialog', { enabled: false })
   }
 }
 
