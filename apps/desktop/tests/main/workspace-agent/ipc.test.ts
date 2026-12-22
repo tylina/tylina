@@ -52,7 +52,8 @@ describe('workspace Agent IPC', () => {
       {} as WorkspaceAgentService,
       {} as WorkspaceAgentCatalogService,
       mcpService,
-      managedSkills as never
+      managedSkills as never,
+      async () => null
     )
 
     const send = vi.fn()
@@ -69,6 +70,12 @@ describe('workspace Agent IPC', () => {
       }
     )).resolves.toMatchObject({ reviewId: 'skill-review-1' })
     expect(send).not.toHaveBeenCalled()
+    await expect(invoke(
+      handlers,
+      WORKSPACE_AGENT_CHANNELS.managedSkillsChoose,
+      event,
+      { scope: 'user', workspaceRootPath: '/workspace/paper' }
+    )).resolves.toBeNull()
     await expect(invoke(
       handlers,
       WORKSPACE_AGENT_CHANNELS.listConfiguredMcpServers,

@@ -1,4 +1,4 @@
-import { dialog, type OpenDialogOptions, type SaveDialogOptions } from 'electron'
+import { BrowserWindow, dialog, type OpenDialogOptions, type SaveDialogOptions, type WebContents } from 'electron'
 import { join } from 'node:path'
 
 import type { ExportFormatId } from '@tylina/editor-host/export'
@@ -126,6 +126,18 @@ export async function selectExportDirectory({
     title: 'Choose Export Folder',
     defaultPath,
     properties: ['openDirectory', 'createDirectory']
+  })
+  return result.canceled ? null : result.filePaths[0] ?? null
+}
+
+// Keep the file picker owned by the requesting document window. The browser
+// editor uses its existing file input; the Electron desktop does not need it.
+export async function selectManagedSkillArchive(sender: WebContents): Promise<string | null> {
+  const owner = BrowserWindow.fromWebContents(sender)
+  if (!owner || owner.isDestroyed()) return null
+  const result = await dialog.showOpenDialog(owner, {
+    properties: ['openFile'],
+    filters: [{ name: 'ZIP', extensions: ['zip'] }]
   })
   return result.canceled ? null : result.filePaths[0] ?? null
 }

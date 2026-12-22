@@ -73,6 +73,7 @@ import {
   selectExportDirectory,
   selectExportFile,
   selectImageFile,
+  selectManagedSkillArchive,
   selectTemplateProjectFolder,
   selectTypstFile,
   selectWorkspaceSaveFile,
@@ -485,7 +486,8 @@ registerWorkspaceAgentIpc(
   workspaceAgentService,
   workspaceAgentCatalogService,
   workspaceAgentMcpService,
-  managedSkills
+  managedSkills,
+  selectManagedSkillArchive
 )
 registerPresenterIpc(ipcMain, presenterService)
 ipcMain.handle(EDITOR_SETTINGS_CHANNELS.requestShowSettings, (event, value: unknown) => {

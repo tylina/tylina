@@ -40,9 +40,12 @@ export interface ManagedSkillListRequest {
   workspaceRootPath: string
 }
 
-export interface ManagedSkillPrepareArchiveRequest {
+export interface ManagedSkillChooseArchiveRequest {
   scope: ManagedSkillScope
   workspaceRootPath: string
+}
+
+export interface ManagedSkillPrepareArchiveRequest extends ManagedSkillChooseArchiveRequest {
   archiveFileName: string
   bytes: Uint8Array<ArrayBuffer>
 }
@@ -67,6 +70,8 @@ export interface ManagedSkillSetTrustRequest extends ManagedSkillMutationRequest
 export interface ManagedSkillsApi {
   list(request: ManagedSkillListRequest): Promise<ManagedSkillDescriptor[]>
   review(request: ManagedSkillMutationRequest): Promise<ManagedSkillContentReview>
+  // Desktop hosts may offer an owned native chooser. Null means the user cancelled.
+  chooseArchive?(request: ManagedSkillChooseArchiveRequest): Promise<ManagedSkillInstallReview | null>
   prepareArchive(request: ManagedSkillPrepareArchiveRequest): Promise<ManagedSkillInstallReview>
   commitArchive(request: ManagedSkillCommitArchiveRequest): Promise<ManagedSkillDescriptor>
   setEnabled(request: ManagedSkillSetEnabledRequest): Promise<ManagedSkillDescriptor>

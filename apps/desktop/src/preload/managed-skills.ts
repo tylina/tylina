@@ -15,6 +15,10 @@ export function createManagedSkillsPreload(
       WORKSPACE_AGENT_CHANNELS.managedSkillsReview,
       request
     ),
+    chooseArchive: (request) => ipcRenderer.invoke(
+      WORKSPACE_AGENT_CHANNELS.managedSkillsChoose,
+      request
+    ),
     prepareArchive: (request) => ipcRenderer.invoke(
       WORKSPACE_AGENT_CHANNELS.managedSkillsPrepare,
       request
