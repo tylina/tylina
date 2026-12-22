@@ -1,0 +1,67 @@
+# Internal diagnostic for the Windows candidate; does not publish or upload
+# executables, request signing credentials, or replace the release gates.
+name: Windows desktop diagnostic
+on:
+  push:
+    branches:
+      - maintenance/windows-acceptance-ci
+permissions:
+  contents: read
+jobs:
+  packaged-diagnostic:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x64
+            rust_host: x86_64-pc-windows-msvc
+            output: win-unpacked
+          - os: windows-11-arm
+            arch: arm64
+            rust_host: aarch64-pc-windows-msvc
+            output: win-arm64-unpacked
+    name: Packaged diagnostic (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          architecture: ${{ matrix.arch }}
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - name: Confirm native build architecture and pinned source
+        shell: pwsh
+        run: |
+          git rev-parse HEAD
+          git submodule status
+          if ((node -p 'process.arch') -ne '${{ matrix.arch }}') { throw 'Unexpected Node architecture' }
+          if ((rustc -vV) -notcontains 'host: ${{ matrix.rust_host }}') { throw 'Unexpected Rust architecture' }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @tylina/desktop exec tsc --noEmit -p tsconfig.build.json
+      - run: pnpm --filter @tylina/desktop exec electron-vite build
+      - run: pnpm prepare:desktop-runtime
+      - name: Generate matching native inventory for internal review
+        run: node integrations/npm-sdk/native.mjs
+      - name: Validate inventory bytes without claiming distribution clearance
+        run: node integrations/npm-sdk/verify-native-notices.mjs
+      - name: Verify native runtime compilation and LSP startup
+        run: node integrations/npm-sdk/smoke-native.mjs
+      - name: Build unsigned non-distributed directory package
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: pnpm --filter @tylina/desktop exec electron-builder --config electron-builder.yml --dir --win --${{ matrix.arch }} --publish never
+      - name: Verify actual payload architecture
+        run: node scripts/verify-windows-payload-arch.mjs ${{ matrix.arch }} release/${{ matrix.output }}
+      - name: Verify packaged terminal runtime
+        run: node benchmarks/electron/packaged-terminal-smoke.mjs
+      - name: Verify normal packaged Settings and configured Agent
+        run: node benchmarks/electron/agent-settings-smoke.mjs --packaged
