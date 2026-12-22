@@ -63,5 +63,9 @@ jobs:
         run: node scripts/verify-windows-payload-arch.mjs ${{ matrix.arch }} release/${{ matrix.output }}
       - name: Verify packaged terminal runtime
         run: node benchmarks/electron/packaged-terminal-smoke.mjs
+      - name: Verify direct packaged Agent settings and configured handshake
+        id: agent_smoke
+        run: node benchmarks/electron/agent-settings-smoke.mjs --packaged --agent-only
       - name: Verify normal packaged Settings and configured Agent
+        if: success() || (failure() && steps.agent_smoke.outcome == 'failure')
         run: node benchmarks/electron/agent-settings-smoke.mjs --packaged

@@ -26,6 +26,7 @@ import { createElectronViteCommand } from './preview-command.mjs'
 import { stopChildProcess } from './process-lifecycle.mjs'
 
 const repoRootPath = getBenchmarkRepoRootPath()
+const agentOnly = process.argv.includes('--agent-only')
 const packaged = process.argv.includes('--packaged')
   ? resolvePackagedRuntime({ repoRootPath })
   : null
@@ -100,7 +101,7 @@ try {
       throw new Error(`Expected the ${required} Settings section`)
     }
   }
-  for (const category of [...settingsCategories.filter((id) => id !== 'agent'), 'agent']) {
+  for (const category of agentOnly ? [] : [...settingsCategories.filter((id) => id !== 'agent'), 'agent']) {
     const buttonSelector = JSON.stringify(`[data-settings-category="${category}"]`)
     const headingSelector = JSON.stringify(`#app-settings-category-${category}`)
     stage = `dispatch Settings navigation: ${category}`

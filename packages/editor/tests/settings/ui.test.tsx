@@ -226,6 +226,14 @@ describe('AppSettingsModal', () => {
       workspaceRootPath: '/workspace/paper'
     }))
 
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    await act(async () => findButton(container, 'Choose ZIP…').click())
+    const canceledInput = container.querySelector<HTMLInputElement>('input[type="file"]')
+    expect(canceledInput).not.toBeNull()
+    await act(async () => canceledInput?.dispatchEvent(new Event('cancel', { bubbles: true })))
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    expect(managedSkills.prepareArchive).not.toHaveBeenCalled()
+    await act(async () => findButton(container, 'Choose ZIP…').click())
     const input = container.querySelector<HTMLInputElement>('input[type="file"]')
     const file = new File([new Uint8Array([1, 2, 3])], 'lab-policy.zip', {
       type: 'application/zip'
@@ -233,6 +241,7 @@ describe('AppSettingsModal', () => {
     Object.defineProperty(input, 'files', { configurable: true, value: [file] })
     await act(async () => input?.dispatchEvent(new Event('change', { bubbles: true })))
     await vi.waitFor(() => expect(managedSkills.prepareArchive).toHaveBeenCalled())
+    expect(container.querySelector('input[type="file"]')).toBeNull()
     expect(managedSkills.prepareArchive).toHaveBeenCalledWith(expect.objectContaining({
       scope: 'user',
       workspaceRootPath: '/workspace/paper',
@@ -268,6 +277,8 @@ describe('AppSettingsModal', () => {
     }
     const { container } = renderSettings({ managedSkills })
     await act(async () => findButton(container, 'MCP & Skills').click())
+    expect(container.querySelector('input[type="file"]')).toBeNull()
+    await act(async () => findButton(container, 'Choose ZIP…').click())
     const input = container.querySelector<HTMLInputElement>('input[type="file"]')
     const file = new File([], 'too-large.zip', { type: 'application/zip' })
     Object.defineProperty(file, 'size', {
