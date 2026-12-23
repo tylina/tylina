@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { parseReleaseVersion, assertUpstreamTrain, coreManifestPaths, dshManifestPaths,
   releaseTextVersionPaths, readReleaseTextVersion, skillManifestPath,
   skillCatalogPath, lockstepPackageLockPaths,
-  readPackageLockVersions, requiredReleaseInputPaths } from './release-version.mjs'
+  readPackageLockVersions, requiredReleaseInputPaths, firstPartyNativeEvidencePath, setFirstPartyNativeEvidenceVersion } from './release-version.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const release = parseReleaseVersion(JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version)
@@ -44,6 +44,11 @@ for (const path of releaseTextVersionPaths) {
   const version = readReleaseTextVersion(path, readFileSync(join(root, path), 'utf8'))
   if (version !== release.version) throw new Error(`Version mismatch: ${path}=${version}, expected ${release.version}`)
 }
+const nativeCargo = readFileSync(join(root, 'crates/tylina-tinymist/Cargo.toml'), 'utf8')
+setFirstPartyNativeEvidenceVersion(
+  readFileSync(join(root, firstPartyNativeEvidencePath), 'utf8'), nativeCargo, nativeCargo,
+  readFileSync(join(root, 'LICENSE'), 'utf8'), release.version
+)
 // Independent integrations need not be initialized to build the core.
 for (const path of dshManifestPaths) {
   const full = join(root, 'integrations/dsh-tylina', path)
