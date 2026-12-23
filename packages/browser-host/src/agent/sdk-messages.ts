@@ -1,5 +1,6 @@
 import type { LanguageModel, ModelMessage } from 'ai'
 import type { ChatMessage } from './protocol'
+import { responsesReplaySchema } from './responses-protocol'
 import { TOOL_RESULT_IMAGES_PREFIX } from './tool-result-content'
 
 export type BrowserSdkModel = Extract<LanguageModel, { specificationVersion: 'v4' }>
@@ -34,7 +35,9 @@ export function toSdkMessages(messages: ChatMessage[], images: boolean): ModelMe
     }
     if (message.role === 'assistant') {
       for (const call of message.tool_calls ?? []) names.set(call.id, call.function.name)
-      return [{ role: 'assistant', content: [
+      return [{ role: 'assistant',
+        ...(message.responses_replay ? { providerOptions: { 'tylina-browser': { responsesReplay: message.responses_replay } } } : {}),
+        content: [
         ...(message.reasoning_content !== undefined ? [{ type: 'reasoning' as const, text: message.reasoning_content }] : []),
         ...(message.content ? [{ type: 'text' as const, text: message.content }] : []),
         ...(message.tool_calls ?? []).map((call) => ({ type: 'tool-call' as const, toolCallId: call.id, toolName: call.function.name,
@@ -78,9 +81,10 @@ export function fromSdkPrompt(prompt: ProviderPrompt): ChatMessage[] {
     const calls = message.content.filter((part) => part.type === 'tool-call').map((part) => ({
       id: part.toolCallId, type: 'function' as const, function: { name: part.toolName, arguments: JSON.stringify(part.input) }
     }))
+    const replay = responsesReplaySchema.safeParse(message.providerOptions?.['tylina-browser']?.responsesReplay)
     return [{ role: 'assistant', content: text || null,
       ...(reasoning.length ? { reasoning_content: reasoning.map((part) => part.text).join('') } : {}),
-      ...(calls.length ? { tool_calls: calls } : {}) }]
+      ...(calls.length ? { tool_calls: calls } : {}), ...(replay.success ? { responses_replay: replay.data } : {}) }]
   })
 }
 

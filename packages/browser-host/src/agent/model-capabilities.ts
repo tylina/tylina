@@ -6,7 +6,7 @@ const capacity = z.number().int().positive().max(10_000_000_000)
 export const modelInfoSchema = z.object({ id: z.string().min(1).max(256), parameters: values.optional(),
   efforts: values.optional(), images: z.boolean().optional(), contextWindow: capacity.optional() })
 export type ModelInfo = z.infer<typeof modelInfoSchema>
-export type ReasoningConnection = Pick<AgentModelConnection, 'baseUrl' | 'reasoningApi' | 'reasoningLevels'>
+export type ReasoningConnection = Pick<AgentModelConnection, 'baseUrl' | 'reasoningApi' | 'reasoningLevels' | 'apiProtocol'>
 
 /** Read documented /models extensions; missing or malformed metadata is not a negative capability. */
 export function modelInfo(value: { id: string; supported_parameters?: unknown; reasoning_efforts?: unknown;
@@ -26,7 +26,8 @@ export function modelInfo(value: { id: string; supported_parameters?: unknown; r
 export function reasoningConfig(connection: ReasoningConnection, info?: ModelInfo) {
   let api = connection.reasoningApi ?? 'auto'
   if (api === 'auto') {
-    if (info?.parameters !== undefined) {
+    if (connection.apiProtocol === 'responses') api = 'nested'
+    else if (info?.parameters !== undefined) {
       api = info.parameters.includes('reasoning') ? 'nested' : info.parameters.includes('reasoning_effort')
         ? info.parameters.includes('thinking') ? 'thinking-effort' : 'effort' : 'none'
     } else if (info?.efforts !== undefined) api = 'effort'

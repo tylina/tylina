@@ -1,10 +1,11 @@
 import { z } from 'zod'
+import type { ResponsesReplay } from './responses-protocol'
 
 export interface ChatToolCall { id: string; type: 'function'; function: { name: string; arguments: string } }
 export type ChatMessage =
   | { role: 'system'; content: string }
   | { role: 'user'; content: string | Array<{ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }> }
-  | { role: 'assistant'; content: string | null; reasoning_content?: string; tool_calls?: ChatToolCall[] }
+  | { role: 'assistant'; content: string | null; reasoning_content?: string; tool_calls?: ChatToolCall[]; responses_replay?: ResponsesReplay }
   | { role: 'tool'; tool_call_id: string; content: string; isError?: true }
 export interface ChatToolDefinition {
   type: 'function'; function: { name: string; description: string; parameters: object }
@@ -54,7 +55,7 @@ export function createChatAccumulator(onDelta: (delta: ChatDelta) => void) {
         // Do not expose provider values, error payloads, or Zod's raw messages.
         const path = parsed.error.issues[0]?.path.join('.')
         const detail = path ? `unexpected field shape at ${path}` : 'expected a Chat Completions chunk'
-        throw new Error(`The model returned an invalid streaming response (${detail}). Check that the endpoint supports Chat Completions streaming.`)
+        throw new Error(`The model returned an invalid streaming response (${detail}). Check that the endpoint supports Chat Completions streaming, or select Responses in the connection settings.`)
       }
       const { choices, usage: tokens } = parsed.data
       if (tokens) usage = { input: tokens.prompt_tokens, output: tokens.completion_tokens, total: tokens.total_tokens }

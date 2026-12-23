@@ -105,3 +105,16 @@ test('reasoning protocol and custom effort values persist without credentials in
     expect(JSON.stringify(await accounts.api.list())).not.toContain(input.apiKey)
   } finally { accounts.dispose() }
 })
+
+test('Responses selection is explicit and persisted; switching protocol aborts the old transport', async () => {
+  const accounts = setup()
+  try {
+    const saved = await accounts.api.save(input)
+    expect(saved.apiProtocol).toBeUndefined()
+    const previous = accounts.connection(saved.id)
+    await accounts.api.save({ ...saved, apiProtocol: 'responses' })
+    expect(previous.signal.aborted).toBe(true)
+    expect(accounts.connection(saved.id)).toMatchObject({ apiProtocol: 'responses', apiKey: input.apiKey })
+    expect(JSON.stringify(await accounts.api.list())).not.toContain(input.apiKey)
+  } finally { accounts.dispose() }
+})

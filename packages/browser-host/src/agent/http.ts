@@ -1,8 +1,9 @@
 import { createParser } from 'eventsource-parser'
 import { modelInfo, type ModelInfo } from './model-capabilities'
 import { createChatAccumulator, type ChatRequest, type ChatDelta } from './protocol'
+import { createResponsesAccumulator, createResponsesRequest } from './responses-protocol'
 
-export interface ModelConnection { baseUrl: string; apiKey: string }
+export interface ModelConnection { baseUrl: string; apiKey: string; id?: string; apiProtocol?: 'chat-completions' | 'responses' }
 export function normalizeModelBaseUrl(value: string): string {
   const url = new URL(value)
   if ((url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) ||
@@ -61,24 +62,36 @@ export function createModelHttp(request: typeof fetch = (...args) => fetch(...ar
     } = {}) {
       const scope = new AbortController(), signal = AbortSignal.any([
         scope.signal, AbortSignal.timeout(15 * 60_000), ...(options.signal ? [options.signal] : [])])
-      const body = JSON.stringify({ ...input, stream: true, stream_options: { include_usage: true } })
+      const responses = connection.apiProtocol === 'responses'
+      const baseUrl = normalizeModelBaseUrl(connection.baseUrl)
+      const responseScope = { baseUrl, connectionId: connection.id, model: input.model }
+      const body = JSON.stringify(responses ? createResponsesRequest(input, responseScope) : { ...input,
+        messages: input.messages.map((message) => {
+          if (message.role !== 'assistant' || !message.responses_replay) return message
+          const { responses_replay: _replay, reasoning_content: _summary, ...portable } = message
+          return portable
+        }), stream: true, stream_options: { include_usage: true } })
       if (new TextEncoder().encode(body).length > 32 * 1024 * 1024) throw new Error('The model request exceeds 32 MiB; start a new conversation')
-      const response = await request(new URL('chat/completions', normalizeModelBaseUrl(connection.baseUrl)), {
+      const response = await request(new URL(responses ? 'responses' : 'chat/completions', baseUrl), {
         method: 'POST', headers: headers(connection), body, credentials: 'omit', redirect: 'error', cache: 'no-store', signal })
       if (!response.ok) { await response.body?.cancel(); throw new ModelHttpError(response.status) }
       if (response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'text/event-stream' || !response.body) {
         await response.body?.cancel(); throw new Error('The model API did not return a streaming response')
       }
-      const accumulator = createChatAccumulator(options.onDelta ?? (() => undefined))
+      const onDelta = options.onDelta ?? (() => undefined)
+      const accumulator = responses ? createResponsesAccumulator(responseScope, onDelta) : (() => {
+        const chat = createChatAccumulator(onDelta)
+        return { finish: chat.finish, push(value: unknown) { chat.push(value); return false } }
+      })()
       let done = false, size = 0
-      const parser = createParser({ maxBufferSize: 1024 * 1024,
+      const parser = createParser({ maxBufferSize: (responses ? 8 : 1) * 1024 * 1024,
         onError(error) { if (error.type === 'max-buffer-size-exceeded') throw new Error('The model stream contains an oversized event') },
         onEvent(event) {
           if (done) return
           if (event.data.trim() === '[DONE]') { done = true; return }
           let value: unknown
           try { value = JSON.parse(event.data) } catch { throw new Error('The model stream contains invalid JSON') }
-          accumulator.push(value)
+          if (accumulator.push(value) === true) done = true
         }
       })
       const reader = response.body.getReader(), decoder = new TextDecoder('utf-8', { fatal: true })

@@ -63,7 +63,7 @@ export function createBrowserPiProvider(options: {
         if (projected.deliveredImageToolCallIds.length) {
           options.onImageDelivery?.(projected.deliveredImageToolCallIds)
         }
-        Object.assign(partial, { tylinaUsage: usage })
+        Object.assign(partial, { tylinaUsage: usage, ...(completed.message.responses_replay ? { tylinaResponsesReplay: completed.message.responses_replay } : {}) })
         if (!['stop', 'tool_calls'].includes(completed.finishReason)) throw new Error(completed.finishReason === 'length'
           ? 'The model reached its output limit before completing the turn' : 'The model interrupted its response; try again')
         signal.throwIfAborted()

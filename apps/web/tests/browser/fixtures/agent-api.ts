@@ -6,7 +6,7 @@ export async function startAgentApi(script?: (round: number, body: any) => {
   reasoning?: string
   tool?: { name: string; arguments: string }
 }) {
-  const requests: { mode: string; headers: Record<string, unknown>; body: any }[] = []
+  const requests: { mode: string; path: string; headers: Record<string, unknown>; body: any }[] = []
   const rounds = new Map<string, number>()
   let modelEntries: { id: string; supported_parameters?: string[]; reasoning_efforts?: string[]; reasoning?: { supported_efforts: string[] }; architecture?: { input_modalities: string[] } }[] = [{ id: 'fixture-model' }]
   let preflights = 0, cancelled = false, stallNext = false, failNext: number | null = null
@@ -24,12 +24,27 @@ export async function startAgentApi(script?: (round: number, body: any) => {
     if (request.url?.endsWith('/models')) { response.setHeader('Content-Type', 'application/json'); response.end(JSON.stringify({ data: modelEntries })); return }
     const chunks: Buffer[] = []
     for await (const chunk of request) chunks.push(chunk)
-    const mode = new URL(request.url!, 'http://localhost').pathname.split('/')[1]
-    requests.push({ mode, headers: request.headers, body: JSON.parse(Buffer.concat(chunks).toString()) })
+    const path = new URL(request.url!, 'http://localhost').pathname
+    const mode = path.split('/')[1]
+    requests.push({ mode, path, headers: request.headers, body: JSON.parse(Buffer.concat(chunks).toString()) })
     if (failNext !== null) { response.statusCode = failNext; failNext = null; response.end(); return }
     response.setHeader('Content-Type', 'text/event-stream'); response.flushHeaders()
     if (mode === 'stalled' || stallNext) { stallNext = false; response.write(': pending\n\n'); response.on('close', () => { cancelled = true }); return }
     const round = rounds.get(mode) ?? 0; rounds.set(mode, round + 1)
+    if (mode === 'responses') {
+      if (!path.endsWith('/responses')) {
+        response.end(`data: ${JSON.stringify({ type: 'error' })}\r\n\r\n`)
+        return
+      }
+      const output = round === 0 ? [
+        { type: 'reasoning', id: 'rs-fixture', summary: [{ type: 'summary_text', text: 'Inspect document.' }], encrypted_content: 'opaque-browser-fixture' },
+        { type: 'function_call', id: 'fc-fixture', call_id: 'call-read', name: 'read', arguments: '{"file_path":"main.typ"}', status: 'completed' }
+      ] : [{ type: 'message', id: `msg-${round}`, role: 'assistant', status: 'completed',
+        content: [{ type: 'output_text', text: round === 1 ? 'I read the document.' : 'I continued the conversation.', annotations: [] }] }]
+      response.end(`data: ${JSON.stringify({ type: 'response.completed', response: { status: 'completed', output,
+        usage: { input_tokens: 20, output_tokens: 8, total_tokens: 28 } } })}\r\n\r\n`)
+      return
+    }
     if (script) {
       const result = script(round, requests.at(-1)!.body)
       send(response, result.tool ? {

@@ -159,3 +159,28 @@ test('a text-only Pi model cannot receive retained images even when the connecti
   expect(JSON.stringify(request.messages)).toContain('not available')
   expect(user.content).toEqual([{ type: 'image', mimeType: 'image/png', data: 'AA==' }])
 })
+
+test('Responses mode replays encrypted reasoning in the actual Pi provider and keeps it separate from display text', async () => {
+  const requests: any[] = []
+  const reasoning = { type: 'reasoning', id: 'rs-one', summary: [{ type: 'summary_text', text: 'Plan' }], encrypted_content: 'opaque-fixture' }
+  const call = { type: 'function_call', id: 'fc-one', call_id: 'call-write', name: 'write', arguments: '{"text":"New"}', status: 'completed' }
+  const provider = createBrowserPiProvider({ http: createModelHttp(async (_url, init) => {
+    requests.push(JSON.parse(String(init?.body)))
+    const output = requests.length === 1 ? [reasoning, call] : [{ type: 'message', id: 'msg-done', role: 'assistant', status: 'completed',
+      content: [{ type: 'output_text', text: 'Done', annotations: [] }] }]
+    return stream([{ type: 'response.completed', response: { status: 'completed', output } }], false)
+  }), connection: { ...connection, id: 'fixture', apiProtocol: 'responses' }, model,
+    request: { model: model.id }, images: false, signal: new AbortController().signal, onUsage: () => undefined })
+  const user = piUserMessage('Edit')
+  const first = provider.streamSimple(model, { messages: [user] })
+  for await (const _event of first) { /* consume provider */ }
+  const completed = await first.result()
+  expect(completed.stopReason).toBe('toolUse')
+  expect(JSON.stringify(completed.content)).not.toContain('opaque-fixture')
+  const restored = JSON.parse(JSON.stringify(completed)) as AssistantMessage
+  const second = provider.streamSimple(model, { messages: [user, restored, { role: 'toolResult', toolCallId: call.call_id,
+    toolName: call.name, isError: false, timestamp: 1, content: [{ type: 'text', text: 'Saved' }] }] })
+  for await (const _event of second) { /* consume provider */ }
+  expect((await second.result()).stopReason).toBe('stop')
+  expect(requests[1].input.slice(-3)).toEqual([reasoning, call, { type: 'function_call_output', call_id: call.call_id, output: 'Saved' }])
+})

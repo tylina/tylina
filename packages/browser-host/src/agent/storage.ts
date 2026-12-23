@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { ChatMessage } from './protocol'
+import { responsesReplaySchema } from './responses-protocol'
 import { journalSchema } from './journal'
 import { browserAgentUsageSchema } from './usage'
 import { modelInfoSchema } from './model-capabilities'
@@ -14,7 +15,7 @@ const messageSchema = z.discriminatedUnion('role', [
   ])).max(128)]) }),
   z.object({ role: z.literal('tool'), tool_call_id: z.string().max(512), content: text,
     isError: z.literal(true).optional() }),
-  z.object({ role: z.literal('assistant'), content: text.nullable(), reasoning_content: text.optional(),
+  z.object({ role: z.literal('assistant'), content: text.nullable(), reasoning_content: text.optional(), responses_replay: responsesReplaySchema.optional(),
     tool_calls: z.array(z.object({ id: z.string().max(512), type: z.literal('function'),
       function: z.object({ name: z.string().max(256), arguments: z.string().max(512 * 1024) }) })).max(64).optional() })
 ])

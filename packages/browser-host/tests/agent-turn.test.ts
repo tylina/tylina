@@ -153,3 +153,20 @@ test('confirms AI SDK image delivery only when the following model request carri
   }) })
   expect(events).toContainEqual({ type: 'image-delivery', toolCallIds: ['call-0'] })
 })
+
+test('Responses mode validates and replays opaque reasoning through the actual SDK tool loop', async () => {
+  const options = setup(), requests: any[] = []
+  const reasoning = { type: 'reasoning', id: 'rs-one', summary: [{ type: 'summary_text', text: 'Plan' }], encrypted_content: 'opaque-fixture' }
+  const call = { type: 'function_call', id: 'fc-one', call_id: 'call-write', name: 'write', arguments: '{"text":"New"}', status: 'completed' }
+  const http = createModelHttp(async (_url, init) => {
+    requests.push(JSON.parse(String(init?.body)))
+    const output = requests.length === 1 ? [reasoning, call] : [{ type: 'message', id: 'msg-done', role: 'assistant', status: 'completed',
+      content: [{ type: 'output_text', text: 'Done', annotations: [] }] }]
+    return stream([{ type: 'response.completed', response: { status: 'completed', output } }], false)
+  })
+  await runAgentTurn({ ...options, connection: { ...connection, apiProtocol: 'responses', id: 'fixture' }, http })
+  expect(options.write).toHaveBeenCalledOnce()
+  expect(requests).toHaveLength(2)
+  expect(requests[1].input.slice(-3)).toEqual([reasoning, call, { type: 'function_call_output', call_id: call.call_id, output: 'Saved' }])
+  expect(options.messages[1]).toHaveProperty('responses_replay.items', [reasoning, call])
+})

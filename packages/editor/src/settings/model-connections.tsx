@@ -77,7 +77,7 @@ function ModelConnectionForm({ api, entry, onClose }: { api: AgentModelConnectio
   const { t } = useI18n()
   const [value, setValue] = useState<AgentModelConnectionInput>(entry ? { ...entry, apiKey: '' } : {
     id: null, name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', model: '', images: true,
-    thinking: 'default', keyStorage: 'tab', apiKey: ''
+    apiProtocol: 'chat-completions', thinking: 'default', keyStorage: 'tab', apiKey: ''
   })
   const [reasoningLevels, setReasoningLevels] = useState(entry?.reasoningLevels?.join(', ') ?? '')
   const [models, setModels] = useState(entry ? [entry.model] : []), [pending, setPending] = useState(false)
@@ -106,6 +106,12 @@ function ModelConnectionForm({ api, entry, onClose }: { api: AgentModelConnectio
     <fieldset disabled={pending}>
       <label>{t('settings.modelsName')}<input ref={nameRef} value={value.name} maxLength={80} required onChange={(event) => update('name', event.target.value)} /></label>
       <label>{t('settings.modelsBaseUrl')}<input type="url" value={value.baseUrl} required spellCheck={false} onChange={(event) => update('baseUrl', event.target.value)} /></label>
+      <label>{t('settings.modelsApiProtocol')}<select value={value.apiProtocol ?? 'chat-completions'}
+        onChange={(event) => update('apiProtocol', event.target.value as AgentModelConnectionInput['apiProtocol'])}>
+        <option value="chat-completions">Chat Completions</option>
+        <option value="responses">Responses</option>
+      </select></label>
+      <p>{t('settings.modelsApiProtocolHint')}</p>
       <label>{t('settings.modelsKey')}<input type="password" value={value.apiKey} autoComplete="off" spellCheck={false}
         placeholder={entry?.hasKey ? t('settings.modelsKeyStored') : ''} onChange={(event) => update('apiKey', event.target.value)} /></label>
       <div className="modelConnectionModel"><label>{t('settings.modelsModel')}<select value={value.model} required onChange={(event) => update('model', event.target.value)}>

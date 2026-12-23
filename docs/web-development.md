@@ -32,6 +32,20 @@ for source/resource snapshots, save callbacks, multiple instances, and disposal.
 Vite emits relative, content-hashed compiler/font assets, including
 their license notices. The initial bundle and optional tool assets still need a size audit.
 
+Browser model connections have an explicit **API protocol** selector in Settings
+→ Agent. Existing connections default to Chat Completions; select Responses
+for an endpoint implementing the streamed Responses API. Model discovery uses
+the same configured API base URL. Responses requests use `store: false` and
+retain validated response context locally for tool continuation; opaque
+reasoning context is only replayed to the same connection, base URL and model.
+If a reasoning endpoint cannot return the encrypted reasoning needed for a
+stateless tool continuation, the browser stops before running the tool instead
+of silently dropping the context or switching protocols. Provider-specific
+extensions are not automatically inferred. See the upstream
+[Responses function-calling guide](https://developers.openai.com/api/docs/guides/function-calling)
+and [stateless reasoning guide](https://developers.openai.com/api/docs/guides/reasoning)
+for the protocol and continuation behavior.
+
 The browser host saves canonical source and resource bytes in IndexedDB. Imported files
 are browser copies; Save a copy creates a separate stored workspace. Download ZIP exports
 the current workspace without requiring a successful save. Cache Storage contains only

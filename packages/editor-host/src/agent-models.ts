@@ -4,6 +4,7 @@ export interface AgentModelConnection {
   name: string
   baseUrl: string
   model: string
+  apiProtocol?: 'chat-completions' | 'responses'
   images: boolean
   thinking: 'default' | 'enabled' | 'disabled'
   reasoningApi?: 'auto' | 'none' | 'effort' | 'thinking-effort' | 'nested'

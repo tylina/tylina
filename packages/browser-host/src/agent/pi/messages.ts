@@ -1,5 +1,6 @@
 import type { Context, ImageContent, Message } from '@earendil-works/pi-ai'
 import type { ChatMessage } from '../protocol'
+import { responsesReplaySchema } from '../responses-protocol'
 import { renderAgentToolContent, toolResultImagesLabel } from '../tool-result-content'
 
 const image = (part: ImageContent) => ({ type: 'image_url' as const,
@@ -45,9 +46,11 @@ export function projectPiRequestMessages(
       const calls = message.content.filter((part) => part.type === 'toolCall').map((part) => ({
         id: part.id, type: 'function' as const, function: { name: part.name, arguments: JSON.stringify(part.arguments) }
       }))
+      const replay = responsesReplaySchema.safeParse((message as { tylinaResponsesReplay?: unknown }).tylinaResponsesReplay)
       result.push({ role: 'assistant', content: message.content.filter((part) => part.type === 'text').map((part) => part.text).join('') || null,
         ...(thinking.length ? { reasoning_content: thinking.map((part) => part.thinking).join('') } : {}),
-        ...(calls.length ? { tool_calls: calls } : {}) })
+        ...(calls.length ? { tool_calls: calls } : {}),
+        ...(replay.success ? { responses_replay: replay.data } : {}) })
     } else {
       const previews = message.content.filter((part) => part.type === 'image')
       const fresh = index > latestConversationBoundary

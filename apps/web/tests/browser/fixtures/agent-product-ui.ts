@@ -6,6 +6,7 @@ export interface ConfigureAgentOptions {
   images?: boolean
   model?: string
   name?: string
+  apiProtocol?: 'chat-completions' | 'responses'
 }
 
 export async function configureAgent(
@@ -15,7 +16,8 @@ export async function configureAgent(
     apiKey = 'test-user-key',
     images,
     model = 'fixture-model',
-    name = 'Browser model'
+    name = 'Browser model',
+    apiProtocol
   }: ConfigureAgentOptions = {}
 ) {
   const trigger = page.getByRole('button', { name: 'Settings', exact: true })
@@ -27,6 +29,7 @@ export async function configureAgent(
   await settings.getByLabel('Connection name', { exact: true }).fill(name)
   await settings.getByLabel('API base URL', { exact: true }).fill(baseUrl)
   await settings.getByLabel('API key', { exact: true }).fill(apiKey)
+  if (apiProtocol) await settings.getByLabel('API protocol', { exact: true }).selectOption(apiProtocol)
   await settings.getByRole('button', { name: 'Load models', exact: true }).click()
   const modelInput = settings.getByRole('combobox', { name: 'Model', exact: true })
   await modelInput.selectOption(model)
