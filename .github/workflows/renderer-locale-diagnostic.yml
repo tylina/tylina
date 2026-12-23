@@ -16,16 +16,16 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: 77e71811ca022094cc85bc1b54078a2115d4f283
+          ref: eb3e53cbb842bdd239c0ed461ea870a6c18fcc90
           submodules: recursive
           persist-credentials: false
       - name: Verify candidate and select Windows architectures
         id: release
         run: |
-          test "$(git rev-parse HEAD)" = "77e71811ca022094cc85bc1b54078a2115d4f283"
+          test "$(git rev-parse HEAD)" = "eb3e53cbb842bdd239c0ed461ea870a6c18fcc90"
           node scripts/verify-release-version.mjs v0.15.3 --stable
           echo "tag=v0.15.3" >> "$GITHUB_OUTPUT"
-          echo "sha=77e71811ca022094cc85bc1b54078a2115d4f283" >> "$GITHUB_OUTPUT"
+          echo "sha=eb3e53cbb842bdd239c0ed461ea870a6c18fcc90" >> "$GITHUB_OUTPUT"
           echo "publish=false" >> "$GITHUB_OUTPUT"
           node -e 'const fs=require("fs");fs.appendFileSync(process.env.GITHUB_OUTPUT,"matrix="+JSON.stringify({include:require("./.github/release-platforms.json").filter(p=>p.platform==="Windows")})+"\n")'
   release-contracts:
