@@ -1,0 +1,47 @@
+name: Agent harness contracts
+on:
+  push:
+    branches: [main, 'feature/desktop-builtin-agent']
+    paths:
+      - 'packages/agent-harness/**'
+      - 'packages/browser-host/src/agent/**'
+      - 'packages/browser-host/tests/**'
+      - 'packages/agent-tools/**'
+      - 'packages/editor-host/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/agent-harness.yml'
+  pull_request:
+    paths:
+      - 'packages/agent-harness/**'
+      - 'packages/browser-host/src/agent/**'
+      - 'packages/browser-host/tests/**'
+      - 'packages/agent-tools/**'
+      - 'packages/editor-host/**'
+      - 'pnpm-lock.yaml'
+      - '.github/workflows/agent-harness.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @tylina/agent-harness typecheck
+      - run: pnpm --filter @tylina/agent-harness test
+      - run: pnpm --filter @tylina/browser-host typecheck
+      - run: pnpm --filter @tylina/browser-host test

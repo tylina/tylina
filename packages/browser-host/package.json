@@ -16,16 +16,16 @@
   "dependencies": {
     "@earendil-works/pi-agent-core": "0.85.1",
     "@earendil-works/pi-ai": "0.85.1",
+    "@tylina/agent-harness": "workspace:*",
     "@tylina/agent-tools": "workspace:*",
-    "@tylina/document-intelligence": "workspace:*",
     "@tylina/document-formats": "workspace:*",
+    "@tylina/document-intelligence": "workspace:*",
     "@tylina/editor-host": "workspace:*",
     "@tylina/embed": "workspace:*",
     "@tylina/repository": "workspace:*",
     "@tylina/templates": "workspace:*",
     "@tylina/wasm-runtime": "workspace:*",
     "ai": "7.0.93",
-    "eventsource-parser": "3.1.0",
     "fflate": "0.8.3",
     "pathe": "2.0.3",
     "zod": "4.4.3"

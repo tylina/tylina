@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
 
-import type { ChatMessage } from '../src/agent/protocol'
+import type { ChatMessage } from '@tylina/agent-harness/protocol'
 import { toSdkMessages, toSdkToolOutput } from '../src/agent/sdk-messages'
-import { toolResultImagesLabel } from '../src/agent/tool-result-content'
+import { toolResultImagesLabel } from '@tylina/agent-harness/tool-result-content'
 
 const call = { id: 'call-1', type: 'function' as const,
   function: { name: 'write', arguments: '{"text":"new"}' } }

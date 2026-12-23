@@ -1,4 +1,4 @@
-import { createModelHttp } from '../../../../../packages/browser-host/src/agent/http'
+import { createModelHttp } from '../../../../../packages/agent-harness/src/http'
 import { runAgentTurn } from '../../../../../packages/browser-host/src/agent/turn'
 import { createTylinaMcpToolService } from '@tylina/agent-tools/tools'
 import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
@@ -7,7 +7,7 @@ import { createMemoryMcpWorkspaceSnapshot } from '@tylina/agent-tools/memory-sna
 import { createBrowserCompiler } from '../../../../../packages/wasm-runtime/src'
 import { createPersistedDraftWorkspaceRootPath, createVirtualWorkspacePath } from '@tylina/editor-host/virtual-workspace-path'
 import type { PersistedWorkspaceRecord } from '@tylina/editor-host/workspace-persistence'
-import type { ChatMessage } from '../../../../../packages/browser-host/src/agent/protocol'
+import type { ChatMessage } from '../../../../../packages/agent-harness/src/protocol'
 
 export async function verifyModelLoop(baseUrl: string, images: boolean) {
   const rootPath = createPersistedDraftWorkspaceRootPath(crypto.randomUUID())

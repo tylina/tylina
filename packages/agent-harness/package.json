@@ -1,0 +1,38 @@
+{
+  "name": "@tylina/agent-harness",
+  "version": "0.15.4",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./http": "./src/http.ts",
+    "./protocol": "./src/protocol.ts",
+    "./responses-protocol": "./src/responses-protocol.ts",
+    "./model-capabilities": "./src/model-capabilities.ts",
+    "./model-images": "./src/model-images.ts",
+    "./tool-result-content": "./src/tool-result-content.ts",
+    "./pi/provider": "./src/pi/provider.ts",
+    "./pi/messages": "./src/pi/messages.ts",
+    "./pi/catalog": "./src/pi/catalog.ts",
+    "./pi/runtime": "./src/pi/runtime.ts",
+    "./events": "./src/events.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "0.85.1",
+    "@earendil-works/pi-ai": "0.85.1",
+    "@tylina/agent-tools": "workspace:*",
+    "@tylina/editor-host": "workspace:*",
+    "eventsource-parser": "3.1.0",
+    "zod": "4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.1.0",
+    "happy-dom": "^20.0.11",
+    "typescript": "^6.0.3",
+    "vite": "^7.3.6",
+    "vitest": "4.1.9"
+  }
+}

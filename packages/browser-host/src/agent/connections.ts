@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { AgentModelConnection, AgentModelConnectionInput, AgentModelConnectionsApi } from '@tylina/editor-host/agent-models'
 import { createEvent } from '../events'
-import { createModelHttp, normalizeModelBaseUrl } from './http'
+import { createModelHttp, normalizeModelBaseUrl } from '@tylina/agent-harness/http'
 
 const metadata = z.object({ id: z.uuid(), name: z.string().trim().min(1).max(80), baseUrl: z.string().max(2048),
   model: z.string().trim().min(1).max(256), images: z.boolean(), thinking: z.enum(['default', 'enabled', 'disabled']),

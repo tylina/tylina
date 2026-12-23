@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
-import { createModelHttp } from '../src/agent/http'
-import type { ChatRequest, ChatMessage } from '../src/agent/protocol'
+import { createModelHttp } from '@tylina/agent-harness/http'
+import type { ChatRequest, ChatMessage } from '@tylina/agent-harness/protocol'
 import { stream, chunk } from './fixtures/agent-http'
 
 const connection = { baseUrl: 'https://models.example/v1', apiKey: 'test-key', id: 'test-connection', credentialGeneration: 'ec782af0-16a0-40e9-9ff0-cd21dab132fc', apiProtocol: 'responses' as const }

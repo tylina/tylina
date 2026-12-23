@@ -1,9 +1,9 @@
 import { z } from 'zod'
-import type { ChatMessage } from './protocol'
-import { responsesReplaySchema } from './responses-protocol'
+import type { ChatMessage } from '@tylina/agent-harness/protocol'
+import { responsesReplaySchema } from '@tylina/agent-harness/responses-protocol'
 import { journalSchema } from './journal'
 import { browserAgentUsageSchema } from './usage'
-import { modelInfoSchema } from './model-capabilities'
+import { modelInfoSchema } from '@tylina/agent-harness/model-capabilities'
 import { openAgentDatabase } from './database'
 
 const text = z.string().max(4 * 1024 * 1024)

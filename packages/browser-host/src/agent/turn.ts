@@ -1,17 +1,14 @@
 import { ToolLoopAgent, tool, type ToolSet } from 'ai'
 import { type ToolRegistry, type ToolResult } from '@tylina/agent-tools/registry'
 import type { ToolBatchCall } from '@tylina/agent-tools/batch-dependencies'
-import type { createModelHttp, ModelConnection } from './http'
-import type { ChatCompletion, ChatDelta, ChatMessage, ChatRequest, ChatToolCall, ChatUsage } from './protocol'
+import type { createModelHttp, ModelConnection } from '@tylina/agent-harness/http'
+import type { ChatCompletion, ChatMessage, ChatRequest, ChatToolCall } from '@tylina/agent-harness/protocol'
 import { createBrowserSdkModel } from './sdk-model'
 import { toSdkMessages, toSdkToolOutput } from './sdk-messages'
-import { renderAgentToolContent, toolResultImagesLabel } from './tool-result-content'
+import { renderAgentToolContent, toolResultImagesLabel } from '@tylina/agent-harness/tool-result-content'
 
-export type AgentTurnEvent = { type: 'delta'; response: number; delta: ChatDelta } |
-  { type: 'usage'; usage: ChatUsage | null } |
-  { type: 'tool'; call: ChatToolCall; historyId?: string; status: 'running' | 'completed' | 'failed'; result?: ToolResult } |
-  { type: 'image-delivery'; historyIds?: string[]; toolCallIds?: string[] } |
-  { type: 'verification'; instruction: string }
+export type { AgentTurnEvent } from '@tylina/agent-harness/events'
+import type { AgentTurnEvent } from '@tylina/agent-harness/events'
 
 /** AI SDK owns the Agent loop; Tylina owns durable receipts and canonical document transactions. */
 export async function runAgentTurn(options: {

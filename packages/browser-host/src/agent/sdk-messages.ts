@@ -1,7 +1,7 @@
 import type { LanguageModel, ModelMessage } from 'ai'
-import type { ChatMessage } from './protocol'
-import { responsesReplaySchema } from './responses-protocol'
-import { TOOL_RESULT_IMAGES_PREFIX } from './tool-result-content'
+import type { ChatMessage } from '@tylina/agent-harness/protocol'
+import { responsesReplaySchema } from '@tylina/agent-harness/responses-protocol'
+import { TOOL_RESULT_IMAGES_PREFIX } from '@tylina/agent-harness/tool-result-content'
 
 export type BrowserSdkModel = Extract<LanguageModel, { specificationVersion: 'v4' }>
 type ProviderPrompt = Parameters<BrowserSdkModel['doStream']>[0]['prompt']

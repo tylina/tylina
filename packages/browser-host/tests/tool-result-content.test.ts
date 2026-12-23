@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import {
   renderAgentToolContent,
   updateRenderedAgentToolImageDelivery
-} from '../src/agent/tool-result-content'
+} from '@tylina/agent-harness/tool-result-content'
 
 const renderedPage = [{ type: 'text' as const, text: 'Rendered page 1.' }, {
   type: 'image' as const,

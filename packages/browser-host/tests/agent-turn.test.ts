@@ -1,9 +1,9 @@
 import { expect, test, vi } from 'vitest'
 import { z } from 'zod'
 import { ToolRegistry } from '@tylina/agent-tools/registry'
-import { createModelHttp } from '../src/agent/http'
+import { createModelHttp } from '@tylina/agent-harness/http'
 import { runAgentTurn, type AgentTurnEvent } from '../src/agent/turn'
-import type { ChatMessage } from '../src/agent/protocol'
+import type { ChatMessage } from '@tylina/agent-harness/protocol'
 import { chunk, connection, stream } from './fixtures/agent-http'
 
 const annotations = { title: 'Write', readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }

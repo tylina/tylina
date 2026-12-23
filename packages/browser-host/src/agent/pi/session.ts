@@ -5,12 +5,12 @@ import { ToolRegistry } from '@tylina/agent-tools/registry'
 import type { StoredAgentSession } from '../storage'
 import type { runAgentTurn } from '../turn'
 import type { JournalEntry } from '../journal'
-import { createModelHttp } from '../http'
-import { browserPiModel } from './catalog'
+import { createModelHttp } from '@tylina/agent-harness/http'
+import { browserPiModel } from '@tylina/agent-harness/pi/catalog'
 import { openBrowserPiSession } from './runtime'
 import { projectPiConversation } from './projection'
 import { createPiToolInfoResolver } from './tool-info'
-import type { StoredToolImageDelivery } from '../tool-result-content'
+import type { StoredToolImageDelivery } from '@tylina/agent-harness/tool-result-content'
 
 const context = BACKGROUND_CONTEXT
 const project = async (

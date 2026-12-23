@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { ChatMessage } from '../src/agent/protocol'
-import { downsampleAgentImages, MAX_MODEL_IMAGE_PIXELS } from '../src/agent/model-images'
+import type { ChatMessage } from '@tylina/agent-harness/protocol'
+import { downsampleAgentImages, MAX_MODEL_IMAGE_PIXELS } from '@tylina/agent-harness/model-images'
 
 const source = (mime = 'image/png'): string =>
   `data:${mime};base64,${btoa('x'.repeat(180_000))}`

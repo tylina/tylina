@@ -1,7 +1,7 @@
 import type { AgentModelConnection } from '@tylina/editor-host/agent-models'
 import type { WorkspaceAgentSessionConfigOption } from '@tylina/editor-host/workspace-agent'
-import type { ChatRequest } from './protocol'
-import { reasoningConfig, type ModelInfo, type ReasoningConnection } from './model-capabilities'
+import type { ChatRequest } from '@tylina/agent-harness/protocol'
+import { reasoningConfig, type ModelInfo, type ReasoningConnection } from '@tylina/agent-harness/model-capabilities'
 
 export type ReasoningEffort = string
 

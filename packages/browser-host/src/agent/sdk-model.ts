@@ -1,8 +1,8 @@
-import type { createModelHttp, ModelConnection } from './http'
-import type { ChatCompletion, ChatDelta, ChatRequest, ChatUsage } from './protocol'
+import type { createModelHttp, ModelConnection } from '@tylina/agent-harness/http'
+import type { ChatCompletion, ChatDelta, ChatRequest, ChatUsage } from '@tylina/agent-harness/protocol'
 import { fromSdkPrompt, type BrowserSdkModel } from './sdk-messages'
-import { TOOL_RESULT_IMAGES_PREFIX } from './tool-result-content'
-import { downsampleAgentImages } from './model-images'
+import { TOOL_RESULT_IMAGES_PREFIX } from '@tylina/agent-harness/tool-result-content'
+import { downsampleAgentImages } from '@tylina/agent-harness/model-images'
 
 /** AI SDK provider adapter preserving bounded HTTP, reasoning and complete-response validation. */
 export function createBrowserSdkModel(options: {

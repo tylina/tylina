@@ -8,7 +8,7 @@ import { journalSchema, type JournalEntry } from '../journal'
 import {
   renderAgentToolContent,
   type StoredToolImageDelivery
-} from '../tool-result-content'
+} from '@tylina/agent-harness/tool-result-content'
 import { createCanonicalToolInvocation } from '../tool-invocation'
 import { createBrowserAgentUsage, recordBrowserAgentUsage } from '../usage'
 

@@ -1,9 +1,9 @@
 import { expect, test, vi } from 'vitest'
 import type { AssistantMessage } from '@earendil-works/pi-ai'
-import { createBrowserPiProvider } from '../src/agent/pi/provider'
-import { piRequestMessages, piUserMessage } from '../src/agent/pi/messages'
-import { createPiEphemeralToolMetadata } from '../src/agent/pi/runtime'
-import { createModelHttp } from '../src/agent/http'
+import { createBrowserPiProvider } from '@tylina/agent-harness/pi/provider'
+import { piRequestMessages, piUserMessage } from '@tylina/agent-harness/pi/messages'
+import { createPiEphemeralToolMetadata } from '@tylina/agent-harness/pi/runtime'
+import { createModelHttp } from '@tylina/agent-harness/http'
 import { chunk, connection, stream } from './fixtures/agent-http'
 
 type Options = Parameters<typeof createBrowserPiProvider>[0]

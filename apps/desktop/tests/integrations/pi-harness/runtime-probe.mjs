@@ -2,7 +2,7 @@ import { fauxProvider } from '@earendil-works/pi-ai'
 import { BACKGROUND_CONTEXT } from '@earendil-works/pi-agent-core'
 import { createAgentSessionStorage } from '../../../../../packages/browser-host/src/agent/storage.ts'
 import { openBrowserPiSession } from '../../../../../packages/browser-host/src/agent/pi/runtime.ts'
-import { createModelHttp } from '../../../../../packages/browser-host/src/agent/http.ts'
+import { createModelHttp } from '../../../../../packages/agent-harness/src/http.ts'
 
 /** Exercise the product runtime and byte store with real HTTP and real embedded document tools. */
 export async function probeRuntime(resume = false, action = 'run') {

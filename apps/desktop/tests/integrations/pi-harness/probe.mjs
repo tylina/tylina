@@ -1,8 +1,8 @@
 import { AgentHarness, BACKGROUND_CONTEXT, JsonlSessionRepo } from '@earendil-works/pi-agent-core'
 import { createModels, fauxProvider } from '@earendil-works/pi-ai'
 import { createProbeFileSystem } from './opfs.mjs'
-import { createBrowserPiProvider } from '../../../../../packages/browser-host/src/agent/pi/provider.ts'
-import { createModelHttp } from '../../../../../packages/browser-host/src/agent/http.ts'
+import { createBrowserPiProvider } from '../../../../../packages/agent-harness/src/pi/provider.ts'
+import { createModelHttp } from '../../../../../packages/agent-harness/src/http.ts'
 export { openCrashProbe, inspectCrashProbe, continueCrashProbe, closeCrashProbe } from './crash.mjs'
 export { probeRuntime } from './runtime-probe.mjs'
 

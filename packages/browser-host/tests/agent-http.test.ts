@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
-import { createModelHttp, normalizeModelBaseUrl } from '../src/agent/http'
-import type { ChatRequest } from '../src/agent/protocol'
+import { createModelHttp, normalizeModelBaseUrl } from '@tylina/agent-harness/http'
+import type { ChatRequest } from '@tylina/agent-harness/protocol'
 
 import { chunk, connection, stream } from './fixtures/agent-http'
 const input: ChatRequest = { model: 'discovered-model-id', messages: [{ role: 'user', content: '你好' }] }
