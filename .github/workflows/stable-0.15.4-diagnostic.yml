@@ -1,0 +1,38 @@
+name: Verify 0.15.4 stable version contract
+on:
+  push:
+    branches: [maintenance/0.15.4-stable-contract]
+permissions:
+  contents: read
+jobs:
+  stable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 8116eb740b60125fa1ee72777957aac07e3e69ad
+          submodules: recursive
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: typst-community/setup-typst@v4
+        with:
+          typst-version: '0.15.0'
+      - name: Check exact source and stable version
+        run: |
+          test "$(git rev-parse HEAD)" = "8116eb740b60125fa1ee72777957aac07e3e69ad"
+          node scripts/verify-release-version.mjs v0.15.4 --stable
+          pnpm install --frozen-lockfile
+          npm ci --prefix integrations/tylina-skill
+          node scripts/verify-release-contracts.mjs v0.15.4 --stable
+      - name: Check recovery, packaging and locale regressions
+        run: |
+          pnpm --filter @tylina/desktop exec vitest run tests/main/application/window-lifecycle.test.ts tests/main/application/renderer-failure.test.ts tests/main/application/release-packaging.test.ts
+          node --test benchmarks/lib/electron-locales.test.mjs
+          pnpm --filter @tylina/desktop exec tsc --noEmit -p tsconfig.build.json
