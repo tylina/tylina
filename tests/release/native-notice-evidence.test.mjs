@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import registry from '../../integrations/npm-sdk/native-notice-overrides/registry.json' with { type: 'json' }
 import inherited from '../../integrations/npm-sdk/native-notice-overrides/inherited.json' with { type: 'json' }
+import { addNativeDistributionMaterials, verifyNativeDistributionMaterials } from '../../integrations/npm-sdk/native-distribution-materials.mjs'
 import { verifyNativeNoticeEvidence } from '../../integrations/npm-sdk/native-notice-evidence.mjs'
 import { nativeReviewReasons } from '../../integrations/npm-sdk/native-notices.mjs'
 
@@ -70,5 +71,25 @@ test('verified inherited first-party evidence matches the preserved notice', asy
       inheritedEvidence: { ...record, packagedNoticeSha256: digest }, notices: [notice] }
     await verifyNativeNoticeEvidence(pkg, directory)
     assert.deepEqual(nativeReviewReasons(pkg), [])
+  } finally { await rm(directory, { recursive: true, force: true }) }
+})
+
+test('pinned permissive declarations supply actual additional license and attribution material', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'tylina-distribution-materials-'))
+  try {
+    const source = join(directory, 'source')
+    const destination = join(directory, 'licenses')
+    await mkdir(source, { recursive: true })
+    await mkdir(join(destination, 'notices'), { recursive: true })
+    const row = registry.find(record => record.name === 'glidesort')
+    const item = { name: row.name, version: row.version, license: row.license, origin: 'registry+https://github.com/rust-lang/crates.io-index',
+      crateChecksum: row.crateChecksum, notices: [] }
+    const root = { manifest_path: join(source, 'Cargo.toml') }
+    await writeFile(join(source, 'Cargo.toml.orig'), 'not the pinned manifest')
+    await assert.rejects(addNativeDistributionMaterials(root, { root: source }, item, destination), /manifest changed/)
+    assert.equal(await verifyNativeDistributionMaterials({ ...item, crateChecksum: '0'.repeat(64) }, directory), false)
+    await assert.rejects(verifyNativeDistributionMaterials({ ...item, crateChecksum: '0'.repeat(64),
+      distributionEvidence: { record: 'glidesort@0.1.2', materials: [] } }, directory), /Unexpected/)
+    await assert.rejects(verifyNativeDistributionMaterials(item, directory), /Missing pinned/)
   } finally { await rm(directory, { recursive: true, force: true }) }
 })

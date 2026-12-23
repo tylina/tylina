@@ -1,0 +1,251 @@
+[
+  {
+    "id": "convert_case@0.4.0",
+    "name": "convert_case",
+    "version": "0.4.0",
+    "license": "MIT",
+    "origin": "registry+https://github.com/rust-lang/crates.io-index",
+    "checksum": "6245d59a3e82a7fc217c5828a6692dbc6dfb63a0c8c90495621f7b9d79704a0e",
+    "manifestBlob": "b33270638eaaf309ae4947fb4fa1f87c960823c9",
+    "texts": [
+      "convert-case-MIT.txt",
+      "permissive-provenance.txt"
+    ],
+    "extras": [],
+    "ready": true
+  },
+  {
+    "id": "fxhash@0.2.1",
+    "name": "fxhash",
+    "version": "0.2.1",
+    "license": "Apache-2.0/MIT",
+    "origin": "registry+https://github.com/rust-lang/crates.io-index",
+    "checksum": "c31b6d751ae2c7f11320402d34e41349dd1016f8d5d45e48c4312bc8625af50c",
+    "manifestBlob": "397710281d2e7dd624b97d54b1093e85505401b9",
+    "texts": [
+      "Apache-2.0.txt",
+      "permissive-provenance.txt"
+    ],
+    "extras": [
+      "lib.rs"
+    ],
+    "ready": true
+  },
+  {
+    "id": "glidesort@0.1.2",
+    "name": "glidesort",
+    "version": "0.1.2",
+    "license": "MIT OR Apache-2.0",
+    "origin": "registry+https://github.com/rust-lang/crates.io-index",
+    "checksum": "f2e102e6eb644d3e0b186fc161e4460417880a0a0b87d235f2e5b8fb30f2e9e0",
+    "manifestBlob": "eb9dce9626befd6d075dbdc077524f97daebf122",
+    "texts": [
+      "Apache-2.0.txt",
+      "permissive-provenance.txt"
+    ],
+    "extras": [
+      "README.md"
+    ],
+    "ready": true
+  },
+  {
+    "id": "seahash@4.1.0",
+    "name": "seahash",
+    "version": "4.1.0",
+    "license": "MIT",
+    "origin": "registry+https://github.com/rust-lang/crates.io-index",
+    "checksum": "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b",
+    "manifestBlob": "70505b2e1801019eb6068204091fc526ce5db3ac",
+    "texts": [
+      "MIT-standard.txt",
+      "seahash-attribution.txt"
+    ],
+    "extras": [],
+    "ready": true
+  },
+  {
+    "id": "dapts@0.0.6",
+    "name": "dapts",
+    "version": "0.0.6",
+    "license": "MIT",
+    "origin": "registry+https://github.com/rust-lang/crates.io-index",
+    "checksum": "6335ace9c51e8a262e9c45e574a6b16b6ee9c20108760902cc26abd405dbdf93",
+    "manifestBlob": "7c14abfe36ab44656747eb9baf783cad8e91996b",
+    "texts": [
+      "MIT-standard.txt",
+      "permissive-provenance.txt"
+    ],
+    "extras": [],
+    "ready": true
+  },
+  {
+    "id": "rust_iso3166@0.1.14",
+    "name": "rust_iso3166",
+    "version": "0.1.14",
+    "license": "Apache-2.0",
+    "origin": "registry+https://github.com/rust-lang/crates.io-index",
+    "checksum": "df0d3a0089ee08071ea1baaba83f2265c97f7646c53c3f92b205eb2cdaab72b1",
+    "manifestBlob": "d012a47b7bfb8ae86905de8ba72e09c890f3dde8",
+    "texts": [
+      "Apache-2.0.txt",
+      "iso-data-attribution.txt"
+    ],
+    "extras": [
+      "README.md"
+    ],
+    "ready": true
+  },
+  {
+    "id": "rust_iso639@0.0.3",
+    "name": "rust_iso639",
+    "version": "0.0.3",
+    "license": "Apache-2.0",
+    "origin": "registry+https://github.com/rust-lang/crates.io-index",
+    "checksum": "86006eb012189081418b24936165bccee931c293004d78a9814e5c6bfa69d61d",
+    "manifestBlob": "cf3f9589abd0d33788f3209f98693cf97dfff433",
+    "texts": [
+      "Apache-2.0.txt",
+      "iso-data-attribution.txt"
+    ],
+    "extras": [
+      "README.md"
+    ],
+    "ready": true
+  },
+  {
+    "id": "krilla@0.8.2",
+    "name": "krilla",
+    "version": "0.8.2",
+    "license": "MIT OR Apache-2.0",
+    "origin": "registry+https://github.com/rust-lang/crates.io-index",
+    "checksum": "27da593198b20eeba65caeb73c2bbeec3e53ab08fa549898312ce81c4fce5e33",
+    "manifestBlob": "263d910b70ee70e6f50a18df6e98b20a94af32f4",
+    "texts": [
+      "MPL-2.0.txt",
+      "copyleft-native-terms.txt"
+    ],
+    "extras": [],
+    "ready": true
+  },
+  {
+    "id": "krilla-svg@0.8.1",
+    "name": "krilla-svg",
+    "version": "0.8.1",
+    "license": "MIT OR Apache-2.0",
+    "origin": "registry+https://github.com/rust-lang/crates.io-index",
+    "checksum": "1237d7c37b16ca9fbc2e72dde13a10d321f9a44aceee35c062bc0a43bfc7ce16",
+    "manifestBlob": "46e865328d174b78fc778b845b026f8ca67f89cd",
+    "texts": [
+      "MPL-2.0.txt",
+      "copyleft-native-terms.txt"
+    ],
+    "extras": [],
+    "ready": true
+  },
+  {
+    "id": "ansi_colours@1.2.3",
+    "name": "ansi_colours",
+    "version": "1.2.3",
+    "license": "LGPL-3.0-or-later",
+    "origin": "registry+https://github.com/rust-lang/crates.io-index",
+    "checksum": "14eec43e0298190790f41679fe69ef7a829d2a2ddd78c8c00339e84710e435fe",
+    "texts": [
+      "GPL-3.0.txt",
+      "LGPL-3.0.txt",
+      "copyleft-native-terms.txt"
+    ],
+    "extras": [],
+    "ready": true
+  },
+  {
+    "id": "option-ext@0.2.0",
+    "name": "option-ext",
+    "version": "0.2.0",
+    "license": "MPL-2.0",
+    "origin": "registry+https://github.com/rust-lang/crates.io-index",
+    "checksum": "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d",
+    "texts": [
+      "MPL-2.0.txt",
+      "copyleft-native-terms.txt"
+    ],
+    "extras": [],
+    "ready": true
+  },
+  {
+    "id": "typst-ansi-hl@0.5.0-git",
+    "name": "typst-ansi-hl",
+    "version": "0.5.0",
+    "license": "EUPL-1.2",
+    "origin": "git+https://github.com/Myriad-Dreamin/typst-ansi-hl.git?rev=3867cb7229ec6b3e3c8f5b1222af96f98bba9bff#3867cb7229ec6b3e3c8f5b1222af96f98bba9bff",
+    "texts": [
+      "EUPL-1.2.txt",
+      "copyleft-native-terms.txt"
+    ],
+    "extras": [],
+    "ready": true
+  },
+  {
+    "id": "typst-ansi-hl@0.5.0-registry",
+    "name": "typst-ansi-hl",
+    "version": "0.5.0",
+    "license": "EUPL-1.2",
+    "origin": "registry+https://github.com/rust-lang/crates.io-index",
+    "checksum": "3564f58817a9d047bbeb87d4b31a932ffaf396d8bbbc50ae4c3e25cc2c78f6da",
+    "texts": [
+      "EUPL-1.2.txt",
+      "copyleft-native-terms.txt"
+    ],
+    "extras": [],
+    "ready": true
+  },
+  {
+    "id": "cmarker-typst@0.0.0",
+    "name": "cmarker-typst",
+    "version": "0.0.0",
+    "license": null,
+    "origin": "git+https://github.com/SabrinaJewson/cmarker.typ.git?rev=9a977a59aa02f142deaa85bf71afc51009e9287c#9a977a59aa02f142deaa85bf71afc51009e9287c",
+    "texts": [
+      "cmarker-attribution.txt",
+      "github-slugger-ISC.txt",
+      "ucd-generate-MIT.txt",
+      "ucd-generate-APACHE.txt",
+      "BSD-3-Clause.txt"
+    ],
+    "extras": [],
+    "ready": true
+  },
+  {
+    "id": "tinymist-preview@0.15.6-rc1",
+    "name": "tinymist-preview",
+    "version": "0.15.6-rc1",
+    "license": "MIT",
+    "origin": "https://github.com/OrangeX4/tinymist/tree/c507e9bc90c668bc53fb973bf011aee291630102/crates/typst-preview",
+    "texts": [
+      "tinymist-preview-MIT.txt",
+      "permissive-provenance.txt"
+    ],
+    "extras": [],
+    "ready": true
+  },
+  {
+    "id": "tinymist-assets@0.15.6-rc1",
+    "name": "tinymist-assets",
+    "version": "0.15.6-rc1",
+    "license": "Apache-2.0",
+    "origin": "registry+https://github.com/rust-lang/crates.io-index",
+    "checksum": "8505c5ffb28397ca948a0317648b544c954aaf2f8a61ef424413a3a70354c620",
+    "manifestBlob": "9f19449655bd646c6554dc23ea2ba8a6076e2546",
+    "texts": [
+      "Apache-2.0.txt",
+      "typst-ts-root-LICENSE.txt",
+      "idb-LICENSE.txt",
+      "rxjs-LICENSE.txt",
+      "tslib-CopyrightNotice.txt",
+      "tslib-LICENSE.txt",
+      "preview-source-attribution.txt"
+    ],
+    "extras": [],
+    "ready": true,
+    "requiresPreview": true
+  }
+]

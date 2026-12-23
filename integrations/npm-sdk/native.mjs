@@ -7,7 +7,7 @@ export async function packageNativeRuntime() {
   const root = fileURLToPath(new URL('../../', import.meta.url))
   const output = join(root, 'release/npm')
   const { version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
-  const metadata = { version, type: 'module', license: 'MIT', publishConfig: { tag: version.includes('-alpha.') ? 'alpha' : 'latest', access: 'public' },
+  const metadata = { version, type: 'module', license: 'SEE LICENSE IN licenses/README.md', publishConfig: { tag: version.includes('-alpha.') ? 'alpha' : 'latest', access: 'public' },
     homepage: 'https://tylina.github.io/', bugs: { url: 'https://github.com/tylina/tylina/issues' } }
 const native = join(output, `native-${process.platform}-${process.arch}`)
 await rm(native, { recursive: true, force: true }); await mkdir(join(native, 'runtime'), { recursive: true })

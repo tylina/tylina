@@ -1,0 +1,5 @@
+Downstream attribution for the exact SeaHash 4.1.0 source. This is not claimed to be the missing original upstream LICENSE.
+Debian 4.1.0-1 copyright record: https://metadata.ftp-master.debian.org/changelogs/main/r/rust-seahash/rust-seahash_4.1.0-1_copyright
+The Debian original archive is byte-identical to the registry archive, SHA-256 1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b.
+Upstream source copyright: 2019-2021 ticki; 2019-2021 Tom Almeida. License: MIT.
+The original source manifest is included separately. The standard MIT license wording is included separately.

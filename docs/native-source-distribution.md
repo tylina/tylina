@@ -15,7 +15,7 @@ python3 scripts/native-source-provision.py collect . ../native-source
 python3 ../native-source/native-source-provision.py verify ../native-source
 ```
 
-Verify the core and Tinymist commits, lock SHA-256 hashes, recorded Rust/Cargo
+Verify the core and Tinymist commits, lock SHA-256 hashes, recorded collector Rust/Cargo
 versions and build profile in `source-manifest.json` against the release.
 The collected directory includes committed application and pinned Tinymist
 sources, all Cargo registry/Git packages from the two complete independent
@@ -26,8 +26,10 @@ resolution. It does not certify all generated assets or system SDKs.
 ## Rebuild from the extracted source directory
 
 Install the target's normal Rust linker and platform development SDK; use the
-Rust/Cargo version recorded in the manifest (Rustup can install it before
-disconnecting from the network). On Windows use the MSVC target and matching Visual
+Rust/Cargo version used by the target binary producer when known. The manifest
+records the **collection/verification** toolchain; it does not assert a separate
+runner or cached binary used the same compiler. Rustup can install the toolchain
+before disconnecting from the network. On Windows use the MSVC target and matching Visual
 Studio C++ build tools. Run the verifier at the extraction location to generate
 the two absolute-path Cargo configuration files. Use the recorded release
 environment variables (PowerShell: `$env:NAME='value'`, POSIX: `export NAME=value`):
@@ -76,3 +78,18 @@ third-party asset/data notices, and make the materials available alongside
 the binary (or by an adequate source offer). Confirm the actual distribution
 terms of generated preview HTML/WASM and any separate assets; their presence as
 vendored crate files alone does not establish their preferred editable source.
+
+## Generated preview source materials
+
+The native Tinymist crate embeds generated browser HTML and matching renderer
+WASM. The bundle also includes immutable upstream source snapshots for the
+preview frontend, renderer and five runtime npm packages pinned by the
+frontend's Yarn lock, their original package archives, the renderer's complete
+independent locked Cargo vendor graph, and a conservative all-locked source
+notice inventory. The verification checks the generated HTML/localization
+hashes, the exact published renderer WASM embedded in the HTML, npm archive
+integrities, and offline renderer Cargo resolution. This is source provenance
+and material delivery, not proof of identical output from a fresh wasm-pack or
+frontend build. The renderer package's upstream build scripts and frontend
+Yarn lock identify rebuild inputs; the associated source licenses retain their
+own terms.

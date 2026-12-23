@@ -20,7 +20,7 @@ for (const name of packages) {
   let count = 0
   const roots = new Set([...manifest.files, 'package.json', 'README.md', 'LICENSE'])
   if (!name.startsWith('font-assets-')) {
-    assert.equal(manifest.license, 'MIT')
+    assert.equal(manifest.license, name.startsWith('native-') ? 'SEE LICENSE IN licenses/README.md' : 'MIT')
     assert.match(await readFile(join(directory, 'LICENSE'), 'utf8'), /MIT License/)
   }
   async function inspect(path) {
