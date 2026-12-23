@@ -3,7 +3,10 @@ import { ToolRegistry, type ToolInvocationContext, type ToolResult } from '@tyli
 import { toTylinaMcpPublicationReceipt } from '@tylina/agent-tools/file-command-gateway'
 import { MAX_WORKSPACE_TEXT_CODE_UNITS } from '@tylina/agent-tools/files'
 import type { WorkspaceFileCommandHandler } from '@tylina/editor-host/workspace-file-commands'
-import type { BrowserAgentCompileAdmission } from './compile-gate'
+export interface AgentCompileAdmission {
+  compileCheck: 'passed' | 'unavailable-no-main'
+  expectedSourceRevision?: number
+}
 
 const filePath = z.string().min(1).max(8192)
 const text = z.string().max(MAX_WORKSPACE_TEXT_CODE_UNITS)
@@ -17,11 +20,11 @@ const receipt = (value: object, message: string): ToolResult => ({ structuredCon
 const annotations = (title: string, readOnlyHint: boolean) => ({ title, readOnlyHint,
   destructiveHint: !readOnlyHint, idempotentHint: readOnlyHint, openWorldHint: false })
 
-export interface BrowserFileMutationValidation {
+export interface FileMutationValidation {
   validateMutation?(request: {
     filePath: string
     content: string | null
-  }, signal?: AbortSignal): Promise<BrowserAgentCompileAdmission>
+  }, signal?: AbortSignal): Promise<AgentCompileAdmission>
 }
 
 type CompileCheck = 'passed' | 'skipped-explicitly' | 'unavailable-no-main'
@@ -30,11 +33,11 @@ interface MutationPreflight {
   expectedSourceRevision?: number
 }
 
-/** Browser harness file tools: familiar text operations over the editor's canonical owner. */
-export function registerBrowserFileTools(
+/** Built-in harness file tools: familiar text operations over the editor's canonical owner. */
+export function registerCanonicalFileTools(
   registry: ToolRegistry,
   command: WorkspaceFileCommandHandler,
-  validation: BrowserFileMutationValidation = {}
+  validation: FileMutationValidation = {}
 ) {
   const versions = new Map<string, { revision: string; text: boolean }>()
   const run = (

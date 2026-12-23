@@ -12,10 +12,7 @@ interface CompileGateOptions {
   intelligence: TylinaMcpIntelligence
 }
 
-export interface BrowserAgentCompileAdmission {
-  compileCheck: 'passed' | 'unavailable-no-main'
-  expectedSourceRevision?: number
-}
+import type { AgentCompileAdmission } from '@tylina/agent-harness/file-tools'
 
 /** Validate candidate bytes before the canonical workspace transaction. */
 export function createBrowserAgentCompileGate({
@@ -26,7 +23,7 @@ export function createBrowserAgentCompileGate({
   return async (request: {
     filePath: string
     content: string | null
-  }, signal?: AbortSignal): Promise<BrowserAgentCompileAdmission> => {
+  }, signal?: AbortSignal): Promise<AgentCompileAdmission> => {
     signal?.throwIfAborted()
     const current = workspace.snapshot()
     const identity = workspace.sourceIdentity()

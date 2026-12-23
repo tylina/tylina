@@ -2,13 +2,13 @@ import { expect, test, vi } from 'vitest'
 import { ToolRegistry } from '../../agent-tools/src/registry'
 import { createWorkspaceFileCommandHandler, type WorkspaceFileTools } from '../../agent-tools/src/files'
 import { sha256 } from '../../agent-tools/src/crypto'
-import { registerBrowserFileTools } from '../src/agent/file-tools'
-import type { BrowserAgentCompileAdmission } from '../src/agent/compile-gate'
+import { registerCanonicalFileTools } from '@tylina/agent-harness/file-tools'
+import type { AgentCompileAdmission } from '@tylina/agent-harness/file-tools'
 
 function setup(initial = 'Human 👋 text', validateMutation?: (request: {
   filePath: string
   content: string | null
-}, signal?: AbortSignal) => Promise<BrowserAgentCompileAdmission>) {
+}, signal?: AbortSignal) => Promise<AgentCompileAdmission>) {
   const files = new Map<string, string | Uint8Array<ArrayBuffer>>([['main.typ', initial]])
   const writeText = vi.fn(async (path: string, value: string, expected: string | null) => {
     const current = files.get(path)
@@ -38,7 +38,7 @@ function setup(initial = 'Human 👋 text', validateMutation?: (request: {
     }
   }
   const command = vi.fn(createWorkspaceFileCommandHandler(owner)), registry = new ToolRegistry()
-  registerBrowserFileTools(registry, command, { validateMutation })
+  registerCanonicalFileTools(registry, command, { validateMutation })
   return { registry, files, owner, writeText, command }
 }
 

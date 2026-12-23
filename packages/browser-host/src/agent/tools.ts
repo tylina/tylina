@@ -6,7 +6,7 @@ import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
 import { createTylinaCommandRegistry } from '@tylina/agent-tools/commands'
 import { createAgentWorkspace } from './workspace'
 import { createAgentExport } from './export'
-import { registerBrowserFileTools } from './file-tools'
+import { registerCanonicalFileTools } from '@tylina/agent-harness/file-tools'
 import { createAgentTemplateTools } from './templates'
 import type { BrowserAgentOptions } from './index'
 import { ingestSourceDocumentOffMainThread } from '@tylina/document-formats/ingestion-worker'
@@ -148,7 +148,7 @@ mutated: (kind: 'document' | 'artifact') => void = () => undefined) {
       }))
     }
   )
-  registerBrowserFileTools(registry, publishFileCommand, {
+  registerCanonicalFileTools(registry, publishFileCommand, {
     validateMutation: createBrowserAgentCompileGate({
       rootPath,
       workspace: files,
