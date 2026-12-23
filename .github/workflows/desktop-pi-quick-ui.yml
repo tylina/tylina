@@ -1,0 +1,75 @@
+name: Desktop Pi quick UI rehearsal (internal overlay only)
+on:
+  push:
+    branches: [maintenance/desktop-pi-quick-ui]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  rehearsal:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: cea8ed2d2263fc6fac0b8af47a65cfc733e8d8af
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Verify unchanged native runtime source
+        shell: pwsh
+        run: |
+          git diff --quiet 472eaa82a391e0e99c5e41658a46f821a5ac140c HEAD -- Cargo.lock Cargo.toml crates vendor integrations/tinymist-tylina resources/native scripts/prepare-native-runtime.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Native compiler/runtime source differs from tagged 0.15.4' }
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency install failed' }
+          pnpm --filter @tylina/desktop exec electron-vite build
+          if ($LASTEXITCODE -ne 0) { throw 'Feature desktop bundle failed' }
+      - uses: actions/download-artifact@v4
+        with:
+          name: Tylina-Windows-x64
+          run-id: 51279160548
+          github-token: ${{ github.token }}
+          path: release/verified-base
+      - name: Overlay exact feature app bundle on validated native runtime (not a feature installer)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64') { throw 'Disposable x64 runner only' }
+          $installer=Get-Item -LiteralPath 'release/verified-base/Tylina-0.15.4-win-x64.exe'
+          if ((Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLower() -ne '6b57c87ebde823e581217caf178441443306173362e0137f566af5394ee1e0ef') { throw 'Exact base installer digest mismatch' }
+          $reg='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+          if (Test-Path -LiteralPath $reg) {
+            if (@(Get-ChildItem -LiteralPath $reg | Get-ItemProperty | Where-Object {$_.DisplayName -match '^Tylina(?:$| )'}).Count -ne 0) { throw 'Unexpected existing install' }
+          }
+          $setup=Start-Process -FilePath $installer.FullName -ArgumentList '/S','/currentuser' -WindowStyle Hidden -PassThru
+          if (-not $setup.WaitForExit(180000) -or $setup.ExitCode -ne 0) { throw 'Base fixture installation failed' }
+          $entry=@(Get-ChildItem -LiteralPath $reg | Get-ItemProperty | Where-Object {$_.DisplayName -match '^Tylina(?:$| )'})
+          if ($entry.Count -ne 1) { throw 'Install registration mismatch' }
+          $location=(Get-ItemProperty -LiteralPath (Join-Path 'HKCU:\Software' $entry[0].PSChildName) -Name InstallLocation).InstallLocation
+          $install=(Resolve-Path -LiteralPath $location.Trim('"')).Path
+          $local=(Resolve-Path -LiteralPath $env:LOCALAPPDATA).Path.TrimEnd('\')+'\'
+          if (-not $install.StartsWith($local,[StringComparison]::OrdinalIgnoreCase)) { throw 'Expected disposable per-user installation' }
+          $resources=(Resolve-Path -LiteralPath (Join-Path $install 'resources')).Path
+          $asar=Join-Path $resources 'app.asar'
+          $expanded=Join-Path $resources 'app'
+          if (Test-Path -LiteralPath $expanded) { throw 'Unexpected preexisting app folder' }
+          pnpm exec asar extract $asar $expanded
+          if ($LASTEXITCODE -ne 0) { throw 'Extracting fixture app failed' }
+          $oldOut=(Resolve-Path -LiteralPath (Join-Path $expanded 'out')).Path
+          if (-not $oldOut.StartsWith($resources.TrimEnd('\')+'\app\',[StringComparison]::OrdinalIgnoreCase)) { throw 'Unsafe overlay path' }
+          Move-Item -LiteralPath $oldOut -Destination (Join-Path $expanded 'old-out')
+          Copy-Item -LiteralPath (Resolve-Path -LiteralPath 'apps/desktop/out').Path -Destination (Join-Path $expanded 'out') -Recurse
+          if (-not (Test-Path -LiteralPath (Join-Path $expanded 'out/main/index.js'))) { throw 'Feature bundle missing' }
+          Move-Item -LiteralPath $asar -Destination (Join-Path $resources 'app.asar.original')
+          $env:TYLINA_PACKAGED_EXECUTABLE=Join-Path $install 'Tylina.exe'
+          $env:TYLINA_PACKAGED_RESOURCES=$resources
+          node benchmarks/electron/packaged-pi-smoke.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Feature UI rehearsal failed; not an installer acceptance result' }
