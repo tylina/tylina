@@ -25,6 +25,10 @@ jobs:
           test "$RUNNER_ENVIRONMENT" = github-hosted
           git submodule update --init --depth 1 vendor/tinymist
           python3 scripts/native-source-provision.py collect . "$RUNNER_TEMP/source-original"
+          test -s "$RUNNER_TEMP/source-original/preview-notices/dependencies.json"
+          test -s "$RUNNER_TEMP/source-original/preview-sources/typst-ts.tar.gz"
+          test -d "$RUNNER_TEMP/source-original/preview-sources/renderer-cargo-vendor"
+          python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["preview"]; assert len(p["snapshots"])==5 and len(p["npm"])==5 and p["notices"]["packages"]>0 and p["snapshots"]["typst-ts"]["vendor"]["packages"]>0' "$RUNNER_TEMP/source-original/source-manifest.json"
       - name: Verify relocated source materials offline
         run: |
           set -euo pipefail
