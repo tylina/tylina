@@ -44,6 +44,17 @@ test('package audit budgets the intentional offline OCR and native payloads sepa
   assert.equal(resolvePackageSizeLimit('resources', 'linux'), 280 * 1024 * 1024)
 })
 
+test('the source and notice allowance is narrowly scoped to default Windows x64 resources', () => {
+  const mib = 1024 * 1024
+  assert.equal(resolvePackageSizeLimit('resources', 'win32', PACKAGE_SIZE_LIMITS, 'x64'), 282 * mib)
+  assert.equal(resolvePackageSizeLimit('resources', 'win32', PACKAGE_SIZE_LIMITS, 'arm64'), 280 * mib)
+  assert.equal(resolvePackageSizeLimit('resources', 'linux', PACKAGE_SIZE_LIMITS, 'x64'), 280 * mib)
+  assert.equal(resolvePackageSizeLimit('resources', 'darwin', PACKAGE_SIZE_LIMITS, 'x64'), 280 * mib)
+  assert.equal(resolvePackageSizeLimit('runtime', 'win32', PACKAGE_SIZE_LIMITS, 'x64'), 128 * mib)
+  assert.equal(resolvePackageSizeLimit('installer', 'win32', PACKAGE_SIZE_LIMITS, 'x64'), 240 * mib)
+  assert.equal(resolvePackageSizeLimit('resources', 'win32', { resources: 270 * mib }, 'x64'), 270 * mib)
+})
+
 test('package audit rejects a Codex runtime anywhere in resources', () => {
   assert.deepEqual(findUnexpectedResourceEntries([
     'agents/codex-acp/dist/index.js',

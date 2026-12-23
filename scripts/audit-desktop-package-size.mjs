@@ -116,7 +116,7 @@ export async function auditDesktopPackage({
   }
   const violations = []
   for (const [name, size] of Object.entries(sizes)) {
-    const limit = resolvePackageSizeLimit(name, platform, limits)
+    const limit = resolvePackageSizeLimit(name, platform, limits, arch)
     if (size > limit) {
       violations.push(
         `${name} is ${formatMebibytes(size)}; limit is ${formatMebibytes(limit)}`
@@ -192,9 +192,16 @@ export function createArtifactPrefix({ version, platform, arch }) {
 
 export function resolvePackageSizeLimit(
   name,
-  _platform,
-  limits = PACKAGE_SIZE_LIMITS
+  platform,
+  limits = PACKAGE_SIZE_LIMITS,
+  arch = process.arch
 ) {
+  // 0.15.3's verified Windows x64 resources are 280.7 MiB after adding
+  // the exact native-source manifest and third-party/preview notices.
+  // Keep all component, installer, other-platform and custom budgets intact.
+  if (limits === PACKAGE_SIZE_LIMITS && name === 'resources' && platform === 'win32' && arch === 'x64') {
+    return 282 * MEBIBYTE
+  }
   return limits[name]
 }
 
