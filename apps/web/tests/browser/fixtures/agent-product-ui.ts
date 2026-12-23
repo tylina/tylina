@@ -29,7 +29,12 @@ export async function configureAgent(
   await settings.getByLabel('Connection name', { exact: true }).fill(name)
   await settings.getByLabel('API base URL', { exact: true }).fill(baseUrl)
   await settings.getByLabel('API key', { exact: true }).fill(apiKey)
-  if (apiProtocol) await settings.getByLabel('API protocol', { exact: true }).selectOption(apiProtocol)
+  if (apiProtocol) {
+    const protocol = settings.getByRole('combobox', { name: 'API protocol', exact: true })
+    await expect(protocol).toBeVisible({ timeout: 15_000 })
+    await protocol.selectOption(apiProtocol)
+    await expect(protocol).toHaveValue(apiProtocol)
+  }
   await settings.getByRole('button', { name: 'Load models', exact: true }).click()
   const modelInput = settings.getByRole('combobox', { name: 'Model', exact: true })
   await modelInput.selectOption(model)

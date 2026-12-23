@@ -106,7 +106,7 @@ function ModelConnectionForm({ api, entry, onClose }: { api: AgentModelConnectio
     <fieldset disabled={pending}>
       <label>{t('settings.modelsName')}<input ref={nameRef} value={value.name} maxLength={80} required onChange={(event) => update('name', event.target.value)} /></label>
       <label>{t('settings.modelsBaseUrl')}<input type="url" value={value.baseUrl} required spellCheck={false} onChange={(event) => update('baseUrl', event.target.value)} /></label>
-      <label>{t('settings.modelsApiProtocol')}<select value={value.apiProtocol ?? 'chat-completions'}
+      <label>{t('settings.modelsApiProtocol')}<select aria-label={t('settings.modelsApiProtocol')} value={value.apiProtocol ?? 'chat-completions'}
         onChange={(event) => update('apiProtocol', event.target.value as AgentModelConnectionInput['apiProtocol'])}>
         <option value="chat-completions">Chat Completions</option>
         <option value="responses">Responses</option>
