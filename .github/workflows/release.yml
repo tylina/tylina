@@ -418,23 +418,24 @@ jobs:
           tar --use-compress-program='zstd -T2 -3' -cf "$archive" -C "$RUNNER_TEMP" native-source
           test "$(stat -c %s "$archive")" -lt 2000000000
           cp "$RUNNER_TEMP/native-source/source-manifest.json" release/native-source-metadata/
+          cp -r "$RUNNER_TEMP/native-source/preview-notices" release/native-source-metadata/
           python3 - "$archive" <<'PY'
           import hashlib,json,os,pathlib,sys
           path=pathlib.Path(sys.argv[1])
           with path.open('rb') as stream:
               digest=hashlib.file_digest(stream,'sha256').hexdigest()
           result={'schema':1,'archive':path.name,'sha256':digest,'size':path.stat().st_size,
-                  'publish':os.environ['RELEASE_PUBLISH']=='true','tag':os.environ['RELEASE_TAG']}
+                  'publish':os.environ['RELEASE_PUBLISH']=='true','tag':os.environ['RELEASE_TAG'],
+                  'runUrl':os.environ['GITHUB_SERVER_URL']+'/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/'+os.environ['GITHUB_RUN_ID']}
           pathlib.Path('release/native-source-metadata/source-delivery.json').write_text(json.dumps(result,indent=2)+'\n')
           PY
       - uses: actions/upload-artifact@v4
         with:
           name: tylina-native-source-metadata
-          path: release/native-source-metadata/*.json
+          path: release/native-source-metadata/
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v4
-        if: needs.validate.outputs.publish == 'true'
         with:
           name: Tylina-native-source
           path: release/*-native-source.tar.zst
@@ -468,11 +469,10 @@ jobs:
           python3 - <<'PY'
           import hashlib,json,pathlib
           source=json.loads(pathlib.Path('source-metadata/source-delivery.json').read_text())
-          if source['publish']:
-              archive=pathlib.Path('release')/source['archive']
-              with archive.open('rb') as stream:
-                  assert hashlib.file_digest(stream,'sha256').hexdigest()==source['sha256']
-              assert archive.stat().st_size==source['size']
+          archive=pathlib.Path('release')/source['archive']
+          with archive.open('rb') as stream:
+              assert hashlib.file_digest(stream,'sha256').hexdigest()==source['sha256']
+          assert archive.stat().st_size==source['size']
           PY
           find release -maxdepth 1 -type f ! -name SHA256SUMS.txt -print0 \
             | sort -z \

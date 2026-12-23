@@ -100,7 +100,7 @@ test('the matching release includes verified native source materials and their c
   assert.match(sourceJob, /ref: \$\{\{ needs.validate.outputs.sha \}\}/u)
   assert.match(sourceJob, /native-source-provision\.py collect/u)
   assert.match(sourceJob, /native-source-provision\.py" verify/u)
-  assert.match(sourceJob, /if: needs.validate.outputs.publish == 'true'/u)
+  assert.match(sourceJob, /RELEASE_PUBLISH: \$\{\{ needs.validate.outputs.publish \}\}/u)
   assert.match(sourceJob, /name: Tylina-native-source/u)
   assert.match(workflow, /name: Build \$\{\{ matrix.name \}\}\n\s+needs:\n\s+- validate\n\s+- release-contracts\n\s+- native-source/u)
   assert.match(workflow, /TYLINA_NATIVE_SOURCE_MANIFEST: release\/native-source-metadata\/source-manifest\.json/u)

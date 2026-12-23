@@ -2,9 +2,10 @@
 // executables. It is not a claim of an exact linked-object list or legal advice.
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, readFile, readdir, writeFile, lstat, realpath } from 'node:fs/promises'
+import { mkdir, readFile, readdir, writeFile, lstat, realpath, cp } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { applyNativeNoticeEvidence } from './native-notice-evidence.mjs'
+import { addNativeDistributionMaterials } from './native-distribution-materials.mjs'
 
 const hash = bytes => createHash('sha256').update(bytes).digest('hex')
 const within = (root, path) => {
@@ -148,7 +149,11 @@ export async function buildNativeNoticeInventory(repoRoot, destination) {
   const packages = new Map()
   await mkdir(join(destination, 'notices'), { recursive: true })
   for (const root of roots) {
-    const lock = await readFile(join(repoRoot, root.lockfile))
+    const lockRoot = root.executable === 'tinymist' ? tinymistRoot : repoRoot
+    const lock = execFileSync('git', ['-C', lockRoot, 'show', 'HEAD:Cargo.lock'])
+    const working = await readFile(join(repoRoot, root.lockfile))
+    const normalized = bytes => bytes.toString('utf8').replace(/\r\n/g, '\n')
+    if (normalized(working) !== normalized(lock)) throw Error(`Working Cargo.lock differs from pinned committed lock: ${root.lockfile}`)
     root.lockSha256 = hash(lock)
     const entries = readLockedPackages(lock.toString('utf8'))
     const metadata = JSON.parse(execFileSync('cargo', ['metadata', '--locked', '--format-version', '1',
@@ -184,6 +189,7 @@ export async function buildNativeNoticeInventory(repoRoot, destination) {
           executables: [], notices
         }
         await applyNativeNoticeEvidence(pkg, source, item, destination)
+        await addNativeDistributionMaterials(pkg, source, item, destination)
         item.reviewReasons = nativeReviewReasons(item)
         packages.set(key, item)
       } else if ((entry.checksum ?? null) !== (item.crateChecksum ?? null)) {
@@ -214,15 +220,20 @@ export async function buildNativeNoticeInventory(repoRoot, destination) {
         record.workspaces.tylina.lock_sha256 !== roots[0].lockSha256 ||
         record.workspaces.tinymist.lock_sha256 !== roots[1].lockSha256)
       throw Error('Native release sources do not correspond to the built binaries')
+    const previewNotices = join(dirname(resolve(sourceManifest)), 'preview-notices')
+    const previewIndex = await readFile(join(previewNotices, 'dependencies.json'))
+    if (!record.preview || record.preview.notices.sha256 !== hash(previewIndex))
+      throw Error('Verified preview source notice inventory is missing')
+    await cp(previewNotices, join(destination, 'preview-notices'), { recursive: true })
     await writeFile(join(destination, 'source-manifest.json'), manifest)
     await writeFile(join(destination, 'source-delivery.json'), delivery)
-    inventory.sourceProvision = { manifestSha256: hash(manifest), deliverySha256: hash(delivery) }
+    inventory.sourceProvision = { manifestSha256: hash(manifest), deliverySha256: hash(delivery), publish: offer.publish, runUrl: offer.runUrl }
   }
   await writeFile(join(destination, 'dependencies.json'), JSON.stringify(inventory, null, 2) + '\n')
   const { version } = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8'))
-  const sourceArchive = /^\d+\.\d+\.\d+$/.test(version)
+  const sourceArchive = inventory.sourceProvision?.publish === true
     ? `For a published stable release, obtain the matching native source bundle and rebuild instructions at:\nhttps://github.com/tylina/tylina/releases/download/v${version}/Tylina-v${version}-native-source.tar.zst\n`
-    : 'This is an unreleased build. Its source materials can be collected using the exact source revisions and the native-source-provision.py script in the repository.\n'
+    : inventory.sourceProvision ? `This is a rehearsal, not a published stable release. Matching verified source archive and manifest are provided in the workflow run: ${inventory.sourceProvision.runUrl}\n` : 'This is an unreleased build. Its source materials can be collected using the exact source revisions and the native-source-provision.py script in the repository.\n'
   await writeFile(join(destination, 'README.md'), `# Third-party Rust source notice inventory
 
 This conservative target-filtered Cargo inventory includes reachable normal
@@ -243,9 +254,15 @@ Core source: https://github.com/tylina/tylina/tree/${sourceRevisions.core}
 Tinymist source: https://github.com/OrangeX4/tinymist/tree/${sourceRevisions.tinymist}
 Build and source-level relinking: https://github.com/tylina/tylina/blob/${sourceRevisions.core}/docs/native-source-distribution.md
 
-A reviewReasons entry is an unresolved distribution review item, not a
-legal conclusion or a statement that a package is incompatible. Example
-artifacts may contain unresolved items; they are not release-approved.
+A reviewReasons entry records the original conservative audit flag. Exact
+pinned distributionEvidence, when accompanied by verified matching source
+provision, records the additional supplied declarations/attribution/license
+materials; the package verifier distinguishes covered flags from genuinely
+remaining material gaps. No dependency license is changed or legal clearance
+asserted. The Tinymist executable uses ansi_colours under LGPL-3.0-or-later:
+recipients may modify that library and reverse engineer the combined work
+for debugging modifications; see the distributed GPL/LGPL terms and rebuild
+recipe. The MPL-covered source and EUPL component retain their own terms.
 `)
   console.log(`Native Cargo inventory: ${records.length} source packages, ${records.filter(pkg => pkg.reviewReasons.length).length} require notice/source review`)
   return inventory

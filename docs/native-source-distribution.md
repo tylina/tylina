@@ -78,3 +78,18 @@ third-party asset/data notices, and make the materials available alongside
 the binary (or by an adequate source offer). Confirm the actual distribution
 terms of generated preview HTML/WASM and any separate assets; their presence as
 vendored crate files alone does not establish their preferred editable source.
+
+## Generated preview source materials
+
+The native Tinymist crate embeds generated browser HTML and matching renderer
+WASM. The bundle also includes immutable upstream source snapshots for the
+preview frontend, renderer and five runtime npm packages pinned by the
+frontend's Yarn lock, their original package archives, the renderer's complete
+independent locked Cargo vendor graph, and a conservative all-locked source
+notice inventory. The verification checks the generated HTML/localization
+hashes, the exact published renderer WASM embedded in the HTML, npm archive
+integrities, and offline renderer Cargo resolution. This is source provenance
+and material delivery, not proof of identical output from a fresh wasm-pack or
+frontend build. The renderer package's upstream build scripts and frontend
+Yarn lock identify rebuild inputs; the associated source licenses retain their
+own terms.

@@ -1,0 +1,5 @@
+cmarker.typ pinned at 9a977a59aa02f142deaa85bf71afc51009e9287c retains the original copyright and permission notice in the source root LICENSE (preserved separately).
+The exact lib/build.rs cites the following sources; the source-level notices and source are retained.
+- GitHub slugger: https://github.com/Flet/github-slugger/tree/3461c4350868329c8530904d170358bca1d31448 (ISC, exact notice included).
+- ucd-generate: https://github.com/BurntSushi/ucd-generate/tree/e8fa937f0cac643669dcaf5edac2785b15cab917 (MIT OR Apache-2.0, exact notices included).
+- Named character reference data: https://html.spec.whatwg.org/entities.json (from the WHATWG HTML Standard). Copyright © WHATWG (Apple, Google, Mozilla, Microsoft), https://html.spec.whatwg.org/multipage/acknowledgements.html . Standard/license policy: https://whatwg.org/ipr-policy . HTML Standard text: CC BY 4.0 https://creativecommons.org/licenses/by/4.0/ ; portions incorporated in source code: BSD 3-Clause, standard terms included with this attribution. cmarker adapts this data into a hash map at build time; original entities.json and build.rs available in corresponding source.

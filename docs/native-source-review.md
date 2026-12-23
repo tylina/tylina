@@ -27,8 +27,11 @@ it can include entries not selected for a particular target.
 The separate [native source distribution procedure](native-source-distribution.md)
 collects both complete locked Cargo vendor graphs and the exact application
 sources; release CI verifies the materials offline and includes the source
-archive with the matching stable release. It does not silently clear the
-remaining package notice or generated asset review entries.
+archive with the matching stable release. It separately records exact pinned license/attribution supplements and verifies
+same-run source delivery before treating reviewed material gaps as supplied.
+The original review flags remain visible in the inventory; unrecognized or
+missing evidence still blocks publication. This is material verification, not
+an assertion of legal clearance.
 
 ## Next steps toward corresponding-source distribution
 
