@@ -316,11 +316,13 @@ def collect(repo, output):
             "lock_sha256": digest(lock),
             **validate_vendor(vendor, lock),
         }
+    preview = collect_preview(output)
     shutil.copyfile(repo / "scripts/native-source-provision.py", output / "native-source-provision.py")
     shutil.copyfile(repo / "docs/native-source-distribution.md", output / "README.md")
     manifest = {
         "schema": 1, "scope": "native Cargo application sources and both independent complete locked vendor graphs",
         "workspaces": records,
+        "preview": preview,
         "collection_rustc": run(repo, "rustc", "-vV").decode().strip(),
         "collection_cargo": run(repo, "cargo", "-V").decode().strip(),
         "profile": PROFILES,
@@ -352,6 +354,7 @@ def verify(bundle, targets):
         if digest(lock) != record["lock_sha256"]:
             raise ValueError(f"Cargo changed lock: {name}")
         print(f"{name}: {actual['packages']} vendored packages, {actual['files_checked']} file hashes; offline resolution passed")
+    verify_preview(bundle, manifest['preview'])
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
