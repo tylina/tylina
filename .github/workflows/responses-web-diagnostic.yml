@@ -25,7 +25,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - name: Frozen dependency setup
-        run: pnpm install --frozen-lockfile --filter @tylina/web... --ignore-scripts
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm --dir integrations/dsh-tylina --filter @tylina/dsh-plugin... install --frozen-lockfile --ignore-scripts
       - name: Unit regressions for the browser Agent and Settings selector
         run: |
           pnpm --filter @tylina/browser-host exec vitest run tests/agent-responses-http.test.ts tests/agent-http.test.ts tests/agent-turn.test.ts tests/pi-provider.test.ts tests/browser-agent-connections.test.ts tests/browser-agent-session-config.test.ts tests/sdk-messages.test.ts tests/agent-storage-repair.test.ts
