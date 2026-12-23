@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: f1827bf6c58b6e276e6e1b469ca8e2ed2bef4831
+          ref: 8673d5ed2de1369f00c22503c6025d07e5885523
           fetch-depth: 0
           submodules: recursive
           persist-credentials: false
