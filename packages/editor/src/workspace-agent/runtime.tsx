@@ -259,7 +259,7 @@ export function WorkspaceAgentSurface({
       isStarting ||
       isRestoring ||
       !sessionController.hasCheckedSavedSessions ||
-      (defaultAgentId && !api.modelConnections) ||
+      (defaultAgentId && api.configuration?.agentProcesses !== false) ||
       agentCatalog.status === 'loading'
     ) return
     const workspaceKey = createWorkspacePathKey(workspaceRootPath)
@@ -670,7 +670,7 @@ export function WorkspaceAgentSurface({
         defaultAgentId={defaultAgentId} isAgentPickerOpen={isAgentPickerOpen}
         onAgentPickerOpenChange={setIsAgentPickerOpen} onManageConnections={onManageAgentConnections}
         onCloseSession={handleCloseSession} workingSessionCount={workingSessionCount}
-        status={status} modelConnections={Boolean(api.modelConnections)} headerActions={<>
+        status={status} modelConnections={Boolean(api.modelConnections && api.configuration?.agentProcesses === false)} headerActions={<>
           <WorkspaceAgentSessionLogAction api={api} sessionId={activeSessionId}
             onError={setLocalError} />
           {headerActions}

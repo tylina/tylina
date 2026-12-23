@@ -32,6 +32,7 @@ import type {
 
 export interface AppAgentSettings {
   modelConnections?: import('@tylina/editor-host/agent-models').AgentModelConnectionsApi
+  agentProcesses?: boolean
   state: WorkspaceAgentCatalogState
   configured: ConfiguredAgentSettingsState
   preferredAgentId: string | null
@@ -61,9 +62,11 @@ type AgentConnectionTestState =
   | { status: 'error'; message: string }
 
 export function AgentSettingsItem({ settings }: { settings?: AppAgentSettings }): JSX.Element {
-  return settings?.modelConnections
-    ? <ModelConnectionSettings api={settings.modelConnections} defaultId={settings.defaultAgentId} onSelect={settings.onSelect} />
-    : <ProcessAgentSettingsItem settings={settings} />
+  if (!settings?.modelConnections) return <ProcessAgentSettingsItem settings={settings} />
+  const modelSettings = <ModelConnectionSettings api={settings.modelConnections} defaultId={settings.defaultAgentId}
+    onSelect={settings.onSelect} native={settings.agentProcesses === true} />
+  if (!settings.agentProcesses) return modelSettings
+  return <>{modelSettings}<ProcessAgentSettingsItem settings={settings} /></>
 }
 
 function ProcessAgentSettingsItem({
@@ -81,7 +84,7 @@ function ProcessAgentSettingsItem({
   const configured = settings?.configured
   const rows = useMemo(
     () => createAgentSettingsRows(
-      state.catalog?.agents ?? [],
+      state.catalog?.agents.filter(entry => entry.kind !== 'model') ?? [],
       configured?.agents ?? []
     ),
     [configured?.agents, state.catalog?.agents]

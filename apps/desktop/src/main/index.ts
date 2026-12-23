@@ -1,9 +1,11 @@
+import { createDesktopModelConnections } from './workspace-agent/model-connections'
+import { registerDesktopModelConnectionsIpc } from './workspace-agent/model-connections-ipc'
 import { registerWorkspaceLinksIpc } from './workspace-links'
 import { WORKSPACE_LINK_CHANNELS } from '@tylina/editor-host/workspace-links'
 import { createDesktopEngineOperations } from './engine-operations'
 import { registerEditorTypographySettings } from './editor-typography'
 import { registerEditorSettingsIpc } from './editor-settings-ipc'
-import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, net, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeTheme, net, safeStorage, shell } from 'electron'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
@@ -362,6 +364,15 @@ const workspaceAgentMcpService = createWorkspaceAgentMcpService({
   clientVersion: desktopPackage.version,
   testCwd: workspacePersistencePaths.versionDir
 })
+const modelConnections = createDesktopModelConnections({
+  filePath: join(workspacePersistencePaths.versionDir, 'model-connections.json'),
+  encryption: {
+    available: () => safeStorage.isEncryptionAvailable() &&
+      (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text'),
+    encrypt: value => safeStorage.encryptString(value),
+    decrypt: bytes => safeStorage.decryptString(bytes)
+  }
+})
 const workspaceAgentService = createWorkspaceAgentService({
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   defaultAgentId: null,
@@ -493,6 +504,7 @@ registerWorkspacePersistenceIpc(ipcMain, workspaceGitAccess.service)
 registerWorkspaceLinksIpc(ipcMain, workspaceGitAccess.service, getEditorWindow, () => resolveAppLocale(localePreference, app.getLocale()))
 registerWorkspaceHistoryIpc(ipcMain, workspaceHistoryService)
 registerWorkspaceTerminalIpc(ipcMain, workspaceTerminalService)
+registerDesktopModelConnectionsIpc({ ipcMain, connections: modelConnections.api, getWindow: getEditorWindow })
 registerWorkspaceAgentIpc(
   ipcMain,
   workspaceAgentService,
@@ -697,6 +709,7 @@ app.on('window-all-closed', () => {
 })
 
 app.on('will-quit', () => {
+  modelConnections.dispose()
   applicationUpdateRuntime.dispose()
   coreSkillCollectionUpdateRuntime.dispose()
   coreSkillCollectionManager.dispose()

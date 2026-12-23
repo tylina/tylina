@@ -169,6 +169,7 @@ function ConnectedAppSettingsModal({
         ? {
             state: agentCatalog,
             modelConnections: agentApi.modelConnections,
+            agentProcesses: agentApi.configuration?.agentProcesses !== false,
             configured: configuredAgents,
             preferredAgentId,
             defaultAgentId,

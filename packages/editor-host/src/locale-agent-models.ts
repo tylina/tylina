@@ -1,4 +1,9 @@
 export const AGENT_MODELS_EN = {
+  'settings.modelsDesktopDescription': 'Use a built-in Agent with your own model API key, without installing a CLI.',
+  'settings.modelsStorageSession': 'This app session',
+  'settings.modelsStorageDevice': 'Secure storage on this device',
+  'settings.modelsDesktopPrivacy': 'Session keys stay in memory. Saved keys use the operating system credential protection when available, separately from documents and Git. Requests go directly to the configured API.',
+  'settings.modelsDesktopArchivedDescription': 'Conversations remain on this device. Restore the connection with an API key to continue.',
   'settings.modelsTitle': 'Model connections',
   'settings.modelsDescription': 'Bring your API key to work with an Agent in this browser.',
   'settings.modelsAdd': 'Add connection',
@@ -43,6 +48,11 @@ export const AGENT_MODELS_EN = {
   'settings.modelsTools': 'Built-in document tools and Skills are available to browser Agent sessions. Local MCP processes require the desktop app or an embedding host.'
 } as const
 export const AGENT_MODELS_ZH: Record<keyof typeof AGENT_MODELS_EN, string> = {
+  'settings.modelsDesktopDescription': '使用自己的 API Key 启用内置 Agent，无需安装额外 CLI。',
+  'settings.modelsStorageSession': '当前应用会话',
+  'settings.modelsStorageDevice': '本机安全存储',
+  'settings.modelsDesktopPrivacy': '会话密钥仅保存在内存。持久密钥由操作系统保护，与文档和 Git 分离。请求发往所配置的 API。',
+  'settings.modelsDesktopArchivedDescription': '对话保存在本机。填入 API Key 恢复连接后，可以继续对话。',
   'settings.modelsTitle': '模型连接',
   'settings.modelsDescription': '填入 API Key，在浏览器中使用 Agent 协作编辑。',
   'settings.modelsAdd': '添加连接',

@@ -585,7 +585,7 @@ export function useWorkspaceAgentSessions({
       return
     }
     if (!api.savedSessions || restoredWorkspaceKeysRef.current.has(workspaceKey)) {
-      if (defaultAgentId && !api.modelConnections) {
+      if (defaultAgentId && api.configuration?.agentProcesses !== false) {
         activatedWorkspaceKeysRef.current.add(workspaceKey)
         void startConversation()
       }

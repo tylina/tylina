@@ -132,6 +132,8 @@ export type WorkspaceAgentCatalogSource =
   | 'configured'
 
 export interface WorkspaceAgentCatalogEntry {
+  /** Model-backed built-in harness and executable ACP agents share the picker. */
+  kind?: 'model' | 'process'
   id: string
   name: string
   description: string | null

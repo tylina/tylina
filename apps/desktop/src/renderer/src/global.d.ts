@@ -1,9 +1,9 @@
-import type { TylinaApi } from '@tylina/editor-host'
+import type { DesktopTylinaApi } from '../../model-connections-bridge'
 import type { PresenterAudienceApi } from '@tylina/editor-host/presenter'
 /// <reference types="vite/client" />
 declare global {
   interface Window {
-    tylina?: TylinaApi
+    tylina?: DesktopTylinaApi
     tylinaPresenter?: PresenterAudienceApi
   }
 }

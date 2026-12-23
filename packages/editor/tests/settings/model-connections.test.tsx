@@ -40,3 +40,20 @@ test('an existing model connection defaults to Chat Completions and can save Res
     container.remove()
   }
 })
+
+test('desktop uses the existing model form with native key storage choices', async () => {
+  const api: AgentModelConnectionsApi = { list: vi.fn(async () => []), models: vi.fn(), save: vi.fn(),
+    remove: vi.fn(), forgetKey: vi.fn(), onChanged: vi.fn(() => () => undefined) }
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  try {
+    await act(async () => root.render(<ModelConnectionSettings api={api} defaultId={null} onSelect={() => undefined} native />))
+    await act(async () => container.querySelector<HTMLButtonElement>('.modelConnections > header button')!.click())
+    const storage = Array.from(container.querySelectorAll<HTMLSelectElement>('select')).find(select =>
+      Array.from(select.options).some(option => option.value === 'device'))
+    expect(storage?.value).toBe('session')
+    expect(Array.from(storage!.options).map(option => option.value)).toEqual(['session', 'device'])
+    expect(container.textContent).toContain('without installing a CLI')
+  } finally { await act(async () => root.unmount()); container.remove() }
+})

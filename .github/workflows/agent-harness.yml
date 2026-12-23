@@ -8,6 +8,11 @@ on:
       - 'packages/browser-host/tests/**'
       - 'packages/agent-tools/**'
       - 'packages/editor-host/**'
+      - 'packages/editor/src/settings/agent-settings.tsx'
+      - 'packages/editor/src/settings/model-connections.tsx'
+      - 'packages/editor/tests/settings/model-connections.test.tsx'
+      - 'apps/desktop/src/preload/**'
+      - 'apps/desktop/src/renderer/**'
       - 'apps/desktop/src/main/workspace-agent/**'
       - 'apps/desktop/tests/main/workspace-agent/**'
       - 'pnpm-lock.yaml'
@@ -19,6 +24,11 @@ on:
       - 'packages/browser-host/tests/**'
       - 'packages/agent-tools/**'
       - 'packages/editor-host/**'
+      - 'packages/editor/src/settings/agent-settings.tsx'
+      - 'packages/editor/src/settings/model-connections.tsx'
+      - 'packages/editor/tests/settings/model-connections.test.tsx'
+      - 'apps/desktop/src/preload/**'
+      - 'apps/desktop/src/renderer/**'
       - 'apps/desktop/src/main/workspace-agent/**'
       - 'apps/desktop/tests/main/workspace-agent/**'
       - 'pnpm-lock.yaml'
@@ -51,3 +61,4 @@ jobs:
       - run: pnpm --filter @tylina/browser-host exec vitest run tests/agent-http.test.ts tests/agent-responses-http.test.ts tests/agent-turn.test.ts tests/browser-agent-connections.test.ts tests/pi-provider.test.ts tests/model-images.test.ts tests/sdk-messages.test.ts tests/tool-result-content.test.ts
       - run: pnpm --filter @tylina/desktop exec tsc --noEmit -p tsconfig.build.json
       - run: pnpm --filter @tylina/desktop exec vitest run tests/main/workspace-agent/model-connections.test.ts
+      - run: pnpm --filter @tylina/editor exec vitest run tests/settings/model-connections.test.tsx

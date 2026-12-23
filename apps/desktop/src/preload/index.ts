@@ -4,7 +4,8 @@ import { EXTERNAL_AGENT_CONNECTION_CHANNEL } from '@tylina/editor-host/external-
 import { createEngineOperationsPreload } from './engine-operations'
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 
-import type { TylinaApi } from '@tylina/editor-host/document-intelligence'
+import type { DesktopTylinaApi } from '../model-connections-bridge'
+import { createModelConnectionsBridge } from './model-connections'
 import {
   EDITOR_SETTINGS_CHANNELS,
   normalizeExternalEditAnimationMode,
@@ -74,7 +75,8 @@ import { createManagedSkillsPreload } from './managed-skills'
 
 const workspaceLinks = createWorkspaceLinksPreload(ipcRenderer)
 
-const api: TylinaApi = {
+const api: DesktopTylinaApi = {
+  modelConnectionsBridge: createModelConnectionsBridge(ipcRenderer),
   citationMetadata: {
     lookup(identifier) {
       return ipcRenderer.invoke(CITATION_METADATA_CHANNELS.lookup, identifier)

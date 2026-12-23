@@ -4,8 +4,8 @@ import type { AgentModelConnection, AgentModelConnectionInput, AgentModelConnect
 import { useI18n } from '../app/locale'
 import './model-connections.css'
 
-export function ModelConnectionSettings({ api, defaultId, onSelect }: {
-  api: AgentModelConnectionsApi; defaultId: string | null; onSelect(id: string): void
+export function ModelConnectionSettings({ api, defaultId, onSelect, native = false }: {
+  api: AgentModelConnectionsApi; defaultId: string | null; onSelect(id: string): void; native?: boolean
 }) {
   const { t } = useI18n()
   const [entries, setEntries] = useState<AgentModelConnection[]>([]), [error, setError] = useState<string | null>(null)
@@ -40,8 +40,8 @@ export function ModelConnectionSettings({ api, defaultId, onSelect }: {
     catch (error) { if (alive.current) setError(error instanceof Error ? error.message : String(error)) }
     finally { if (alive.current) setPending(false) }
   }
-  return <article className="modelConnections" data-settings-item="agent-summary">
-    <header><div><strong>{t('settings.modelsTitle')}</strong><p>{t('settings.modelsDescription')}</p></div>
+  return <article className="modelConnections" data-settings-item={native ? 'agent-model-connections' : 'agent-summary'}>
+    <header><div><strong>{t('settings.modelsTitle')}</strong><p>{t(native ? 'settings.modelsDesktopDescription' : 'settings.modelsDescription')}</p></div>
       <button ref={addRef} type="button" onClick={(event) => { returnFocus.current = event.currentTarget; setEditing('new') }} disabled={editing !== null || pending}>
         <IconPlus size={14} aria-hidden />{t('settings.modelsAdd')}</button></header>
     {entries.filter((entry) => !entry.archived).map((entry) => <div className="modelConnectionRow" key={entry.id}>
@@ -60,7 +60,7 @@ export function ModelConnectionSettings({ api, defaultId, onSelect }: {
       <button type="button" disabled={pending} onClick={() => setRemoving(null)}>{t('settings.modelsCancel')}</button></div>}
     {entries.some((entry) => entry.archived) && <details className="modelConnectionArchive">
       <summary ref={archiveRef}>{t('settings.modelsArchived')}</summary>
-      <p>{t('settings.modelsArchivedDescription')}</p>
+      <p>{t(native ? 'settings.modelsDesktopArchivedDescription' : 'settings.modelsArchivedDescription')}</p>
       {entries.filter((entry) => entry.archived).map((entry) => <div className="modelConnectionRow" key={entry.id}>
         <span className="modelConnectionArchivedName"><strong>{entry.name}</strong><small>{entry.model}</small></span>
         <button type="button" disabled={pending || editing !== null} aria-label={`${t('settings.modelsRestore')}: ${entry.name}`}
@@ -69,15 +69,15 @@ export function ModelConnectionSettings({ api, defaultId, onSelect }: {
     </details>}
     {error && <p role="alert">{error}</p>}
     {editing && <ModelConnectionForm key={editing === 'new' ? 'new' : editing.id} api={api}
-      entry={editing === 'new' ? null : editing} onClose={closeForm} />}
+      entry={editing === 'new' ? null : editing} onClose={closeForm} native={native} />}
   </article>
 }
 
-function ModelConnectionForm({ api, entry, onClose }: { api: AgentModelConnectionsApi; entry: AgentModelConnection | null; onClose(): void }) {
+function ModelConnectionForm({ api, entry, onClose, native }: { api: AgentModelConnectionsApi; entry: AgentModelConnection | null; onClose(): void; native: boolean }) {
   const { t } = useI18n()
   const [value, setValue] = useState<AgentModelConnectionInput>(entry ? { ...entry, apiKey: '' } : {
     id: null, name: 'DeepSeek', baseUrl: 'https://api.deepseek.com', model: '', images: true,
-    apiProtocol: 'chat-completions', thinking: 'default', keyStorage: 'tab', apiKey: ''
+    apiProtocol: 'chat-completions', thinking: 'default', keyStorage: native ? 'session' : 'tab', apiKey: ''
   })
   const [reasoningLevels, setReasoningLevels] = useState(entry?.reasoningLevels?.join(', ') ?? '')
   const [models, setModels] = useState(entry ? [entry.model] : []), [pending, setPending] = useState(false)
@@ -134,9 +134,10 @@ function ModelConnectionForm({ api, entry, onClose }: { api: AgentModelConnectio
       </select></label>
       <label className="modelConnectionCheckbox"><input type="checkbox" checked={value.images} onChange={(event) => update('images', event.target.checked)} />{t('settings.modelsImages')}</label>
       <p>{t('settings.modelsImagesHint')}</p>
-      <label>{t('settings.modelsStorage')}<select value={value.keyStorage} onChange={(event) => update('keyStorage', event.target.value as 'tab' | 'browser')}>
-        <option value="tab">{t('settings.modelsStorageTab')}</option><option value="browser">{t('settings.modelsStorageBrowser')}</option>
-      </select></label><p>{t('settings.modelsPrivacy')}</p>
+      <label>{t('settings.modelsStorage')}<select value={value.keyStorage} onChange={(event) => update('keyStorage', event.target.value as AgentModelConnectionInput['keyStorage'])}>
+        {native ? <><option value="session">{t('settings.modelsStorageSession')}</option><option value="device">{t('settings.modelsStorageDevice')}</option></>
+          : <><option value="tab">{t('settings.modelsStorageTab')}</option><option value="browser">{t('settings.modelsStorageBrowser')}</option></>}
+      </select></label><p>{t(native ? 'settings.modelsDesktopPrivacy' : 'settings.modelsPrivacy')}</p>
     </fieldset>
     {error && <p role="alert">{error}</p>}
     <footer><button type="button" onClick={onClose}>{t('settings.modelsCancel')}</button>

@@ -1,3 +1,4 @@
+import { withDesktopModelConnections } from './model-connections'
 import { prepareMonacoLocale } from '@tylina/editor/monaco-locale-bootstrap'
 
 try {
@@ -7,5 +8,5 @@ try {
   console.warn('Could not load the Monaco locale; using default labels', error)
 }
 const { mountEditorWindow } = await import('@tylina/editor')
-const editor = mountEditorWindow(document.getElementById('root') as HTMLElement, window.tylina ?? {})
+const editor = mountEditorWindow(document.getElementById('root') as HTMLElement, window.tylina ? withDesktopModelConnections(window.tylina) : {})
 if (import.meta.hot) import.meta.hot.dispose(() => editor.dispose())
