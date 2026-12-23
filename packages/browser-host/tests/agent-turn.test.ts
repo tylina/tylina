@@ -164,7 +164,7 @@ test('Responses mode validates and replays opaque reasoning through the actual S
       content: [{ type: 'output_text', text: 'Done', annotations: [] }] }]
     return stream([{ type: 'response.completed', response: { status: 'completed', output } }], false)
   })
-  await runAgentTurn({ ...options, connection: { ...connection, apiProtocol: 'responses', id: 'fixture' }, http })
+  await runAgentTurn({ ...options, connection: { ...connection, apiProtocol: 'responses', id: 'fixture', credentialGeneration: 'ec782af0-16a0-40e9-9ff0-cd21dab132fc' }, http })
   expect(options.write).toHaveBeenCalledOnce()
   expect(requests).toHaveLength(2)
   expect(requests[1].input.slice(-3)).toEqual([reasoning, call, { type: 'function_call_output', call_id: call.call_id, output: 'Saved' }])

@@ -169,7 +169,7 @@ test('Responses mode replays encrypted reasoning in the actual Pi provider and k
     const output = requests.length === 1 ? [reasoning, call] : [{ type: 'message', id: 'msg-done', role: 'assistant', status: 'completed',
       content: [{ type: 'output_text', text: 'Done', annotations: [] }] }]
     return stream([{ type: 'response.completed', response: { status: 'completed', output } }], false)
-  }), connection: { ...connection, id: 'fixture', apiProtocol: 'responses' }, model,
+  }), connection: { ...connection, id: 'fixture', credentialGeneration: 'ec782af0-16a0-40e9-9ff0-cd21dab132fc', apiProtocol: 'responses' }, model,
     request: { model: model.id }, images: false, signal: new AbortController().signal, onUsage: () => undefined })
   const user = piUserMessage('Edit')
   const first = provider.streamSimple(model, { messages: [user] })

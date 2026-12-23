@@ -3,7 +3,7 @@ import { modelInfo, type ModelInfo } from './model-capabilities'
 import { createChatAccumulator, type ChatRequest, type ChatDelta } from './protocol'
 import { createResponsesAccumulator, createResponsesRequest } from './responses-protocol'
 
-export interface ModelConnection { baseUrl: string; apiKey: string; id?: string; apiProtocol?: 'chat-completions' | 'responses' }
+export interface ModelConnection { baseUrl: string; apiKey: string; id?: string; credentialGeneration?: string; apiProtocol?: 'chat-completions' | 'responses' }
 export function normalizeModelBaseUrl(value: string): string {
   const url = new URL(value)
   if ((url.protocol !== 'https:' && !(url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname))) ||
@@ -64,7 +64,7 @@ export function createModelHttp(request: typeof fetch = (...args) => fetch(...ar
         scope.signal, AbortSignal.timeout(15 * 60_000), ...(options.signal ? [options.signal] : [])])
       const responses = connection.apiProtocol === 'responses'
       const baseUrl = normalizeModelBaseUrl(connection.baseUrl)
-      const responseScope = { baseUrl, connectionId: connection.id, model: input.model }
+      const responseScope = { baseUrl, connectionId: connection.id, credentialGeneration: connection.credentialGeneration, model: input.model }
       const body = JSON.stringify(responses ? createResponsesRequest(input, responseScope) : { ...input,
         messages: input.messages.map((message) => {
           if (message.role !== 'assistant' || !message.responses_replay) return message

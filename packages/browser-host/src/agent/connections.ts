@@ -10,6 +10,20 @@ const metadata = z.object({ id: z.uuid(), name: z.string().trim().min(1).max(80)
   reasoningLevels: z.array(z.string().trim().min(1).max(64)).max(32).optional(),
   keyStorage: z.enum(['tab', 'browser']), archived: z.boolean().default(false) })
 type Metadata = z.infer<typeof metadata>
+// The generation and its key must share a single storage record. A prefix
+// containing a newline cannot collide with any valid legacy plaintext key.
+const credentialPrefix = 'TYLINA-CREDENTIAL-1:\n'
+const credentialSchema = z.object({ apiKey: z.string().max(8192), credentialGeneration: z.uuid() })
+type Credential = { apiKey: string; credentialGeneration?: string }
+
+function decodeCredential(value: string | null): Credential | null {
+  if (value === null) return null
+  if (!value.startsWith(credentialPrefix)) return { apiKey: value }
+  try {
+    return credentialSchema.parse(JSON.parse(value.slice(credentialPrefix.length)))
+  } catch { return null }
+}
+
 function validateKey(value: string): string {
   const key = value.trim()
   if (!key || key.length > 8192 || key.includes('\r') || key.includes('\n')) throw new Error('Enter a valid API key')
@@ -39,8 +53,8 @@ export function createAgentConnections(storageName: string, http: Pick<ReturnTyp
     return entry
   }
   const storage = (entry: Metadata) => entry.keyStorage === 'tab' ? sessionStorage : localStorage
-  const keyFor = (entry: Metadata) => entry.archived ? null : storage(entry).getItem(secretPrefix + entry.id)
-  const summary = (entry: Metadata): AgentModelConnection => ({ ...entry, hasKey: Boolean(keyFor(entry)) })
+  const credentialFor = (entry: Metadata) => entry.archived ? null : decodeCredential(storage(entry).getItem(secretPrefix + entry.id))
+  const summary = (entry: Metadata): AgentModelConnection => ({ ...entry, hasKey: Boolean(credentialFor(entry)?.apiKey) })
   const invalidate = (id?: string) => {
     if (id) { scopes.get(id)?.abort(); scopes.delete(id) }
     else { scopes.forEach((scope) => scope.abort()); scopes.clear() }
@@ -51,12 +65,13 @@ export function createAgentConnections(storageName: string, http: Pick<ReturnTyp
     if (!scope) { scope = new AbortController(); scopes.set(id, scope) }
     return scope.signal
   }
-  const secretFor = (input: { id?: string; baseUrl: string; apiKey?: string }) => {
+  const secretFor = (input: { id?: string; baseUrl: string; apiKey?: string }): Credential & { baseUrl: string } => {
     const baseUrl = normalizeModelBaseUrl(input.baseUrl)
     if (input.apiKey !== undefined) return { baseUrl, apiKey: validateKey(input.apiKey) }
     const entry = input.id ? requireEntry(input.id) : null
     if (!entry || entry.baseUrl !== baseUrl) throw new Error('Enter a key for this API base URL')
-    return { baseUrl, apiKey: validateKey(keyFor(entry) ?? '') }
+    const credential = credentialFor(entry)
+    return { baseUrl, apiKey: validateKey(credential?.apiKey ?? ''), credentialGeneration: credential?.credentialGeneration }
   }
   const onStorage = (event: StorageEvent) => {
     // Another tab cannot directly clear this tab's sessionStorage. Use the event's
@@ -84,7 +99,12 @@ export function createAgentConnections(storageName: string, http: Pick<ReturnTyp
       const connection = secretFor({ id: input.id ?? undefined, baseUrl: entry.baseUrl, apiKey: input.apiKey })
       // Never silently claim a key was remembered if browser storage refused the write.
       const destination = storage(entry), key = secretPrefix + id, oldSecret = destination.getItem(key)
-      destination.setItem(key, connection.apiKey)
+      const previousCredential = previous ? credentialFor(previous) : null
+      const credentialGeneration = previous?.baseUrl === entry.baseUrl && previousCredential?.apiKey === connection.apiKey
+        ? previousCredential.credentialGeneration ?? crypto.randomUUID() : crypto.randomUUID()
+      destination.setItem(key, entry.apiProtocol === 'responses' || previousCredential?.credentialGeneration
+        ? credentialPrefix + JSON.stringify({ apiKey: connection.apiKey, credentialGeneration })
+        : connection.apiKey)
       try { localStorage.setItem(configKey, JSON.stringify([...entries.filter((value) => value.id !== id), entry])) }
       catch (error) { if (oldSecret === null) destination.removeItem(key); else destination.setItem(key, oldSecret); throw error }
       try { if (previous && previous.keyStorage !== entry.keyStorage) storage(previous).removeItem(key) }
@@ -115,6 +135,14 @@ export function createAgentConnections(storageName: string, http: Pick<ReturnTyp
       const entry = requireEntry(id)
       if (entry.archived) throw new Error('This model connection was removed. Restore it in Settings to continue.')
       const connection = secretFor({ id, baseUrl: entry.baseUrl })
+      if (entry.apiProtocol === 'responses' && !connection.credentialGeneration) {
+        // A legacy key can be upgraded only in its effective storage. Do not
+        // label another tab's credential with this tab's metadata or identity.
+        connection.credentialGeneration = crypto.randomUUID()
+        storage(entry).setItem(secretPrefix + entry.id, credentialPrefix + JSON.stringify({
+          apiKey: connection.apiKey, credentialGeneration: connection.credentialGeneration
+        }))
+      }
       return { ...summary(entry), ...connection, signal: scopeFor(id) }
     },
     dispose() { disposed = true; lifetime.abort(); scopes.forEach((scope) => scope.abort()); scopes.clear(); changed.clear(); window.removeEventListener('storage', onStorage) }

@@ -40,7 +40,7 @@ export async function startAgentApi(script?: (round: number, body: any) => {
         { type: 'reasoning', id: 'rs-fixture', summary: [{ type: 'summary_text', text: 'Inspect document.' }], encrypted_content: 'opaque-browser-fixture' },
         { type: 'function_call', id: 'fc-fixture', call_id: 'call-read', name: 'read', arguments: '{"file_path":"main.typ"}', status: 'completed' }
       ] : [{ type: 'message', id: `msg-${round}`, role: 'assistant', status: 'completed',
-        content: [{ type: 'output_text', text: round === 1 ? 'I read the document.' : 'I continued the conversation.', annotations: [] }] }]
+        content: [{ type: 'output_text', text: round === 1 ? 'I read the document.' : round === 2 ? 'I continued the conversation.' : 'I continued with the replacement credential.', annotations: [] }] }]
       response.end(`data: ${JSON.stringify({ type: 'response.completed', response: { status: 'completed', output,
         usage: { input_tokens: 20, output_tokens: 8, total_tokens: 28 } } })}\r\n\r\n`)
       return
