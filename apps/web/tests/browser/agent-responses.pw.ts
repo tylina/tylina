@@ -44,6 +44,33 @@ test('the browser Agent selects Responses, runs a real tool and restores its opa
       expect.objectContaining({ type: 'reasoning', encrypted_content: 'opaque-browser-fixture' }),
       expect.objectContaining({ type: 'function_call_output', call_id: 'call-read' })
     ]))
+    // Replacing only the key keeps the saved slot and ordinary history but
+    // must not forward opaque items issued under the previous credential.
+    const trigger = page.getByRole('button', { name: 'Settings', exact: true })
+    if (await trigger.isVisible()) await trigger.click()
+    else await webMenuAction(page, 'File', 'Settings')
+    const replacement = page.getByRole('dialog', { name: 'Settings', exact: true })
+    await replacement.locator('[data-settings-category="agent"]').click()
+    await replacement.getByRole('button', { name: 'Edit connection: Browser model', exact: true }).click()
+    await replacement.getByLabel('API key', { exact: true }).fill('replacement-test-key')
+    await replacement.getByRole('button', { name: 'Save connection', exact: true }).click()
+    await expect(replacement.getByLabel('API key', { exact: true })).not.toBeVisible()
+    await replacement.locator('.appSettingsClose').click()
+    if (!await prompt.isVisible()) await webMenuAction(page, 'Tools', 'Agent', false)
+    await prompt.fill('Continue with this connection.')
+    await send.click()
+    await expect(agent.getByText('I continued with the replacement credential.', { exact: true })).toBeVisible({ timeout: 60_000 })
+    await expect(page.getByRole('button', { name: 'Stop', exact: true })).not.toBeVisible()
+    expect(api.requests).toHaveLength(4)
+    const afterReplacement = api.requests[3]
+    expect(afterReplacement.headers.authorization).toBe('Bearer replacement-test-key')
+    for (const value of ['opaque-browser-fixture', 'rs-fixture', 'fc-fixture', 'msg-1', 'msg-2']) {
+      expect(JSON.stringify(afterReplacement.body)).not.toContain(value)
+    }
+    expect(afterReplacement.body.input).toEqual(expect.arrayContaining([
+      expect.objectContaining({ role: 'assistant', content: 'I read the document.' }),
+      expect.objectContaining({ type: 'function_call_output', call_id: 'call-read' })
+    ]))
     expect(await savedMain(page)).toBe(original)
     await expect(agent).not.toContainText('opaque-browser-fixture')
   } finally { await api.close() }

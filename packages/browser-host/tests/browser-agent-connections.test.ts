@@ -118,3 +118,63 @@ test('Responses selection is explicit and persisted; switching protocol aborts t
     expect(JSON.stringify(await accounts.api.list())).not.toContain(input.apiKey)
   } finally { accounts.dispose() }
 })
+
+test('opaque continuation identity follows the effective credential rather than the stable connection slot', async () => {
+  const accounts = setup()
+  const saved = await accounts.api.save({ ...input, apiProtocol: 'responses' })
+  const first = accounts.connection(saved.id)
+  const generation = first.credentialGeneration
+  expect(generation).toMatch(/^[0-9a-f-]{36}$/)
+  expect(JSON.stringify(await accounts.api.list())).not.toContain(generation)
+  expect(localStorage.getItem('test:agent-connections')).not.toContain(generation)
+
+  await accounts.api.save({ ...saved, name: 'Renamed', apiKey: input.apiKey })
+  expect(accounts.connection(saved.id).credentialGeneration).toBe(generation)
+  await accounts.api.save({ ...saved, keyStorage: 'browser' })
+  expect(accounts.connection(saved.id).credentialGeneration).toBe(generation)
+  accounts.dispose()
+  const restored = createAgentConnections('test')
+  try {
+    expect(restored.connection(saved.id).credentialGeneration).toBe(generation)
+    await restored.api.save({ ...saved, keyStorage: 'browser', apiKey: 'different-project-key' })
+    const replacement = restored.connection(saved.id)
+    expect(replacement.id).toBe(saved.id)
+    expect(replacement.credentialGeneration).not.toBe(generation)
+    expect(replacement.apiKey).toBe('different-project-key')
+    await restored.api.forgetKey(saved.id)
+    await restored.api.save({ ...saved, keyStorage: 'browser', apiKey: replacement.apiKey })
+    const reauthorized = restored.connection(saved.id)
+    expect(reauthorized.credentialGeneration).not.toBe(replacement.credentialGeneration)
+    await restored.api.remove(saved.id)
+    await restored.api.save({ ...saved, keyStorage: 'browser', apiKey: replacement.apiKey })
+    expect(restored.connection(saved.id).credentialGeneration).not.toBe(reauthorized.credentialGeneration)
+  } finally { restored.dispose() }
+})
+
+test('another tab can replace a tab-scoped key without relabeling this tab’s effective key', async () => {
+  const accounts = setup()
+  try {
+    const saved = await accounts.api.save({ ...input, apiProtocol: 'responses' })
+    const first = accounts.connection(saved.id)
+    const originalTab = sessionStorage
+    vi.stubGlobal('sessionStorage', memoryStorage())
+    await accounts.api.save({ ...saved, apiKey: 'another-tab-key' })
+    const other = accounts.connection(saved.id)
+    expect(other.credentialGeneration).not.toBe(first.credentialGeneration)
+    vi.stubGlobal('sessionStorage', originalTab)
+    expect(accounts.connection(saved.id)).toMatchObject({ apiKey: input.apiKey, credentialGeneration: first.credentialGeneration })
+  } finally { accounts.dispose() }
+})
+
+test('legacy tab key remains readable, and an explicitly selected Responses connection gets its own generation', async () => {
+  const accounts = setup()
+  try {
+    const saved = await accounts.api.save(input)
+    expect(sessionStorage.getItem('test:agent-key:' + saved.id)).toBe(input.apiKey)
+    expect(accounts.connection(saved.id).credentialGeneration).toBeUndefined()
+    await accounts.api.save({ ...saved, apiProtocol: 'responses' })
+    const migrated = accounts.connection(saved.id)
+    expect(migrated.apiKey).toBe(input.apiKey)
+    expect(migrated.credentialGeneration).toBeTruthy()
+  } finally { accounts.dispose() }
+})

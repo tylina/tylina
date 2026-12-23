@@ -3,7 +3,7 @@ import { createModelHttp } from '../src/agent/http'
 import type { ChatRequest, ChatMessage } from '../src/agent/protocol'
 import { stream, chunk } from './fixtures/agent-http'
 
-const connection = { baseUrl: 'https://models.example/v1', apiKey: 'test-key', id: 'test-connection', apiProtocol: 'responses' as const }
+const connection = { baseUrl: 'https://models.example/v1', apiKey: 'test-key', id: 'test-connection', credentialGeneration: 'ec782af0-16a0-40e9-9ff0-cd21dab132fc', apiProtocol: 'responses' as const }
 const request: ChatRequest = { model: 'model-fixture', messages: [{ role: 'system', content: 'System' },
   { role: 'user', content: [{ type: 'text', text: '你好' }, { type: 'image_url', image_url: { url: 'data:image/png;base64,AA==' } }] }],
   tools: [{ type: 'function', function: { name: 'write', description: 'Write', parameters: { type: 'object' } } }],
@@ -55,6 +55,17 @@ test('final function calls and opaque reasoning are replayed only to the same ac
   expect(JSON.stringify(requests[2])).not.toContain('opaque-fixture')
   expect(requests[2].input.slice(-2)).toEqual([{ type: 'function_call', call_id: call.call_id, name: call.name, arguments: call.arguments },
     { type: 'function_call_output', call_id: call.call_id, output: 'Saved' }])
+  const newCredential = { ...connection, apiKey: 'different-project-key', credentialGeneration: 'e8b2f05d-505c-4ee3-a282-e6cea876638d' }
+  for (const alternate of [newCredential, { ...connection, credentialGeneration: undefined }]) {
+    await http.complete(alternate, { ...request, messages: history })
+    const body = JSON.stringify(requests.at(-1))
+    for (const opaque of ['opaque-fixture', 'rs-one', 'fc-one', connection.credentialGeneration]) expect(body).not.toContain(opaque)
+    expect(requests.at(-1).input.slice(-2)).toEqual(requests[2].input.slice(-2))
+  }
+  const legacyHistory = history.map((entry) => entry.role === 'assistant' && entry.responses_replay
+    ? { ...entry, responses_replay: { ...entry.responses_replay, credentialGeneration: undefined } } : entry)
+  await http.complete({ ...connection, credentialGeneration: undefined }, { ...request, messages: legacyHistory })
+  expect(JSON.stringify(requests.at(-1))).not.toContain('opaque-fixture')
 })
 
 test('the old Chat Completions transport never includes Responses replay data', async () => {
@@ -92,4 +103,9 @@ test('uses encrypted reasoning from the completed output-item event when absent 
     { type: 'response.output_item.done', output_index: 0, item: reasoning },
     complete([{ ...reasoning, id: 'different' }, call])
   ], false)).complete(connection, request)).rejects.toThrow('inconsistent completed reasoning')
+})
+
+test('a new reasoning tool turn without credential identity fails before execution', async () => {
+  await expect(createModelHttp(async () => stream([complete([reasoning, call])], false))
+    .complete({ ...connection, credentialGeneration: undefined }, request)).rejects.toThrow('Reconnect')
 })

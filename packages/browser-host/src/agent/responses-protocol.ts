@@ -29,12 +29,12 @@ const replayItem = z.discriminatedUnion('type', [
     encrypted_content: z.string().min(1).max(1024 * 1024) })
 ])
 export const responsesReplaySchema = z.object({
-  baseUrl: z.string().max(2048), connectionId: id.optional(), model: z.string().min(1).max(256),
+  baseUrl: z.string().max(2048), connectionId: id.optional(), credentialGeneration: z.uuid().optional(), model: z.string().min(1).max(256),
   items: z.array(replayItem).max(128)
 }).refine((value) => JSON.stringify(value.items).length <= 4 * 1024 * 1024)
 export type ResponsesReplay = z.infer<typeof responsesReplaySchema>
 type ReplayItem = ResponsesReplay['items'][number]
-export interface ResponsesScope { baseUrl: string; connectionId?: string; model: string }
+export interface ResponsesScope { baseUrl: string; connectionId?: string; credentialGeneration?: string; model: string }
 
 /** Keep Responses calls stateless. Never replay opaque provider data to a different endpoint/account/model. */
 export function createResponsesRequest(input: ChatRequest, scope: ResponsesScope) {
@@ -47,7 +47,8 @@ export function createResponsesRequest(input: ChatRequest, scope: ResponsesScope
     else if (message.role === 'tool') messages.push({ type: 'function_call_output', call_id: message.tool_call_id, output: message.content })
     else {
       const replay = responsesReplaySchema.safeParse(message.responses_replay)
-      if (replay.success && replay.data.baseUrl === scope.baseUrl && replay.data.connectionId === scope.connectionId &&
+      if (replay.success && scope.connectionId !== undefined && scope.credentialGeneration !== undefined && replay.data.credentialGeneration === scope.credentialGeneration &&
+          replay.data.baseUrl === scope.baseUrl && replay.data.connectionId === scope.connectionId &&
           replay.data.model === scope.model) {
         // The replay is tied to the visible durable message and tool identities.
         const text = replay.data.items.flatMap((item) => item.type === 'message' ? item.content.map((part) => part.text) : []).join('')
@@ -186,6 +187,8 @@ export function createResponsesAccumulator(scope: ResponsesScope, onDelta: (delt
       if ([...finishedReasoning.keys()].some((index) => index >= output.length))
         throw new Error('The completed response omitted a reasoning item')
       if (reasoningUnavailable && calls.length) throw new Error('The Responses endpoint did not return encrypted reasoning needed to continue this tool call')
+      if (calls.length && replay.some((item) => item.type === 'reasoning') && (!scope.connectionId || !scope.credentialGeneration))
+        throw new Error('Reconnect the model API before continuing this reasoning tool call')
       if (!text.startsWith(streamedText) || !reasoning.startsWith(streamedSummary))
         throw new Error('The model returned inconsistent streaming and completed Responses content')
       const validatedReplay = responsesReplaySchema.safeParse({ ...scope, items: replay })
