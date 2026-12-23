@@ -137,7 +137,12 @@ async function launch() {
     { timeoutMs: 90_000, description: 'real Typst compilation on opening the fixture' })
 }
 async function stop() {
-  if (client) { await client.close(); client = null }
+  if (client) {
+    // Give Electron a normal shutdown so Chromium can flush its Local State
+    // (including the OS-encrypted key backing safeStorage) before process exit.
+    await client.send('Browser.close').catch(() => undefined)
+    await client.close(); client = null
+  }
   if (child) { await stopChildProcess(child); child = null }
 }
 const wait = (expression, description, timeoutMs = 20_000) => waitForCdpValue(client, expression, { description, timeoutMs })
@@ -220,7 +225,12 @@ try {
   const beforeOffline = gatewayRequests
   await launch()
   const persisted = await evaluateCdp(client, `window.tylina.modelConnectionsBridge.list()`)
-  assert.equal(persisted[0].id, rows[0].id); assert.equal(persisted[0].hasKey, true); assert.equal(persisted[0].apiProtocol, rows[0].apiProtocol)
+  assert.equal(persisted[0].id, rows[0].id)
+  const reopenedMetadata = JSON.parse(await readFile(join(profile, 'v1', 'model-connections.json'), 'utf8'))
+  assert.equal(persisted[0].hasKey, true,
+    'Device key must survive normal app shutdown/restart; encrypted metadata present: ' +
+    Boolean(reopenedMetadata.connections[0].encryptedCredential))
+  assert.equal(persisted[0].apiProtocol, rows[0].apiProtocol)
   await openAgent()
   await click('.workspaceAgentIdentity')
   await wait(`Boolean(document.querySelector('.workspaceAgentSessionHistoryOpenButton'))`, 'conversation history entry')
