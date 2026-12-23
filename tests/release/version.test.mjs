@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { parseReleaseVersion, assertUpstreamTrain, readReleaseTextVersion,
   setReleaseTextVersion, coreManifestPaths,
   lockstepPackageLockPaths, readPackageLockVersions,
-  setPackageLockVersion, requiredReleaseInputPaths } from '../../scripts/release-version.mjs'
+  setPackageLockVersion, requiredReleaseInputPaths, setFirstPartyNativeEvidenceVersion } from '../../scripts/release-version.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 test('formal and local releases share the upstream train but use separate publishing channels', () => {
@@ -126,4 +127,26 @@ test('current synchronized release rejects a different tag and obeys the formal-
   const stable = spawnSync(process.execPath, [script, tag, '--stable'], { encoding: 'utf8' })
   assert.equal(stable.status, tag.includes('-alpha.') ? 1 : 0)
   if (tag.includes('-alpha.')) assert.match(stable.stderr, /requires a stable version/)
+})
+
+test('first-party native notice evidence follows only a verified version bump', () => {
+  const cargo = '[package]\nname = "tylina-tinymist"\nversion = "0.15.3-alpha.1"\nlicense = "MIT"\n'
+  const license = 'original MIT license\n'
+  const sha = text => createHash('sha256').update(text).digest('hex')
+  const input = JSON.stringify([
+    { firstParty: true, name: 'tylina-tinymist', version: '0.15.3-alpha.1', license: 'MIT',
+      manifestPath: 'crates/tylina-tinymist/Cargo.toml', manifestSha256: sha(cargo),
+      noticePath: 'LICENSE', noticeSha256Normalized: sha(license) },
+    { name: 'third-party', version: '1.0.0' }
+  ])
+  for (const newline of ['\n', '\r\n']) {
+    const current = cargo.replaceAll('\n', newline)
+    const next = current.replace('0.15.3-alpha.1', '0.15.3')
+    const result = JSON.parse(setFirstPartyNativeEvidenceVersion(input, current, next, license, '0.15.3'))
+    assert.equal(result[0].version, '0.15.3')
+    assert.equal(result[0].manifestSha256, sha(next.replaceAll('\r\n', '\n')))
+    assert.deepEqual(result[1], JSON.parse(input)[1])
+    assert.throws(() => setFirstPartyNativeEvidenceVersion(input, current, next + '# unrelated', license, '0.15.3'), /Only the first-party/)
+    assert.throws(() => setFirstPartyNativeEvidenceVersion(input, current, next, license + '# unrelated', '0.15.3'), /does not match/)
+  }
 })

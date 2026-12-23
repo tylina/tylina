@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { parseReleaseVersion, assertUpstreamTrain, coreManifestPaths, dshManifestPaths,
   releaseTextVersionPaths, setReleaseTextVersion, skillManifestPath,
   skillCatalogPath, lockstepPackageLockPaths,
-  setPackageLockVersion, requiredReleaseInputPaths } from './release-version.mjs'
+  setPackageLockVersion, requiredReleaseInputPaths, firstPartyNativeEvidencePath, setFirstPartyNativeEvidenceVersion } from './release-version.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const release = parseReleaseVersion(process.argv[2])
@@ -38,5 +38,12 @@ for (const path of releaseTextVersionPaths) {
   const text = readFileSync(join(root, path), 'utf8')
   writes.push([path, setReleaseTextVersion(path, text, release.version)])
 }
+const cargoPath = 'crates/tylina-tinymist/Cargo.toml'
+const updatedCargo = writes.find(([path]) => path === cargoPath)[1]
+writes.push([firstPartyNativeEvidencePath, setFirstPartyNativeEvidenceVersion(
+  readFileSync(join(root, firstPartyNativeEvidencePath), 'utf8'),
+  readFileSync(join(root, cargoPath), 'utf8'), updatedCargo,
+  readFileSync(join(root, 'LICENSE'), 'utf8'), release.version
+)])
 for (const [path, text] of writes) writeFileSync(join(root, path), text)
 console.log(`Prepared ${release.version} (${release.channel}); published dependency pins are unchanged. No release was published.`)
