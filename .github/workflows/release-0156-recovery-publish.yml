@@ -1,0 +1,199 @@
+name: Publish verified 0.15.6 recovery (all six platforms)
+on:
+  push:
+    branches: [maintenance/release-0156-recovery-publish]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: tylina-v0.15.6-recovery-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Collect and validate the exact tagged release artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, subprocess, zipfile
+          repo = "tylina/tylina"
+          tag = "v0.15.6"
+          sha = "730cfb61fe85d0919b1823b6a654ae8725e64224"
+          tree = "6a4c63ba3bda5e289d5fea1e7545d52d87e7262b"
+          recovery_head = "5f6b979547a5a5429d531cf855210ec8ffe0c276"
+          original_run = 51354832324
+          recovery_run = 51359858103
+          original_artifacts = json.loads(r'''[{"id":17681499590,"name":"Tylina-macOS-x64","digest":"sha256:1326591bd08a1b9441888084115ec52429d12f6b19b1a880ba6dadee99b9c952","run":51354832324},{"id":17674870758,"name":"Tylina-Linux-arm64","digest":"sha256:3200fdc380f4702670553c2ba7537d6b4cc78cfc737d5097be21f73a31ebf0aa","run":51354832324},{"id":17674783577,"name":"Tylina-Windows-arm64","digest":"sha256:edbd00b0a001abfd7155751fa12e5033937d373125901091f4e963f54becd2a6","run":51354832324},{"id":17674434155,"name":"Tylina-Windows-x64","digest":"sha256:23f03db6aef8a50d9d25103fd985114585bf2682657a89adf774b8a403746591","run":51354832324},{"id":17673693282,"name":"Tylina-Linux-x64","digest":"sha256:e153a4ecb0dd41415c7c913599dfabbcf78d909684a5f2ed8be4fbe649384785","run":51354832324},{"id":17672641519,"name":"Tylina-native-source","digest":"sha256:edf3f0b3c32a3055d1a24bbc45ad4269ae50efef70f9757bfeea18696aacb927","run":51354832324},{"id":17672541047,"name":"tylina-native-source-metadata","digest":"sha256:ba076448a26f98e12a329b466907367a2aa250830852ef4ff2457c731fb4f085","run":51354832324}]''')
+          recovery = json.loads(r'''{"id":17678955690,"name":"Tylina-macOS-arm64","digest":"sha256:ce8e4ae99a6127b670c56c4e26c692831ba3e80a9b8b1358ccf5343ea21b2860","run":51359858103}''')
+          def api(endpoint):
+              return json.loads(subprocess.check_output(["gh", "api", endpoint], text=True))
+          def digest(path):
+              with path.open("rb") as reader:
+                  return hashlib.file_digest(reader, "sha256").hexdigest()
+          def check_run(run_id, head, conclusion, required):
+              run = api(f"repos/{repo}/actions/runs/{run_id}")
+              assert run["head_sha"] == head and run["status"] == "completed" and run["conclusion"] in conclusion
+              jobs = api(f"repos/{repo}/actions/runs/{run_id}/jobs?filter=latest&per_page=100")["jobs"]
+              by_name = {job["name"]: job for job in jobs}
+              for name in required:
+                  assert by_name[name]["status"] == "completed" and by_name[name]["conclusion"] == "success", name
+              return by_name
+          assert api(f"repos/{repo}/git/ref/tags/{tag}")["object"]["sha"] == sha
+          assert api(f"repos/{repo}/git/commits/{sha}")["tree"]["sha"] == tree
+          base = check_run(original_run, sha, {"failure", "cancelled"}, [
+              "Validate release input", "Verify release and Skill contracts", "Collect native corresponding source materials",
+              "Build Windows-x64", "Build Windows-arm64", "Build Linux-x64", "Build Linux-arm64", "Build macOS-x64"
+          ])
+          assert base["Build macOS-arm64"]["conclusion"] == "cancelled"
+          check_run(recovery_run, recovery_head, {"success"}, ["Build macOS-arm64"])
+          check_run(51363039154, "2be64b6ee877bfe66e7c38e39c00b3209118a4ca", {"success"}, ["upgrade (currentuser)", "upgrade (allusers)"])
+          assert recovery["run"] == recovery_run and recovery["name"] == "Tylina-macOS-arm64"
+          expected = {
+              "Tylina-native-source": {f"Tylina-{tag}-native-source.tar.zst"},
+          }
+          for arch in ("x64", "arm64"):
+              expected[f"Tylina-Windows-{arch}"] = {f"Tylina-0.15.6-win-{arch}.exe", f"Tylina-0.15.6-win-{arch}.exe.blockmap"}
+              expected[f"Tylina-macOS-{arch}"] = {f"Tylina-0.15.6-mac-{arch}{ext}" for ext in (".dmg", ".dmg.blockmap", ".zip", ".zip.blockmap")}
+          expected["Tylina-Linux-x64"] = {"Tylina-0.15.6-linux-amd64.deb", "Tylina-0.15.6-linux-x86_64.AppImage"}
+          expected["Tylina-Linux-arm64"] = {"Tylina-0.15.6-linux-arm64.deb", "Tylina-0.15.6-linux-arm64.AppImage"}
+          assert sum(map(len,expected.values())) == 17
+          root = pathlib.Path("release")
+          root.mkdir()
+          metadata = None
+          for artifact in original_artifacts + [recovery]:
+              artifact_id = artifact["id"]
+              data = api(f"repos/{repo}/actions/artifacts/{artifact_id}")
+              assert data["name"] == artifact["name"] and data["digest"] == artifact["digest"] and not data["expired"]
+              assert data["workflow_run"]["id"] == artifact["run"]
+              target = pathlib.Path("artifact.zip")
+              subprocess.run(["curl", "--fail", "--silent", "--show-error", "--location", "--retry", "2",
+                              "-H", "Authorization: Bearer "+os.environ["GH_TOKEN"],
+                              "-H", "Accept: application/vnd.github+json",
+                              f"https://api.github.com/repos/{repo}/actions/artifacts/{artifact_id}/zip", "-o", str(target)],check=True)
+              assert "sha256:"+digest(target) == artifact["digest"], artifact["name"]
+              with zipfile.ZipFile(target) as bundle:
+                  if artifact["name"] == "tylina-native-source-metadata":
+                      assert bundle.namelist().count("source-delivery.json") == 1
+                      metadata = json.loads(bundle.read("source-delivery.json"))
+                  else:
+                      files = [entry for entry in bundle.infolist() if not entry.is_dir()]
+                      assert sorted(entry.filename for entry in files) == sorted(expected[artifact["name"]]), artifact["name"]
+                      for entry in files:
+                          path = root / entry.filename
+                          assert path.parent == root and not path.exists()
+                          with bundle.open(entry) as reader, path.open("xb") as writer:
+                              import shutil
+                              shutil.copyfileobj(reader, writer)
+              target.unlink()
+              print("Verified and extracted", artifact["name"], artifact_id)
+          assert metadata is not None and metadata["tag"] == tag and metadata["publish"] is True
+          assert metadata["runUrl"].endswith(f"/actions/runs/{original_run}")
+          archive = root / metadata["archive"]
+          assert archive.name == f"Tylina-{tag}-native-source.tar.zst"
+          assert digest(archive) == metadata["sha256"] and archive.stat().st_size == metadata["size"]
+          assert digest(root/"Tylina-0.15.6-win-x64.exe") == "d8bcb5c555d264aee39a3af5c35e824ab7730a003dd3acb92c63b0e66b1fb103"
+          assert digest(root/"Tylina-0.15.6-win-arm64.exe") == "0a1ded9cb60a41d43fb724891bd942462bceee10ea0c9d300dbd0cd693dc1e22"
+          assert set(file.name for file in root.iterdir()) == set().union(*expected.values())
+          (root/"SHA256SUMS.txt").write_text("".join(f"{digest(file)}  {file.name}\n" for file in sorted(root.iterdir())))
+          assert len(list(root.iterdir())) == 18
+          print("Verified 18 exact release assets for", tag)
+          PY
+          cat > verify-release-assets.py <<'PY'
+          import hashlib,json,os,pathlib,subprocess,time
+          repo=os.environ["VERIFY_REPO"]
+          tag="v0.15.6"
+          local={}
+          for p in pathlib.Path("release").iterdir():
+              with p.open("rb") as f: local[p.name]=(p.stat().st_size,"sha256:"+hashlib.file_digest(f,"sha256").hexdigest())
+          assert len(local)==18
+          for attempt in range(12):
+              releases=json.loads(subprocess.check_output(["gh","api",f"repos/{repo}/releases?per_page=100"],text=True))
+              matches=[r for r in releases if r["tag_name"]==tag]
+              if len(matches)==1:
+                  release=matches[0]
+                  remote={a["name"]:(a["size"],a.get("digest")) for a in release["assets"] if a["state"]=="uploaded"}
+                  if remote==local and release["prerelease"] is False and release["draft"]==(os.environ["VERIFY_DRAFT"]=="true"):
+                      print(f"{repo}: all 18 asset sizes and SHA256 digests verified")
+                      break
+              time.sleep(5)
+          else: raise RuntimeError(f"{repo}: 18-asset release verification failed")
+          PY
+          cat > mirror-notes.md <<'NOTES'
+          ## New in 0.15.6 / 0.15.6 新功能
+          
+          Built-in Pi is now the first choice in the desktop Agent picker, even before an API key is configured. If an existing conversation opens, choose **Agent → New Conversation → Built-in Pi**, then configure the API base URL, key, protocol and model in the existing model connections settings. External ACP Agents and explicit defaults remain available; both Windows installation scopes were tested with saved external Agent history restored on upgrade.
+
+          电脑版 Agent 选择器现在默认在第一位显示内置 Pi，即使没有配置 API Key。如果打开的是已有对话，选择「Agent → 新建对话 → 内置 Pi Agent」，即可进入已有的模型连接配置，填写 API 地址、Key、协议及模型。保留外部 ACP Agent 和已有默认 Agent 设置，Windows 两种覆盖升级模式已验证旧外部 Agent 对话恢复。
+          
+          Installers for Tylina v0.15.6.
+          
+          Supported downloads:
+          - macOS arm64 and x64 (ad-hoc signed, not notarized)
+          - Windows arm64 and x64 (unsigned)
+          - Linux arm64 and x64 (AppImage and DEB)
+          
+          Verify downloads with SHA256SUMS.txt. Native runtime sources and rebuild instructions are included in the matching Tylina-v0.15.6-native-source.tar.zst asset.
+          
+          Website: https://tylina.github.io/
+          Feedback: https://github.com/tylina/tylina/issues/new/choose
+          
+          The Tylina application is open source under MIT. GitHub's automatically attached Source code archives here contain only
+          this release mirror. Application source: https://github.com/tylina/tylina.
+          
+          Build provenance: five platform bundles and corresponding source materials were verified by [the original tag workflow](https://github.com/tylina/tylina/actions/runs/51354832324). The Apple Silicon jobs were cancelled in the runner queue before starting, so its missing bundle was built and verified using [the same tagged source on another hosted ARM64 runner](https://github.com/tylina/tylina/actions/runs/51359858103). All published files are checked against the matching release inputs.
+          NOTES
+          sed '/The Tylina application is open source under MIT. GitHub.s automatically attached Source code archives here contain only/,+1d' mirror-notes.md > source-notes.md
+      - name: Create verified source release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFY_REPO: tylina/tylina
+          VERIFY_DRAFT: "true"
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v0.15.6 --repo "$VERIFY_REPO" >/dev/null 2>&1; then
+            echo "Release already exists; inspect rather than overwrite." >&2
+            exit 1
+          fi
+          gh release create v0.15.6 release/* --repo "$VERIFY_REPO" --verify-tag --draft --title "Tylina v0.15.6" --generate-notes --notes-file source-notes.md
+          python3 verify-release-assets.py
+      - name: Create verified public mirror release draft
+        env:
+          GH_TOKEN: ${{ secrets.TYLINA_ISSUES_RELEASE_TOKEN }}
+          VERIFY_REPO: tylina/tylina-issues
+          VERIFY_DRAFT: "true"
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN"
+          if gh release view v0.15.6 --repo "$VERIFY_REPO" >/dev/null 2>&1; then
+            echo "Release already exists; inspect rather than overwrite." >&2
+            exit 1
+          fi
+          gh release create v0.15.6 release/* --repo "$VERIFY_REPO" --target main --title "Tylina v0.15.6" --draft --notes-file mirror-notes.md
+          python3 verify-release-assets.py
+      - name: Publish the verified source release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFY_REPO: tylina/tylina
+          VERIFY_DRAFT: "false"
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release edit v0.15.6 --repo "$VERIFY_REPO" --draft=false
+          python3 verify-release-assets.py
+      - name: Publish the verified public mirror
+        env:
+          GH_TOKEN: ${{ secrets.TYLINA_ISSUES_RELEASE_TOKEN }}
+          VERIFY_REPO: tylina/tylina-issues
+          VERIFY_DRAFT: "false"
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release edit v0.15.6 --repo "$VERIFY_REPO" --draft=false
+          python3 verify-release-assets.py
