@@ -341,6 +341,10 @@ jobs:
         if: matrix.platform == 'Windows'
         run: node benchmarks/electron/agent-settings-smoke.mjs --packaged
 
+      - name: Verify Windows packaged Agent conversation and document operations
+        if: matrix.platform == 'Windows'
+        run: node benchmarks/electron/packaged-agent-smoke.mjs
+
       - name: Verify packaged MCP and bundled sidecar
         if: matrix.platform != 'Linux'
         run: node benchmarks/electron/packaged-mcp-smoke.mjs

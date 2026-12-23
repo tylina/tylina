@@ -936,7 +936,7 @@ function assertAgentLayout(layout) {
     layout.welcomeText.includes('Ready to write here') ||
     layout.welcomeText.includes('已准备在这里写作') ||
     layout.starterIds.join(',') !==
-      'summarize-content,improve-writing,quick-slides' ||
+      'summarize-content,improve-writing,quick-slides,write-cv,create-poster,engrave-music' ||
     !layout.hasMoreSkills ||
     !layout.attachmentText.includes('main.typ') ||
     !layout.skillSelected ||
