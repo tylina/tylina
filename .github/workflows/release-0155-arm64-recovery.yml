@@ -1,0 +1,271 @@
+name: Official 0.15.5 macOS ARM64 recovery build (same tag)
+on:
+  push:
+    branches: [maintenance/release-0155-arm64-recovery]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      MAC_RELEASE_CREDENTIALS: ${{ secrets.MAC_CSC_LINK != '' && secrets.APPLE_ID != '' && secrets.APPLE_APP_SPECIFIC_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
+      WINDOWS_RELEASE_CREDENTIALS: ${{ secrets.WIN_CSC_LINK != '' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS-arm64
+            runtime: darwin-arm64
+            os: macos-26
+            platform: macOS
+            builderArgs: "--mac --arm64"
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: d5c871b8cb800af78def2f7502a746c00a97d4fb
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Verify exact tag and alternate ARM64 runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = d5c871b8cb800af78def2f7502a746c00a97d4fb
+          test "$(git rev-parse HEAD^{tree})" = a00be4ee929dbef930db735c77e8513555c7746c
+          test "$(git ls-remote origin refs/tags/v0.15.5 | cut -f1)" = d5c871b8cb800af78def2f7502a746c00a97d4fb
+          test "$(uname -m)" = arm64
+          test "$RUNNER_ARCH" = ARM64
+          sw_vers
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Restore Electron and packaging downloads
+        id: desktop-downloads
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/electron
+            ${{ runner.temp }}/electron-builder
+          key: ${{ runner.os }}-${{ runner.arch }}-desktop-downloads-${{ hashFiles('pnpm-lock.yaml', 'apps/desktop/electron-builder.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-desktop-downloads-
+
+      - name: Restore native runtime build cache
+        id: native-runtime
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/release
+            target/tinymist-lsp
+          key: ${{ runner.os }}-${{ runner.arch }}-native-runtime-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('crates/tylina-tinymist/**/*.rs', 'crates/tylina-tinymist/Cargo.toml', 'scripts/prepare-tinymist-lsp.mjs', 'scripts/prepare-native-runtime.mjs') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-native-runtime-${{ hashFiles('Cargo.lock') }}-
+            npm-native-${{ runner.os }}-${{ runner.arch }}-
+            ${{ runner.os }}-${{ runner.arch }}-native-runtime-
+
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_CACHE: ${{ runner.temp }}/electron
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
+      - run: node scripts/verify-release-version.mjs "v0.15.5"
+      # Fail on application type errors before compiling the native runtime.
+      # Browser tests have their own WASM build prerequisites.
+      - name: Check desktop application types
+        run: pnpm --filter @tylina/desktop exec tsc --noEmit -p tsconfig.build.json
+      - name: Verify file watching after atomic saves
+        run: pnpm --filter @tylina/desktop exec vitest run tests/main/workspace-persistence/watcher-replacement.test.ts
+      - name: Build desktop application
+        run: pnpm --filter @tylina/desktop exec electron-vite build
+      - name: Build and stage native runtime
+        run: pnpm prepare:desktop-runtime
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tylina-native-source-metadata
+          run-id: 51308824604
+          github-token: ${{ github.token }}
+          path: release/native-source-metadata
+
+      - name: Confirm the original exact release source archive metadata
+        shell: bash
+        run: |
+          node -e 'const v=require("./release/native-source-metadata/source-delivery.json"); if(v.tag!=="v0.15.5"||v.publish!==true||!v.runUrl.endsWith("/actions/runs/51308824604"))throw new Error("Source archive identity mismatch")'
+
+      - name: Package matching npm runtime
+        run: node integrations/npm-sdk/native.mjs
+        env:
+          TYLINA_NATIVE_SOURCE_MANIFEST: release/native-source-metadata/source-manifest.json
+          TYLINA_NATIVE_SOURCE_DELIVERY: release/native-source-metadata/source-delivery.json
+
+      - name: Verify npm runtime compilation and LSP startup
+        run: node integrations/npm-sdk/smoke-native.mjs
+
+      - name: Require completed native notice and source review
+        run: node integrations/npm-sdk/verify-native-notices.mjs --release
+
+      - name: Pack npm runtime
+        run: pnpm --dir release/npm/native-${{ matrix.runtime }} pack --pack-destination ..
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tylina-native-${{ matrix.runtime }}
+          path: release/npm/*.tgz
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Save native runtime build cache
+        if: steps.native-runtime.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/release
+            target/tinymist-lsp
+          key: ${{ steps.native-runtime.outputs.cache-primary-key }}
+
+      - name: Stage reviewed native notices for desktop packaging
+        run: node scripts/desktop-native-notices.mjs stage
+
+      - name: Build signed macOS installers
+        if: matrix.platform == 'macOS' && env.MAC_RELEASE_CREDENTIALS == 'true'
+        run: pnpm --filter @tylina/desktop exec electron-builder --config electron-builder.yml ${{ matrix.builderArgs }} --publish never
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ELECTRON_CACHE: ${{ runner.temp }}/electron
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
+
+      - name: Build ad-hoc signed macOS installers
+        if: matrix.platform == 'macOS' && env.MAC_RELEASE_CREDENTIALS != 'true'
+        run: >-
+          pnpm --filter @tylina/desktop exec electron-builder
+          --config electron-builder.yml
+          ${{ matrix.builderArgs }}
+          --publish never
+          -c.mac.identity=-
+          -c.mac.entitlements=resources/entitlements.mac.adhoc.plist
+          -c.mac.entitlementsInherit=resources/entitlements.mac.adhoc.plist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          ELECTRON_CACHE: ${{ runner.temp }}/electron
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
+
+      - name: Build signed Windows installer
+        if: matrix.platform == 'Windows' && env.WINDOWS_RELEASE_CREDENTIALS == 'true'
+        run: pnpm --filter @tylina/desktop exec electron-builder --config electron-builder.yml ${{ matrix.builderArgs }} --publish never
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          ELECTRON_CACHE: ${{ runner.temp }}/electron
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
+
+      - name: Build unsigned Windows installer
+        if: matrix.platform == 'Windows' && env.WINDOWS_RELEASE_CREDENTIALS != 'true'
+        run: pnpm --filter @tylina/desktop exec electron-builder --config electron-builder.yml ${{ matrix.builderArgs }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          ELECTRON_CACHE: ${{ runner.temp }}/electron
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
+
+      - name: Build Linux packages
+        if: matrix.platform == 'Linux'
+        run: pnpm --filter @tylina/desktop exec electron-builder --config electron-builder.yml ${{ matrix.builderArgs }} --publish never
+        env:
+          ELECTRON_CACHE: ${{ runner.temp }}/electron
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
+
+      - name: Verify reviewed native notices in packaged desktop resources
+        run: node scripts/desktop-native-notices.mjs verify
+
+      - name: Verify full packaged Electron locale resources
+        if: matrix.platform == 'Windows'
+        run: node scripts/verify-electron-locales.mjs
+
+      - name: Audit packaged size
+        run: pnpm audit:desktop-package -- --require-artifact
+
+      - name: Verify packaged terminal runtime
+        run: node benchmarks/electron/packaged-terminal-smoke.mjs
+
+      - name: Verify Windows packaged Settings and configured Agent
+        if: matrix.platform == 'Windows'
+        run: node benchmarks/electron/agent-settings-smoke.mjs --packaged
+
+      - name: Verify Windows packaged Agent conversation and document operations
+        if: matrix.platform == 'Windows'
+        env:
+          # The fixture already documents unstable packaged CI modifier-pointer interaction.
+          # Still verifies conversation, document operations, link popover and Files reveal.
+          TYLINA_SKIP_LINKED_SOURCE_INTERACTION: 'true'
+        run: node benchmarks/electron/packaged-agent-smoke.mjs
+
+      - name: Verify packaged MCP and bundled sidecar
+        if: matrix.platform != 'Linux'
+        run: node benchmarks/electron/packaged-mcp-smoke.mjs
+
+      - name: Verify packaged MCP and bundled sidecar on Linux
+        if: matrix.platform == 'Linux'
+        run: xvfb-run -a node benchmarks/electron/packaged-mcp-smoke.mjs
+
+      - name: Verify macOS application signature
+        if: matrix.platform == 'macOS'
+        shell: bash
+        run: |
+          app_path="$(find release -maxdepth 3 -type d -name Tylina.app -print -quit)"
+          if [[ -z "$app_path" ]]; then
+            echo "Packaged Tylina.app was not found." >&2
+            exit 1
+          fi
+
+          codesign --verify --deep --strict --verbose=4 "$app_path"
+          codesign -d --verbose=4 "$app_path" 2>&1 \
+            | grep -q '^Identifier=orangex4.tylina$'
+          hdiutil verify "$(find release -maxdepth 1 -type f -name '*.dmg' -print -quit)"
+          # Report runtime deployment targets without changing build flags.
+          find "$app_path/Contents/Resources" -type f \( -name tylina-tinymist -o -name tinymist \) -print -exec file {} \; -exec vtool -show-build {} \;
+
+      - name: Verify exact Windows installer and installed application
+        if: matrix.platform == 'Windows'
+        shell: pwsh
+        timeout-minutes: 12
+        run: ./scripts/verify-windows-install.ps1 -Runtime '${{ matrix.runtime }}'
+
+      - name: Save Electron and packaging downloads
+        if: always() && steps.desktop-downloads.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/electron
+            ${{ runner.temp }}/electron-builder
+          key: ${{ steps.desktop-downloads.outputs.cache-primary-key }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tylina-${{ matrix.name }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+            release/*.AppImage
+            release/*.deb
+            release/*.blockmap
