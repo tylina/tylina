@@ -62,3 +62,6 @@ jobs:
       - run: pnpm --filter @tylina/desktop exec tsc --noEmit -p tsconfig.build.json
       - run: pnpm --filter @tylina/desktop exec vitest run tests/main/workspace-agent/model-connections.test.ts tests/main/workspace-agent/pi-compile-gate.test.ts tests/main/workspace-agent/pi-runtime.test.ts
       - run: pnpm --filter @tylina/editor exec vitest run tests/settings/model-connections.test.tsx
+      - name: Build real Electron main and renderer bundles
+        if: runner.os == 'Linux'
+        run: pnpm --filter @tylina/desktop exec electron-vite build
