@@ -19,8 +19,11 @@ await mkdir(workspace, { recursive: true })
 await writeFile(documentPath, '= Original fixture\n\nHello from the original workspace.\n')
 const fixtureKey = 'disposable-local-pi-fixture-key'
 const requests = [], operations = []
+let gatewayAvailable = true, gatewayRequests = 0
 const gateway = createServer(async (req, res) => {
   try {
+    gatewayRequests++
+    if (!gatewayAvailable) { res.writeHead(503).end(); return }
     if (req.headers.authorization !== 'Bearer ' + fixtureKey) { res.writeHead(401).end(); return }
     if (req.url === '/v1/models') {
       res.setHeader('Content-Type', 'application/json')
@@ -171,6 +174,8 @@ try {
   await wait(`document.querySelector('[data-testid="tylina-root"]')?.dataset.compileStatus === 'success'`, 'real edited document compiles')
   await stop()
 
+  gatewayAvailable = false
+  const beforeOffline = gatewayRequests
   await launch()
   const persisted = await evaluateCdp(client, `window.tylina.modelConnectionsBridge.list()`)
   assert.equal(persisted[0].id, rows[0].id); assert.equal(persisted[0].hasKey, true)
@@ -181,10 +186,29 @@ try {
   await wait(`Array.from(document.querySelectorAll('.workspaceAgentSessionHistoryRow')).some(row => row.textContent.includes('Change the document title'))`, 'prior native Pi conversation')
   await evaluateCdp(client, `Array.from(document.querySelectorAll('.workspaceAgentSessionHistoryRow')).find(row => row.textContent.includes('Change the document title'))?.click()`)
   await wait(`document.querySelector('.workspaceAgentTranscript')?.textContent.includes('Document changed and compiled successfully.')`, 'restored prior transcript')
+  assert.equal(gatewayRequests, beforeOffline, 'Opening and restoring local history must not contact the model API')
+  gatewayAvailable = true
   await sendPrompt('Continue restored conversation', 'Restored conversation continued.')
   assert.deepEqual(operations, ['read', 'edit', 'validate'], 'Restoration must not replay edits')
   assert.match(await readFile(documentPath, 'utf8'), /Built-in Pi fixture/)
-  console.log('Installed built-in Pi: BYOK settings, encrypted key, real read/edit/validation, persisted document and restored conversation passed.')
+  // Remove only the disposable fixture credential and restart with no key.
+  await evaluateCdp(client, `window.tylina.modelConnectionsBridge.forgetKey(${JSON.stringify(rows[0].id)})`)
+  await stop()
+  gatewayAvailable = false
+  const beforeKeyless = gatewayRequests
+  await launch()
+  const keyless = await evaluateCdp(client, `window.tylina.modelConnectionsBridge.list()`)
+  assert.equal(keyless[0].hasKey, false)
+  await openAgent()
+  await click('.workspaceAgentIdentity')
+  await wait(`Boolean(document.querySelector('.workspaceAgentSessionHistoryOpenButton'))`, 'history entry without API key')
+  await click('.workspaceAgentSessionHistoryOpenButton')
+  await wait(`Array.from(document.querySelectorAll('.workspaceAgentSessionHistoryRow')).some(row => row.textContent.includes('Change the document title'))`, 'history without API key')
+  await evaluateCdp(client, `Array.from(document.querySelectorAll('.workspaceAgentSessionHistoryRow')).find(row => row.textContent.includes('Change the document title'))?.click()`)
+  await wait(`document.querySelector('.workspaceAgentTranscript')?.textContent.includes('Restored conversation continued.')`, 'prior history without API key')
+  assert.equal(gatewayRequests, beforeKeyless)
+  assert.deepEqual(operations, ['read', 'edit', 'validate'])
+  console.log('Installed built-in Pi: BYOK settings, encrypted key, real read/edit/validation, persisted document, offline and keyless conversation restoration passed.')
 } catch (error) {
   console.error('Packaged built-in Pi acceptance failed:', error.message, '\n', log)
   throw error

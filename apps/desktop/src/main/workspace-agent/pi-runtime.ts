@@ -63,11 +63,11 @@ export function createDesktopPiRuntime({
     try { return await resolveConnection() }
     catch { throw new AcpAuthenticationRequiredError() }
   }
-  async function discover() {
+  async function discover(signal?: AbortSignal) {
     const account = await getConnection()
     activeConnection = account
     try {
-      const models = await http.catalog(account, AbortSignal.any([lifetime.signal, account.signal]))
+      const models = await http.catalog(account, AbortSignal.any([lifetime.signal, account.signal, ...(signal ? [signal] : [])]))
       if (!models.length) throw new Error('The model API returned no models')
       if (!models.some(info => info.id === selectedModel)) selectedModel = account.model
       if (!models.some(info => info.id === selectedModel)) throw new Error('Choose an available model in Settings.')
@@ -145,13 +145,14 @@ export function createDesktopPiRuntime({
       { content: [{ type: 'text', text: 'Interrupted before a tool result was recorded. Inspect the document before continuing.' }], isError: true })
   }
   const toolsForReadOnly = new ToolRegistry()
+  const readOnlyHttp = createModelHttp(async () => { throw new Error('Reading saved conversations cannot access the network') })
   async function restore(id: string): Promise<AcpOpenedSession> {
-    const account = await discover()
     claim(id)
     try {
       const runtime = await openPiSession({
         fileSystem: fileSystem(), sessionsRoot, sessionId: id, rootPath: cwd, createIfMissing: false, sharedRepository: true,
-        model: browserPiModel(selectedModel, connection.id), http, connection: account, request: { model: selectedModel },
+        model: browserPiModel(selectedModel, connection.id), http: readOnlyHttp,
+        connection: { baseUrl: connection.baseUrl, apiKey: '' }, request: { model: selectedModel },
         signal: lifetime.signal, images: false, systemPrompt: '', tools: toolsForReadOnly, emit() {},
         async verifyCompletion() { throw new Error('Read-only conversation restoration cannot execute tools') }
       })
@@ -162,7 +163,8 @@ export function createDesktopPiRuntime({
           const last = [...watch.snapshot.transcript].reverse().find(entry => entry.type === 'message' && entry.message.role === 'assistant')
           if (last?.type === 'message' && last.message.role === 'assistant') {
             const previous = last.message.model
-            if (modelInfo.some(info => info.id === previous)) selectedModel = previous
+            selectedModel = previous
+            if (!modelInfo.some(info => info.id === previous)) modelInfo = [...modelInfo, { id: previous }]
           }
           publishTitle(await runtime.harness.getName(context) ?? 'Conversation')
         } finally { watch.unsubscribe() }
@@ -171,7 +173,16 @@ export function createDesktopPiRuntime({
     } catch (error) { openSessions.delete(key(id)); sessionId = null; throw error }
   }
   async function execute(content: ContentBlock[], local: AbortController): Promise<StopReason> {
-    const account = await getConnection()
+    // Opening and listing sessions is local; require a live credential and
+    // refresh provider metadata only when the user actually requests a turn.
+    let account: Connection
+    try { account = await discover(local.signal) }
+    catch (error) {
+      if (local.signal.aborted || lifetime.signal.aborted) return 'cancelled'
+      if (error instanceof AcpAuthenticationRequiredError) throw new Error('Configure a valid API key in Settings, then retry.')
+      throw error
+    }
+    callbacks.onUpdate({ sessionUpdate: 'config_option_update', configOptions: config().configOptions })
     const signal = AbortSignal.any([lifetime.signal, local.signal, account.signal])
     const info = modelInfo.find(value => value.id === selectedModel)
     if (!info) throw new Error('Choose an available model in Settings.')
@@ -231,7 +242,7 @@ export function createDesktopPiRuntime({
     },
     async startSession(requestedCwd) {
       if (requestedCwd !== cwd) throw new Error('The workspace changed')
-      await discover(); const id = randomUUID()
+      assertOpen(); const id = randomUUID()
       await withRepo(async repo => { await repo.create({ cwd, id }, context) })
       claim(id)
       return { sessionId: id, restoration: 'new', ...config() }
