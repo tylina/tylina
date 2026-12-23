@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: 632cfe0f935f32458d994514ca79fd5c4d945dc8
+          ref: f1827bf6c58b6e276e6e1b469ca8e2ed2bef4831
           fetch-depth: 0
           submodules: recursive
           persist-credentials: false
@@ -73,3 +73,5 @@ jobs:
           $env:TYLINA_PACKAGED_RESOURCES=$resources
           node benchmarks/electron/packaged-pi-smoke.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Feature UI rehearsal failed; not an installer acceptance result' }
+          node benchmarks/electron/packaged-pi-smoke.mjs --responses
+          if ($LASTEXITCODE -ne 0) { throw 'Responses UI rehearsal failed; not an installer acceptance result' }
