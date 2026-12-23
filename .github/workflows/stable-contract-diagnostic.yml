@@ -1,0 +1,30 @@
+name: Internal stable release contracts
+on:
+  push:
+    branches: [maintenance/0.15.3-contract-acceptance]
+permissions:
+  contents: read
+jobs:
+  contracts:
+    if: github.repository == 'tylina/tylina' && github.ref == 'refs/heads/maintenance/0.15.3-contract-acceptance'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - uses: typst-community/setup-typst@v4
+        with:
+          typst-version: '0.15.0'
+      - run: pnpm install --frozen-lockfile
+      - run: npm ci --prefix integrations/tylina-skill
+      - run: node scripts/verify-release-contracts.mjs v0.15.3 --stable
+      - run: git diff --exit-code
