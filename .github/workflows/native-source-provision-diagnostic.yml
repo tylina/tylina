@@ -1,72 +1,36 @@
-name: Internal native source provision diagnostic
+name: Internal stable source provision contract check
 on:
   push:
     branches: [maintenance/native-source-provision]
 permissions:
   contents: read
 jobs:
-  source:
+  stable:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 10
     if: github.repository == 'tylina/tylina'
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Verify release workflow and native notice contracts
+      - name: Verify stable version owners and exact inherited MIT evidence
         run: |
-          git submodule update --init --depth 1 integrations/tylina-skill
-          node --test tests/release/release-workflow.test.mjs tests/release/native-notice-evidence.test.mjs tests/release/native-notices.test.mjs
-          python3 -m py_compile scripts/native-source-provision.py
-      - name: Collect exact source materials
-        run: |
-          set -euo pipefail
-          test "$RUNNER_ENVIRONMENT" = github-hosted
-          git submodule update --init --depth 1 vendor/tinymist
-          python3 scripts/native-source-provision.py collect . "$RUNNER_TEMP/source-original"
-          test -s "$RUNNER_TEMP/source-original/preview-notices/dependencies.json"
-          test -s "$RUNNER_TEMP/source-original/preview-sources/typst-ts.tar.gz"
-          test -d "$RUNNER_TEMP/source-original/preview-sources/renderer-cargo-vendor"
-          python3 -c 'import json,sys; p=json.load(open(sys.argv[1]))["preview"]; assert len(p["snapshots"])==5 and len(p["npm"])==5 and p["notices"]["packages"]>0 and p["snapshots"]["typst-ts"]["vendor"]["packages"]>0' "$RUNNER_TEMP/source-original/source-manifest.json"
-      - name: Verify relocated source materials offline
-        run: |
-          set -euo pipefail
-          mv "$RUNNER_TEMP/source-original" "$RUNNER_TEMP/source-relocated"
-          python3 "$RUNNER_TEMP/source-relocated/native-source-provision.py" verify "$RUNNER_TEMP/source-relocated"
-      - name: Confirm source archive can be transferred and verify actual native notice inventory
-        shell: bash
-        run: |
-          set -euo pipefail
-          source="$RUNNER_TEMP/source-relocated"
-          tag="v$(node -p 'require("./package.json").version')"
-          archive="$RUNNER_TEMP/Tylina-$tag-native-source.tar.zst"
-          tar --use-compress-program='zstd -T2 -3' -cf "$archive" -C "$RUNNER_TEMP" source-relocated
-          test "$(stat -c %s "$archive")" -lt 2000000000
-          du -h "$archive"
-          sha256sum "$archive"
-          python3 - "$source" "$archive" "$tag" <<'PY'
-          import hashlib,json,os,pathlib,sys
-          root=pathlib.Path(sys.argv[1])
-          path=pathlib.Path(sys.argv[2])
-          with path.open('rb') as stream:
-              delivery={'schema':1,'archive':path.name,'sha256':hashlib.file_digest(stream,'sha256').hexdigest(),
-                        'size':path.stat().st_size,'publish':False,'tag':sys.argv[3],
-                        'runUrl':os.environ['GITHUB_SERVER_URL']+'/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/'+os.environ['GITHUB_RUN_ID']}
-          (root/'source-delivery.json').write_text(json.dumps(delivery,indent=2)+'\n')
-          PY
-          TYLINA_NATIVE_SOURCE_MANIFEST="$source/source-manifest.json" TYLINA_NATIVE_SOURCE_DELIVERY="$source/source-delivery.json" \
+          git submodule update --init --depth 1 vendor/tinymist integrations/tylina-skill integrations/tinymist-tylina integrations/dsh-tylina integrations/website
+          node scripts/verify-release-version.mjs v0.15.3 --stable
           node --input-type=module <<'JS'
-          import { join } from 'node:path'
-          import { buildNativeNoticeInventory } from './integrations/npm-sdk/native-notices.mjs'
-          import { verifyNativeNoticeInventory } from './integrations/npm-sdk/verify-native-notices.mjs'
-          const directory=join(process.env.RUNNER_TEMP,'native-notice-staging')
-          await buildNativeNoticeInventory(process.cwd(),join(directory,'licenses'))
-          const result=await verifyNativeNoticeInventory(directory,{release:true})
-          console.log('Exact host-native source/notice gate passed:', result.inventory.packages.length, 'packages; remaining', result.incomplete.length)
+          import assert from 'node:assert/strict'
+          import { createHash } from 'node:crypto'
+          import { readFile } from 'node:fs/promises'
+          const records=JSON.parse(await readFile('integrations/npm-sdk/native-notice-overrides/inherited.json','utf8'))
+          const record=records.find(row=>row.firstParty)
+          const manifest=(await readFile(record.manifestPath,'utf8')).replace(/\r\n/g,'\n')
+          assert.equal(record.version,'0.15.3')
+          assert.equal(record.license,'MIT')
+          assert.equal(createHash('sha256').update(manifest).digest('hex'),record.manifestSha256)
+          console.log('Stable first-party notice SHA:',record.manifestSha256)
           JS
-      - name: Confirm input locks unchanged
+      - name: Verify combined release and notice contracts
         run: |
-          git diff --exit-code -- Cargo.lock
-          git -C vendor/tinymist diff --exit-code -- Cargo.lock
-          echo 'Internal source materials and offline resolution only; no public artifacts, no release or legal clearance.'
+          node --test tests/release/version.test.mjs tests/release/release-workflow.test.mjs tests/release/native-notice-evidence.test.mjs tests/release/native-notices.test.mjs tests/release/desktop-native-notices.test.mjs
+          python3 -m py_compile scripts/native-source-provision.py

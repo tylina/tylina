@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 
 export const vscodeManifestPath = 'integrations/tinymist-tylina/package.json'
@@ -87,4 +88,30 @@ export function setPackageLockVersion(text, version, path = 'package-lock.json')
   lock.version = version
   lock.packages[''].version = version
   return JSON.stringify(lock, null, 2) + '\n'
+}
+
+export const firstPartyNativeEvidencePath = 'integrations/npm-sdk/native-notice-overrides/inherited.json'
+const firstPartyNativeManifestPath = 'crates/tylina-tinymist/Cargo.toml'
+const normalizedSha256 = text => createHash('sha256').update(text.replaceAll('\r\n', '\n')).digest('hex')
+
+/** Refresh only Tylina's own notice association for an otherwise unchanged version bump. */
+export function setFirstPartyNativeEvidenceVersion(text, currentCargo, nextCargo, licenseText, version) {
+  const records = JSON.parse(text)
+  const matches = records.filter(record => record.firstParty && record.name === 'tylina-tinymist')
+  if (matches.length !== 1) throw new Error('Expected exactly one first-party native notice record')
+  const record = matches[0]
+  const currentVersion = readReleaseTextVersion(firstPartyNativeManifestPath, currentCargo)
+  if (record.version !== currentVersion || record.license !== 'MIT' ||
+      record.manifestPath !== firstPartyNativeManifestPath || record.noticePath !== 'LICENSE' ||
+      record.manifestSha256 !== normalizedSha256(currentCargo) ||
+      record.noticeSha256Normalized !== normalizedSha256(licenseText)) {
+    throw new Error('First-party native notice evidence does not match the existing manifest and license')
+  }
+  if (setReleaseTextVersion(firstPartyNativeManifestPath, currentCargo, version) !== nextCargo ||
+      !/^license\s*=\s*"MIT"\s*$/mu.test(currentCargo)) {
+    throw new Error('Only the first-party manifest version may change during release preparation')
+  }
+  record.version = version
+  record.manifestSha256 = normalizedSha256(nextCargo)
+  return JSON.stringify(records, null, 2) + '\n'
 }

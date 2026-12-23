@@ -308,12 +308,12 @@
   },
   {
     "name": "tylina-tinymist",
-    "version": "0.15.3-alpha.1",
+    "version": "0.15.3",
     "license": "MIT",
     "firstParty": true,
     "basis": "matching-explicit-license-declaration",
     "manifestPath": "crates/tylina-tinymist/Cargo.toml",
-    "manifestSha256": "a8819d3437d3e0320c7fda14bee1cb170d654dcc9ca8f37d8c13b6ec3098d6fa",
+    "manifestSha256": "975f5011d66386ecca8c97795a63804cbe8bd1b1aec76fa32115a9ba617c6f1b",
     "noticePath": "LICENSE",
     "noticeSha256Normalized": "436bec388891a397268fc8d66266cec1cd8cd64fac36479ecab27e997859835b"
   },
