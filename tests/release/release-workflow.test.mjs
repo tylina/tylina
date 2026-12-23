@@ -93,3 +93,16 @@ test('Windows x64 and ARM64 exercise the actual same-build installer before arti
   assert.match(installer, /Get-FileHash/u)
   assert.match(installer, /TYLINA_PACKAGED_EXECUTABLE = \$target/u)
 })
+
+test('the matching release includes verified native source materials and their checksum', async () => {
+  const workflow = await readWorkflow('.github/workflows/release.yml')
+  const sourceJob = workflow.split(/^  native-source:\n/mu)[1].split(/^  checksums:\n/mu)[0]
+  assert.match(sourceJob, /ref: \$\{\{ needs.validate.outputs.sha \}\}/u)
+  assert.match(sourceJob, /native-source-provision\.py collect/u)
+  assert.match(sourceJob, /native-source-provision\.py" verify/u)
+  assert.match(sourceJob, /if: needs.validate.outputs.publish == 'true'/u)
+  assert.match(sourceJob, /name: Tylina-native-source/u)
+  assert.match(workflow, /name: Create checksums\n\s+needs:\n\s+- validate\n\s+- build\n\s+- native-source/u)
+  const notices = await readWorkflow('integrations/npm-sdk/native-notices.mjs')
+  assert.match(notices, /releases\/download\/v\$\{version\}\/Tylina-v\$\{version\}-native-source\.tar\.zst/u)
+})
