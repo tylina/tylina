@@ -15,7 +15,7 @@ Create a **résumé, poster, academic presentation, chart, paper, notebook, repo
 Browse the template library, bring your own Typst project, or ask your AI assistant to help you get started.
 
 - **Write naturally.** Document is the default surface. Split gives you the full source editor; Source Lens opens a small section in place.
-- **Work with your agent.** Keep conversations and document tools beside your writing. The browser connects directly to your model provider; desktop also supports ACP agents.
+- **Work with your agent.** Keep conversations and document tools beside your writing. Both Web and desktop include the Pi Agent: configure your model API endpoint and key in Settings without installing a CLI. Desktop also supports external ACP agents.
 - **Present and publish.** Use Slides Mode, presenter view, visual tools for equations and diagrams, and PDF or workspace export.
 - **Keep your files.** Projects remain ordinary Typst source and resources, with local workspaces, version history, and GitHub/GitLab import. Complete supported repositories can sync through Git.
 - **Make it yours.** Light and dark themes, English and 简体中文, and fonts loaded when your document needs them.

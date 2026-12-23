@@ -53,7 +53,7 @@ Tylina 重点服务：
 
 Agent 通过一个 `tylina` 工具发现和调用共享子命令，SDK 脚本沿用同一命令协议。
 新增能力扩展命令目录，不新增对外 MCP 工具；只补充宿主缺少的文档与编辑器能力。
-Native Agent 使用宿主文件和进程工具；Web harness 提供简单文件工具，内部负责 revision 校验，
+外部 ACP Agent 使用其宿主文件和进程工具；Web 与桌面内置 Pi 共用简单文件工具，内部负责 revision 校验，
 不要求模型计算 hash 或编辑偏移。Web 显式选中的领域 Skill 由浏览器宿主
 仅预载顶层入口，其余引用按需读取，不预载完整资源树。
 `editor.state` 读取 live selection/caret、文件与视图；
@@ -128,15 +128,20 @@ CLI、外部 Skill 与全应用操作见
 
 第一阶段只要求 global settings。
 Workspace override、同步与团队配置后续单独决定。
-Secrets 进入系统凭据存储，不进入普通配置文件。
+明文 Secret 不进入普通配置文件；桌面持久化密钥由操作系统保护并以密文保存。
 浏览器没有系统凭据存储时，模型密钥默认只保留在当前 tab 的独立存储；
 用户可明确选择在此浏览器记住密钥。文档、Git、链接和会话不包含密钥。
+桌面内置 Pi 的模型密钥默认只在当前应用会话的 main process 内存中；
+用户可明确选择操作系统保护的持久化存储；无法安全加密时拒绝持久化并提示选择会话内存，不退回明文。
 
 独立 Web 版使用网页中的 JavaScript Agent 调度与 WASM 文档工具，
 浏览器直接请求用户配置的模型 API，不需要 Tylina 后端或本机服务。
 Web 新会话只使用 Pi Agent harness；用户直接选择模型连接，不显示单项 harness 选择器。
 已有 AI SDK 会话仍按其保存的 runtime 恢复，但不再提供创建入口。
-Electron 与 Node 宿主继续提供本机 ACP、MCP 和进程能力。
+Electron 内置 Pi 与 Web 共用 AgentHarness、模型 API 协议、请求用量和 canonical 文件工具，
+使用既有 Agent 界面、native Typst 编译和内部 Tylina MCP 命令网关，不要求预装任何外部 Agent CLI。
+桌面会话使用应用数据目录内的 Pi JSONL repository；密钥不进入会话、文档、Git 或模型请求正文。
+Electron 与 Node 宿主继续提供本机 ACP、MCP 和进程能力；外部 ACP Agent 的发现与启动保持独立。
 
 ### Agent 与 Terminal
 
