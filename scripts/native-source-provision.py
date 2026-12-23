@@ -129,8 +129,8 @@ def collect(repo, output):
     manifest = {
         "schema": 1, "scope": "native Cargo application sources and both independent complete locked vendor graphs",
         "workspaces": records,
-        "rustc": run(repo, "rustc", "-vV").decode().strip(),
-        "cargo": run(repo, "cargo", "-V").decode().strip(),
+        "collection_rustc": run(repo, "rustc", "-vV").decode().strip(),
+        "collection_cargo": run(repo, "cargo", "-V").decode().strip(),
         "profile": PROFILES,
     }
     (output / "source-manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")

@@ -199,6 +199,25 @@ export async function buildNativeNoticeInventory(repoRoot, destination) {
     scope: 'Conservative target-filtered Cargo metadata graph, normal and build dependencies; not an exact linked-object or asset inventory',
     target, sourceRevisions, sourceTreesClean, roots, packages: records
   }
+  // The source-delivery metadata is produced by the same release workflow's
+  // complete, verified source job before the native build starts.
+  const sourceManifest = process.env.TYLINA_NATIVE_SOURCE_MANIFEST
+  const sourceDelivery = process.env.TYLINA_NATIVE_SOURCE_DELIVERY
+  if (sourceManifest || sourceDelivery) {
+    if (!sourceManifest || !sourceDelivery) throw Error('Both native source metadata files are required')
+    const manifest = await readFile(resolve(sourceManifest))
+    const delivery = await readFile(resolve(sourceDelivery))
+    const record = JSON.parse(manifest)
+    const offer = JSON.parse(delivery)
+    if (record.schema !== 1 || offer.schema !== 1 || record.workspaces.tylina.revision !== sourceRevisions.core ||
+        record.workspaces.tinymist.revision !== sourceRevisions.tinymist ||
+        record.workspaces.tylina.lock_sha256 !== roots[0].lockSha256 ||
+        record.workspaces.tinymist.lock_sha256 !== roots[1].lockSha256)
+      throw Error('Native release sources do not correspond to the built binaries')
+    await writeFile(join(destination, 'source-manifest.json'), manifest)
+    await writeFile(join(destination, 'source-delivery.json'), delivery)
+    inventory.sourceProvision = { manifestSha256: hash(manifest), deliverySha256: hash(delivery) }
+  }
   await writeFile(join(destination, 'dependencies.json'), JSON.stringify(inventory, null, 2) + '\n')
   const { version } = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8'))
   const sourceArchive = /^\d+\.\d+\.\d+$/.test(version)

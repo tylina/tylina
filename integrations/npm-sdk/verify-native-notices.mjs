@@ -14,6 +14,33 @@ export async function verifyNativeNoticeInventory(directory, { release = false }
   assert.equal(typeof inventory.sourceTreesClean, 'boolean')
   assert.deepEqual(inventory.roots.map(root => root.executable).sort(), ['tinymist', 'tylina-tinymist'])
   assert.ok(inventory.packages.length > 0)
+  if (inventory.sourceProvision) {
+    const manifestBytes = await readFile(join(directory, 'licenses/source-manifest.json'))
+    const deliveryBytes = await readFile(join(directory, 'licenses/source-delivery.json'))
+    const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+    assert.equal(hash(manifestBytes), inventory.sourceProvision.manifestSha256)
+    assert.equal(hash(deliveryBytes), inventory.sourceProvision.deliverySha256)
+    const source = JSON.parse(manifestBytes)
+    const delivery = JSON.parse(deliveryBytes)
+    assert.equal(source.schema, 1)
+    assert.equal(delivery.schema, 1)
+    for (const [name, root, revision] of [['tylina', 'tylina-tinymist', 'core'], ['tinymist', 'tinymist', 'tinymist']]) {
+      assert.equal(source.workspaces[name].revision, inventory.sourceRevisions[revision])
+      assert.equal(source.workspaces[name].lock_sha256, inventory.roots.find(item => item.executable === root).lockSha256)
+      assert.ok(Number.isInteger(source.workspaces[name].packages) && source.workspaces[name].packages > 0)
+      assert.ok(Number.isInteger(source.workspaces[name].files_checked) && source.workspaces[name].files_checked > 0)
+    }
+    assert.match(delivery.tag, /^v\d+\.\d+\.\d+(?:-alpha\.\d+)?$/)
+    assert.equal(delivery.archive, `Tylina-${delivery.tag}-native-source.tar.zst`)
+    assert.match(delivery.sha256, /^[0-9a-f]{64}$/)
+    assert.ok(Number.isInteger(delivery.size) && delivery.size > 0 && delivery.size < 2000000000)
+    assert.equal(typeof delivery.publish, 'boolean')
+    if (delivery.publish) {
+      const readme = await readFile(join(directory, 'licenses/README.md'), 'utf8')
+      assert.ok(readme.includes(`https://github.com/tylina/tylina/releases/download/${delivery.tag}/${delivery.archive}`),
+        'Native source offer missing from the installed notices')
+    }
+  }
   const verified = new Set()
   const incomplete = []
   for (const pkg of inventory.packages) {
