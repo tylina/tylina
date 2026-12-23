@@ -1,0 +1,49 @@
+name: Internal Web Responses acceptance
+
+on:
+  push:
+    branches: [maintenance/responses-web-acceptance]
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    if: github.repository == 'tylina/tylina' && github.ref == 'refs/heads/maintenance/responses-web-acceptance'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: 'true'
+      CARGO_BUILD_JOBS: '2'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Frozen dependency setup
+        run: pnpm install --frozen-lockfile --filter @tylina/web... --ignore-scripts
+      - name: Unit regressions for the browser Agent and Settings selector
+        run: |
+          pnpm --filter @tylina/browser-host exec vitest run tests/agent-responses-http.test.ts tests/agent-http.test.ts tests/agent-turn.test.ts tests/pi-provider.test.ts tests/browser-agent-connections.test.ts tests/browser-agent-session-config.test.ts tests/sdk-messages.test.ts tests/agent-storage-repair.test.ts
+          pnpm --filter @tylina/editor exec vitest run tests/settings/model-connections.test.tsx
+      - name: Install the documented WASM build toolchain
+        shell: bash
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo install wasm-pack --version 0.15.0 --locked
+      - name: Build exact current Web compiler and application
+        run: |
+          pnpm prepare:web-runtime
+          pnpm --filter @tylina/browser-host exec vitest run tests --maxWorkers=2
+          pnpm --filter @tylina/browser-host typecheck
+          pnpm --filter @tylina/web build
+      - name: Install the test browser
+        run: pnpm --filter @tylina/web exec playwright install chromium --with-deps
+      - name: Exercise actual Responses selector, CORS, Pi tool receipt and durable restore
+        env:
+          TYLINA_WEB_PRODUCTION: '1'
+        run: pnpm --filter @tylina/web exec playwright test agent-responses.pw.ts
