@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: 8673d5ed2de1369f00c22503c6025d07e5885523
+          ref: 2a97698834ecf554cb0eb3d3bbb0998f2a01aaf0
           fetch-depth: 0
           submodules: recursive
           persist-credentials: false
@@ -26,8 +26,8 @@ jobs:
       - name: Verify unchanged native runtime source
         shell: pwsh
         run: |
-          git diff --quiet 472eaa82a391e0e99c5e41658a46f821a5ac140c HEAD -- Cargo.lock Cargo.toml crates vendor integrations/tinymist-tylina resources/native scripts/prepare-native-runtime.mjs
-          if ($LASTEXITCODE -ne 0) { throw 'Native compiler/runtime source differs from tagged 0.15.4' }
+          git diff --quiet d5c871b8cb800af78def2f7502a746c00a97d4fb HEAD -- Cargo.lock Cargo.toml crates vendor integrations/tinymist-tylina resources/native scripts/prepare-native-runtime.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Native compiler/runtime source differs from tagged 0.15.5' }
           pnpm install --frozen-lockfile
           if ($LASTEXITCODE -ne 0) { throw 'Dependency install failed' }
           pnpm --filter @tylina/desktop exec electron-vite build
@@ -35,7 +35,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Tylina-Windows-x64
-          run-id: 51279160548
+          run-id: 51308824604
           github-token: ${{ github.token }}
           path: release/verified-base
       - name: Overlay exact feature app bundle on validated native runtime (not a feature installer)
@@ -43,8 +43,8 @@ jobs:
         run: |
           $ErrorActionPreference='Stop'
           if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows' -or $env:RUNNER_ARCH -ne 'X64') { throw 'Disposable x64 runner only' }
-          $installer=Get-Item -LiteralPath 'release/verified-base/Tylina-0.15.4-win-x64.exe'
-          if ((Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLower() -ne '6b57c87ebde823e581217caf178441443306173362e0137f566af5394ee1e0ef') { throw 'Exact base installer digest mismatch' }
+          $installer=Get-Item -LiteralPath 'release/verified-base/Tylina-0.15.5-win-x64.exe'
+          if ((Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLower() -ne 'ca6382d7b77652e4170e8b7279d00df1c10127777802cbfb8800917fd90ebb5d') { throw 'Exact base installer digest mismatch' }
           $reg='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
           if (Test-Path -LiteralPath $reg) {
             if (@(Get-ChildItem -LiteralPath $reg | Get-ItemProperty | Where-Object {$_.DisplayName -match '^Tylina(?:$| )'}).Count -ne 0) { throw 'Unexpected existing install' }
