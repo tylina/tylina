@@ -379,11 +379,48 @@ jobs:
             release/*.deb
             release/*.blockmap
 
+  native-source:
+    name: Collect native corresponding source materials
+    needs:
+      - validate
+      - release-contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+      - name: Collect and verify exact native sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          git submodule update --init --depth 1 vendor/tinymist
+          python3 scripts/native-source-provision.py collect . "$RUNNER_TEMP/native-source"
+          python3 "$RUNNER_TEMP/native-source/native-source-provision.py" verify "$RUNNER_TEMP/native-source"
+      - name: Archive source materials for the matching release
+        if: needs.validate.outputs.publish == 'true'
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          tar --use-compress-program='zstd -T2 -3' -cf "release/Tylina-${RELEASE_TAG}-native-source.tar.zst" -C "$RUNNER_TEMP" native-source
+          test "$(stat -c %s "release/Tylina-${RELEASE_TAG}-native-source.tar.zst")" -lt 2000000000
+      - uses: actions/upload-artifact@v4
+        if: needs.validate.outputs.publish == 'true'
+        with:
+          name: Tylina-native-source
+          path: release/*-native-source.tar.zst
+          if-no-files-found: error
+          retention-days: 14
+
   checksums:
     name: Create checksums
     needs:
       - validate
       - build
+      - native-source
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
@@ -492,7 +529,7 @@ jobs:
             "- macOS arm64 and x64 ($mac_status)" \
             "- Windows arm64 and x64 ($windows_status)" \
             "- Linux arm64 and x64 (AppImage and DEB)" \
-            "Verify downloads with SHA256SUMS.txt." \
+            "Verify downloads with SHA256SUMS.txt. Native runtime sources and rebuild instructions are included in the matching Tylina-$RELEASE_TAG-native-source.tar.zst asset." \
             "Website: https://tylina.github.io/" \
             "Feedback: https://github.com/tylina/tylina/issues/new/choose")"
 

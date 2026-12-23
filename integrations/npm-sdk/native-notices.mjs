@@ -200,6 +200,10 @@ export async function buildNativeNoticeInventory(repoRoot, destination) {
     target, sourceRevisions, sourceTreesClean, roots, packages: records
   }
   await writeFile(join(destination, 'dependencies.json'), JSON.stringify(inventory, null, 2) + '\n')
+  const { version } = JSON.parse(await readFile(join(repoRoot, 'package.json'), 'utf8'))
+  const sourceArchive = /^\d+\.\d+\.\d+$/.test(version)
+    ? `For a published stable release, obtain the matching native source bundle and rebuild instructions at:\nhttps://github.com/tylina/tylina/releases/download/v${version}/Tylina-v${version}-native-source.tar.zst\n`
+    : 'This is an unreleased build. Its source materials can be collected using the exact source revisions and the native-source-provision.py script in the repository.\n'
   await writeFile(join(destination, 'README.md'), `# Third-party Rust source notice inventory
 
 This conservative target-filtered Cargo inventory includes reachable normal
@@ -214,6 +218,12 @@ In dependencies.json, registry sourceArchive identifies the exact crate
 archive and crateChecksum is its Cargo.lock SHA-256. Git origins include
 the pinned revision; local workspace origins link to the source revision.
 The notices array references byte-identical source notice files by SHA-256.
+
+${sourceArchive}
+Core source: https://github.com/tylina/tylina/tree/${sourceRevisions.core}
+Tinymist source: https://github.com/OrangeX4/tinymist/tree/${sourceRevisions.tinymist}
+Build and source-level relinking: https://github.com/tylina/tylina/blob/${sourceRevisions.core}/docs/native-source-distribution.md
+
 A reviewReasons entry is an unresolved distribution review item, not a
 legal conclusion or a statement that a package is incompatible. Example
 artifacts may contain unresolved items; they are not release-approved.
