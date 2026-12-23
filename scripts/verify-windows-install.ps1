@@ -99,6 +99,8 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Installed Settings/Agent smoke failed.' }
     & node benchmarks/electron/packaged-pi-smoke.mjs
     if ($LASTEXITCODE -ne 0) { throw 'Installed built-in Pi smoke failed.' }
+    & node benchmarks/electron/packaged-pi-smoke.mjs --responses
+    if ($LASTEXITCODE -ne 0) { throw 'Installed built-in Pi Responses smoke failed.' }
 } finally {
     Remove-Item Env:TYLINA_PACKAGED_EXECUTABLE -ErrorAction SilentlyContinue
     Remove-Item Env:TYLINA_PACKAGED_RESOURCES -ErrorAction SilentlyContinue
