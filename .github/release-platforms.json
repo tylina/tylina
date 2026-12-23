@@ -2,7 +2,7 @@
   {
     "name": "macOS-arm64",
     "runtime": "darwin-arm64",
-    "os": "macos-15",
+    "os": "macos-26",
     "platform": "macOS",
     "builderArgs": "--mac --arm64"
   },
