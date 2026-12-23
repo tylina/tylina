@@ -1,0 +1,121 @@
+name: Verify and publish exact Tylina 0.15.3 Web archive
+on:
+  push:
+    branches: [maintenance/web-promote-0.15.3]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  accept:
+    if: github.repository == 'tylina/tylina' && github.ref == 'refs/heads/maintenance/web-promote-0.15.3'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 2a318e30da691197f50f944fcdf26b852d5c2db1
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: tylina-web-0.15.3
+          run-id: 51250568660
+          github-token: ${{ github.token }}
+          path: release/web
+      - name: Verify exact prepared archive
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          p = pathlib.Path('release/web')
+          assert sorted(x.name for x in p.iterdir()) == ['tylina-web.tar.gz','web-app.json']
+          m = json.loads((p/'web-app.json').read_text())
+          assert m == {'schemaVersion':1,'version':'0.15.3','revision':'2a318e30da691197f50f944fcdf26b852d5c2db1','tag':'web-2a318e30da69','files':1860,'uncompressedBytes':535926825,'archive':{'url':'https://github.com/tylina/tylina-issues/releases/download/web-2a318e30da69/tylina-web.tar.gz','bytes':353765656,'sha256':'be72f736fc146879859af04c90f20003fd9159f2584d48099bb5b2bb9e78705f'}}
+          a = p/'tylina-web.tar.gz'
+          assert a.stat().st_size == m['archive']['bytes']
+          with a.open('rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest() == m['archive']['sha256']
+          print('Verified exact immutable Web 0.15.3 artifact and manifest')
+          PY
+          python3 apps/desktop/tests/integrations/web-archive.py
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Frozen dependencies for browser acceptance
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm --dir integrations/dsh-tylina --filter @tylina/dsh-plugin... install --frozen-lockfile --ignore-scripts
+          pnpm --filter @tylina/web exec playwright install chromium --with-deps
+      - uses: actions/checkout@v6
+        with:
+          repository: tylina/tylina.github.io
+          ref: a05d19b2348fe6f65b1ec5526ac4a9e942e7f6a5
+          path: website-check
+          persist-credentials: false
+      - name: Build combined site with exact artifact and retained 0.15.2/0.15.1
+        working-directory: website-check
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const current=JSON.parse(fs.readFileSync("web-app.json","utf8")); const previous=JSON.parse(fs.readFileSync("web-app.previous.json","utf8")); const retained=[current,...previous.filter(p=>p.revision!==current.revision)].slice(0,2); if(retained.map(p=>p.version).join(",")!=="0.15.2,0.15.1") throw Error("unexpected predecessor versions"); fs.writeFileSync("web-app.previous.json",JSON.stringify(retained,null,2)+"\n"); fs.copyFileSync("../release/web/web-app.json","web-app.json")'
+          npm ci
+          TYLINA_WEB_ARCHIVE="$GITHUB_WORKSPACE/release/web/tylina-web.tar.gz" npm test
+      - name: Test actual combined site Responses and navigation
+        env:
+          TYLINA_DEPLOYMENT_URL: http://127.0.0.1:4173/app/
+          TYLINA_WEB_EXPECTED_REVISION: 2a318e30da691197f50f944fcdf26b852d5c2db1
+        run: |
+          cat > apps/web/playwright.release-combined.config.ts <<'EOF'
+          import config from './playwright.deployment.config'
+          export default { ...config, testMatch: ['agent-responses.pw.ts', 'deployment.pw.ts'] }
+          EOF
+          npm --prefix website-check run preview -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/tylina-site-preview.log 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://127.0.0.1:4173/app/build.json > /tmp/tylina-build.json && break; sleep 1; done
+          node -e 'const m=require("/tmp/tylina-build.json"); if(m.revision!==process.env.TYLINA_WEB_EXPECTED_REVISION) throw Error("wrong preview revision")'
+          pnpm --filter @tylina/web exec playwright test --config playwright.release-combined.config.ts agent-responses.pw.ts
+          pnpm --filter @tylina/web exec playwright test --config playwright.release-combined.config.ts deployment.pw.ts --grep 'deployed introduction|deployed presenter entry|plain external host page'
+      - name: Verify both retained editors survive upgrade without reloading
+        env:
+          TYLINA_WEBSITE_ROOT: ${{ github.workspace }}/website-check
+        run: pnpm --filter @tylina/web exec playwright test --config playwright.upgrade.config.ts
+  publish:
+    name: Publish audited immutable Web prerelease
+    if: github.repository == 'tylina/tylina' && github.ref == 'refs/heads/maintenance/web-promote-0.15.3'
+    needs: accept
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: tylina-web-0.15.3
+          run-id: 51250568660
+          github-token: ${{ github.token }}
+          path: release/web
+      - name: Verify the same bytes before publishing
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          p = pathlib.Path('release/web')
+          assert sorted(x.name for x in p.iterdir()) == ['tylina-web.tar.gz','web-app.json']
+          m = json.loads((p/'web-app.json').read_text())
+          assert m == {'schemaVersion':1,'version':'0.15.3','revision':'2a318e30da691197f50f944fcdf26b852d5c2db1','tag':'web-2a318e30da69','files':1860,'uncompressedBytes':535926825,'archive':{'url':'https://github.com/tylina/tylina-issues/releases/download/web-2a318e30da69/tylina-web.tar.gz','bytes':353765656,'sha256':'be72f736fc146879859af04c90f20003fd9159f2584d48099bb5b2bb9e78705f'}}
+          a = p/'tylina-web.tar.gz'
+          assert a.stat().st_size == m['archive']['bytes']
+          with a.open('rb') as f:
+              assert hashlib.file_digest(f,'sha256').hexdigest() == m['archive']['sha256']
+          print('Verified exact immutable Web 0.15.3 artifact and manifest')
+          PY
+      - name: Create public Web archive release without overwriting
+        env:
+          GH_TOKEN: ${{ secrets.TYLINA_ISSUES_RELEASE_TOKEN }}
+        run: |
+          test -n "$GH_TOKEN"
+          tag='web-2a318e30da69'
+          if gh release view "$tag" --repo tylina/tylina-issues >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite.'
+            exit 1
+          fi
+          gh release create "$tag" release/web/tylina-web.tar.gz release/web/web-app.json --repo tylina/tylina-issues --target main --prerelease --title "Tylina Web 0.15.3 (2a318e30da69)" --notes "Immutable browser build from https://github.com/tylina/tylina/tree/2a318e30da691197f50f944fcdf26b852d5c2db1. The manifest records the archive SHA-256 and matching source revision. Tylina source remains MIT; bundled third-party terms and exact locked Cargo sources are also available in the corresponding v0.15.3 application release at https://github.com/tylina/tylina/releases/tag/v0.15.3."
