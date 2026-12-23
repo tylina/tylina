@@ -8,6 +8,8 @@ on:
       - 'packages/browser-host/tests/**'
       - 'packages/agent-tools/**'
       - 'packages/editor-host/**'
+      - 'apps/desktop/src/main/workspace-agent/**'
+      - 'apps/desktop/tests/main/workspace-agent/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/agent-harness.yml'
   pull_request:
@@ -17,6 +19,8 @@ on:
       - 'packages/browser-host/tests/**'
       - 'packages/agent-tools/**'
       - 'packages/editor-host/**'
+      - 'apps/desktop/src/main/workspace-agent/**'
+      - 'apps/desktop/tests/main/workspace-agent/**'
       - 'pnpm-lock.yaml'
       - '.github/workflows/agent-harness.yml'
 permissions:
@@ -43,5 +47,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @tylina/agent-harness typecheck
       - run: pnpm --filter @tylina/agent-harness test
-      - run: pnpm --filter @tylina/browser-host typecheck
-      - run: pnpm --filter @tylina/browser-host test
+      # These portable contracts do not require a generated WASM runtime. Full browser build and GUI acceptance are separate.
+      - run: pnpm --filter @tylina/browser-host exec vitest run tests/agent-http.test.ts tests/agent-responses-http.test.ts tests/agent-turn.test.ts tests/browser-agent-connections.test.ts tests/pi-provider.test.ts tests/model-images.test.ts tests/sdk-messages.test.ts tests/tool-result-content.test.ts
+      - run: pnpm --filter @tylina/desktop exec tsc --noEmit -p tsconfig.build.json
+      - run: pnpm --filter @tylina/desktop exec vitest run tests/main/workspace-agent/model-connections.test.ts

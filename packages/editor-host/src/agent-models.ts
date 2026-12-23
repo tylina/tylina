@@ -9,7 +9,7 @@ export interface AgentModelConnection {
   thinking: 'default' | 'enabled' | 'disabled'
   reasoningApi?: 'auto' | 'none' | 'effort' | 'thinking-effort' | 'nested'
   reasoningLevels?: string[]
-  keyStorage: 'tab' | 'browser'
+  keyStorage: 'tab' | 'browser' | 'session' | 'device'
   hasKey: boolean
   /** Removed connections retain their identity so their conversations can be recovered. */
   archived: boolean

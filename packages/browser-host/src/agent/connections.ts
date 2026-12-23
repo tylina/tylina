@@ -2,13 +2,9 @@ import { z } from 'zod'
 import type { AgentModelConnection, AgentModelConnectionInput, AgentModelConnectionsApi } from '@tylina/editor-host/agent-models'
 import { createEvent } from '../events'
 import { createModelHttp, normalizeModelBaseUrl } from '@tylina/agent-harness/http'
+import { modelConnectionMetadata, validateModelKey } from '@tylina/agent-harness/connections'
 
-const metadata = z.object({ id: z.uuid(), name: z.string().trim().min(1).max(80), baseUrl: z.string().max(2048),
-  model: z.string().trim().min(1).max(256), images: z.boolean(), thinking: z.enum(['default', 'enabled', 'disabled']),
-  apiProtocol: z.enum(['chat-completions', 'responses']).optional(),
-  reasoningApi: z.enum(['auto', 'none', 'effort', 'thinking-effort', 'nested']).optional(),
-  reasoningLevels: z.array(z.string().trim().min(1).max(64)).max(32).optional(),
-  keyStorage: z.enum(['tab', 'browser']), archived: z.boolean().default(false) })
+const metadata = modelConnectionMetadata.extend({ keyStorage: z.enum(['tab', 'browser']) })
 type Metadata = z.infer<typeof metadata>
 // The generation and its key must share a single storage record. A prefix
 // containing a newline cannot collide with any valid legacy plaintext key.
@@ -22,12 +18,6 @@ function decodeCredential(value: string | null): Credential | null {
   try {
     return credentialSchema.parse(JSON.parse(value.slice(credentialPrefix.length)))
   } catch { return null }
-}
-
-function validateKey(value: string): string {
-  const key = value.trim()
-  if (!key || key.length > 8192 || key.includes('\r') || key.includes('\n')) throw new Error('Enter a valid API key')
-  return key
 }
 
 /** Account storage is separate from workspace data and session transcripts. */
@@ -67,11 +57,11 @@ export function createAgentConnections(storageName: string, http: Pick<ReturnTyp
   }
   const secretFor = (input: { id?: string; baseUrl: string; apiKey?: string }): Credential & { baseUrl: string } => {
     const baseUrl = normalizeModelBaseUrl(input.baseUrl)
-    if (input.apiKey !== undefined) return { baseUrl, apiKey: validateKey(input.apiKey) }
+    if (input.apiKey !== undefined) return { baseUrl, apiKey: validateModelKey(input.apiKey) }
     const entry = input.id ? requireEntry(input.id) : null
     if (!entry || entry.baseUrl !== baseUrl) throw new Error('Enter a key for this API base URL')
     const credential = credentialFor(entry)
-    return { baseUrl, apiKey: validateKey(credential?.apiKey ?? ''), credentialGeneration: credential?.credentialGeneration }
+    return { baseUrl, apiKey: validateModelKey(credential?.apiKey ?? ''), credentialGeneration: credential?.credentialGeneration }
   }
   const onStorage = (event: StorageEvent) => {
     // Another tab cannot directly clear this tab's sessionStorage. Use the event's

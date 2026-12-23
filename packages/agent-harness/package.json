@@ -14,7 +14,8 @@
     "./pi/messages": "./src/pi/messages.ts",
     "./pi/catalog": "./src/pi/catalog.ts",
     "./pi/runtime": "./src/pi/runtime.ts",
-    "./events": "./src/events.ts"
+    "./events": "./src/events.ts",
+    "./connections": "./src/connections.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
