@@ -1,0 +1,88 @@
+name: Rehearse full packaged Agent fixture (repaired 0.15.3, internal)
+on:
+  push:
+    branches: [maintenance/agent-fixture-locale-rehearsal]
+permissions:
+  contents: read
+jobs:
+  agent:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x64
+            installerSha: 2da89a208081734a50ce7184e341e83fa8801209435dfbe62a37ba13b3aa53d5
+            electronSha: a195f798837e4c5719b462d3210c47619f6fc44ce032d06dbdcfbc88327b26e0
+          - os: windows-11-arm
+            arch: arm64
+            installerSha: b9accd39bf45aa119a8606ab4d5d6b17ae0969d19806f2210cc9ec54d821055a
+            electronSha: 32c3dbc483263061a0994b6c3e97ea1d01c07237551cdbb2991e45234170434e
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ca976af41c61328846c773968f4b55137ad73215
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          architecture: ${{ matrix.arch }}
+          cache: pnpm
+      - name: Verify unchanged product Agent UI and fixture, install test dependencies
+        shell: pwsh
+        run: |
+          git diff --quiet 2a318e30da691197f50f944fcdf26b852d5c2db1 HEAD -- packages/editor packages/editor-host packages/agent-tools tests/fixtures/acp-resume-agent.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Agent product or controlled fixture differs from the published 0.15.3 build' }
+          pnpm install --frozen-lockfile --ignore-scripts
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+      - name: Install exact public 0.15.3, restore official locale files in disposable test runner only
+        shell: pwsh
+        env:
+          ARCH: ${{ matrix.arch }}
+          INSTALLER_SHA: ${{ matrix.installerSha }}
+          ELECTRON_SHA: ${{ matrix.electronSha }}
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') { throw 'Disposable hosted runner only' }
+          $reg='HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
+          if (Test-Path -LiteralPath $reg) {
+            if (@(Get-ChildItem -LiteralPath $reg | Get-ItemProperty | Where-Object {$_.DisplayName -match '^Tylina(?:$| )'}).Count -ne 0) { throw 'Tylina unexpectedly installed' }
+          }
+          $exe=Join-Path $env:RUNNER_TEMP 'old-tylina.exe'
+          $zip=Join-Path $env:RUNNER_TEMP 'official-electron.zip'
+          curl.exe -fLsS --retry 2 -o $exe "https://github.com/tylina/tylina-issues/releases/download/v0.15.3/Tylina-0.15.3-win-$env:ARCH.exe"
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash.ToLower() -ne $env:INSTALLER_SHA) { throw 'Old installer digest mismatch' }
+          curl.exe -fLsS --retry 2 -o $zip "https://github.com/electron/electron/releases/download/v43.0.0/electron-v43.0.0-win32-$env:ARCH.zip"
+          if ($LASTEXITCODE -ne 0 -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLower() -ne $env:ELECTRON_SHA) { throw 'Reference archive digest mismatch' }
+          $setup=Start-Process -FilePath $exe -ArgumentList '/S','/currentuser' -WindowStyle Hidden -PassThru
+          if(-not $setup.WaitForExit(180000) -or $setup.ExitCode -ne 0) { throw 'Fixture installation failed' }
+          $registrations=@(Get-ChildItem -LiteralPath $reg | Get-ItemProperty | Where-Object {$_.DisplayName -match '^Tylina(?:$| )'})
+          if($registrations.Count -ne 1) { throw 'Old fixture registration mismatch' }
+          $location=(Get-ItemProperty -LiteralPath (Join-Path 'HKCU:\Software' $registrations[0].PSChildName) -Name InstallLocation).InstallLocation
+          $install=(Resolve-Path -LiteralPath $location.Trim('"')).Path
+          $local=(Resolve-Path -LiteralPath $env:LOCALAPPDATA).Path.TrimEnd('\')+'\'
+          if(-not $install.StartsWith($local,[StringComparison]::OrdinalIgnoreCase)) { throw 'Expected isolated per-user install' }
+          $target=Join-Path $install 'Tylina.exe'
+          $archiveLocales=Join-Path $env:RUNNER_TEMP 'reference-locale-extract'
+          New-Item -ItemType Directory -Path $archiveLocales | Out-Null
+          tar.exe -xf $zip -C $archiveLocales locales
+          if($LASTEXITCODE -ne 0) { throw 'Locale extraction failed' }
+          $localeDir=Join-Path $install 'locales'
+          if(@(Get-ChildItem -LiteralPath $localeDir -Filter '*.pak' -File).Count -ne 0) { throw 'Expected original missing locales' }
+          # This is internal fixture preparation, not a replacement of a release
+          # or evidence of the actual new installer. Both new installer gates
+          # were tested separately before this check.
+          Copy-Item -LiteralPath (Get-ChildItem -LiteralPath (Join-Path $archiveLocales 'locales') -Filter '*.pak' -File | Select-Object -ExpandProperty FullName) -Destination $localeDir
+          $env:TYLINA_ELECTRON_REFERENCE_ZIP=$zip
+          node scripts/verify-electron-locales.mjs $install
+          if($LASTEXITCODE -ne 0) { throw 'Locale comparison failed' }
+          $env:TYLINA_PACKAGED_EXECUTABLE=$target
+          node benchmarks/electron/packaged-agent-smoke.mjs
+          if($LASTEXITCODE -ne 0) { throw 'Packaged Agent fixture failed' }
