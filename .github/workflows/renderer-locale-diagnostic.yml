@@ -1,0 +1,296 @@
+name: Windows locale and renderer recovery diagnostic
+on:
+  push:
+    branches: [maintenance/renderer-locale-ci]
+permissions:
+  contents: read
+jobs:
+  validate:
+    name: Verify exact candidate
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      sha: ${{ steps.release.outputs.sha }}
+      publish: ${{ steps.release.outputs.publish }}
+      matrix: ${{ steps.release.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: 77e71811ca022094cc85bc1b54078a2115d4f283
+          submodules: recursive
+          persist-credentials: false
+      - name: Verify candidate and select Windows architectures
+        id: release
+        run: |
+          test "$(git rev-parse HEAD)" = "77e71811ca022094cc85bc1b54078a2115d4f283"
+          node scripts/verify-release-version.mjs v0.15.3 --stable
+          echo "tag=v0.15.3" >> "$GITHUB_OUTPUT"
+          echo "sha=77e71811ca022094cc85bc1b54078a2115d4f283" >> "$GITHUB_OUTPUT"
+          echo "publish=false" >> "$GITHUB_OUTPUT"
+          node -e 'const fs=require("fs");fs.appendFileSync(process.env.GITHUB_OUTPUT,"matrix="+JSON.stringify({include:require("./.github/release-platforms.json").filter(p=>p.platform==="Windows")})+"\n")'
+  release-contracts:
+    name: Verify release and Skill contracts
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+          submodules: recursive
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - uses: typst-community/setup-typst@v4
+        with:
+          typst-version: '0.15.0'
+
+      - run: pnpm install --frozen-lockfile
+      - run: npm ci --prefix integrations/tylina-skill
+      - name: Verify lockstep versions and compile the complete core Skill collection
+        run: node scripts/verify-release-contracts.mjs "${{ needs.validate.outputs.tag }}"
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs:
+      - validate
+      - release-contracts
+      - native-source
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      MAC_RELEASE_CREDENTIALS: 'false'
+      WINDOWS_RELEASE_CREDENTIALS: 'false'
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.validate.outputs.matrix) }}
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+          submodules: recursive
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Restore Electron and packaging downloads
+        id: desktop-downloads
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}/electron
+            ${{ runner.temp }}/electron-builder
+          key: ${{ runner.os }}-${{ runner.arch }}-desktop-downloads-${{ hashFiles('pnpm-lock.yaml', 'apps/desktop/electron-builder.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-desktop-downloads-
+
+      - name: Restore native runtime build cache
+        id: native-runtime
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/release
+            target/tinymist-lsp
+          key: ${{ runner.os }}-${{ runner.arch }}-native-runtime-${{ hashFiles('Cargo.lock') }}-${{ hashFiles('crates/tylina-tinymist/**/*.rs', 'crates/tylina-tinymist/Cargo.toml', 'scripts/prepare-tinymist-lsp.mjs', 'scripts/prepare-native-runtime.mjs') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-native-runtime-${{ hashFiles('Cargo.lock') }}-
+            npm-native-${{ runner.os }}-${{ runner.arch }}-
+            ${{ runner.os }}-${{ runner.arch }}-native-runtime-
+
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_CACHE: ${{ runner.temp }}/electron
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
+      - run: node scripts/verify-release-version.mjs "${{ needs.validate.outputs.tag }}"
+      # Fail on application type errors before compiling the native runtime.
+      # Browser tests have their own WASM build prerequisites.
+      - name: Check desktop application types
+        run: pnpm --filter @tylina/desktop exec tsc --noEmit -p tsconfig.build.json
+      - name: Verify renderer recovery and full locale packaging contracts
+        run: |
+          pnpm --filter @tylina/desktop exec vitest run tests/main/application/window-lifecycle.test.ts tests/main/application/renderer-failure.test.ts tests/main/application/release-packaging.test.ts
+          node --test benchmarks/lib/electron-locales.test.mjs
+      - name: Verify file watching after atomic saves
+        run: pnpm --filter @tylina/desktop exec vitest run tests/main/workspace-persistence/watcher-replacement.test.ts
+      - name: Build desktop application
+        run: pnpm --filter @tylina/desktop exec electron-vite build
+      - name: Build and stage native runtime
+        run: pnpm prepare:desktop-runtime
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: tylina-native-source-metadata
+          path: release/native-source-metadata
+
+      - name: Package matching npm runtime
+        run: node integrations/npm-sdk/native.mjs
+        env:
+          TYLINA_NATIVE_SOURCE_MANIFEST: release/native-source-metadata/source-manifest.json
+          TYLINA_NATIVE_SOURCE_DELIVERY: release/native-source-metadata/source-delivery.json
+
+      - name: Verify npm runtime compilation and LSP startup
+        run: node integrations/npm-sdk/smoke-native.mjs
+
+      - name: Require completed native notice and source review
+        run: node integrations/npm-sdk/verify-native-notices.mjs --release
+
+      - name: Pack npm runtime
+        run: pnpm --dir release/npm/native-${{ matrix.runtime }} pack --pack-destination ..
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tylina-native-${{ matrix.runtime }}
+          path: release/npm/*.tgz
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Save native runtime build cache
+        if: steps.native-runtime.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target/release
+            target/tinymist-lsp
+          key: ${{ steps.native-runtime.outputs.cache-primary-key }}
+
+      - name: Stage reviewed native notices for desktop packaging
+        run: node scripts/desktop-native-notices.mjs stage
+
+      - name: Build unsigned Windows installer
+        if: matrix.platform == 'Windows' && env.WINDOWS_RELEASE_CREDENTIALS != 'true'
+        run: pnpm --filter @tylina/desktop exec electron-builder --config electron-builder.yml ${{ matrix.builderArgs }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          ELECTRON_CACHE: ${{ runner.temp }}/electron
+          ELECTRON_BUILDER_CACHE: ${{ runner.temp }}/electron-builder
+
+      - name: Verify reviewed native notices in packaged desktop resources
+        run: node scripts/desktop-native-notices.mjs verify
+
+      - name: Verify full packaged Electron locale resources
+        if: matrix.platform == 'Windows'
+        run: node scripts/verify-electron-locales.mjs
+
+      - name: Audit packaged size
+        run: pnpm audit:desktop-package -- --require-artifact
+
+      - name: Verify packaged terminal runtime
+        run: node benchmarks/electron/packaged-terminal-smoke.mjs
+
+      - name: Verify Windows packaged Settings and configured Agent
+        if: matrix.platform == 'Windows'
+        run: node benchmarks/electron/agent-settings-smoke.mjs --packaged
+
+      - name: Verify packaged MCP and bundled sidecar
+        if: matrix.platform != 'Linux'
+        run: node benchmarks/electron/packaged-mcp-smoke.mjs
+
+      - name: Verify packaged MCP and bundled sidecar on Linux
+        if: matrix.platform == 'Linux'
+        run: xvfb-run -a node benchmarks/electron/packaged-mcp-smoke.mjs
+
+      - name: Verify exact Windows installer and installed application
+        if: matrix.platform == 'Windows'
+        shell: pwsh
+        timeout-minutes: 12
+        run: ./scripts/verify-windows-install.ps1 -Runtime '${{ matrix.runtime }}'
+
+      - name: Test packaged fixture Agent conversation and document operations
+        run: node benchmarks/electron/packaged-agent-smoke.mjs
+      - name: Save Electron and packaging downloads
+        if: always() && steps.desktop-downloads.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}/electron
+            ${{ runner.temp }}/electron-builder
+          key: ${{ steps.desktop-downloads.outputs.cache-primary-key }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tylina-${{ matrix.name }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+            release/*.AppImage
+            release/*.deb
+            release/*.blockmap
+
+  native-source:
+    name: Collect native corresponding source materials
+    needs:
+      - validate
+      - release-contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.validate.outputs.sha }}
+      - name: Collect and verify exact native sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          git submodule update --init --depth 1 vendor/tinymist
+          python3 scripts/native-source-provision.py collect . "$RUNNER_TEMP/native-source"
+          python3 "$RUNNER_TEMP/native-source/native-source-provision.py" verify "$RUNNER_TEMP/native-source"
+      - name: Archive source materials for the matching release
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+          RELEASE_PUBLISH: ${{ needs.validate.outputs.publish }}
+        run: |
+          set -euo pipefail
+          mkdir -p release/native-source-metadata
+          archive="release/Tylina-${RELEASE_TAG}-native-source.tar.zst"
+          tar --use-compress-program='zstd -T2 -3' -cf "$archive" -C "$RUNNER_TEMP" native-source
+          test "$(stat -c %s "$archive")" -lt 2000000000
+          cp "$RUNNER_TEMP/native-source/source-manifest.json" release/native-source-metadata/
+          cp -r "$RUNNER_TEMP/native-source/preview-notices" release/native-source-metadata/
+          python3 - "$archive" <<'PY'
+          import hashlib,json,os,pathlib,sys
+          path=pathlib.Path(sys.argv[1])
+          with path.open('rb') as stream:
+              digest=hashlib.file_digest(stream,'sha256').hexdigest()
+          result={'schema':1,'archive':path.name,'sha256':digest,'size':path.stat().st_size,
+                  'publish':os.environ['RELEASE_PUBLISH']=='true','tag':os.environ['RELEASE_TAG'],
+                  'runUrl':os.environ['GITHUB_SERVER_URL']+'/'+os.environ['GITHUB_REPOSITORY']+'/actions/runs/'+os.environ['GITHUB_RUN_ID']}
+          pathlib.Path('release/native-source-metadata/source-delivery.json').write_text(json.dumps(result,indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tylina-native-source-metadata
+          path: release/native-source-metadata/
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Tylina-native-source
+          path: release/*-native-source.tar.zst
+          if-no-files-found: error
+          retention-days: 14
+
