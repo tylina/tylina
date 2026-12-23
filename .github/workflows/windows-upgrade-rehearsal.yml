@@ -1,0 +1,30 @@
+name: Exact public Windows 0.15.4 to 0.15.5 upgrade
+on:
+  push:
+    branches: [maintenance/windows-0155-upgrade]
+permissions:
+  contents: read
+jobs:
+  upgrade:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [currentuser, allusers]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.9.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Exercise exact public installers over same existing setup
+        shell: pwsh
+        run: ./scripts/verify-windows-upgrade.ps1 -Scope '${{ matrix.scope }}'
