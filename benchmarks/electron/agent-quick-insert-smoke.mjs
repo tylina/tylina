@@ -456,6 +456,28 @@ try {
   })()`)
   assertTranscriptLayout(transcriptLayout)
 
+  // Completed thoughts are lazily mounted only when their disclosure opens.
+  // Exercise that disclosure before checking the literal, non-Markdown text,
+  // while retaining the settled response selection and mutation checks below.
+  await evaluateCdp(client, `(() => {
+    const activity = document.querySelector('.workspaceAgentActivity')
+    if (activity && !activity.open) activity.querySelector(':scope > summary')?.click()
+  })()`)
+  await waitForCdpValue(
+    client,
+    `Boolean(document.querySelector('.workspaceAgentActivity')?.open)`,
+    { timeoutMs: 3_000, description: 'the completed Agent activity to expand' }
+  )
+  await evaluateCdp(client, `(() => {
+    const thought = document.querySelector('.workspaceAgentActivityThought')
+    if (thought && !thought.open) thought.querySelector(':scope > summary')?.click()
+  })()`)
+  await waitForCdpValue(
+    client,
+    `Boolean(document.querySelector('.workspaceAgentActivityThoughtBody')?.textContent?.includes('**文档结构**'))`,
+    { timeoutMs: 3_000, description: 'the expanded literal Agent thought' }
+  )
+
   await evaluateCdp(client, `(() => {
     const response = document.querySelector(
       '.workspaceAgentMessage[data-role="agent"] .workspaceAgentMarkdown'
