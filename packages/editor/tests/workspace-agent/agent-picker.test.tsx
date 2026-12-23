@@ -107,6 +107,51 @@ describe('WorkspaceAgentPicker', () => {
     })
     expect(onManageConnections).toHaveBeenCalledOnce()
   })
+
+  test('shows the native Pi setup as the first selectable row before any model connection exists', () => {
+    const onManageConnections = vi.fn(), onSelect = vi.fn()
+    const container = document.createElement('div'); document.body.append(container)
+    const root = createRoot(container); roots.push(root)
+    act(() => root.render(<WorkspaceAgentPicker state={{ status: 'ready', error: null, refresh() {}, catalog: {
+      defaultAgentId: null,
+      agents: [{ id: 'codex', name: 'Codex', kind: 'process', source: 'bundled', description: null, launchHint: null }]
+    } }} defaultAgentId={null} isStarting={false} onRefresh={() => {}} onClose={() => {}}
+      onSelect={onSelect} onManageConnections={onManageConnections} nativeModelConnections />))
+    const rows = container.querySelectorAll<HTMLButtonElement>('.workspaceAgentPickerChoice')
+    expect(rows[0].dataset.agentSetup).toBe('pi')
+    expect(rows[0].textContent).toContain('Pi Agent')
+    expect(rows[0].textContent).toContain('API key')
+    expect(document.activeElement).toBe(rows[0])
+    expect(rows[1].dataset.agentId).toBe('codex')
+    act(() => rows[0].click())
+    expect(onManageConnections).toHaveBeenCalledOnce()
+    expect(onSelect).not.toHaveBeenCalled()
+    act(() => rows[1].click())
+    expect(onSelect).toHaveBeenCalledWith('codex')
+  })
+
+  test('groups actual Pi connections before external ACP, keeps setup and selection separate', () => {
+    const onManageConnections = vi.fn(), onSelect = vi.fn()
+    const container = document.createElement('div'); document.body.append(container)
+    const root = createRoot(container); roots.push(root)
+    act(() => root.render(<WorkspaceAgentPicker state={{ status: 'ready', error: null, refresh() {}, catalog: {
+      defaultAgentId: 'codex',
+      agents: [{ id: 'codex', name: 'Codex', kind: 'process', source: 'bundled', description: null, launchHint: null },
+        { id: 'pi-1', name: 'Pi · My model', kind: 'model', source: 'bundled', description: 'model', launchHint: null }]
+    } }} defaultAgentId="codex" isStarting={false} onRefresh={() => {}} onClose={() => {}}
+      onSelect={onSelect} onManageConnections={onManageConnections} nativeModelConnections />))
+    const rows = container.querySelectorAll<HTMLButtonElement>('.workspaceAgentPickerChoice')
+    expect(rows[0].dataset.agentId).toBe('pi-1')
+    expect(rows[1].dataset.agentSetup).toBe('pi')
+    expect(rows[2].dataset.agentId).toBe('codex')
+    // A user's explicit external default is retained, not silently rewritten.
+    expect(document.activeElement).toBe(rows[2])
+    act(() => rows[0].click())
+    expect(onSelect).toHaveBeenCalledWith('pi-1')
+    expect(onManageConnections).not.toHaveBeenCalled()
+    act(() => rows[1].click())
+    expect(onManageConnections).toHaveBeenCalledOnce()
+  })
 })
 
 

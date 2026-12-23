@@ -7,7 +7,7 @@ import { WorkspaceAgentPicker } from './agent-picker'
 import { WorkspaceAgentSessionSwitcher } from './session-switcher'
 
 export function WorkspaceAgentHeader({ controller, agentCatalog, defaultAgentId, isAgentPickerOpen,
-  onAgentPickerOpenChange, onManageConnections, onCloseSession, workingSessionCount, status, modelConnections, headerActions
+  onAgentPickerOpenChange, onManageConnections, onCloseSession, workingSessionCount, status, modelConnections, nativeModelConnections, headerActions
 }: {
   controller: WorkspaceAgentSessionController
   agentCatalog: WorkspaceAgentCatalogState
@@ -19,6 +19,7 @@ export function WorkspaceAgentHeader({ controller, agentCatalog, defaultAgentId,
   workingSessionCount: number
   status: WorkspaceAgentSessionStatus | null
   modelConnections: boolean
+  nativeModelConnections?: boolean
   headerActions?: ReactNode
 }) {
   const { t } = useI18n()
@@ -56,6 +57,7 @@ export function WorkspaceAgentHeader({ controller, agentCatalog, defaultAgentId,
       defaultAgentId={defaultAgentId}
       isStarting={controller.isStarting || controller.isRestoring}
       modelConnections={modelConnections}
+      nativeModelConnections={nativeModelConnections}
       onRefresh={agentCatalog.refresh}
       onSelect={(agentId) => { onAgentPickerOpenChange(false); void controller.startConversation(agentId) }}
       onManageConnections={onManageConnections ? () => { onAgentPickerOpenChange(false); onManageConnections() } : undefined}

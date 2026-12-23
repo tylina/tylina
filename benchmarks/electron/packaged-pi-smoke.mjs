@@ -21,6 +21,13 @@ const root = await mkdtemp(join(tmpdir(), 'tylina-installed-pi-'))
 const profile = join(root, 'profile'), workspace = join(root, 'workspace'), documentPath = join(workspace, 'main.typ')
 await mkdir(workspace, { recursive: true })
 await writeFile(documentPath, '= Original fixture\n\nHello from the original workspace.\n')
+// Exercise the real first-run picker with an external Agent present, not a
+// Settings-only shortcut. This configuration exists solely in the test profile.
+await mkdir(join(profile, 'v1'), { recursive: true })
+await writeFile(join(profile, 'v1', 'agents.json'), JSON.stringify({ version: 1, agents: [{
+  id: 'configured-pi-entry-fixture', name: 'External ACP fixture', command: process.execPath,
+  args: [resolve(import.meta.dirname, '../../tests/fixtures/acp-resume-agent.mjs')]
+}] }))
 const fixtureKey = 'disposable-local-pi-fixture-key'
 const requests = [], operations = []
 let gatewayAvailable = true, gatewayRequests = 0
@@ -185,7 +192,12 @@ async function sendPrompt(text, expected) {
 
 try {
   await launch()
-  await evaluateCdp(client, `window.tylina.editorSettings.showSettings('agent')`)
+  // The user must discover Pi even before there is an API connection.
+  assert.deepEqual(await evaluateCdp(client, `window.tylina.modelConnectionsBridge.list()`), [])
+  await click('.agentButton')
+  await wait(`document.querySelector('.workspaceAgentPickerChoice')?.dataset.agentSetup === 'pi' &&
+    Boolean(document.querySelector('[data-agent-id="configured-pi-entry-fixture"]'))`, 'Pi setup first in actual Agent picker, before external Agent')
+  await click('[data-agent-setup="pi"]')
   await wait(`Boolean(document.querySelector('[data-settings-item="agent-model-connections"]'))`, 'existing Settings with native model connections')
   await click('[data-settings-item="agent-model-connections"] header button')
   await wait(`Boolean(document.querySelector('.modelConnectionForm'))`, 'same model settings form as Web')

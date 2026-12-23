@@ -1,4 +1,9 @@
 export const AGENT_MODELS_EN = {
+  'agent.piBuiltIn': 'Pi Agent',
+  'agent.piSetupDescription': 'Use your API key, no CLI required.',
+  'agent.piManageConnections': 'Pi model connections',
+  'agent.piManageDescription': 'Add or edit API connections.',
+  'agent.piConfigure': 'Configure',
   'settings.modelsDesktopDescription': 'Use a built-in Agent with your own model API key, without installing a CLI.',
   'settings.modelsStorageSession': 'This app session',
   'settings.modelsStorageDevice': 'Secure storage on this device',
@@ -48,6 +53,11 @@ export const AGENT_MODELS_EN = {
   'settings.modelsTools': 'Built-in document tools and Skills are available to browser Agent sessions. Local MCP processes require the desktop app or an embedding host.'
 } as const
 export const AGENT_MODELS_ZH: Record<keyof typeof AGENT_MODELS_EN, string> = {
+  'agent.piBuiltIn': '内置 Pi Agent',
+  'agent.piSetupDescription': '配置 API Key 即可使用，无需 CLI。',
+  'agent.piManageConnections': 'Pi 模型连接',
+  'agent.piManageDescription': '添加或编辑 API 连接。',
+  'agent.piConfigure': '配置',
   'settings.modelsDesktopDescription': '使用自己的 API Key 启用内置 Agent，无需安装额外 CLI。',
   'settings.modelsStorageSession': '当前应用会话',
   'settings.modelsStorageDevice': '本机安全存储',

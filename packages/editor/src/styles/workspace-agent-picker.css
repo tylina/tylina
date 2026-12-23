@@ -127,6 +127,22 @@
   opacity: 0.55;
 }
 
+.workspaceAgentPickerPiSetup {
+  border-color: var(--tylina-border-subtle);
+  background: var(--tylina-surface-subtle);
+}
+
+.workspaceAgentPickerPiSetup .workspaceAgentPickerChoiceIcon,
+.workspaceAgentPickerPiAction {
+  color: var(--tylina-accent);
+}
+
+.workspaceAgentPickerPiAction {
+  font-size: calc(9px * var(--tylina-ui-scale, 1));
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .workspaceAgentPickerChoiceIcon {
   display: grid;
   width: 27px;

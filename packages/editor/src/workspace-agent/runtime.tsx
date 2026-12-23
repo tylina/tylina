@@ -670,7 +670,8 @@ export function WorkspaceAgentSurface({
         defaultAgentId={defaultAgentId} isAgentPickerOpen={isAgentPickerOpen}
         onAgentPickerOpenChange={setIsAgentPickerOpen} onManageConnections={onManageAgentConnections}
         onCloseSession={handleCloseSession} workingSessionCount={workingSessionCount}
-        status={status} modelConnections={Boolean(api.modelConnections && api.configuration?.agentProcesses === false)} headerActions={<>
+        status={status} modelConnections={Boolean(api.modelConnections && api.configuration?.agentProcesses === false)}
+        nativeModelConnections={Boolean(api.modelConnections && api.configuration?.agentProcesses === true)} headerActions={<>
           <WorkspaceAgentSessionLogAction api={api} sessionId={activeSessionId}
             onError={setLocalError} />
           {headerActions}

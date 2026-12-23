@@ -29,6 +29,7 @@ export function WorkspaceAgentPicker({
   onSelect,
   onManageConnections,
   modelConnections = false,
+  nativeModelConnections = false,
   onClose
 }: {
   state: WorkspaceAgentCatalogState
@@ -38,12 +39,19 @@ export function WorkspaceAgentPicker({
   onSelect(agentId: string): void
   onManageConnections?(): void
   modelConnections?: boolean
+  nativeModelConnections?: boolean
   onClose(): void
 }): JSX.Element {
   const { t } = useI18n()
   const frameRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const agents = state.catalog?.agents ?? []
+  // Desktop supports Pi independently of the installed ACP processes. Keep
+  // actual model connections and the setup action before external Agents;
+  // the setup action is not a synthetic session ID or an inference request.
+  const nativeModels = nativeModelConnections ? agents.filter((agent) => agent.kind === 'model') : []
+  const otherAgents = nativeModelConnections ? agents.filter((agent) => agent.kind !== 'model') : agents
+  const showPiSetup = nativeModelConnections && Boolean(onManageConnections)
 
   useLayoutEffect(() => {
     const defaultButton = defaultAgentId
@@ -53,7 +61,7 @@ export function WorkspaceAgentPicker({
       : null
     ;(defaultButton ?? getAgentButtons(frameRef.current)[0] ??
       closeRef.current)?.focus()
-  }, [defaultAgentId, agents.length])
+  }, [defaultAgentId, agents.length, showPiSetup])
 
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent): void => {
@@ -133,7 +141,27 @@ export function WorkspaceAgentPicker({
       </header>
 
       <div className="workspaceAgentPickerList">
-        {agents.map((agent) => (
+        {nativeModels.map((agent) => (
+          <AgentChoice key={agent.id} agent={agent}
+            isDefault={agent.id === defaultAgentId} disabled={isStarting} onSelect={onSelect} />
+        ))}
+        {showPiSetup ? (
+          <button type="button" className="workspaceAgentPickerChoice workspaceAgentPickerPiSetup"
+            data-agent-setup="pi" disabled={isStarting} onClick={onManageConnections}>
+            <span className="workspaceAgentPickerChoiceIcon" aria-hidden="true">
+              <IconSparkles size={16} stroke={1.75} />
+            </span>
+            <span className="workspaceAgentPickerChoiceText">
+              <span className="workspaceAgentPickerChoiceTitle">
+                <strong>{t(nativeModels.length ? 'agent.piManageConnections' : 'agent.piBuiltIn')}</strong>
+                <small>{t('agent.catalogBundled')}</small>
+              </span>
+              <p>{t(nativeModels.length ? 'agent.piManageDescription' : 'agent.piSetupDescription')}</p>
+            </span>
+            <small className="workspaceAgentPickerPiAction">{t('agent.piConfigure')}</small>
+          </button>
+        ) : null}
+        {otherAgents.map((agent) => (
           <AgentChoice
             key={agent.id}
             agent={agent}
