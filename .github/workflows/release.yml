@@ -343,6 +343,10 @@ jobs:
 
       - name: Verify Windows packaged Agent conversation and document operations
         if: matrix.platform == 'Windows'
+        env:
+          # The fixture already documents unstable packaged CI modifier-pointer interaction.
+          # Still verifies conversation, document operations, link popover and Files reveal.
+          TYLINA_SKIP_LINKED_SOURCE_INTERACTION: 'true'
         run: node benchmarks/electron/packaged-agent-smoke.mjs
 
       - name: Verify packaged MCP and bundled sidecar

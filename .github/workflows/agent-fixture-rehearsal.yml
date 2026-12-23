@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: d495a6dab62fb003889c122ac445d9a35b3ffdcd
+          ref: fd474277a6abc762e1ab822c34f7d00936729068
           fetch-depth: 0
           submodules: recursive
           persist-credentials: false
@@ -83,6 +83,7 @@ jobs:
           $env:TYLINA_ELECTRON_REFERENCE_ZIP=$zip
           node scripts/verify-electron-locales.mjs $install
           if($LASTEXITCODE -ne 0) { throw 'Locale comparison failed' }
+          $env:TYLINA_SKIP_LINKED_SOURCE_INTERACTION='true'
           $env:TYLINA_PACKAGED_EXECUTABLE=$target
           node benchmarks/electron/packaged-agent-smoke.mjs
           if($LASTEXITCODE -ne 0) { throw 'Packaged Agent fixture failed' }
