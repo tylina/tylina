@@ -125,16 +125,19 @@ async function openAgent() {
   const open = await evaluateCdp(client, `Boolean(document.querySelector('.workspaceAgentDockFrame[data-visible="true"]'))`)
   if (!open) await click('.agentButton')
   await wait(`Boolean(document.querySelector('.workspaceAgentDockFrame[data-visible="true"]'))`, 'existing Agent dock')
-  await wait(`Boolean(document.querySelector('.workspaceAgentDockFrame[data-status="ready"]')) ||
-    Array.from(document.querySelectorAll('.workspaceAgentPickerChoice')).some(button => button.textContent.includes('Pi fixture'))`,
-    'built-in Pi automatically connected or available to select')
-  const ready = await evaluateCdp(client, `Boolean(document.querySelector('.workspaceAgentDockFrame[data-status="ready"]'))`)
-  if (!ready) {
-    await wait(`Array.from(document.querySelectorAll('.workspaceAgentPickerChoice')).some(button => button.textContent.includes('Pi fixture'))`, 'built-in Pi picker entry')
-    await evaluateCdp(client, `Array.from(document.querySelectorAll('.workspaceAgentPickerChoice')).find(button => button.textContent.includes('Pi fixture'))?.click()`)
-  }
-  await wait(`Boolean(document.querySelector('.workspaceAgentDockFrame[data-status="ready"]'))`, 'built-in Pi ready')
-  await wait(`document.querySelector('.workspaceAgentIdentity')?.textContent.includes('Pi')`, 'actual built-in Pi identity')
+  // The default Agent may finish connecting between polls and close its picker.
+  // Check readiness and choose the current visible picker atomically.
+  await wait(`(() => {
+    const dock = document.querySelector('.workspaceAgentDockFrame');
+    const identity = document.querySelector('.workspaceAgentIdentity');
+    if (dock?.dataset.status === 'ready' && identity?.textContent.includes('Pi fixture')) return true;
+    const choice = Array.from(document.querySelectorAll('.workspaceAgentPickerChoice:not(:disabled)')).find(button => button.textContent.includes('Pi fixture'));
+    if (choice) choice.click();
+    else if (!document.querySelector('.workspaceAgentPickerChoice') && !identity?.textContent.includes('Pi fixture')) {
+      document.querySelector('.workspaceAgentNoConversation button:not(:disabled)')?.click();
+    }
+    return false;
+  })()`, 'built-in Pi ready, or normal Agent picker selects Pi', 30_000)
 }
 async function sendPrompt(text, expected) {
   await fill('.workspaceAgentComposer textarea', text)
@@ -211,6 +214,12 @@ try {
   console.log('Installed built-in Pi: BYOK settings, encrypted key, real read/edit/validation, persisted document, offline and keyless conversation restoration passed.')
 } catch (error) {
   console.error('Packaged built-in Pi acceptance failed:', error.message, '\n', log)
+  if (client) console.error('Disposable UI state:', await evaluateCdp(client, `JSON.stringify({
+    dock: document.querySelector('.workspaceAgentDockFrame')?.dataset.status,
+    identity: document.querySelector('.workspaceAgentIdentity')?.textContent,
+    transcript: document.querySelector('.workspaceAgentTranscript')?.textContent?.slice(0, 3000),
+    choices: Array.from(document.querySelectorAll('.workspaceAgentPickerChoice')).map(button => ({name:button.textContent, disabled:button.disabled}))
+  })`).catch(() => '(unavailable)'), 'gatewayRequests:', gatewayRequests)
   throw error
 } finally {
   await stop().catch(() => undefined)
