@@ -31,9 +31,9 @@ document.head.appendChild(script);
 html = html.replace(script[0], () => loader).replace(style[0], '')
   .replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\' \'wasm-unsafe-eval\' blob:; style-src \'unsafe-inline\'; img-src data: blob:; font-src data: blob:; worker-src blob: data:; connect-src blob: data:">')
 const bytes = Buffer.byteLength(html)
-// The pinned MCP SDK defaults to a 10 MiB stdio read buffer, with protocol
-// envelope overhead. Leave headroom rather than increasing the client limit.
-if (bytes >= 9 * 1024 * 1024) throw Error('Experimental inline HTML exceeded 9 MiB')
+// Keep headroom for the host transport envelope. The installed Codex
+// runtime used for pilot acceptance could not read our earlier 8.4 MB HTML.
+if (bytes >= 7.5 * 1024 * 1024) throw Error('Editor pilot inline HTML exceeded 7.5 MiB')
 await writeFile(new URL('../dist/editor-probe.html', import.meta.url), html)
 await rm(root, { recursive: true, force: true })
 console.log(`Synthetic editor probe: ${bytes} compressed HTML bytes (not a production asset budget)`)

@@ -19,12 +19,18 @@ export default defineConfig({
       // Use the native plain-source control only in this synthetic probe.
       if (source === './monaco/ui' && importer?.endsWith('/source-editor/pane-ui.tsx'))
         return fileURLToPath(new URL('./experimental/plain-source-editor.tsx', import.meta.url))
+      if (source === '@resvg/resvg-wasm/index_bg.wasm?url') return '\0mcp-no-resvg-assets'
+      if (source === 'detypify-service') return '\0mcp-no-handwriting'
+      if (source === './onnx-runtime-assets' && importer?.endsWith('/symbols/handwriting.ts')) return '\0mcp-no-onnx-assets'
       if (source === 'mathlive') return '\0mcp-no-mathlive'
       if (source.endsWith('?worker')) return this.resolve(source + '&inline', importer, {skipSelf:true})
     },
     load(id) {
       if (id === '\0mcp-no-local-runtime') return 'export function createBrowserCompiler(){throw Error("Local WASM compiler unavailable")};export function createBrowserLanguageService(){throw Error("Local WASM language service unavailable")}'
       if (id === '\0mcp-no-help') return 'export default undefined'
+      if (id === '\0mcp-no-resvg-assets') return 'export default ""'
+      if (id === '\0mcp-no-handwriting') return 'export const ortEnv={wasm:{}};export const Detypify={create(){throw Error("Handwriting recognition unavailable in editor pilot")}}'
+      if (id === '\0mcp-no-onnx-assets') return 'export const ortWasmSimdUrl="";export const ortWasmUrl=""'
       if (id === '\0mcp-no-mathlive') return 'export class MathfieldElement { constructor(){throw Error("Visual math unavailable in draft prototype")} }'
     }
   }],

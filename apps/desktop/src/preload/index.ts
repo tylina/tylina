@@ -52,7 +52,7 @@ import {
 } from '@tylina/editor-host/workspace-agent'
 import {
   TYLINA_MCP_CONTROL_CHANNELS,
-  normalizeTylinaMcpRendererRequest
+  isReviewId, normalizeTylinaMcpRendererRequest
 } from '@tylina/editor-host/tylina-mcp-control'
 import { APPLICATION_MENU_CHANNELS } from '@tylina/editor-host/application-menu'
 import {
@@ -773,6 +773,11 @@ const api: DesktopTylinaApi = {
     }
   },
   documentToolControl: {
+    onReviewSessionRevoked(handler) {
+      const listener = (_event: IpcRendererEvent, value: unknown) => { if (isReviewId(value)) handler(value) }
+      ipcRenderer.on(TYLINA_MCP_CONTROL_CHANNELS.reviewSessionRevoked, listener)
+      return () => ipcRenderer.removeListener(TYLINA_MCP_CONTROL_CHANNELS.reviewSessionRevoked, listener)
+    },
     onCancel(handler) {
       const listener = (_event: IpcRendererEvent, requestId: unknown): void => {
         if (typeof requestId === 'string' && requestId.length > 0 && requestId.length <= 256) handler(requestId)
