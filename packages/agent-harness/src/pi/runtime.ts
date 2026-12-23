@@ -15,6 +15,8 @@ export interface PiSessionOptions {
   sessionId: string
   rootPath: string
   createIfMissing: boolean
+  /** Browser uses an isolated session namespace; native JSONL repo can hold multiple sessions. */
+  sharedRepository?: boolean
   model: Model<string>
   http: ReturnType<typeof createModelHttp>
   connection: ModelConnection
@@ -46,8 +48,8 @@ export async function openPiSession(options: PiSessionOptions) {
   }
   try {
     const entries = await repo.list({ cwd: options.rootPath }, context)
-    if (entries.length > 1 || entries.some((entry) => entry.id !== options.sessionId)) throw new Error('The Pi conversation has an invalid storage identity')
-    const metadata = entries[0]
+    if (!options.sharedRepository && (entries.length > 1 || entries.some((entry) => entry.id !== options.sessionId))) throw new Error('The Pi conversation has an invalid storage identity')
+    const metadata = entries.find(entry => entry.id === options.sessionId)
     if (!metadata && !options.createIfMissing) throw new Error('The Pi conversation file is missing')
     const session = metadata ? await repo.open(metadata, context) : await repo.create({ cwd: options.rootPath, id: options.sessionId }, context)
     const models = createModels()

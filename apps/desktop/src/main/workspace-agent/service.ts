@@ -683,6 +683,12 @@ export function createWorkspaceAgentService({
           }
         )
       },
+      onUsage(usage) {
+        const session = getCurrentSession()
+        if (!session) return
+        session.descriptor.usage = usage
+        sendEvent(session, { type: 'usage', usage })
+      },
       onUnexpectedExit(message) {
         const session = getCurrentSession()
         if (!session) return

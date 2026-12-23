@@ -2,7 +2,7 @@ import { z } from 'zod'
 import type { ChatMessage } from '@tylina/agent-harness/protocol'
 import { responsesReplaySchema } from '@tylina/agent-harness/responses-protocol'
 import { journalSchema } from './journal'
-import { browserAgentUsageSchema } from './usage'
+import { browserAgentUsageSchema } from '@tylina/agent-harness/usage'
 import { modelInfoSchema } from '@tylina/agent-harness/model-capabilities'
 import { openAgentDatabase } from './database'
 

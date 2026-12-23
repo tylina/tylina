@@ -1,3 +1,8 @@
+import { createDesktopPiRuntime } from './workspace-agent/pi-runtime'
+import { createDesktopPiTools } from './workspace-agent/pi-tools'
+import { createDesktopPiCompileGate } from './workspace-agent/pi-compile-gate'
+import { createModelHttp } from '@tylina/agent-harness/http'
+import type { WorkspaceAgentCatalogService } from './workspace-agent/agent-catalog'
 import { createDesktopModelConnections } from './workspace-agent/model-connections'
 import { registerDesktopModelConnectionsIpc } from './workspace-agent/model-connections-ipc'
 import { registerWorkspaceLinksIpc } from './workspace-links'
@@ -262,6 +267,7 @@ const workspaceAgentCatalogService = createWorkspaceAgentCatalogService({
   })
 })
 const sidecarProcessOptions = createDefaultSidecarProcessOptions()
+const documentIntelligenceService = createDocumentIntelligenceService(sidecarProcessOptions, engineOperations.observe)
 const inspectWorkspaceAgentExecutable =
   createExecutableInspector(process.platform)
 const templatePreviewRootPath = resolveBundledSlideThemePreviewRootPath({
@@ -373,6 +379,27 @@ const modelConnections = createDesktopModelConnections({
     decrypt: bytes => safeStorage.decryptString(bytes)
   }
 })
+const piOpenSessions = new Map<string, string>()
+const desktopAgentCatalog: WorkspaceAgentCatalogService = {
+  ...workspaceAgentCatalogService,
+  async listAgents() {
+    const external = await workspaceAgentCatalogService.listAgents()
+    const models = (await modelConnections.api.list()).filter(entry => !entry.archived)
+    return { ...external, agents: [
+      ...models.map(entry => ({ id: entry.id, kind: 'model' as const, source: 'bundled' as const,
+        name: 'Pi · ' + entry.name, description: entry.model, launchHint: null })),
+      ...external.agents
+    ] }
+  },
+  async testAgentConnection(request) {
+    const entry = (await modelConnections.api.list()).find(value => value.id === request.agentId && !value.archived)
+    if (!entry) return workspaceAgentCatalogService.testAgentConnection(request)
+    if (!entry.hasKey) return { agentName: 'Pi · ' + entry.name, protocolVersion: 1, authenticationRequired: true }
+    const account = await modelConnections.connection(entry.id)
+    await createModelHttp().catalog(account, account.signal)
+    return { agentName: 'Pi · ' + entry.name, protocolVersion: 1, authenticationRequired: false }
+  }
+}
 const workspaceAgentService = createWorkspaceAgentService({
   draftsDirPath: workspacePersistencePaths.draftsDirPath,
   defaultAgentId: null,
@@ -387,15 +414,27 @@ const workspaceAgentService = createWorkspaceAgentService({
     }
     return result.context.revision
   },
-  listAgents: () => workspaceAgentCatalogService.listAgents(),
-  createRuntime: async (options) => workspaceAgentCatalogService.createRuntime({
-    ...options,
-    mcpServers: await workspaceAgentMcpService.createSessionServers({
-      cwd: options.cwd,
-      workspaceIdentityPath: options.workspaceIdentityPath,
-      mainFilePath: options.mainFilePath
+  listAgents: () => desktopAgentCatalog.listAgents(),
+  createRuntime: async (options) => {
+    const entry = (await modelConnections.api.list()).find(value => value.id === options.agentId && !value.archived)
+    if (!entry) return workspaceAgentCatalogService.createRuntime({
+      ...options, mcpServers: await workspaceAgentMcpService.createSessionServers(options)
     })
-  })
+    return createDesktopPiRuntime({
+      connection: entry, resolveConnection: () => modelConnections.connection(entry.id),
+      sessionsRoot: join(workspacePersistencePaths.versionDir, 'pi-sessions', entry.id), cwd: options.cwd,
+      callbacks: options.callbacks, openSessions: piOpenSessions,
+      async openTools(signal) {
+        const server = await launchBuiltInMcp(options)
+        return createDesktopPiTools({ server, cwd: options.cwd, workspaceIdentityPath: options.workspaceIdentityPath,
+          renderer: tylinaMcpRendererControl, clientVersion: desktopPackage.version,
+          revoke: token => tylinaMcpAppControlServer.revokeSession(token), signal,
+          validation: { validateMutation: createDesktopPiCompileGate({ cwd: options.cwd,
+            workspaceIdentityPath: options.workspaceIdentityPath, renderer: tylinaMcpRendererControl, intelligence: documentIntelligenceService }) }
+        })
+      }
+    })
+  }
 })
 const presenterService = createPresenterService({
   isDev,
@@ -473,7 +512,7 @@ if (isDev && remoteDebuggingPort) {
 
 registerDocumentIntelligenceIpc(
   ipcMain,
-  createDocumentIntelligenceService(sidecarProcessOptions, engineOperations.observe)
+  documentIntelligenceService
 )
 registerSourceEditorLanguageServiceIpc(ipcMain, sourceEditorLanguageService)
 const workspacePersistenceService = createWorkspacePersistenceService({
@@ -508,7 +547,7 @@ registerDesktopModelConnectionsIpc({ ipcMain, connections: modelConnections.api,
 registerWorkspaceAgentIpc(
   ipcMain,
   workspaceAgentService,
-  workspaceAgentCatalogService,
+  desktopAgentCatalog,
   workspaceAgentMcpService,
   managedSkills,
   selectManagedSkillArchive

@@ -10,7 +10,7 @@ import {
   type StoredToolImageDelivery
 } from '@tylina/agent-harness/tool-result-content'
 import { createCanonicalToolInvocation } from '../tool-invocation'
-import { createBrowserAgentUsage, recordBrowserAgentUsage } from '../usage'
+import { createBrowserAgentUsage, recordBrowserAgentUsage } from '@tylina/agent-harness/usage'
 
 const usageSchema = z.object({ input: z.number().int().nonnegative().max(10_000_000_000),
   output: z.number().int().nonnegative().max(10_000_000_000), total: z.number().int().nonnegative().max(10_000_000_000) })

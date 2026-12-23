@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { browserAgentUsageSchema, createBrowserAgentUsage, projectBrowserAgentUsage, recordBrowserAgentUsage } from '../src/agent/usage'
+import { browserAgentUsageSchema, createBrowserAgentUsage, projectBrowserAgentUsage, recordBrowserAgentUsage } from '@tylina/agent-harness/usage'
 
 test('reported token totals survive missing counts and model changes without inventing context capacity', () => {
   const empty = createBrowserAgentUsage(true)

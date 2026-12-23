@@ -46,6 +46,7 @@ export interface AcpSessionLifecycleCapabilities {
 
 export interface AcpRuntimeCallbacks {
   onUpdate(update: SessionUpdate): void
+  onUsage?(usage: import('@tylina/editor-host/workspace-agent').WorkspaceAgentUsage): void
   onUnexpectedExit(message: string): void
   requestPermission(
     request: RequestPermissionRequest
