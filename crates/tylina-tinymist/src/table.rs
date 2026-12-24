@@ -11,6 +11,7 @@ use typst::{
 
 use crate::{
     CompiledMappingSnapshot, SourceEditPlan, SourceMappingError, SourceRange, position_for_offset,
+    source::validate_source_range,
 };
 
 mod model;
@@ -187,7 +188,7 @@ impl CompiledMappingSnapshot {
         let source = world
             .source_by_path(file_path)
             .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
-        validate_range(source.text(), start_offset, end_offset)?;
+        validate_source_range(source.text(), start_offset, end_offset)?;
         let resolved_path = self.path_for_id(source.id())?;
         let document = self.success_document()?;
         let Some(target) = targets::find_table_target(
@@ -289,7 +290,7 @@ impl CompiledMappingSnapshot {
         let source = world
             .source_by_path(file_path)
             .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
-        validate_range(source.text(), start_offset, end_offset)?;
+        validate_source_range(source.text(), start_offset, end_offset)?;
         let document = self.success_document()?;
         let target = targets::find_table_target(
             world,
@@ -912,19 +913,6 @@ fn span_covers(span: &TableEditorSpan, row: usize, column: usize) -> bool {
         && row < span.row + span.rowspan
         && column >= span.column
         && column < span.column + span.colspan
-}
-
-fn validate_range(source: &str, start: usize, end: usize) -> Result<(), SourceMappingError> {
-    if start > end
-        || end > source.len()
-        || !source.is_char_boundary(start)
-        || !source.is_char_boundary(end)
-    {
-        return Err(SourceMappingError::new(
-            "table editor range is not a valid UTF-8 source range",
-        ));
-    }
-    Ok(())
 }
 
 #[cfg(test)]

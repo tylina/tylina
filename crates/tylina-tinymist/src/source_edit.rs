@@ -6,6 +6,7 @@ use crate::{
     DocumentInlineMarkupKind, DocumentProgressiveInputKind, SourceEditPlan, SourceMappingError,
     content_import::escape_plain_text_to_typst,
     document::{DocumentInlineMarkupSyntaxRanges, document_inline_markup_ranges},
+    source::{is_valid_source_range, validate_source_range},
     typst_string::escape_typst_string_contents,
 };
 
@@ -25,7 +26,7 @@ pub fn prepare_source_edit(
     end_offset: usize,
     replacement: &str,
 ) -> Result<SourceEditPlan, SourceMappingError> {
-    validate_source_edit_range(source, start_offset, end_offset)?;
+    validate_source_range(source, start_offset, end_offset)?;
 
     if let Some(plan) =
         inline_markup_marker_deletion_plan(source, start_offset, end_offset, replacement)
@@ -295,7 +296,7 @@ pub(crate) fn source_edit_requires_text_input_planning(
     root: &LinkedNode,
     source_offset: usize,
 ) -> bool {
-    if source_offset > source.text().len() || !source.text().is_char_boundary(source_offset) {
+    if !is_valid_source_range(source.text(), source_offset, source_offset) {
         return false;
     }
 
@@ -749,24 +750,6 @@ fn incomplete_term_marker_plan(
         replace_end_offset: None,
         document_input_state: None,
     })
-}
-
-fn validate_source_edit_range(
-    source: &str,
-    start_offset: usize,
-    end_offset: usize,
-) -> Result<(), SourceMappingError> {
-    if start_offset > end_offset
-        || end_offset > source.len()
-        || !source.is_char_boundary(start_offset)
-        || !source.is_char_boundary(end_offset)
-    {
-        return Err(SourceMappingError::new(
-            "source edit range is not a valid UTF-8 range",
-        ));
-    }
-
-    Ok(())
 }
 
 fn source_edit_ends_with_open_expression(

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     CompiledMappingSnapshot, SourceEditPlan, SourceMappingError,
-    document_setup::surround_for_prefix_insertion,
+    document_setup::surround_for_prefix_insertion, source::validate_source_range,
 };
 
 #[derive(Debug, Clone, Copy, Deserialize, Eq, PartialEq, Serialize)]
@@ -387,23 +387,6 @@ pub fn create_theorion_block_source(kind: TheorionBlockKind, numbered: bool) -> 
     let binding = kind.binding(numbered);
     let body = kind.body_placeholder();
     format!("#{binding}[\n  {body}\n]")
-}
-
-fn validate_source_range(
-    source: &str,
-    start_offset: usize,
-    end_offset: usize,
-) -> Result<(), SourceMappingError> {
-    if start_offset > end_offset
-        || end_offset > source.len()
-        || !source.is_char_boundary(start_offset)
-        || !source.is_char_boundary(end_offset)
-    {
-        return Err(SourceMappingError::new(
-            "theorem insertion range is not a valid UTF-8 source range",
-        ));
-    }
-    Ok(())
 }
 
 fn surround_for_block_insertion(

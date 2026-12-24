@@ -6,7 +6,8 @@ use crate::{
     CompiledMappingSnapshot, DocumentStandaloneCopyCandidate, SourceMappingError,
     document::document_target_source_range,
     source::{
-        normalize_source_range, position_for_offset, range_contains_range, selection_probe_offset,
+        is_valid_source_range, normalize_source_range, position_for_offset, range_contains_range,
+        selection_probe_offset,
     },
 };
 
@@ -234,11 +235,7 @@ fn validate_selection(
     start_offset: usize,
     end_offset: usize,
 ) -> Result<(), SourceMappingError> {
-    if start_offset > source.text().len()
-        || end_offset > source.text().len()
-        || !source.text().is_char_boundary(start_offset)
-        || !source.text().is_char_boundary(end_offset)
-    {
+    if !is_valid_source_range(source.text(), start_offset, end_offset) {
         return Err(SourceMappingError::new(
             "standalone copy selection range is invalid",
         ));

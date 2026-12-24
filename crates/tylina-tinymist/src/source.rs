@@ -171,3 +171,50 @@ pub(crate) fn nearest_char_boundary(source_text: &str, offset: usize) -> usize {
 pub(crate) fn range_intersects(left: &Range<usize>, right: &Range<usize>) -> bool {
     left.start < right.end && right.start < left.end
 }
+
+pub(crate) fn is_valid_source_range(source: &str, start_offset: usize, end_offset: usize) -> bool {
+    start_offset <= end_offset
+        && end_offset <= source.len()
+        && source.is_char_boundary(start_offset)
+        && source.is_char_boundary(end_offset)
+}
+
+pub(crate) fn validate_source_range(
+    source: &str,
+    start_offset: usize,
+    end_offset: usize,
+) -> Result<(), SourceMappingError> {
+    if !is_valid_source_range(source, start_offset, end_offset) {
+        return Err(SourceMappingError::new(
+            "source range is not a valid UTF-8 source range",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{is_valid_source_range, validate_source_range};
+
+    #[test]
+    fn source_range_validation_covers_utf8_boundaries_and_extents() {
+        let source = "a中🙂z"; // byte len 9: 0(a) 1-4(中) 4-8(🙂) 8(z) 9(end)
+        assert_eq!(source.len(), 9);
+
+        for offset in [0, 1, 4, 8, 9] {
+            assert!(is_valid_source_range(source, offset, offset));
+            assert!(validate_source_range(source, 0, offset).is_ok());
+            assert!(validate_source_range(source, offset, 9).is_ok());
+        }
+
+        for offset in [2, 3, 5, 6, 7] {
+            assert!(!is_valid_source_range(source, offset, 9));
+            assert!(!is_valid_source_range(source, 0, offset));
+            assert!(validate_source_range(source, offset, offset).is_err());
+        }
+
+        assert!(validate_source_range(source, 8, 4).is_err()); // start > end
+        assert!(validate_source_range(source, 0, 10).is_err()); // end > len
+        assert!(validate_source_range(source, 10, 11).is_err()); // start > len
+    }
+}

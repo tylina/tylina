@@ -4,7 +4,7 @@ use typst::syntax::{LinkedNode, Source, SyntaxKind, ast, ast::AstNode};
 
 use crate::{
     DocumentFunctionArgumentMutation, SourceCommandEdit, SourceCommandPlan, SourceMappingError,
-    document::document_target_source_range,
+    document::document_target_source_range, source::validate_source_range,
 };
 
 pub fn prepare_function_argument_mutation(
@@ -13,7 +13,7 @@ pub fn prepare_function_argument_mutation(
     call_end_offset: usize,
     mutation: &DocumentFunctionArgumentMutation,
 ) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
-    validate_range(source, call_start_offset, call_end_offset)?;
+    validate_source_range(source, call_start_offset, call_end_offset)?;
     let parsed = Source::detached(source);
     let root = LinkedNode::new(parsed.root());
     let call_range = call_start_offset..call_end_offset;
@@ -283,23 +283,6 @@ fn line_indent(source: &str, offset: usize) -> &str {
         .find(|(_, character)| !character.is_whitespace())
         .map_or(line.len(), |(index, _)| index);
     &line[..indent_end]
-}
-
-fn validate_range(
-    source: &str,
-    start_offset: usize,
-    end_offset: usize,
-) -> Result<(), SourceMappingError> {
-    if start_offset > end_offset
-        || end_offset > source.len()
-        || !source.is_char_boundary(start_offset)
-        || !source.is_char_boundary(end_offset)
-    {
-        return Err(SourceMappingError::new(
-            "function argument mutation range is invalid",
-        ));
-    }
-    Ok(())
 }
 
 #[cfg(test)]

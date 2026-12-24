@@ -2,7 +2,10 @@ use std::ops::Range;
 
 use typst::syntax::{LinkedNode, Side, Source, SyntaxKind};
 
-use crate::{SourceCommandEdit, SourceCommandKind, SourceCommandPlan, SourceMappingError};
+use crate::{
+    SourceCommandEdit, SourceCommandKind, SourceCommandPlan, SourceMappingError,
+    source::validate_source_range,
+};
 
 use self::paired_style::{PairedStyle, toggle_paired_style};
 
@@ -28,7 +31,7 @@ pub fn prepare_source_command_with_value(
     command: SourceCommandKind,
     value: Option<&str>,
 ) -> Result<Option<SourceCommandPlan>, SourceMappingError> {
-    validate_range(source, start_offset, end_offset)?;
+    validate_source_range(source, start_offset, end_offset)?;
     let selection = start_offset..end_offset;
     let plan = match command {
         SourceCommandKind::ToggleStrong => toggle_paired_style(
@@ -823,23 +826,6 @@ fn transform_offset(offset: usize, edit: &Range<usize>, replacement_len: usize) 
     } else {
         edit.start + (offset - edit.start).min(replacement_len)
     }
-}
-
-fn validate_range(
-    source: &str,
-    start_offset: usize,
-    end_offset: usize,
-) -> Result<(), SourceMappingError> {
-    if start_offset > end_offset
-        || end_offset > source.len()
-        || !source.is_char_boundary(start_offset)
-        || !source.is_char_boundary(end_offset)
-    {
-        return Err(SourceMappingError::new(
-            "source command range is not a valid UTF-8 range",
-        ));
-    }
-    Ok(())
 }
 
 #[cfg(test)]

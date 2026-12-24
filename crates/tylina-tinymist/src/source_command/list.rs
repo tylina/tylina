@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast};
 
-use crate::SourceCommandPlan;
+use crate::{SourceCommandPlan, source::is_valid_source_range};
 
 use super::{ancestor_of_any_kind, normalize_explicit_ordered_plan, single_edit_plan};
 
@@ -54,10 +54,8 @@ fn apply_source_command_plan(source: &str, plan: &SourceCommandPlan) -> Option<S
     edits.sort_by(|left, right| right.start_offset.cmp(&left.start_offset));
     let mut next_start = source.len();
     for edit in edits {
-        if edit.start_offset > edit.end_offset
-            || edit.end_offset > next_start
-            || !result.is_char_boundary(edit.start_offset)
-            || !result.is_char_boundary(edit.end_offset)
+        if edit.end_offset > next_start
+            || !is_valid_source_range(&result, edit.start_offset, edit.end_offset)
         {
             return None;
         }

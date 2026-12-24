@@ -4,7 +4,8 @@ use typst::syntax::{LinkedNode, Side, Source, SyntaxKind, ast};
 
 use crate::{
     DocumentProgressiveInput, DocumentProgressiveInputKind, DocumentProgressiveInputState,
-    SourceEditPlan, SourceMappingError, source_edit::document_marker_source_edit_plan,
+    SourceEditPlan, SourceMappingError, source::validate_source_range,
+    source_edit::document_marker_source_edit_plan,
 };
 
 /// Plans the canonical representation of a renderer-tracked Document character session.
@@ -18,7 +19,7 @@ pub fn prepare_document_progressive_input(
     end_offset: usize,
     input: &DocumentProgressiveInput,
 ) -> Result<SourceEditPlan, SourceMappingError> {
-    validate_range(source, start_offset, end_offset)?;
+    validate_source_range(source, start_offset, end_offset)?;
     if input.typed_text.is_empty() {
         return Err(SourceMappingError::new(
             "document progressive input must contain typed text",
@@ -630,21 +631,4 @@ fn safe_literal_input_plan(
     state: DocumentProgressiveInputState,
 ) -> SourceEditPlan {
     input_plan(escape_document_literal_input(typed_text), state)
-}
-
-fn validate_range(
-    source: &str,
-    start_offset: usize,
-    end_offset: usize,
-) -> Result<(), SourceMappingError> {
-    if start_offset > end_offset
-        || end_offset > source.len()
-        || !source.is_char_boundary(start_offset)
-        || !source.is_char_boundary(end_offset)
-    {
-        return Err(SourceMappingError::new(
-            "document progressive input range is not a valid UTF-8 range",
-        ));
-    }
-    Ok(())
 }

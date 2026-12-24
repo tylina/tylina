@@ -13,6 +13,7 @@ use crate::{
     prepare_document_node_duplicate, prepare_document_node_hierarchy_change,
     prepare_document_node_move, prepare_document_reuse_insertion,
     prepare_function_argument_mutation, prepare_source_command_with_value, prepare_source_edit,
+    source::validate_source_range,
 };
 
 use super::{
@@ -563,7 +564,7 @@ pub(super) fn prepare_markdown_paste_response(
     math_conversion_mode: MathConversionMode,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     let source = workspace_source(workspace, file_path)?;
-    validate_paste_range(source, start_offset, end_offset)?;
+    validate_source_range(source, start_offset, end_offset)?;
 
     let conversion = convert_markdown_to_typst_with_mode(markdown, math_conversion_mode)?;
     let inline = !conversion.math.inline
@@ -587,7 +588,7 @@ pub(super) fn prepare_content_paste_response(
     math_conversion_mode: MathConversionMode,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     let source = workspace_source(workspace, file_path)?;
-    validate_paste_range(source, start_offset, end_offset)?;
+    validate_source_range(source, start_offset, end_offset)?;
     let bindings = markdown_math_bindings(
         workspace,
         file_path,
@@ -611,7 +612,7 @@ pub(super) fn prepare_math_insertion_response(
     math_conversion_mode: MathConversionMode,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
     let source = workspace_source(workspace, file_path)?;
-    validate_paste_range(source, start_offset, end_offset)?;
+    validate_source_range(source, start_offset, end_offset)?;
     let binding = match placement {
         MathPlacement::Inline => "mi",
         MathPlacement::Display => "mitex",
@@ -635,7 +636,7 @@ pub(super) fn inspect_theorem_insertion_response(
     block_kind: TheorionBlockKind,
     numbered: bool,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
-    validate_paste_range(
+    validate_source_range(
         workspace_source(workspace, file_path)?,
         start_offset,
         end_offset,
@@ -662,7 +663,7 @@ pub(super) fn prepare_theorem_insertion_response(
     numbered: bool,
     variant: Option<crate::TheorionVariant>,
 ) -> Result<SidecarResponse, Box<dyn Error>> {
-    validate_paste_range(
+    validate_source_range(
         workspace_source(workspace, file_path)?,
         start_offset,
         end_offset,
@@ -686,21 +687,6 @@ pub(super) fn prepare_theorem_insertion_response(
             variant,
         )?,
     })
-}
-
-fn validate_paste_range(
-    source: &str,
-    start_offset: usize,
-    end_offset: usize,
-) -> Result<(), Box<dyn Error>> {
-    if start_offset > end_offset
-        || end_offset > source.len()
-        || !source.is_char_boundary(start_offset)
-        || !source.is_char_boundary(end_offset)
-    {
-        return Err("paste range is not a valid UTF-8 source range".into());
-    }
-    Ok(())
 }
 
 fn markdown_math_bindings(

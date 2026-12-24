@@ -10,7 +10,7 @@ use typst::{
 
 use crate::{
     CompiledMappingSnapshot, SourceEditPlan, SourceMappingError, SourceRange, position_for_offset,
-    source_range_with_leading_code_marker,
+    source::validate_source_range, source_range_with_leading_code_marker,
 };
 
 const MAX_LINK_TITLE_BYTES: usize = 100_000;
@@ -57,7 +57,7 @@ impl CompiledMappingSnapshot {
         let source = world
             .source_by_path(file_path)
             .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
-        validate_range(source.text(), start_offset, end_offset)?;
+        validate_source_range(source.text(), start_offset, end_offset)?;
         let resolved_path = self.path_for_id(source.id())?;
         let document = self.success_document()?;
         let Some(target) =
@@ -88,7 +88,7 @@ impl CompiledMappingSnapshot {
         let source = world
             .source_by_path(file_path)
             .map_err(|err| SourceMappingError::new(format!("failed to resolve source: {err}")))?;
-        validate_range(source.text(), start_offset, end_offset)?;
+        validate_source_range(source.text(), start_offset, end_offset)?;
         validate_model(model)?;
         let document = self.success_document()?;
         let target =
@@ -319,19 +319,6 @@ fn range_matches_selection(range: &Range<usize>, start: usize, end: usize) -> bo
     } else {
         start < range.end && end > range.start
     }
-}
-
-fn validate_range(source: &str, start: usize, end: usize) -> Result<(), SourceMappingError> {
-    if start > end
-        || end > source.len()
-        || !source.is_char_boundary(start)
-        || !source.is_char_boundary(end)
-    {
-        return Err(SourceMappingError::new(
-            "link editor range is not a valid UTF-8 source range",
-        ));
-    }
-    Ok(())
 }
 
 fn validate_model(model: &LinkEditorModel) -> Result<(), SourceMappingError> {

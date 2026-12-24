@@ -5,6 +5,7 @@ use typst::syntax::{LinkedNode, Source, ast};
 
 use crate::{
     CompiledMappingSnapshot, SourceEditPlan, SourceMappingError, SourceRange, position_for_offset,
+    source::validate_source_range,
 };
 
 const MERMAID_RENDERER_PACKAGE: &str = "@preview/mmdr:0.2.2";
@@ -46,7 +47,7 @@ impl CompiledMappingSnapshot {
         let source = world.source_by_path(file_path).map_err(|error| {
             SourceMappingError::new(format!("failed to resolve source: {error}"))
         })?;
-        validate_range(source.text(), start_offset, end_offset)?;
+        validate_source_range(source.text(), start_offset, end_offset)?;
         let resolved_path = self.path_for_id(source.id())?;
         let root = LinkedNode::new(source.root());
         let mut candidates = Vec::new();
@@ -186,19 +187,6 @@ fn validate_model(model: &MermaidEditorModel) -> Result<(), SourceMappingError> 
     if model.source.len() > MAX_MERMAID_SOURCE_BYTES {
         return Err(SourceMappingError::new(
             "Mermaid source exceeds the visual editor size limit",
-        ));
-    }
-    Ok(())
-}
-
-fn validate_range(source: &str, start: usize, end: usize) -> Result<(), SourceMappingError> {
-    if start > end
-        || end > source.len()
-        || !source.is_char_boundary(start)
-        || !source.is_char_boundary(end)
-    {
-        return Err(SourceMappingError::new(
-            "Mermaid editor range is not a valid UTF-8 source range",
         ));
     }
     Ok(())
