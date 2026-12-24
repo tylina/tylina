@@ -50,6 +50,27 @@ test('the repository has one publishing workflow for a tagged release', async ()
 })
 
 
+test('stable installers publish only to the canonical release, with a link-only legacy bridge', async () => {
+  const workflow = await readWorkflow('.github/workflows/release.yml')
+  const publish = workflow.split(/^  publish:\n/mu)[1].split(/^  publish-legacy-notes:\n/mu)[0]
+  const legacy = workflow.split(/^  publish-legacy-notes:\n/mu)[1]
+  assert.match(publish, /if: needs\.validate\.outputs\.publish == 'true'/u)
+  assert.ok(publish.includes('GH_TOKEN: ${{ github.token }}'))
+  assert.match(publish, /sha256sum -c SHA256SUMS\.txt/u)
+  assert.match(publish, /gh release create "\$RELEASE_TAG" release\/\*/u)
+  assert.match(publish, /assert actual==expected/u)
+  assert.match(legacy, /if: needs\.validate\.outputs\.publish == 'true'/u)
+  assert.match(legacy, /needs:\n\s+- validate\n\s+- publish/u)
+  assert.match(legacy, /LEGACY_REPOSITORY: tylina\/tylina-issues/u)
+  assert.match(legacy, /https:\/\/github\.com\/\$SOURCE_REPOSITORY\/releases\/tag\/\$RELEASE_TAG/u)
+  assert.match(legacy, /--latest=false/u)
+  assert.doesNotMatch(legacy, /download-artifact|gh release upload|release\/\*|--clobber|gh release edit/u)
+  assert.match(workflow, /if \[\[ "\$GITHUB_EVENT_NAME" == "workflow_dispatch" \]\]; then[\s\S]*?publish=false/u)
+  const webPackaging = await readWorkflow('integrations/github-pages/package.mjs')
+  assert.match(webPackaging, /https:\/\/github\.com\/tylina\/tylina\/releases\/download\//u)
+  assert.doesNotMatch(webPackaging, /tylina-issues/u)
+})
+
 test('native artifact-only matrix installs matching source-built preview and formal release requires notice review', async () => {
   const workflow = await readWorkflow('.github/workflows/native-npm.yml')
   assert.match(workflow, /^  sdk:\n/mu)

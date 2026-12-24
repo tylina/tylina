@@ -52,6 +52,31 @@ describe('application update service', () => {
     expect(loadManifest).toHaveBeenCalledOnce()
   })
 
+  test('prefers the canonical notes while the v1 compatibility link stays valid', async () => {
+    const canonicalReleaseNotesUrl = 'https://github.com/tylina/tylina/releases/tag/v0.3.0'
+    const service = createApplicationUpdateService({
+      currentVersion: '0.2.0',
+      preferences: { read: async () => ({ skippedVersion: null }), skip: async () => undefined },
+      loadManifest: async () => ({ ...manifest, canonicalReleaseNotesUrl })
+    })
+    await expect(service.checkManually()).resolves.toMatchObject({
+      status: 'available', release: { releaseNotesUrl: canonicalReleaseNotesUrl, downloadUrl: manifest.downloadUrl }
+    })
+    await expect(service.checkAutomatically()).resolves.toMatchObject({ releaseNotesUrl: canonicalReleaseNotesUrl })
+    expect(normalizeApplicationUpdateManifest({ ...manifest, releaseNotesUrl: canonicalReleaseNotesUrl }))
+      .toEqual({ ...manifest, releaseNotesUrl: canonicalReleaseNotesUrl })
+    for (const url of [
+      'https://github.com/tylina/tylina/releases/tag/v0.2.0',
+      'https://example.com/tylina/tylina/releases/tag/v0.3.0',
+      `${canonicalReleaseNotesUrl}?unexpected=1`, null
+    ]) {
+      expect(normalizeApplicationUpdateManifest({ ...manifest, canonicalReleaseNotesUrl: url })).toBeNull()
+    }
+    expect(normalizeApplicationUpdateManifest({
+      ...manifest, releaseNotesUrl: 'https://example.com/old', canonicalReleaseNotesUrl
+    })).toBeNull()
+  })
+
   test('keeps background failures silent and respects only the skipped version', async () => {
     const preferences = {
       read: vi.fn(async () => ({ skippedVersion: '0.3.0' })),

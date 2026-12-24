@@ -35,7 +35,7 @@ const bytes = await readFile(archivePath)
 const { version } = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
 const tag = `web-${revision.slice(0, 12)}`
 const manifest = { schemaVersion: 1, version, revision, tag, files, uncompressedBytes: totalBytes,
-  archive: { url: `https://github.com/tylina/tylina-issues/releases/download/${tag}/tylina-web.tar.gz`,
+  archive: { url: `https://github.com/tylina/tylina/releases/download/${tag}/tylina-web.tar.gz`,
     bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') } }
 await writeFile(join(destination, 'web-app.json'), JSON.stringify(manifest, null, 2) + '\n')
 process.stdout.write(JSON.stringify({ archivePath, manifest }, null, 2) + '\n')

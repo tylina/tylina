@@ -1,4 +1,5 @@
 import semver from 'semver'
+import { normalizeOfficialReleaseNotesUrl } from '@tylina/editor-host/application-update'
 
 import type {
   ApplicationUpdateCheckResult,
@@ -110,12 +111,14 @@ export function normalizeApplicationUpdateManifest(
   const downloadUrl = normalizeUrl(candidate.downloadUrl, ({ origin, pathname }) =>
     origin === 'https://tylina.github.io' && pathname === '/download/'
   )
-  const releaseNotesUrl = normalizeUrl(
-    candidate.releaseNotesUrl,
-    ({ origin, pathname }) =>
-      origin === 'https://github.com' &&
-      pathname.startsWith('/tylina/tylina-issues/releases/')
-  )
+  // Keep the v1 legacy field valid for already-installed desktop builds. The
+  // optional canonical link lets current clients open the source release directly.
+  const releaseNotesUrl = normalizeOfficialReleaseNotesUrl(candidate.releaseNotesUrl)
+  const canonicalReleaseNotesUrl = candidate.canonicalReleaseNotesUrl
+  if (canonicalReleaseNotesUrl !== undefined &&
+    canonicalReleaseNotesUrl !== `https://github.com/tylina/tylina/releases/tag/v${candidate.version}`) {
+    return null
+  }
   const highlights = normalizeManifestHighlights(candidate.highlights)
   return downloadUrl && releaseNotesUrl && highlights
     ? {
@@ -123,7 +126,7 @@ export function normalizeApplicationUpdateManifest(
         channel: 'stable',
         version: candidate.version,
         downloadUrl,
-        releaseNotesUrl,
+        releaseNotesUrl: canonicalReleaseNotesUrl ?? releaseNotesUrl,
         highlights
       }
     : null

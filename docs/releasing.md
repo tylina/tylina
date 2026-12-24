@@ -144,9 +144,14 @@ The matrix follows Tinymist's multi-architecture release layout, but only includ
 A tag must exactly match the root package, all core workspace packages (Desktop, Web and shared modules),
 and the sidecar crate version. Run `node scripts/verify-release-version.mjs` before packaging;
 for example, version `0.15.0` is released by tag `v0.15.0`. The tag's commit must be part of `main`; a tag created
-from another branch is rejected before any native build starts. Pushing a stable tag starts the full build-and-release workflow; prerelease tags do not trigger it. The workflow first publishes the source repository
-Release, then mirrors the same installers and checksums to the public
-`tylina/tylina-issues` Release used by the website.
+from another branch is rejected before any native build starts. Pushing a stable tag starts the full build-and-release workflow; prerelease tags do not trigger it. The workflow publishes installers, checksums and native sources only to the canonical public
+`tylina/tylina` Release. The website download page links there directly.
+Afterward the workflow creates a link-only release at the matching tag in
+`tylina/tylina-issues` so already-installed desktop builds can still open the
+release notes permitted by their existing URL allowlist. Historical releases
+and their assets stay intact; no new installers are duplicated. The website
+update manifest retains its legacy `releaseNotesUrl` for those builds and adds
+`canonicalReleaseNotesUrl` for clients that support it.
 
 Create one stable tag from the verified `main` commit and let the tag-triggered Release workflow build and
 publish the complete six-platform matrix. Do not create a second tag or manually assemble artifacts from
@@ -175,8 +180,9 @@ Signed releases can provide
 `APPLE_TEAM_ID`, `WIN_CSC_LINK`, and `WIN_CSC_KEY_PASSWORD` as Actions secrets. Signing and
 notarization still require the corresponding Apple or Windows credentials.
 
-Tagged publishing also requires `TYLINA_ISSUES_RELEASE_TOKEN` in the source repository's Actions
-secrets. Use a fine-grained personal access token limited to `tylina/tylina-issues`, with repository
-`Contents: Read and write`; it does not need access to the main source repository. The workflow
-checks this secret before starting the native build matrix. Manual rehearsal runs never read it and
-never create or change either Release.
+Canonical publishing uses the source repository's built-in GitHub token. Tagged publishing
+also requires `TYLINA_ISSUES_RELEASE_TOKEN` in the source repository's Actions secrets,
+solely to create the legacy release-note links for older installed clients. Use a fine-grained
+personal access token limited to `tylina/tylina-issues`, with repository `Contents: Read and write`;
+it does not need access to the main source repository. The workflow checks this secret before
+starting native builds. Manual rehearsal runs never read it and never create or change either Release.
