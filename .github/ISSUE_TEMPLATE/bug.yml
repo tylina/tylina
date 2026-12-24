@@ -14,8 +14,19 @@ body:
     id: version
     attributes:
       label: Tylina version / Tylina 版本
-      description: Copy the version shown in About Tylina / 请从“关于 Tylina”中复制
-      placeholder: 0.1.0
+      description: Copy the version shown in About Tylina (or the Web editor if using Web). If unavailable, enter Unknown. / 请复制“关于 Tylina”中显示的版本（网页版请填写网页中显示的版本）；不确定时填写 Unknown。
+      placeholder: 0.15.6
+    validations:
+      required: true
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: Where are you using Tylina? / 使用哪种 Tylina？
+      options:
+        - Desktop app / 桌面版
+        - Web editor / 网页版
+        - Embedded or other / 嵌入版或其他
+        - Unknown / 不确定
     validations:
       required: true
   - type: dropdown
@@ -34,12 +45,18 @@ body:
     attributes:
       label: Architecture / 处理器架构
       options:
-        - arm64 / Apple silicon
+        - arm64 / Apple silicon, Windows ARM64, or Linux ARM64
         - x64 / Intel or AMD 64-bit
         - Unknown / 不确定
         - Other / 其它
     validations:
       required: true
+  - type: input
+    id: environment-details
+    attributes:
+      label: System or browser version / 系统或浏览器版本
+      description: Include OS version/build for desktop, or browser name and version for Web, if known. Do not include personal paths. / 如已知，请填写桌面版系统版本和内部版本号，或网页版浏览器名称和版本。请勿填写个人路径。
+      placeholder: Windows 11 26H2, Edge 150, etc.
   - type: dropdown
     id: area
     attributes:
@@ -52,6 +69,9 @@ body:
         - Import, export, or resources / 导入、导出或资源
         - Visual tools / 可视化工具
         - Slides or Presenter / 幻灯片或演示者模式
+        - Settings / 设置
+        - Agent or AI / Agent 或 AI
+        - Integrated terminal / 集成终端
         - Installation or startup / 安装或启动
         - Other / 其它
     validations:
@@ -89,7 +109,12 @@ body:
     id: evidence
     attributes:
       label: Screenshots or logs / 截图或日志
-      description: Drag files here after removing sensitive information / 完成脱敏后可将文件拖到这里
+      description: |
+        Attach only sanitized screenshots or relevant error text. Do not share API keys, tokens, private endpoint URLs, prompts, document contents, personal paths, or full crash dumps.
+        For a Windows renderer crash or white screen on desktop, if `%APPDATA%\Tylina\v1\renderer-failure.json` exists, copy only `appVersion`, `time`, `reason`, and `exitCodeHex` from that file.
+
+        请仅上传脱敏后的截图或相关错误文本，勿公开 API Key、令牌、私有服务地址、提示词、文档内容、私人路径或完整崩溃转储。
+        Windows 桌面版渲染进程崩溃或白屏时，若存在 `%APPDATA%\Tylina\v1\renderer-failure.json`，请仅复制其中的 `appVersion`、`time`、`reason` 和 `exitCodeHex` 四个字段。
   - type: checkboxes
     id: checks
     attributes:
