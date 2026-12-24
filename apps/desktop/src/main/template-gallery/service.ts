@@ -9,9 +9,10 @@ import {
   type TemplateGalleryApi,
   type TemplateGalleryState
 } from '@tylina/editor-host/template-gallery'
-import type {
-  PersistedWorkspaceOpenResult,
-  PersistedWorkspaceRecord
+import {
+  createTypstSourceSummary,
+  type PersistedWorkspaceOpenResult,
+  type PersistedWorkspaceRecord
 } from '@tylina/editor-host/workspace-persistence'
 import { createDraftWorkspaceId, createPersistedDraftWorkspaceRootPath } from '@tylina/editor-host/virtual-workspace-path'
 import { createTemplateCatalog, normalizeTemplateCatalogPackage } from '@tylina/templates/catalog'
@@ -350,21 +351,4 @@ async function writeJsonFile(path: string, value: unknown): Promise<void> {
   const temporaryPath = `${path}.tmp`
   await writeFile(temporaryPath, `${JSON.stringify(value, null, 2)}\n`, 'utf8')
   await rename(temporaryPath, path)
-}
-
-function createTypstSourceSummary(source: string | undefined): string | null {
-  if (!source) {
-    return null
-  }
-
-  const firstContentLine = source
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .find((line) => line.length > 0 && !line.startsWith('//'))
-  if (!firstContentLine) {
-    return null
-  }
-
-  const heading = firstContentLine.match(/^=+\s+(.+)$/u)
-  return (heading ? heading[1].trim() : firstContentLine).slice(0, 80)
 }

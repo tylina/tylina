@@ -9,7 +9,10 @@ import type {
   PersistedWorkspaceSession,
   WorkspaceSessionSaveRequest
 } from '@tylina/editor-host/workspace-persistence'
-import { WORKSPACE_RECENT_ENTRY_LIMIT } from '@tylina/editor-host/workspace-persistence'
+import {
+  createTypstSourceSummary,
+  WORKSPACE_RECENT_ENTRY_LIMIT
+} from '@tylina/editor-host/workspace-persistence'
 import { isVirtualWorkspaceRootPath } from '@tylina/editor-host/virtual-workspace-path'
 import {
   createWorkspacePathBasename,
@@ -236,10 +239,10 @@ export function removeDeletedWorkspacePathFromRecord({
     ...currentWithoutDocumentFileNavigationPolicy
   } = current
   const files = Object.fromEntries(
-    Object.entries(current.files).filter(([path]) => !isPathAtOrInside(path, deletedPath))
+    Object.entries(current.files).filter(([path]) => !isWorkspacePathAtOrInside(path, deletedPath))
   )
   const filePaths = (current.filePaths ?? Object.keys(current.files)).filter(
-    (path) => !isPathAtOrInside(path, deletedPath)
+    (path) => !isWorkspacePathAtOrInside(path, deletedPath)
   )
   const mainFilePath =
     nextDisk.mainFilePath && files[nextDisk.mainFilePath] ? nextDisk.mainFilePath : null
@@ -260,8 +263,8 @@ export function removeDeletedWorkspacePathFromRecord({
     }),
     ...(current.filePaths ? { filePaths } : {}),
     files,
-    ...(current.entryModes ? { entryModes: Object.fromEntries(Object.entries(current.entryModes).filter(([path]) => !isPathAtOrInside(path, deletedPath))) } : {}),
-    resources: Object.fromEntries(Object.entries(current.resources).filter(([path]) => !isPathAtOrInside(path, deletedPath)))
+    ...(current.entryModes ? { entryModes: Object.fromEntries(Object.entries(current.entryModes).filter(([path]) => !isWorkspacePathAtOrInside(path, deletedPath))) } : {}),
+    resources: Object.fromEntries(Object.entries(current.resources).filter(([path]) => !isWorkspacePathAtOrInside(path, deletedPath)))
   }
 }
 
@@ -272,17 +275,13 @@ function selectExistingWorkspaceFilePath(
   return paths.find((path): path is string => Boolean(path && files[path])) ?? null
 }
 
-function isPathAtOrInside(path: string, parentPath: string): boolean {
-  return isWorkspacePathAtOrInside(path, parentPath)
-}
-
 export function mergePersistedRecentEntries(
   entries: PersistedRecentEntry[],
   limit = WORKSPACE_RECENT_ENTRY_LIMIT
 ): PersistedRecentEntry[] {
   const entriesById = new Map<string, PersistedRecentEntry>()
   for (const entry of entries) {
-    const id = createRecentEntryId(entry)
+    const id = createPersistedRecentEntryId(entry)
     const existingEntry = entriesById.get(id)
     if (!existingEntry || existingEntry.updatedAt < entry.updatedAt) {
       entriesById.set(id, entry)
@@ -685,47 +684,6 @@ function createDocumentInteractionScopeForRecentEntry(
   return entry.kind === 'workspace' ? 'workspace' : 'entry'
 }
 
-function createRecentEntryId(entry: PersistedRecentEntry): string {
-  return createPersistedRecentEntryId(entry)
-}
-
 function createPersistedEditorMode(mode: EditorState['mode']): PersistedEditorMode {
   return mode === 'split' || mode === 'source' ? 'split' : 'document'
-}
-
-function createTypstSourceSummary(source: string | undefined): string | null {
-  if (!source) {
-    return null
-  }
-
-  const firstContentLine = source
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .find((line) => line.length > 0 && !line.startsWith('//'))
-  if (!firstContentLine) {
-    return null
-  }
-
-  return stripTypstPreviewMarker(firstContentLine).slice(0, 80)
-}
-
-function stripTypstPreviewMarker(line: string): string {
-  const heading = line.match(/^=+\s+(.+)$/u)
-  if (heading) {
-    return heading[1].trim()
-  }
-
-  const listItem = line.match(/^[-+]\s+(.+)$/u)
-  if (listItem) {
-    return listItem[1].trim()
-  }
-
-  const termItem = line.match(/^\/\s*([^:]+):\s*(.*)$/u)
-  if (termItem) {
-    const term = termItem[1].trim()
-    const description = termItem[2].trim()
-    return description ? `${term}: ${description}` : term
-  }
-
-  return line
 }

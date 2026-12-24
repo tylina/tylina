@@ -5,13 +5,14 @@ import { constants } from 'node:fs'
 import { access, readFile } from 'node:fs/promises'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
 
-import type {
-  PersistedWorkspaceOpenResult,
-  PersistedWorkspaceRecord,
-  WorkspaceMainFileRestoreResult,
-  WorkspaceSaveResult
+import {
+  createTypstSourceSummary,
+  type PersistedWorkspaceOpenResult,
+  type PersistedWorkspaceRecord,
+  type WorkspaceMainFileRestoreResult,
+  type WorkspaceSaveResult
 } from '@tylina/editor-host/workspace-persistence'
-import { createTypstSourceSummary, isNodeErrorCode } from './normalization'
+import { isNodeErrorCode } from './normalization'
 import { isUntitledDraftRootPath } from './drafts'
 import { isPathInsideWorkspace } from './path-boundary'
 import { readSavedFileWorkspace } from './saved-file-workspace'

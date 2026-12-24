@@ -1,8 +1,9 @@
 import type { WorkspaceResource, WorkspaceState } from '@tylina/document-intelligence'
-import type {
-  DocumentFileNavigationPolicy,
-  PersistedRecentEntry,
-  PersistedWorkspaceRecord
+import {
+  createTypstSourceSummary,
+  type DocumentFileNavigationPolicy,
+  type PersistedRecentEntry,
+  type PersistedWorkspaceRecord
 } from '@tylina/editor-host/workspace-persistence'
 import { isVirtualWorkspaceRootPath } from '@tylina/editor-host/virtual-workspace-path'
 import {
@@ -551,7 +552,7 @@ function createWorkspaceSidebarRecentEntry({
 }): WorkspaceSidebarRecentEntry {
   const title = createRecentEntryTitle(entry, locale)
   return {
-    id: createWorkspaceSidebarRecentEntryId(entry),
+    id: createPersistedRecentEntryId(entry),
     kind: entry.kind,
     label: entry.label,
     title,
@@ -569,10 +570,6 @@ function createWorkspaceSidebarRecentEntry({
   }
 }
 
-function createWorkspaceSidebarRecentEntryId(entry: PersistedRecentEntry): string {
-  return createPersistedRecentEntryId(entry)
-}
-
 function createRecentEntryWorkspaceFileContents({
   entry,
   workspaces
@@ -587,43 +584,6 @@ function createRecentEntryWorkspaceFileContents({
   const mainFilePath = entry.mainFilePath
   return workspaces.find((workspace) => workspace.files[mainFilePath])?.files[mainFilePath]
     ?.contents
-}
-
-function createTypstSourceSummary(source: string | undefined): string | null {
-  if (!source) {
-    return null
-  }
-
-  const firstContentLine = source
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .find((line) => line.length > 0 && !line.startsWith('//'))
-  if (!firstContentLine) {
-    return null
-  }
-
-  return stripTypstPreviewMarker(firstContentLine).slice(0, 80)
-}
-
-function stripTypstPreviewMarker(line: string): string {
-  const heading = line.match(/^=+\s+(.+)$/u)
-  if (heading) {
-    return heading[1].trim()
-  }
-
-  const listItem = line.match(/^[-+]\s+(.+)$/u)
-  if (listItem) {
-    return listItem[1].trim()
-  }
-
-  const termItem = line.match(/^\/\s*([^:]+):\s*(.*)$/u)
-  if (termItem) {
-    const term = termItem[1].trim()
-    const description = termItem[2].trim()
-    return description ? `${term}: ${description}` : term
-  }
-
-  return line
 }
 
 function createWorkspaceRelativePath(rootPath: string, path: string): string {

@@ -391,22 +391,6 @@ function isRecentEntryForWorkspace(
   return entry.rootPath === workspace.rootPath
 }
 
-export function createTypstSourceSummary(source: string | undefined): string | null {
-  if (!source) {
-    return null
-  }
-
-  const firstContentLine = source
-    .split(/\r?\n/u)
-    .map((line) => line.trim())
-    .find((line) => line.length > 0 && !line.startsWith('//'))
-  if (!firstContentLine) {
-    return null
-  }
-
-  return stripTypstPreviewMarker(firstContentLine).slice(0, 80)
-}
-
 export function createWorkspaceResourceKind(
   path: string
 ): PersistedWorkspaceRecord['resources'][string]['kind'] | null {
@@ -448,27 +432,6 @@ export function createWorkspaceResourceKind(
 
 export function isNodeErrorCode(error: unknown, code: string): boolean {
   return isRecord(error) && error.code === code
-}
-
-function stripTypstPreviewMarker(line: string): string {
-  const heading = line.match(/^=+\s+(.+)$/u)
-  if (heading) {
-    return heading[1].trim()
-  }
-
-  const listItem = line.match(/^[-+]\s+(.+)$/u)
-  if (listItem) {
-    return listItem[1].trim()
-  }
-
-  const termItem = line.match(/^\/\s*([^:]+):\s*(.*)$/u)
-  if (termItem) {
-    const term = termItem[1].trim()
-    const description = termItem[2].trim()
-    return description ? `${term}: ${description}` : term
-  }
-
-  return line
 }
 
 function normalizeFiles(value: unknown): PersistedWorkspaceRecord['files'] {

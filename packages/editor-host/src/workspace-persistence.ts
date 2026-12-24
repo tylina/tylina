@@ -35,6 +35,43 @@ export const WORKSPACE_PERSISTENCE_CHANNELS = {
 
 export const WORKSPACE_RECENT_ENTRY_LIMIT = 20
 
+export function createTypstSourceSummary(source: string | undefined): string | null {
+  if (!source) {
+    return null
+  }
+
+  const firstContentLine = source
+    .split(/\r?\n/u)
+    .map((line) => line.trim())
+    .find((line) => line.length > 0 && !line.startsWith('//'))
+  if (!firstContentLine) {
+    return null
+  }
+
+  return stripTypstPreviewMarker(firstContentLine).slice(0, 80)
+}
+
+export function stripTypstPreviewMarker(line: string): string {
+  const heading = line.match(/^=+\s+(.+)$/u)
+  if (heading) {
+    return heading[1].trim()
+  }
+
+  const listItem = line.match(/^[-+]\s+(.+)$/u)
+  if (listItem) {
+    return listItem[1].trim()
+  }
+
+  const termItem = line.match(/^\/\s*([^:]+):\s*(.*)$/u)
+  if (termItem) {
+    const term = termItem[1].trim()
+    const description = termItem[2].trim()
+    return description ? `${term}: ${description}` : term
+  }
+
+  return line
+}
+
 export type PersistedEditorMode = 'document' | 'split'
 export type PersistedRecentEntryKind = 'untitled' | 'workspace' | 'file'
 export type WorkspaceEntryCreateKind = 'file' | 'folder'

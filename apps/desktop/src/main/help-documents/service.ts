@@ -5,8 +5,10 @@ import {
   findHelpDocument,
   type HelpDocumentId
 } from '@tylina/editor-host/help-documents'
-import type { PersistedWorkspaceOpenResult } from '@tylina/editor-host/workspace-persistence'
-import { createTypstSourceSummary } from '../workspace-persistence/normalization'
+import {
+  createTypstSourceSummary,
+  type PersistedWorkspaceOpenResult
+} from '@tylina/editor-host/workspace-persistence'
 import { createWorkspaceRecordFromFolder } from '../workspace-persistence/workspace-record'
 
 export async function createHelpDocumentOpenResult({

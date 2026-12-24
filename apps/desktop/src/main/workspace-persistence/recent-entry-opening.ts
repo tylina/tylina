@@ -1,11 +1,11 @@
 import { dirname } from 'node:path'
 
-import type {
-  PersistedRecentEntry,
-  PersistedWorkspaceOpenResult,
-  PersistedWorkspaceRecord
+import {
+  createTypstSourceSummary,
+  type PersistedRecentEntry,
+  type PersistedWorkspaceOpenResult,
+  type PersistedWorkspaceRecord
 } from '@tylina/editor-host/workspace-persistence'
-import { createTypstSourceSummary } from './normalization'
 import type { RecoverPersistedWorkspace } from './drafts'
 import {
   createDraftDirectoryPath,

@@ -31,10 +31,10 @@ import {
   type WorkspaceItemSelection,
   type WorkspacePathActionRequest,
   type WorkspacePersistenceApi,
-  type WorkspaceRenameEntryRequest
+  type WorkspaceRenameEntryRequest,
+  createTypstSourceSummary
 } from '@tylina/editor-host/workspace-persistence'
 import {
-  createTypstSourceSummary,
   isNodeErrorCode,
   normalizeWorkspaceSessionSaveRequest,
   normalizeWorkspaceRecord,
