@@ -546,11 +546,10 @@ jobs:
             "Verify downloads with SHA256SUMS.txt. Native runtime sources and rebuild instructions are included in the matching Tylina-$RELEASE_TAG-native-source.tar.zst asset." \
             "Website: https://tylina.github.io/" \
             "Feedback: https://github.com/tylina/tylina/issues/new/choose")"
-          if gh release view "$RELEASE_TAG" --repo "$SOURCE_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" release/* \
-              --repo "$SOURCE_REPOSITORY" \
-              --clobber
-          else
+          # Never overwrite a published tag on a retry. The digest check below
+          # accepts only an already-complete, byte-identical release; partial
+          # drafts or differing payloads require explicit recovery.
+          if ! gh release view "$RELEASE_TAG" --repo "$SOURCE_REPOSITORY" > /dev/null 2>&1; then
             gh release create "$RELEASE_TAG" release/* \
               --repo "$SOURCE_REPOSITORY" \
               --verify-tag \

@@ -157,6 +157,10 @@ Create one stable tag from the verified `main` commit and let the tag-triggered 
 publish the complete six-platform matrix. Do not create a second tag or manually assemble artifacts from
 separate workflow runs. If a platform job fails, re-run the failed jobs for that same workflow run; the
 workflow's concurrency key and tag/commit checks keep retries on the original release identity.
+A publishing retry accepts an existing canonical release only if it is a complete stable release
+with exactly the same asset names, sizes and SHA-256 digests. It never overwrites published assets.
+A partial draft or a differing asset set requires explicit maintainer recovery with the original
+verified tag and artifacts; do not retag or overwrite the published release.
 
 The workflow-dispatch path is for non-publishing rehearsal or a narrowly selected platform check only. Its
 artifacts are not a release and must not be mixed into the tagged run. A rehearsal can be run against a
