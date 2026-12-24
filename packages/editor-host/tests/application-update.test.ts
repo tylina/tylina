@@ -45,6 +45,20 @@ describe('application update IPC values', () => {
     })).toBeNull()
   })
 
+  test('accepts canonical release notes without widening the GitHub allowlist', () => {
+    const releaseNotesUrl = 'https://github.com/tylina/tylina/releases/tag/v0.3.0'
+    expect(normalizeApplicationUpdateRelease({ ...release, releaseNotesUrl }))
+      .toEqual({ ...release, releaseNotesUrl })
+    for (const url of [
+      'https://github.com/tylina/tylina-unofficial/releases/tag/v0.3.0',
+      'https://github.com/tylina/tylina/releases-other/tag/v0.3.0',
+      `${releaseNotesUrl}?unexpected=1`,
+      `${releaseNotesUrl}#unexpected`
+    ]) {
+      expect(normalizeApplicationUpdateRelease({ ...release, releaseNotesUrl: url })).toBeNull()
+    }
+  })
+
   test('normalizes terminal check states without trusting extra data', () => {
     expect(normalizeApplicationUpdateCheckResult({
       status: 'up-to-date',

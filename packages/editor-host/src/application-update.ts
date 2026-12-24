@@ -76,12 +76,13 @@ function normalizeOfficialDownloadUrl(value: unknown): string | null {
   }
 }
 
-function normalizeOfficialReleaseNotesUrl(value: unknown): string | null {
+export function normalizeOfficialReleaseNotesUrl(value: unknown): string | null {
   if (typeof value !== 'string') return null
   try {
     const url = new URL(value)
     return url.origin === 'https://github.com' &&
-      url.pathname.startsWith('/tylina/tylina-issues/releases/') &&
+      (url.pathname.startsWith('/tylina/tylina/releases/') ||
+        url.pathname.startsWith('/tylina/tylina-issues/releases/')) &&
       url.search === '' &&
       url.hash === ''
       ? url.href

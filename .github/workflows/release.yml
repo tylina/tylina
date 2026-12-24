@@ -115,7 +115,7 @@ jobs:
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
           echo "publish=$publish" >> "$GITHUB_OUTPUT"
 
-      - name: Check public release credentials
+      - name: Check legacy release-note credentials
         if: steps.release.outputs.publish == 'true'
         shell: bash
         env:
@@ -123,7 +123,7 @@ jobs:
         run: |
           if [[ -z "$PUBLIC_RELEASE_TOKEN" ]]; then
             echo "Missing TYLINA_ISSUES_RELEASE_TOKEN." >&2
-            echo "Create a fine-grained token with Contents write access to tylina/tylina-issues." >&2
+            echo "Create a fine-grained token with Contents write access to tylina/tylina-issues for old desktop update links." >&2
             exit 1
           fi
 
@@ -517,64 +517,26 @@ jobs:
           path: release
           merge-multiple: true
 
-      - name: Publish release assets
+      - name: Publish canonical release assets
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.validate.outputs.tag }}
           SOURCE_REPOSITORY: ${{ github.repository }}
-        run: |
-          if gh release view "$RELEASE_TAG" --repo "$SOURCE_REPOSITORY" > /dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" release/* \
-              --repo "$SOURCE_REPOSITORY" \
-              --clobber
-          else
-            gh release create "$RELEASE_TAG" release/* \
-              --repo "$SOURCE_REPOSITORY" \
-              --verify-tag \
-              --generate-notes \
-              --title "Tylina $RELEASE_TAG"
-          fi
-
-  publish-public:
-    name: Publish public downloads
-    if: needs.validate.outputs.publish == 'true'
-    needs:
-      - validate
-      - build
-      - checksums
-      - publish
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: Tylina-*
-          path: release
-          merge-multiple: true
-
-      - name: Publish release to tylina/tylina-issues
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.TYLINA_ISSUES_RELEASE_TOKEN }}
-          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
-          PUBLIC_REPOSITORY: tylina/tylina-issues
           MAC_RELEASE_CREDENTIALS: ${{ secrets.MAC_CSC_LINK != '' && secrets.APPLE_ID != '' && secrets.APPLE_APP_SPECIFIC_PASSWORD != '' && secrets.APPLE_TEAM_ID != '' }}
           WINDOWS_RELEASE_CREDENTIALS: ${{ secrets.WIN_CSC_LINK != '' }}
         run: |
+          (cd release && sha256sum -c SHA256SUMS.txt)
           if [[ "$MAC_RELEASE_CREDENTIALS" == "true" ]]; then
             mac_status="signed and notarized"
           else
             mac_status="ad-hoc signed, not notarized"
           fi
-
           if [[ "$WINDOWS_RELEASE_CREDENTIALS" == "true" ]]; then
             windows_status="signed"
           else
             windows_status="unsigned"
           fi
-
           notes="$(printf '%s\n\n%s\n\n%s\n%s\n%s\n\n%s\n\n%s\n%s' \
             "Installers for Tylina $RELEASE_TAG." \
             "Supported downloads:" \
@@ -584,21 +546,61 @@ jobs:
             "Verify downloads with SHA256SUMS.txt. Native runtime sources and rebuild instructions are included in the matching Tylina-$RELEASE_TAG-native-source.tar.zst asset." \
             "Website: https://tylina.github.io/" \
             "Feedback: https://github.com/tylina/tylina/issues/new/choose")"
-
-          notes="$notes"$'\n\n'"The Tylina application is open source under MIT. GitHub's automatically attached Source code archives here contain only"$'\n'"this release mirror. Application source: https://github.com/tylina/tylina."
-
-          if gh release view "$RELEASE_TAG" --repo "$PUBLIC_REPOSITORY" > /dev/null 2>&1; then
-            gh release edit "$RELEASE_TAG" \
-              --repo "$PUBLIC_REPOSITORY" \
-              --title "Tylina $RELEASE_TAG" \
-              --notes "$notes"
-            gh release upload "$RELEASE_TAG" release/* \
-              --repo "$PUBLIC_REPOSITORY" \
-              --clobber
-          else
+          # Never overwrite a published tag on a retry. The digest check below
+          # accepts only an already-complete, byte-identical release; partial
+          # drafts or differing payloads require explicit recovery.
+          if ! gh release view "$RELEASE_TAG" --repo "$SOURCE_REPOSITORY" > /dev/null 2>&1; then
             gh release create "$RELEASE_TAG" release/* \
-              --repo "$PUBLIC_REPOSITORY" \
-              --target main \
-              --title "Tylina $RELEASE_TAG" \
-              --notes "$notes"
+              --repo "$SOURCE_REPOSITORY" \
+              --verify-tag \
+              --generate-notes \
+              --notes "$notes" \
+              --title "Tylina $RELEASE_TAG"
           fi
+          gh api "repos/$SOURCE_REPOSITORY/releases/tags/$RELEASE_TAG" > published.json
+          python3 - <<'PY'
+          import hashlib,json,pathlib
+          published=json.loads(pathlib.Path('published.json').read_text())
+          expected={}
+          for asset in pathlib.Path('release').iterdir():
+              with asset.open('rb') as stream:
+                  expected[asset.name]=(asset.stat().st_size,'sha256:'+hashlib.file_digest(stream,'sha256').hexdigest())
+          actual={asset['name']:(asset['size'],asset['digest']) for asset in published['assets']}
+          assert not published['draft'] and not published['prerelease']
+          assert actual==expected, 'Canonical published assets differ from verified build outputs'
+          PY
+
+  publish-legacy-notes:
+    name: Publish compatibility release-note link
+    if: needs.validate.outputs.publish == 'true'
+    needs:
+      - validate
+      - publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Link older desktop clients to the canonical release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.TYLINA_ISSUES_RELEASE_TOKEN }}
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+          LEGACY_REPOSITORY: tylina/tylina-issues
+          SOURCE_REPOSITORY: ${{ github.repository }}
+        run: |
+          # Older installed desktop versions only allow this repository's
+          # release-note URLs. No installer is duplicated here. Never alter
+          # pre-existing releases, which may contain historical download assets.
+          if gh release view "$RELEASE_TAG" --repo "$LEGACY_REPOSITORY" > /dev/null 2>&1; then
+            exit 0
+          fi
+          notes="$(printf '%s\n\n%s\n\n%s' \
+            "The official Tylina $RELEASE_TAG release, installers and checksums are available at https://github.com/$SOURCE_REPOSITORY/releases/tag/$RELEASE_TAG." \
+            "This compatibility entry keeps release-note links from older Tylina desktop versions working. No new installers are stored here." \
+            "Download: https://tylina.github.io/download/")"
+          gh release create "$RELEASE_TAG" \
+            --repo "$LEGACY_REPOSITORY" \
+            --target main \
+            --latest=false \
+            --title "Tylina $RELEASE_TAG (compatibility link)" \
+            --notes "$notes"

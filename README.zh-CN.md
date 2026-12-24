@@ -2,7 +2,7 @@
 <h1 align="center">Tylina</h1>
 <p align="center"><strong>直接在页面上写作，用 Typst 完成排版。</strong></p>
 <p align="center"><a href="README.md">English</a> · <strong>简体中文</strong></p>
-<p align="center"><a href="https://tylina.github.io/app/">打开 Web 编辑器</a> · <a href="https://tylina.github.io/download/">下载桌面版</a> · <a href="https://tylina.github.io/demo/">观看演示</a></p>
+<p align="center"><a href="https://tylina.github.io/app/">打开 Web 编辑器</a> · <a href="https://tylina.github.io/download/">下载桌面版</a> · <a href="https://github.com/tylina/tylina/releases">发行版</a> · <a href="https://tylina.github.io/demo/">观看演示</a></p>
 
 Tylina 是一款以文档为中心的 [Typst](https://typst.app/) 编辑器，可以在浏览器和桌面使用。
 直接在排版后的页面上写作，需要精细调整时，再打开旁边的源码。

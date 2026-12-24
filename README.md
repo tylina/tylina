@@ -2,7 +2,7 @@
 <h1 align="center">Tylina</h1>
 <p align="center"><strong>Write on the page. Create with Typst.</strong></p>
 <p align="center"><strong>English</strong> · <a href="README.zh-CN.md">简体中文</a></p>
-<p align="center"><a href="https://tylina.github.io/app/">Open the Web editor</a> · <a href="https://tylina.github.io/download/">Download for desktop</a> · <a href="https://tylina.github.io/demo/">Watch the demo</a></p>
+<p align="center"><a href="https://tylina.github.io/app/">Open the Web editor</a> · <a href="https://tylina.github.io/download/">Download for desktop</a> · <a href="https://github.com/tylina/tylina/releases">Releases</a> · <a href="https://tylina.github.io/demo/">Watch the demo</a></p>
 
 Tylina is an open-source, document-first editor for [Typst](https://typst.app/), available in your browser and on your desktop.
 Write directly on the typeset page, then open the source beside it whenever you need more control.

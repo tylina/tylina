@@ -7,8 +7,9 @@ are relative. Local and remote workspace links use query parameters.
 
 The public website is pinned as the `integrations/website` submodule.
 Application source stays in this repository. Publish the compiled browser files
-as a separate preview release in `tylina/tylina-issues`; the website pins that
-artifact's revision, byte count and SHA-256 in `web-app.json`.
+as a separate preview release in `tylina/tylina`; the website pins that
+artifact's revision, byte count and SHA-256 in `web-app.json`. Keep existing
+`tylina/tylina-issues` archives and their pinned URLs intact for rollback.
 
 1. Build with `pnpm build:web` and run the relevant production browser checks.
 2. Commit the verified source, then run `pnpm package:web-site` and
