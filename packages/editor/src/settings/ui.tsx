@@ -118,7 +118,7 @@ export function AppSettingsModal({
   const [query, setQuery] = useState('')
   const [pendingId, setPendingId] = useState<AppSettingsUpdate['id'] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const fontEditRevision = useRef(0)
+  const typographyRevision = useRef(0)
   const deferredQuery = useDeferredValue(query)
   const isSearching = deferredQuery.trim().length > 0
   const visibleItems = useMemo(
@@ -152,13 +152,15 @@ export function AppSettingsModal({
     const liveFontEdit =
       update.id === 'source-font-family' || update.id === 'terminal-font-family' ||
       update.id === 'source-font-size' || update.id === 'ai-font-size'
-    const revision = liveFontEdit ? ++fontEditRevision.current : null
+    // Changing scale saves the same typography snapshot, but still locks the select.
+    const savesTypography = liveFontEdit || update.id === 'ui-scale'
+    const revision = savesTypography ? ++typographyRevision.current : null
     if (!liveFontEdit) setPendingId(update.id)
     setError(null)
     try {
       await onUpdate(update)
     } catch (nextError) {
-      if (revision !== null && revision !== fontEditRevision.current) return
+      if (revision !== null && revision !== typographyRevision.current) return
       setError(t('settings.updateFailed', {
         message: nextError instanceof Error ? nextError.message : String(nextError)
       }))

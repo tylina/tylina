@@ -13,8 +13,10 @@ let preferences: EditorTypographyPreferences | null = null
 const listeners = new Set<() => void>()
 let connectedSettings: EditorSettingsApi | null = null
 let stopListening: (() => void) | null = null
-let typographyUpdateQueue: Promise<void> = Promise.resolve()
-let expectedHostPreferences: EditorTypographyPreferences | null = null
+let pendingWrites: {
+  confirmed: EditorTypographyPreferences
+  tail: Promise<void>
+} | null = null
 
 export function scaleSourceEditorLineHeight(
   baseLineHeight: number,
@@ -92,22 +94,29 @@ export function updateEditorTypographyPreferences(
   const next = normalizeEditorTypographyPreferences({ ...previous, ...update })
   if (!next) return Promise.resolve()
 
-  expectedHostPreferences = next
-  publishTypographyPreferences(next)
-  const request = typographyUpdateQueue
+  // Only the first draft starts from a confirmed snapshot. Later drafts may
+  // include changes that are still waiting for the host, or will be rejected.
+  const writes = pendingWrites ?? { confirmed: previous, tail: Promise.resolve() }
+  const request = writes.tail
     .catch(() => undefined)
     .then(() => editorSettings.updateTypographyPreferences(next))
-  typographyUpdateQueue = request.then(() => undefined, () => undefined)
-  return request.catch((error: unknown) => {
-    if (
-      expectedHostPreferences &&
-      sameTypographyPreferences(expectedHostPreferences, next)
-    ) {
-      expectedHostPreferences = null
-      publishTypographyPreferences(previous)
+  writes.tail = request
+  pendingWrites = writes
+  publishTypographyPreferences(next)
+
+  return request.then(
+    () => {
+      writes.confirmed = next
+      if (writes.tail === request) pendingWrites = null
+    },
+    (error: unknown) => {
+      if (writes.tail === request) {
+        pendingWrites = null
+        publishTypographyPreferences(writes.confirmed)
+      }
+      throw error
     }
-    throw error
-  })
+  )
 }
 
 function getTypographyPreferences(): EditorTypographyPreferences {
@@ -141,15 +150,11 @@ function connectTypographySettings(editorSettings: EditorSettingsApi): void {
   stopListening?.()
   connectedSettings = editorSettings
   stopListening = editorSettings.onTypographyPreferencesChange((value) => {
+    // Host echoes carry no request ID. In A → B → A the first echo can
+    // match the latest draft; let the serialized promises settle it instead.
+    if (pendingWrites) return
     const next = normalizeEditorTypographyPreferences(value)
     if (!next) return
-    if (
-      expectedHostPreferences &&
-      !sameTypographyPreferences(expectedHostPreferences, next)
-    ) {
-      return
-    }
-    if (expectedHostPreferences) expectedHostPreferences = null
     publishTypographyPreferences(next)
   })
 }
