@@ -4,6 +4,7 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
+import { createDeferred } from '../test-support/deferred'
 import { AppSettingsSurface } from '../../src/settings/surface'
 import {
   PREFERRED_WORKSPACE_AGENT_STORAGE_KEY
@@ -110,6 +111,41 @@ describe('AppSettingsSurface', () => {
       aiFontSize: 11,
       uiScale: 1.25
     })
+  })
+
+  test.each([
+    ['editing', 'source-font-family', 'sourceFontFamily'],
+    ['terminal', 'terminal-font-family', 'terminalFontFamily']
+  ] as const)('keeps %s font edits while a host update is pending', async (section, id, key) => {
+    const fixture = createSettingsApi()
+    const first = createDeferred<void>()
+    const save = vi.mocked(fixture.api.updateTypographyPreferences)
+    save.mockImplementationOnce(() => first.promise)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    roots.push(root)
+    act(() => root.render(<AppSettingsSurface api={fixture.api} />))
+    await act(async () => fixture.show(section))
+    const field = () => container.querySelector<HTMLInputElement>(`[data-settings-item="${id}"] input`)!
+    const input = field()
+    try {
+      input.focus()
+      await act(async () => setControlValue(input, 'y'))
+      expect(input.disabled).toBe(false)
+      expect(document.activeElement).toBe(input)
+      await act(async () => setControlValue(input, 'yz'))
+      expect(input.value).toBe('yz')
+      expect(save).toHaveBeenCalledTimes(1)
+      expect(save.mock.calls[0][0][key]).toBe('y')
+      await act(async () => container.querySelector<HTMLButtonElement>('.appSettingsClose')!.click())
+      expect(container.querySelector('[role="dialog"]')).toBeNull()
+    } finally {
+      await act(async () => first.resolve())
+    }
+    expect(save.mock.calls.at(-1)?.[0][key]).toBe('yz')
+    await act(async () => fixture.show(section))
+    expect(field().value).toBe('yz')
   })
 
   test('shows discovered Agents and changes the default for new sessions', async () => {
