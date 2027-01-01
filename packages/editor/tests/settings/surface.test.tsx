@@ -4,6 +4,8 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 
+import { createDeferred } from '../test-support/deferred'
+import { createInitialEditorTypographyPreferences } from '../../src/app/typography'
 import { AppSettingsSurface } from '../../src/settings/surface'
 import {
   PREFERRED_WORKSPACE_AGENT_STORAGE_KEY
@@ -110,6 +112,77 @@ describe('AppSettingsSurface', () => {
       aiFontSize: 11,
       uiScale: 1.25
     })
+  })
+
+  test.each([
+    ['editing', 'source-font-family', 'sourceFontFamily'],
+    ['terminal', 'terminal-font-family', 'terminalFontFamily']
+  ] as const)('keeps %s font edits while a host update is pending', async (section, id, key) => {
+    const { container, save, show } = await openFontSettings(section)
+    const first = createDeferred<void>()
+    save.mockImplementationOnce(() => first.promise)
+    const field = () => container.querySelector<HTMLInputElement>(`[data-settings-item="${id}"] input`)!
+    const input = field()
+    try {
+      input.focus()
+      await act(async () => setControlValue(input, 'y'))
+      expect(input.disabled).toBe(false)
+      expect(document.activeElement).toBe(input)
+      await act(async () => setControlValue(input, 'yz'))
+      expect(input.value).toBe('yz')
+      expect(save).toHaveBeenCalledTimes(1)
+      expect(save.mock.calls[0][0][key]).toBe('y')
+      await act(async () => container.querySelector<HTMLButtonElement>('.appSettingsClose')!.click())
+      expect(container.querySelector('[role="dialog"]')).toBeNull()
+    } finally {
+      await act(async () => first.resolve())
+    }
+    expect(save.mock.calls.at(-1)?.[0][key]).toBe('yz')
+    await act(async () => show(section))
+    expect(field().value).toBe('yz')
+  })
+
+  test('keeps a failed font draft for retry without persisting a rejected prefix', async () => {
+    const { container, save } = await openFontSettings('terminal')
+    const first = createDeferred<void>()
+    save.mockImplementationOnce(async () => {
+      await first.promise
+      throw new Error('first failure')
+    }).mockRejectedValueOnce(new Error('latest failure'))
+    const original = createInitialEditorTypographyPreferences()
+    const input = container.querySelector<HTMLInputElement>(
+      '[data-settings-item="terminal-font-family"] input'
+    )!
+    input.focus()
+    await act(async () => setControlValue(input, 'y'))
+    await act(async () => setControlValue(input, 'yz'))
+    await act(async () => first.resolve())
+
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('latest failure')
+    expect(createInitialEditorTypographyPreferences()).toEqual(original)
+    expect(document.activeElement).toBe(input)
+    expect(input.value).toBe('yz')
+    await act(async () => input.blur())
+    expect(save.mock.calls.map(([value]) => value.terminalFontFamily)).toEqual(['y', 'yz', 'yz'])
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+    expect(createInitialEditorTypographyPreferences()).toEqual({ ...original, terminalFontFamily: 'yz' })
+  })
+
+  test('a later scale save also confirms pending font edits', async () => {
+    const { container, save } = await openFontSettings('terminal')
+    const first = createDeferred<void>()
+    save.mockImplementationOnce(async () => {
+      await first.promise
+      throw new Error('superseded font save')
+    })
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="Terminal font family"]')
+    await act(async () => setControlValue(input, 'Hack'))
+    await act(async () => findButton(container, 'General').click())
+    const scale = container.querySelector<HTMLSelectElement>('select[aria-label="Interface text size"]')
+    await act(async () => setSelectValue(scale, '1.25'))
+    await act(async () => first.resolve())
+    expect(save.mock.calls.at(-1)?.[0]).toMatchObject({ uiScale: 1.25, terminalFontFamily: 'Hack' })
+    expect(container.querySelector('[role="alert"]')).toBeNull()
   })
 
   test('shows discovered Agents and changes the default for new sessions', async () => {
@@ -422,6 +495,17 @@ describe('AppSettingsSurface', () => {
       .not.toBeNull()
   })
 })
+
+async function openFontSettings(section: 'editing' | 'terminal') {
+  const { api, show } = createSettingsApi()
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  roots.push(root)
+  act(() => root.render(<AppSettingsSurface api={api} />))
+  await act(async () => show(section))
+  return { container, show, save: vi.mocked(api.updateTypographyPreferences) }
+}
 
 function createSettingsApi(): {
   api: EditorSettingsApi

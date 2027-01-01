@@ -121,6 +121,95 @@ describe('AppSettingsModal', () => {
     })
   })
 
+  test.each([
+    ['Source font size', 'source-font-size', 14],
+    ['Agent message and prompt size', 'ai-font-size', 12]
+  ] as const)('keeps %s editable across rapid Windows arrow keys', async (label, id, firstSize) => {
+    const first = createDeferred<void>()
+    const onUpdate = vi.fn(async (_update: AppSettingsUpdate): Promise<void> => {})
+      .mockImplementationOnce(() => first.promise)
+    const { container } = renderSettings({ platform: 'win32', onUpdate })
+    await act(async () => findButton(container, 'Editing & Input').click())
+    const input = container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!
+    input.focus()
+    const up = () => {
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }))
+    }
+    try {
+      await act(async () => up())
+      expect(input.disabled).toBe(false)
+      expect(document.activeElement).toBe(input)
+      await act(async () => up())
+      expect(onUpdate).toHaveBeenLastCalledWith({ id, value: firstSize + 1 })
+    } finally {
+      await act(async () => first.resolve())
+    }
+  })
+
+  test('keeps the final font update error visible and allows retry', async () => {
+    const first = createDeferred<void>()
+    const onUpdate = vi.fn(async (_update: AppSettingsUpdate): Promise<void> => {})
+      .mockImplementationOnce(async () => {
+        await first.promise
+        throw new Error('superseded save')
+      })
+    const { container } = renderSettings({ onUpdate })
+    await act(async () => findButton(container, 'Terminal').click())
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="Terminal font family"]')!
+    input.focus()
+    await act(async () => setInputValue(input, 'H'))
+    await act(async () => setInputValue(input, 'Hack'))
+    await act(async () => first.resolve())
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+    onUpdate.mockRejectedValueOnce(new Error('latest save failed'))
+    await act(async () => setInputValue(input, 'Hack Nerd'))
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('latest save failed')
+    await act(async () => setInputValue(input, 'Hack Nerd Font'))
+    expect(container.querySelector('[role="alert"]')).toBeNull()
+    expect(onUpdate).toHaveBeenLastCalledWith({ id: 'terminal-font-family', value: 'Hack Nerd Font' })
+  })
+
+  test('commits a font family after composition and restores an empty source field', async () => {
+    const onClose = vi.fn()
+    const { container, onUpdate } = renderSettings({ onClose })
+    await act(async () => findButton(container, 'Editing & Input').click())
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="Source font family"]')!
+    input.focus()
+    await act(async () => {
+      input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }))
+      setInputValue(input, 'song')
+      input.dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'Escape', bubbles: true, isComposing: true
+      }))
+    })
+    expect(onUpdate).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
+    await act(async () => {
+      setInputValue(input, '宋体')
+      input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: '宋体' }))
+    })
+    expect(onUpdate).toHaveBeenCalledExactlyOnceWith({ id: 'source-font-family', value: '宋体' })
+    await act(async () => {
+      setInputValue(input, '')
+      input.blur()
+    })
+    expect(input.value).toBe(values.sourceFontFamily)
+    expect(onUpdate).toHaveBeenCalledOnce()
+  })
+
+  test('still locks unrelated controls during an ordinary settings save', async () => {
+    const save = createDeferred<void>()
+    const { container } = renderSettings({ onUpdate: () => save.promise })
+    await act(async () => findButton(container, 'Editing & Input').click())
+    const toggle = container.querySelector<HTMLButtonElement>('[role="switch"]')!
+    const family = container.querySelector<HTMLInputElement>('input[aria-label="Source font family"]')!
+    await act(async () => toggle.click())
+    expect(toggle.disabled).toBe(true)
+    expect(family.disabled).toBe(true)
+    await act(async () => save.resolve())
+    expect(family.disabled).toBe(false)
+  })
+
   test('updates interface text scale from the General settings category', async () => {
     const { container, onUpdate } = renderSettings()
     const select = container.querySelector<HTMLSelectElement>(

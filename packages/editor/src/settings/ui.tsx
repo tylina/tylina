@@ -118,6 +118,7 @@ export function AppSettingsModal({
   const [query, setQuery] = useState('')
   const [pendingId, setPendingId] = useState<AppSettingsUpdate['id'] | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const typographyRevision = useRef(0)
   const deferredQuery = useDeferredValue(query)
   const isSearching = deferredQuery.trim().length > 0
   const visibleItems = useMemo(
@@ -146,16 +147,25 @@ export function AppSettingsModal({
 
   const applyUpdate = async (update: AppSettingsUpdate): Promise<void> => {
     if (pendingId) return
-    setPendingId(update.id)
+    // The typography store publishes drafts synchronously and serializes host
+    // writes. Locking the modal here blurs the input and drops subsequent keys.
+    const liveFontEdit =
+      update.id === 'source-font-family' || update.id === 'terminal-font-family' ||
+      update.id === 'source-font-size' || update.id === 'ai-font-size'
+    // Changing scale saves the same typography snapshot, but still locks the select.
+    const savesTypography = liveFontEdit || update.id === 'ui-scale'
+    const revision = savesTypography ? ++typographyRevision.current : null
+    if (!liveFontEdit) setPendingId(update.id)
     setError(null)
     try {
       await onUpdate(update)
     } catch (nextError) {
+      if (revision !== null && revision !== typographyRevision.current) return
       setError(t('settings.updateFailed', {
         message: nextError instanceof Error ? nextError.message : String(nextError)
       }))
     } finally {
-      setPendingId(null)
+      if (!liveFontEdit) setPendingId(null)
     }
   }
 
@@ -179,7 +189,7 @@ export function AppSettingsModal({
           searchRef.current?.select()
           return
         }
-        if (event.key === 'Escape') {
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
           event.preventDefault()
           if (query) {
             setQuery('')
@@ -580,6 +590,10 @@ function SettingsSelect<Value extends string>({
   )
 }
 
+function isValidFontFamily(value: string): boolean {
+  return value.length <= 256 && !/[\u0000-\u001f\u007f]/u.test(value)
+}
+
 function SettingsTextInput({
   value,
   label,
@@ -595,6 +609,14 @@ function SettingsTextInput({
 }): JSX.Element {
   const [draft, setDraft] = useState(value)
   const isEditingRef = useRef(false)
+  const composing = useRef(false)
+  const updateDraft = (next: string): void => {
+    setDraft(next)
+    const trimmed = next.trim()
+    if (!composing.current && trimmed && trimmed !== value && isValidFontFamily(trimmed)) {
+      void onChange(trimmed)
+    }
+  }
   useEffect(() => {
     if (!isEditingRef.current) setDraft(value)
   }, [value])
@@ -606,27 +628,22 @@ function SettingsTextInput({
       aria-label={label}
       disabled={disabled}
       onFocus={() => { isEditingRef.current = true }}
-      onChange={(event) => {
-        const next = event.currentTarget.value
-        setDraft(next)
-        const trimmed = next.trim()
-        if (
-          trimmed &&
-          trimmed.length <= 256 &&
-          !/[\u0000-\u001f\u007f]/u.test(trimmed)
-        ) {
-          void onChange(trimmed)
-        }
+      onCompositionStart={() => { composing.current = true }}
+      onCompositionEnd={(event) => {
+        composing.current = false
+        updateDraft(event.currentTarget.value)
       }}
-      onBlur={() => {
+      onChange={(event) => updateDraft(event.currentTarget.value)}
+      onBlur={(event) => {
         isEditingRef.current = false
-        const trimmed = draft.trim()
+        composing.current = false
+        const trimmed = event.currentTarget.value.trim()
         if (!trimmed) {
           setDraft(resetValue ?? value)
           if (resetValue !== undefined) void onChange(resetValue)
-        } else if (trimmed.length <= 256 && !/[\u0000-\u001f\u007f]/u.test(trimmed)) {
+        } else if (isValidFontFamily(trimmed)) {
           setDraft(trimmed)
-          void onChange(trimmed)
+          if (trimmed !== value) void onChange(trimmed)
         } else {
           setDraft(value)
         }

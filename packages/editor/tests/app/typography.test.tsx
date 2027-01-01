@@ -10,11 +10,13 @@ import {
   type EditorTypographyPreferences
 } from '@tylina/editor-host/editor-settings'
 import {
+  createInitialEditorTypographyPreferences,
   EDITOR_TYPOGRAPHY_STORAGE_KEY,
   updateEditorTypographyPreferences,
   useEffectiveEditorTypography,
   useEditorTypographyPreferences
 } from '../../src/app/typography'
+import { createDeferred } from '../test-support/deferred'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean })
   .IS_REACT_ACT_ENVIRONMENT = true
@@ -99,6 +101,56 @@ describe('editor typography preference store', () => {
     expect(JSON.parse(window.localStorage.getItem(EDITOR_TYPOGRAPHY_STORAGE_KEY)!))
       .toEqual(calls[calls.length - 1])
     expect(container.textContent).toBe('18/17')
+  })
+
+  test.each([
+    { sizes: [14, 15], accept: [false, false], expected: [15, 13] },
+    { sizes: [14, 15], accept: [true, false], expected: [15, 14] },
+    { sizes: [14, 15], accept: [false, true], expected: [15, 15] },
+    { sizes: [14, 15], accept: [true, true], expected: [15, 15] },
+    // The first request and the last have equal values but different identities.
+    { sizes: [14, 15, 14], accept: [false, false, false], expected: [14, 14, 13] },
+    { sizes: [14, 15, 14], accept: [true, true, false], expected: [14, 14, 15] }
+  ])('keeps the latest draft until queued writes settle: $accept', async ({
+    sizes, accept, expected
+  }) => {
+    const saves = sizes.map(() => createDeferred<boolean>())
+    let index = 0
+    let echo: (value: EditorTypographyPreferences) => void
+    const settings = {
+      async updateTypographyPreferences(value: EditorTypographyPreferences) {
+        const accepted = await saves[index++].promise
+        if (!accepted) throw new Error('save failed')
+        echo(value)
+      },
+      onTypographyPreferencesChange(handler: typeof echo) {
+        echo = handler
+        return () => {}
+      }
+    } as unknown as EditorSettingsApi
+    const container = document.createElement('div')
+    document.body.append(container)
+    root = createRoot(container)
+    act(() => root?.render(<TypographyValues settings={settings} />))
+
+    const requests: Promise<boolean>[] = []
+    act(() => {
+      for (const sourceFontSize of sizes) {
+        requests.push(updateEditorTypographyPreferences(settings, { sourceFontSize })
+          .then(() => true, () => false))
+      }
+    })
+    const snapshots = []
+    for (const [i, save] of saves.entries()) {
+      await act(async () => {
+        save.resolve(accept[i])
+        await requests[i]
+      })
+      const stored = createInitialEditorTypographyPreferences()
+      snapshots.push([container.textContent, stored.sourceFontSize])
+    }
+    expect(await Promise.all(requests)).toEqual(accept)
+    expect(snapshots).toEqual(expected.map((size) => [`${size}/11`, size]))
   })
 
   test('shares current preferences and never echoes host events back as updates', async () => {
