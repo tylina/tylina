@@ -11,7 +11,7 @@ test('an existing model connection defaults to Chat Completions and can save Res
   const entry: AgentModelConnection = { id: 'fixture-connection', name: 'Organization', baseUrl: 'https://models.example/v1/',
     model: 'fixture-model', images: true, thinking: 'default', keyStorage: 'tab', hasKey: true, archived: false }
   const api: AgentModelConnectionsApi = { list: vi.fn(async () => [entry]),
-    models: vi.fn(async () => [entry.model]), save: vi.fn(async () => ({ ...entry, apiProtocol: 'responses' })),
+    models: vi.fn(async () => [entry.model]), save: vi.fn(async () => ({ ...entry, apiProtocol: 'responses' as const })),
     remove: vi.fn(), forgetKey: vi.fn(), onChanged: vi.fn(() => () => undefined) }
   const container = document.createElement('div')
   document.body.append(container)
