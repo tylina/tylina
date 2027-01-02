@@ -15,6 +15,8 @@ import {
   TYLINA_MCP_EXPORT_FORMATS,
   tylinaMcpExportExtension,
   normalizeTylinaMcpRendererResponse,
+  normalizeReviewedEditRequest,
+  type ReviewedEditRequest,
   type TylinaMcpExportFormat,
   type TylinaMcpRendererRequest,
   type TylinaMcpRendererResult
@@ -66,6 +68,7 @@ export const TYLINA_MCP_CONTROL_ENV = {
 } as const
 
 export type TylinaMcpAppControlRequest =
+  | ReviewedEditRequest
   | WorkspaceInspectionRequest
   | WorkspaceFileCommand
   | { kind: 'presenter-control'; command: PresenterControlRequest }
@@ -112,6 +115,8 @@ export interface TylinaMcpAppControlServer {
 }
 
 export interface TylinaMcpAppControlClient {
+  requestEditReview(request: Omit<Extract<ReviewedEditRequest, { kind: 'request-edit-review' }>, 'kind'>, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'request-edit-review' }>>
+  getEditReview(proposalId: string, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'get-edit-review' }>>
   getWorkspaceSnapshot: WorkspaceInspectionHandler
   fileCommand: WorkspaceFileCommandHandler
   presenterControl(command: PresenterControlRequest, signal?: AbortSignal): Promise<Extract<TylinaMcpRendererResult, { kind: 'presenter-control' }>>
@@ -165,6 +170,8 @@ export interface TylinaMcpPackageControl {
 }
 
 interface ControlSessionRecord {
+  generation: string
+  hasReviewRequests: boolean
   rootPath: string
   workspaceIdentityPath: string
   expiresAt: number
@@ -215,6 +222,8 @@ export function createTylinaMcpAppControlServer({
       }
       const token = randomBytes(32).toString('base64url')
       sessions.set(token, {
+        generation: randomUUID(),
+        hasReviewRequests: false,
         rootPath: canonicalRootPath,
         workspaceIdentityPath,
         expiresAt: now() + CONTROL_SESSION_TTL_MS,
@@ -232,7 +241,7 @@ export function createTylinaMcpAppControlServer({
     async dispose() {
       disposed = true
       for (const controller of activeRequests) controller.abort(new Error('Tylina MCP control disposed'))
-      sessions.clear()
+      for (const token of sessions.keys()) revokeSession(token)
       if (!server.listening) return
       await new Promise<void>((resolveClose, rejectClose) => {
         server.close((error) => error ? rejectClose(error) : resolveClose())
@@ -293,6 +302,7 @@ export function createTylinaMcpAppControlServer({
         // File commands use the canonical editor and durability owners; views own no file transaction.
         // Neither should wait behind compilation or exports in this queue.
         const result = controlRequest.kind === 'get-workspace-snapshot' || controlRequest.kind === 'file-command' || controlRequest.kind === 'presenter-control' || controlRequest.kind === 'get-view-state' || controlRequest.kind === 'set-view' || controlRequest.kind === 'get-editor-context' || controlRequest.kind === 'get-current-main-file' ||
+          controlRequest.kind === 'request-edit-review' || controlRequest.kind === 'get-edit-review' ||
           controlRequest.kind === 'list-managed-skills' ||
           controlRequest.kind === 'read-managed-skill-resource' ||
           controlRequest.kind === 'inspect-package' ||
@@ -408,6 +418,11 @@ export function createTylinaMcpAppControlServer({
       requestId: randomUUID(),
       workspaceIdentityPath
     }
+    if (request.kind === 'request-edit-review' || request.kind === 'get-edit-review') {
+      if (!rendererControl.revokeReviewSession) throw new Error('Reviewed editing is unavailable in this host')
+      session.hasReviewRequests = true
+      return rendererControl.request({ ...requestBase, ...request, generation: session.generation }, signal)
+    }
     if (request.kind === 'get-workspace-snapshot') return rendererControl.request({ ...requestBase, ...request }, signal)
     if (request.kind === 'file-command') return rendererControl.request({ ...requestBase, ...request }, signal)
     if (request.kind === 'presenter-control' || request.kind === 'get-view-state' || request.kind === 'set-view') return rendererControl.request({ ...requestBase, ...request }, signal)
@@ -506,6 +521,7 @@ export function createTylinaMcpAppControlServer({
   function revokeSession(token: string): void {
     const session = sessions.get(token)
     sessions.delete(token)
+    if (session?.hasReviewRequests) rendererControl.revokeReviewSession?.(session.generation)
     for (const controller of session?.requests ?? []) {
       controller.abort(new Error('Tylina MCP connection revoked'))
     }
@@ -563,6 +579,16 @@ export function createTylinaMcpAppControlClient({
   }
 
   return {
+    async requestEditReview(request, signal) {
+      const result = await execute({ ...request, kind: 'request-edit-review' }, signal)
+      if (result.kind !== 'request-edit-review') throw new Error('Tylina did not return a proposal ID')
+      return result
+    },
+    async getEditReview(proposalId, signal) {
+      const result = await execute({ kind: 'get-edit-review', proposalId }, signal)
+      if (result.kind !== 'get-edit-review') throw new Error('Tylina did not return review status')
+      return result
+    },
     async getWorkspaceSnapshot(request, signal) {
       const result = await execute(request, signal)
       if (result.kind !== 'get-workspace-snapshot') throw new Error('Tylina returned the wrong workspace snapshot result')
@@ -662,6 +688,7 @@ export function createTylinaMcpAppControlClient({
 function normalizeControlRequest(value: unknown): TylinaMcpAppControlRequest | null {
   if (!value || typeof value !== 'object') return null
   const candidate = value as Record<string, unknown>
+  if (candidate.kind === 'request-edit-review' || candidate.kind === 'get-edit-review') return normalizeReviewedEditRequest(candidate)
   if (candidate.kind === 'get-workspace-snapshot') return normalizeWorkspaceInspectionRequest(candidate)
   if (candidate.kind === 'file-command') return normalizeWorkspaceFileCommand(candidate)
   if (candidate.kind === 'presenter-control') {

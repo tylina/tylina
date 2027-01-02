@@ -1,3 +1,4 @@
+import { useReviewedEdits } from './document-tools/use-reviewed-edits'
 import { EMPTY_TYLINA_OWNED_VIEWS } from '@tylina/editor-host/view-control'
 import { useRenameReferences } from './workspace/use-rename-references'
 import { createEditorWorkspaceInspection } from './document-tools/workspace-inspection'
@@ -815,7 +816,12 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     hasTransientEditor: () => Boolean(sourceLensDraftRef.current || documentInputHandlers.hasPendingComposition() ||
       hasPendingMonacoComposition() || editorSourceRuntimeRef.current!.repository.hasActiveComposition())
   })
+  const reviewedEdits = useReviewedEdits(documentToolControl, agentFileOwner, hasTransientPresenterEditor,
+    browsingWorkspaceRecord?.rootPath ?? editorState.workspace.rootPath,
+    browsingWorkspaceRecord ? browsingWorkspaceRecord.mainFilePath : editorState.workspace.mainFilePath,
+    agentFileOwner?.identity())
   useDocumentToolControl({
+    reviewEdits: reviewedEdits.request,
     workspaceInspection: createEditorWorkspaceInspection(agentFileOwner),
     fileCommand: createEditorFileCommandHandler(agentFileOwner, () => Boolean(sourceLensDraftRef.current ||
       documentInputHandlers.hasPendingComposition() || hasPendingMonacoComposition() ||
@@ -959,7 +965,7 @@ export function useAppViewModel({ initialEditorState, editorSourceRuntime }: { i
     />
   )
   return {
-    workspaceEntryIssue, dismissWorkspaceEntryIssue,
+    workspaceEntryIssue, dismissWorkspaceEntryIssue, reviewedEdits,
     activeWorkspaceTitle, applicationUpdate, applyPersistedWorkspaceOpenResult, browsingWorkspaceRecord,
     clipboardController, colorThemePreference, contentImportApi,
     document, documentIntelligence, documentPane, documentPreambleArea,

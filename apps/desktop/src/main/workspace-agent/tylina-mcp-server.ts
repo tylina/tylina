@@ -1,3 +1,4 @@
+import { registerReviewedEditCommands, type ReviewedEditControl } from './tylina-mcp-review-commands'
 import { registerWorkspaceSaveCommand } from '@tylina/agent-tools/file-command-gateway'
 import { McpServer } from '@modelcontextprotocol/server'
 import { createTylinaToolRegistry } from '@tylina/agent-tools/catalog'
@@ -12,8 +13,10 @@ export function createTylinaMcpServer({
   version,
   coreSkillInstructions,
   listBundledSkills,
-  listSkills
+  listSkills,
+  reviewedEdits
 }: {
+  reviewedEdits?: ReviewedEditControl
   tools: TylinaMcpToolService
   version: string
   coreSkillInstructions: string
@@ -30,10 +33,12 @@ export function createTylinaMcpServer({
   }>>
 }): McpServer {
   const server = new McpServer({ name: 'tylina', version }, {
-    instructions: createTylinaMcpSessionInstructions(coreSkillInstructions)
+    instructions: createTylinaMcpSessionInstructions(coreSkillInstructions) + (reviewedEdits
+      ? '\n\nFor a user-reviewed edit, use review.source followed by review.propose, then review.status. Only the user can approve the proposal in Tylina Desktop. Do not use other tools to apply or replay a pending proposal.' : '')
   })
   const operations = createTylinaToolRegistry(tools)
   if (tools.fileCommand) registerWorkspaceSaveCommand(operations, tools.fileCommand.bind(tools))
+  if (reviewedEdits) registerReviewedEditCommands(operations, reviewedEdits)
   const commands = createTylinaCommandRegistry(
     operations.definitions(),
     operations.call.bind(operations),

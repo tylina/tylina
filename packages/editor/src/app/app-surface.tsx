@@ -1,3 +1,4 @@
+import { ExternalEditReviewDialog } from '../document-tools/review-dialog'
 import { ViewControlContext } from '../document-tools/use-view-control'
 import { WorkspaceLinks } from '../workspace/links-ui'
 import { TYLINA_RENDERED_EVENT, activateSourceEditingSurface } from "../editor/state";
@@ -30,7 +31,7 @@ import type { GitParagraphHistoryAnchor } from '../git/paragraph-history'
 import type { useAppViewModel } from '../App'
 import { useEditorHost } from './editor-host'
 import { GettingStarted } from './getting-started'
-import { SuggestionNotices } from './suggestion-notice'
+import { SuggestionNotice, SuggestionNotices } from './suggestion-notice'
 import { ExternalEditTransitionStatus } from '../workspace/external-edit-transition-status'
 import { MainlessSourceSurface } from '../workspace/mainless-source-surface'
 import { DocumentPreambleOpenSuggestion } from '../document/preamble-area/open-suggestion'
@@ -38,7 +39,7 @@ import { DocumentPreambleOpenSuggestion } from '../document/preamble-area/open-s
 export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Element {
   const host = useEditorHost()
   const {
-    workspaceEntryIssue, dismissWorkspaceEntryIssue,
+    workspaceEntryIssue, dismissWorkspaceEntryIssue, reviewedEdits,
     activeWorkspaceTitle, applicationUpdate, applyPersistedWorkspaceOpenResult, browsingWorkspaceRecord,
     clipboardController, colorThemePreference, contentImportApi,
     document, documentIntelligence, documentPane, documentPreambleArea,
@@ -313,7 +314,14 @@ export function AppSurface(view: ReturnType<typeof useAppViewModel>): JSX.Elemen
         onUseExternalVersion={() => void handleUseExternalConflictVersion()}
         onKeepCurrentChanges={() => void handleKeepCurrentConflictVersion()}
       />
+      {reviewedEdits.offer && reviewedEdits.opened ?
+        <ExternalEditReviewDialog offer={reviewedEdits.offer} workspaceLabel={reviewedEdits.workspace}
+          onDecision={reviewedEdits.decide} /> : null}
       <SuggestionNotices>
+        {reviewedEdits.offer ? <SuggestionNotice icon={null} message={locale === 'zh-CN'
+          ? '外部 Agent 提议了源文件修改。' : 'An external agent proposed a source edit.'}>
+          <button type="button" onClick={reviewedEdits.open}>{locale === 'zh-CN' ? '审阅修改' : 'Review proposed edit'}</button>
+        </SuggestionNotice> : null}
         <DocumentPreambleOpenSuggestion
           visible={Boolean(documentPreambleArea.pendingOpenPrompt)}
           onOpen={documentPreambleArea.confirmOpenPrompt}

@@ -70,6 +70,9 @@ test('explicit connection config forwards to an existing Tylina command endpoint
     const config = join(workspace, 'private-mcp.json')
     await writeFile(config, JSON.stringify({mcpServers:{tylina:{command:process.execPath,args:[cli,'--workspace',workspace,'--main','main.typ']}}}))
     await client.connect(new StdioClientTransport({command:process.execPath,args:[cli,'--connection',config],stderr:'inherit'}))
+    const nestedTools = (await client.listTools()).tools
+    assert.ok(!nestedTools.some(tool => /^tylina_(review_|propose_)/.test(tool.name)))
+    assert.ok(!nestedTools.find(tool => tool.name === 'tylina').inputSchema.properties.command.enum.some(command => command.startsWith('review.')))
     const preview = await client.callTool({name:'tylina_open_document',arguments:{}})
     assert.equal(preview.structuredContent.pageCount,1)
     const check = await client.callTool({name:'tylina_preview_action',arguments:{action:'validate'}})

@@ -83,8 +83,9 @@ The first packaging probe is intentionally **test-only**. It mounts
 `createEmbeddedEditor` directly in an opaque reference AppBridge sandbox, with
 the real native compiler and shared visual Document input. It admits exactly
 two fixed synthetic fixtures and their exact permitted source edits;
-there is no selected workspace, arbitrary source, model inference, filesystem access
-or write/Apply command. The draft save is a versioned in-memory callback.
+there is no selected workspace, arbitrary source, model inference or access to
+user files. The draft save is a versioned in-memory callback; the research-note
+fixture can explicitly commit to a disposable file owned by the test server.
 Both ordinary MCP stdio and an isolated actual Codex AppServer use
 `resources/read` / tool calls to the separate synthetic server, then route the
 same visual and plain-source edits through the official browser bridge. The
@@ -140,14 +141,22 @@ the result delivers it through the official AppBridge. The note contains
 a constant-velocity formula and a clearly synthetic `example.org` citation;
 there is no web retrieval or model inference. A user edits an observation
 manually, requests a deterministic simulated revision and sees its full
-source before applying. The stale-proposal case makes a second manual change
+source before applying. Preview reads the live editor snapshot and does not
+flush it to storage; the test pauses the draft store and verifies Preview still
+works without persisting the human edit. The stale-proposal case makes a second manual change
 before Apply: the opaque draft revision and exact source must still match,
-otherwise the proposal is rejected. A fresh proposal preserves the latest
-manual observation, formula and citation, and its explicit Apply uses the
-shared versioned refresh API to update only the in-memory draft. Tests verify
-the updated source and native SVG rendering, both via regular MCP stdio and
-actual isolated Codex AppServer transport. All fixture variants are
-allowlisted; the additional tool is registered only by the test server.
+otherwise the proposal is rejected. A fresh explicit Apply sends the admitted
+proposal to the test owner, which serializes the revision check and publishes
+to a single scratch file before acknowledging. The editor then reconciles the
+draft with the shared versioned refresh API. Tests independently read exact
+bytes before and after Apply and verify the updated source, formula, citation
+and native SVG, via both regular MCP stdio and isolated Codex AppServer. All
+fixture variants are allowlisted; these tools are registered only by the test
+server. The probe uses a versioned, content-addressed UI URI separate from the
+preview; the tests check the descriptor, served HTML and mounted editor. An
+AppServer test also drops the successful Apply reply and checks that the View
+reads the owner and reconciles the same commit without sending a second write.
+These are not authorization controls for an actual user workspace.
 This is simulated host behavior, not live agent retrieval or a production
 write endpoint. Real hosts must own retrieval and proposal generation;
 Tylina should not independently fetch cited pages.
@@ -205,6 +214,10 @@ explicit removals (never assume that omitted files were deleted), and the
 original authoritative revision to a version-aware workspace owner. The
 owner checks the session and revision within the same write transaction and
 returns an acknowledged new revision only after the write actually succeeds.
+Only then reconcile the editor using the owner's acknowledged snapshot.
+`refreshWorkspace()` does not persist the snapshot and calling it is not a write
+receipt. `flush()` calls the configured save owner, so do not invoke it from
+Preview on any disk-backed carrier.
 No direct file write path is exposed merely because the app tool is marked
 `visibility: ['app']`; visibility is a presentation hint, not authentication
 or user consent.
@@ -243,3 +256,62 @@ separate test with an opted-in synthetic project and explicit user actions;
 other hosts need their own tests. In particular, verify the host's resource
 origin scoping, app-only visibility, cancellation, style/locale changes and
 display modes, and any user-mediated download and model-context facilities.
+
+### Owner-side reviews do not hold an MCP request open
+
+The internal `createTypstReviewSession` prototype separates the submission/status
+surface from the trusted editor review surface. On enqueue the caller gets a
+pending ID, not a save receipt. The editor retains the immutable preview and the
+versioned owner transaction. A cancelled submission transport after enqueue does
+not cancel that review; revoking the authenticated connection generation does.
+The trusted editor can approve or decline once, and status polling never applies
+an edit. Reviews expire after ten minutes; an applied-but-unsaved receipt is not
+a signal to replay Apply.
+
+Editor-owner tests advance the clock past the renderer and loopback deadlines
+and verify exact temporary-file bytes, one Apply with Undo, and no writes for
+stale, expired, declined or revoked reviews. This queue is not wired into the
+Desktop renderer or MCP transport and is not a graphical-host acceptance test.
+
+The source-built Desktop host connects this review to the existing authenticated
+loopback connection through the narrow `request-edit-review` and `get-edit-review`
+control operations. The renderer receives an opaque generation ID, not the
+connection's bearer token. Main emits an independent generation revocation after
+a returned request; the editor drops that generation's pending item and receipt
+state. A replacement connection cannot access the previous proposal. An incoming
+proposal shows a notice without taking editor focus; the person opens the exact
+source diff and can decline or apply it in Tylina. An apply uses the editor's
+ordinary workspace persistence and history, not a direct remote file writer.
+
+In a built source checkout, run `TYLINA_TEST_REVIEWED_EDIT=1 node
+apps/desktop/tests/integrations/electron-external-connection.mjs` with the normal
+local Tinymist runtime prepared. The fixture uses a real Electron editor, an
+exported isolated grant, and a synthetic workspace; it covers idle revocation,
+a fresh connection, explicit approval, CRLF, Undo, and stale-review rejection.
+The Desktop gateway exposes `review.source`, `review.propose` and
+`review.status`. The production `--connection` wrapper advertises the additive
+`tylina_review_source`, `tylina_propose_edit`, and `tylina_review_status` MCP
+tools only if the downstream gateway advertises all three commands. A local
+disk or legacy endpoint retains preview and does not gain these tools. The
+Electron integration harness runs these reviewed operations through both stdio
+hops, while the user decision remains in the real Tylina editor. This does
+not verify the graphical Codex host or ship the editable MCP App View.
+
+### Connected editor View acceptance, synthetic-only
+
+The opt-in connected fixture exercises the real embedded Tylina visual editor
+and the real Desktop document owner together. The opener returns only the
+fixture identity and no source. An app-routed, bounded hydration operation reads
+the unsaved owner snapshot and returns the admitted synthetic text in tool-result
+`_meta`, not in `content` or `structuredContent`. This is a result-envelope check
+in the tested host, not a claim that every MCP host treats metadata identically
+or that metadata is hidden from the host. The View does not update model context.
+The compiler still admits fixed synthetic variants only; arbitrary documents,
+imports, and production assets are not enabled by this test.
+
+Build the dedicated experimental editor resource first, then run the Desktop
+acceptance with both `TYLINA_TEST_REVIEWED_EDIT=1` and
+`TYLINA_TEST_CONNECTED_VIEW=1`. Optionally use
+`TYLINA_TEST_CONNECTED_VIEW_CODEX=1` for isolated Codex AppServer transport with
+the same reference AppBridge sandbox. Neither mode operates the Codex Desktop
+GUI or modifies an existing user project.

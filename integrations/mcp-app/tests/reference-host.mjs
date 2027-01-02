@@ -1,5 +1,6 @@
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
+import { fileURLToPath } from 'node:url'
 
 // Same official AppBridge for both direct MCP and Codex AppServer acceptance.
 // The iframe is the host-owned MCP Apps sandbox; there is no iframe inside the View.
@@ -25,7 +26,7 @@ export async function createReferenceHost(html, initial, invokeMcp, { secureOrig
         await bridge.connect(new PostMessageTransport(iframe.contentWindow,iframe.contentWindow));
         iframe.srcdoc = html;
       };
-    `, resolveDir: process.cwd() }, bundle: true, write: false, format:'iife', platform:'browser', minify:true })
+    `, resolveDir: fileURLToPath(new URL('..', import.meta.url)) }, bundle: true, write: false, format:'iife', platform:'browser', minify:true })
     browser = await chromium.launch({ headless: true })
     const page = await browser.newPage({ viewport: { width: 800, height: 760 } })
     const errors = []
